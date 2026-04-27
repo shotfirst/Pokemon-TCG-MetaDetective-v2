@@ -34,9 +34,10 @@ app/
   analytics.py           # Archetype stats, matchup matrix, consensus decklist, insights
   scheduler.py           # APScheduler daily job
   static/css/main.css    # Full design system
-  static/js/main.js      # Page modules: dashboard, decksList, deckDetail, players, playerDetail, matches, settings
+  static/js/main.js      # Page modules: dashboard, decksList, deckDetail, players, playerDetail, matches, settings, quiz, quizResult
   static/js/charts.js    # Plotly scatter + custom HTML matchup matrix
-  templates/             # base + index + decks_list + deck_detail + players + player_detail + matches + settings + 404 + 500
+  quiz.py                # Deck Quiz domain logic — questions, scoring, personality types, archetype profiles, encode/decode token, PTCG Live export
+  templates/             # base + index + decks_list + deck_detail + players + player_detail + matches + settings + quiz + quiz_result + 404 + 500
 ```
 
 ## Important rules / decisions
@@ -64,12 +65,19 @@ app/
 - `POST /api/scrape/now` — kick off background re-scrape of all
 - `GET /api/scrape/log` — tail of `scrape.log`
 - `GET /api/summary` — counts for Settings page
+- `GET /api/quiz/questions` — quiz questions + personality types
+- `POST /api/quiz/submit` — `{answers:[int…]}` → `{token, ...result}`; token is a 10-digit string of the chosen option indices
+- `GET /api/quiz/result/<token>` — re-derive the full result from a shareable token (no DB write — quiz is stateless)
+- `GET /api/decks/<archetype>/export` — PTCG Live decklist text (top-finishing player's submitted list, falling back to consensus). No set codes — the scraper doesn't capture them, so the importer prompts for printings.
 
 ## Pages
 - `/` Dashboard (sortable archetype table, scatter, matchup matrix, insight cards)
 - `/decks` and `/decks/<archetype>`
 - `/players` and `/players/<id>`
 - `/matches`
+- `/compare`
+- `/quiz` Beginner-friendly Deck Quiz (oversized intro card → 10 questions → loading) — gradient gamified UI; both quiz pages hide the global division bar via `{% if page not in ('quiz', 'quiz_result') %}` in `base.html`
+- `/quiz/result?a=<token>` Result page — personality header (with axis meters), hero deck card, division-by-division performance, 3 alternatives, collapsible answers panel, share + retake buttons, decklist modal with copy/download
 - `/settings`
 
 ## Things to know if extending

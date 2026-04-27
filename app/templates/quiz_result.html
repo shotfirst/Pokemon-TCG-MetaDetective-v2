@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="quiz-result-stage" id="quiz-result-stage" data-token="{{ token }}">
+  <!-- Loading state -->
+  <div class="quiz-result-loading" id="quiz-result-loading">
+    <div class="quiz-loading-spinner" aria-hidden="true">
+      <span>🎴</span><span>⚡</span><span>✨</span>
+    </div>
+    <h2>Loading your result…</h2>
+  </div>
+
+  <!-- Error state -->
+  <div class="quiz-result-error hidden" id="quiz-result-error" hidden>
+    <h1>We couldn't load that result</h1>
+    <p class="muted">The link may be invalid or expired. Try the quiz again.</p>
+    <a class="quiz-cta" href="/quiz"><span>Take the quiz</span><span class="quiz-cta-arrow">→</span></a>
+  </div>
+
+  <!-- Result content (rendered by JS) -->
+  <div class="quiz-result hidden" id="quiz-result-content" hidden>
+    <!-- Personality header -->
+    <header class="qr-personality" id="qr-personality"></header>
+
+    <!-- Hero deck recommendation -->
+    <section class="qr-hero" id="qr-hero"></section>
+
+    <!-- Performance across divisions -->
+    <section class="qr-divisions card" id="qr-divisions"></section>
+
+    <!-- Alternatives -->
+    <section class="qr-alts">
+      <h2 class="qr-section-title">Close alternatives <span class="muted">— other decks that fit you</span></h2>
+      <div class="qr-alts-grid" id="qr-alts-grid"></div>
+    </section>
+
+    <!-- Answers panel -->
+    <section class="qr-answers card">
+      <details open>
+        <summary class="qr-answers-summary">Your quiz answers <span class="muted">— click to collapse</span></summary>
+        <div class="qr-answers-grid" id="qr-answers-grid"></div>
+      </details>
+    </section>
+
+    <!-- Action footer -->
+    <div class="qr-actions">
+      <button class="quiz-cta quiz-cta-secondary" id="qr-share-btn" type="button">
+        <span>📋 Copy share link</span>
+      </button>
+      <a class="quiz-cta quiz-cta-secondary" href="/quiz" id="qr-retake-btn">
+        <span>🔄 Try again</span>
+      </a>
+    </div>
+  </div>
+</section>
+
+<!-- Decklist modal -->
+<div class="qr-modal hidden" id="qr-modal" hidden role="dialog" aria-modal="true" aria-labelledby="qr-modal-title">
+  <div class="qr-modal-backdrop" id="qr-modal-backdrop"></div>
+  <div class="qr-modal-card">
+    <div class="qr-modal-head">
+      <h3 id="qr-modal-title">Decklist</h3>
+      <button class="qr-modal-close" id="qr-modal-close" type="button" aria-label="Close">×</button>
+    </div>
+    <div class="qr-modal-body" id="qr-modal-body">
+      <div class="muted">Loading…</div>
+    </div>
+    <div class="qr-modal-foot">
+      <button class="quiz-cta quiz-cta-secondary" id="qr-modal-copy" type="button">📋 Copy PTCG Live text</button>
+      <button class="quiz-cta quiz-cta-secondary" id="qr-modal-download" type="button">⬇ Download .txt</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  window.addEventListener('load', () => MetaScope.quizResult.init());
+</script>
+{% endblock %}

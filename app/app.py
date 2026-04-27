@@ -14,7 +14,7 @@ except ImportError:
 
 from flask import Flask, jsonify, render_template, request, abort
 
-from . import analytics, config, db, scraper, scheduler
+from . import analytics, config, db, quiz, scraper, scheduler
 
 
 app = Flask(__name__, template_folder="templates", static_folder="static")
@@ -81,6 +81,125 @@ def compare_index():
 @app.route("/settings")
 def settings_index():
     return render_template("settings.html", page="settings")
+
+
+@app.route("/quiz")
+def quiz_index():
+    return render_template("quiz.html", page="quiz")
+
+
+@app.route("/quiz/result")
+def quiz_result_page():
+    token = (request.args.get("a") or "").strip()
+    return render_template("quiz_result.html", page="quiz", token=token)
+
+
+# ---------- API: quiz ----------
+@app.route("/api/quiz/questions")
+def api_quiz_questions():
+    return api_response({
+        "questions": quiz.QUESTIONS,
+        "personality_types": quiz.PERSONALITY_TYPES,
+        "num_questions": quiz.NUM_QUESTIONS,
+    })
+
+
+def _build_quiz_result(answers: list[int]) -> dict:
+    scored = quiz.score_answers(answers)
+    vector = scored["vector"]
+    personality = quiz.match_personality(vector)
+    # Pull all archetype stats (across all divisions) and rank.
+    overall_stats = analytics.archetype_stats(division="all", min_players=2)
+    recs = quiz.recommend_archetypes(vector, overall_stats, top_k=4)
+    # For each recommendation, also fetch per-division stats so we can show
+    # the deck's performance breakdown across Masters/Seniors/Juniors.
+    by_div: dict[str, dict] = {}
+    for div in ("masters", "seniors", "juniors"):
+        rows = analytics.archetype_stats(division=div, min_players=1)
+        by_div[div] = {r["archetype"]: r for r in rows}
+    for rec in recs:
+        rec["divisions"] = {
+            d: {
+                "usage_share": by_div[d].get(rec["archetype"], {}).get("usage_share", 0.0),
+                "win_rate": by_div[d].get(rec["archetype"], {}).get("win_rate"),
+                "player_count": by_div[d].get(rec["archetype"], {}).get("player_count", 0),
+                "day2_conversion": by_div[d].get(rec["archetype"], {}).get("day2_conversion"),
+            }
+            for d in ("masters", "seniors", "juniors")
+        }
+    return {
+        "token": quiz.encode_answers(answers),
+        "vector": vector,
+        "personality": personality,
+        "answers": quiz.collect_answer_summary(answers),
+        "primary": recs[0] if recs else None,
+        "alternatives": recs[1:4] if len(recs) > 1 else [],
+    }
+
+
+@app.route("/api/quiz/submit", methods=["POST"])
+def api_quiz_submit():
+    payload = request.get_json(silent=True) or {}
+    answers = payload.get("answers")
+    if not isinstance(answers, list) or len(answers) != quiz.NUM_QUESTIONS:
+        return api_response(error=f"Expected {quiz.NUM_QUESTIONS} answers", status=400)
+    try:
+        answers = [int(a) for a in answers]
+    except (TypeError, ValueError):
+        return api_response(error="Answers must be integers", status=400)
+    # Strictly validate each answer index against its question's option count, so
+    # the token we encode and the result we score are guaranteed to agree (the
+    # quiz is stateless — the URL token alone must reproduce the result).
+    for i, a in enumerate(answers):
+        n_opts = len(quiz.QUESTIONS[i]["options"])
+        if a < 0 or a >= n_opts:
+            return api_response(
+                error=f"Answer {i + 1} out of range (got {a}, expected 0..{n_opts - 1})",
+                status=400,
+            )
+    return api_response(_build_quiz_result(answers))
+
+
+@app.route("/api/quiz/result/<token>")
+def api_quiz_result(token: str):
+    answers = quiz.decode_answers(token)
+    if answers is None:
+        return api_response(error="Invalid or expired result token", status=404)
+    return api_response(_build_quiz_result(answers))
+
+
+@app.route("/api/decks/<path:archetype>/export")
+def api_deck_export(archetype: str):
+    """Return PTCG Live decklist text. Uses the highest-finish player's list."""
+    players = analytics.players_for_archetype(archetype)
+    if not players:
+        return api_response(error="No players found for this archetype", status=404)
+    # Pick the highest-finishing player who actually has a decklist on file.
+    best_text = None
+    best_player = None
+    for p in players:
+        cards = analytics.player_decklist(p["id"])
+        if cards:
+            best_text = quiz.to_ptcg_live_text(cards)
+            best_player = p
+            break
+    if not best_text:
+        # Fall back to the consensus list (averages — useful even if no
+        # individual list was scraped).
+        consensus = analytics.consensus_decklist(archetype)
+        cards = [
+            {"card_name": c["card_name"], "card_type": c["card_type"],
+             "quantity": int(round(c.get("avg_copies") or 0))}
+            for c in consensus if (c.get("avg_copies") or 0) >= 0.5
+        ]
+        best_text = quiz.to_ptcg_live_text(cards)
+        best_player = {"name": "consensus average", "final_standing": None,
+                       "tournament_name": None}
+    return api_response({
+        "archetype": archetype,
+        "source_player": best_player,
+        "text": best_text,
+    })
 
 
 # ---------- API: meta dashboard ----------

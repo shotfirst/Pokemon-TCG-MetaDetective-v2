@@ -35,6 +35,9 @@
       <a href="/players" class="navlink {% if page == 'players' %}active{% endif %}">Players</a>
       <a href="/matches" class="navlink {% if page == 'matches' %}active{% endif %}">Matches</a>
       <a href="/compare" class="navlink {% if page == 'compare' %}active{% endif %}">Compare</a>
+      <a href="/quiz" class="navlink navlink-fun {% if page == 'quiz' %}active{% endif %}">
+        <span class="navlink-fun-emoji" aria-hidden="true">✨</span> Deck Quiz
+      </a>
       <a href="/settings" class="navlink {% if page == 'settings' %}active{% endif %}">Settings</a>
     </nav>
     <div class="topbar-actions">
@@ -45,6 +48,7 @@
     </div>
   </header>
 
+  {% if page not in ('quiz', 'quiz_result') %}
   <div class="division-bar" id="division-bar">
     <div class="division-tabs" role="tablist" aria-label="Division">
       <button class="div-tab active" data-division="all" role="tab">All</button>
@@ -53,6 +57,7 @@
       <button class="div-tab" data-division="juniors" role="tab">Juniors</button>
     </div>
   </div>
+  {% endif %}
 
   <main class="page">
     {% block content %}{% endblock %}

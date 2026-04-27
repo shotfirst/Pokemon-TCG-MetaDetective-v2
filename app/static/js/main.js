@@ -900,3 +900,405 @@
 
   MetaScope.utils = { api, toast, escapeHtml, getDivision, archetypeLink };
 })();
+
+// ============================================================
+// Deck Quiz module
+// ============================================================
+(function () {
+  const { api, toast, escapeHtml } = window.MetaScope.utils;
+  const MS = window.MetaScope;
+
+  // ---------- Quiz (question flow) ----------
+  MS.quiz = {
+    state: { questions: [], answers: [], index: 0 },
+    async init() {
+      const startBtn = document.getElementById('quiz-start-btn');
+      if (!startBtn) return; // not on quiz page
+      try {
+        const data = await api('/api/quiz/questions');
+        this.state.questions = data.questions || [];
+        document.getElementById('quiz-step-total').textContent = data.num_questions;
+      } catch (e) {
+        toast('Could not load quiz: ' + e.message, 'error');
+        return;
+      }
+      startBtn.addEventListener('click', () => this.start());
+      document.getElementById('quiz-back-btn').addEventListener('click', () => this.back());
+      // Keyboard shortcut: digits 1-4 pick options
+      document.addEventListener('keydown', (e) => {
+        if (document.getElementById('quiz-question').hidden) return;
+        const n = parseInt(e.key, 10);
+        if (n >= 1 && n <= 4) {
+          const opts = document.querySelectorAll('.quiz-option');
+          if (opts[n - 1]) opts[n - 1].click();
+        }
+      });
+    },
+    start() {
+      this.state.answers = new Array(this.state.questions.length).fill(null);
+      this.state.index = 0;
+      this.show('quiz-question');
+      this.renderCurrent();
+    },
+    show(id) {
+      ['quiz-intro', 'quiz-question', 'quiz-loading'].forEach(eid => {
+        const el = document.getElementById(eid);
+        if (!el) return;
+        const visible = (eid === id);
+        el.hidden = !visible;
+        el.classList.toggle('hidden', !visible);
+      });
+    },
+    renderCurrent() {
+      const q = this.state.questions[this.state.index];
+      if (!q) return;
+      const card = document.getElementById('quiz-question');
+      // Slide-in animation: re-trigger by removing and re-adding the class.
+      card.classList.remove('quiz-anim-in');
+      void card.offsetWidth; // force reflow so the animation re-runs
+      card.classList.add('quiz-anim-in');
+
+      document.getElementById('quiz-prompt').textContent = q.prompt;
+      document.getElementById('quiz-sub').textContent = q.subtitle || '';
+      document.getElementById('quiz-step-num').textContent = (this.state.index + 1);
+
+      const fill = document.getElementById('quiz-progress-fill');
+      const pct = Math.round((this.state.index / this.state.questions.length) * 100);
+      fill.style.width = pct + '%';
+
+      const optsBox = document.getElementById('quiz-options');
+      const current = this.state.answers[this.state.index];
+      optsBox.innerHTML = q.options.map((o, i) => (
+        '<button type="button" class="quiz-option' +
+          (current === i ? ' selected' : '') +
+        '" data-index="' + i + '" style="--opt-delay:' + (i * 60) + 'ms">' +
+          '<span class="qo-emoji">' + escapeHtml(o.emoji || '') + '</span>' +
+          '<span class="qo-text">' + escapeHtml(o.text) + '</span>' +
+          '<span class="qo-pick">Pick</span>' +
+        '</button>'
+      )).join('');
+      optsBox.querySelectorAll('.quiz-option').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const i = parseInt(btn.dataset.index, 10);
+          this.choose(i);
+        });
+      });
+
+      const backBtn = document.getElementById('quiz-back-btn');
+      backBtn.disabled = (this.state.index === 0);
+      backBtn.style.visibility = (this.state.index === 0) ? 'hidden' : 'visible';
+      const hint = document.getElementById('quiz-nav-hint');
+      const last = (this.state.index === this.state.questions.length - 1);
+      hint.textContent = last ? 'Last one!' : 'Pick an answer to continue';
+    },
+    choose(optionIndex) {
+      this.state.answers[this.state.index] = optionIndex;
+      // Visual confirm
+      const opts = document.querySelectorAll('.quiz-option');
+      opts.forEach(o => o.classList.remove('selected'));
+      const picked = opts[optionIndex];
+      if (picked) picked.classList.add('selected', 'pulse');
+      // Advance after a short beat so the user sees their pick.
+      setTimeout(() => {
+        if (this.state.index < this.state.questions.length - 1) {
+          this.state.index += 1;
+          this.renderCurrent();
+        } else {
+          this.submit();
+        }
+      }, 280);
+    },
+    back() {
+      if (this.state.index === 0) return;
+      this.state.index -= 1;
+      this.renderCurrent();
+    },
+    async submit() {
+      this.show('quiz-loading');
+      try {
+        const data = await api('/api/quiz/submit', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ answers: this.state.answers }),
+        });
+        // Navigate to the shareable URL.
+        window.location.href = '/quiz/result?a=' + encodeURIComponent(data.token);
+      } catch (e) {
+        toast('Could not compute result: ' + e.message, 'error');
+        this.show('quiz-question');
+      }
+    },
+  };
+
+  // ---------- Quiz result page ----------
+  function divisionDot(div) {
+    return '<span class="qr-div-dot qr-div-' + div + '" aria-hidden="true"></span>';
+  }
+  function divisionLabel(d) {
+    return d.charAt(0).toUpperCase() + d.slice(1);
+  }
+  function fmtPct(n, dp) {
+    if (n == null || isNaN(n)) return '—';
+    return Number(n).toFixed(dp == null ? 1 : dp) + '%';
+  }
+  function colorWinRate(wr) {
+    if (wr == null) return 'wr-unknown';
+    if (wr >= 55) return 'wr-good';
+    if (wr <= 45) return 'wr-bad';
+    return 'wr-mid';
+  }
+
+  MS.quizResult = {
+    state: { result: null },
+    async init() {
+      const stage = document.getElementById('quiz-result-stage');
+      if (!stage) return;
+      const token = stage.dataset.token || '';
+      if (!token) {
+        this.showError();
+        return;
+      }
+      try {
+        const data = await api('/api/quiz/result/' + encodeURIComponent(token));
+        this.state.result = data;
+        this.render(data);
+      } catch (e) {
+        console.error(e);
+        this.showError();
+      }
+      // Wire shared buttons once
+      document.getElementById('qr-share-btn').addEventListener('click', () => this.copyShareLink());
+      document.getElementById('qr-modal-close').addEventListener('click', () => this.closeModal());
+      document.getElementById('qr-modal-backdrop').addEventListener('click', () => this.closeModal());
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') this.closeModal();
+      });
+    },
+    showError() {
+      document.getElementById('quiz-result-loading').hidden = true;
+      const err = document.getElementById('quiz-result-error');
+      err.hidden = false;
+      err.classList.remove('hidden');
+    },
+    render(data) {
+      document.getElementById('quiz-result-loading').hidden = true;
+      const root = document.getElementById('quiz-result-content');
+      root.hidden = false;
+      root.classList.remove('hidden');
+
+      this.renderPersonality(data.personality, data.vector);
+      this.renderHero(data.primary);
+      this.renderDivisions(data.primary);
+      this.renderAlternatives(data.alternatives || []);
+      this.renderAnswers(data.answers || []);
+    },
+    renderPersonality(p, vec) {
+      if (!p) return;
+      const el = document.getElementById('qr-personality');
+      const axes = [
+        { k: 'a', neg: 'Control', pos: 'Aggro', val: vec.a, range: 6 },
+        { k: 'c', neg: 'Linear',  pos: 'Combo', val: vec.c, range: 6 },
+        { k: 'r', neg: 'Steady',  pos: 'Risky', val: vec.r, range: 6 },
+      ];
+      const meterRows = axes.map(a => {
+        const pct = Math.round(((a.val + a.range) / (a.range * 2)) * 100);
+        return (
+          '<div class="qr-meter">' +
+            '<span class="qr-meter-label">' + a.neg + '</span>' +
+            '<div class="qr-meter-track">' +
+              '<div class="qr-meter-fill" style="width:' + pct + '%; background:' + p.color + '"></div>' +
+              '<div class="qr-meter-mid" aria-hidden="true"></div>' +
+            '</div>' +
+            '<span class="qr-meter-label">' + a.pos + '</span>' +
+          '</div>'
+        );
+      }).join('');
+      el.innerHTML = (
+        '<div class="qr-personality-card" style="--p-color:' + p.color + '">' +
+          '<div class="qr-personality-emoji" aria-hidden="true">' + escapeHtml(p.emoji) + '</div>' +
+          '<div class="qr-personality-text">' +
+            '<div class="qr-personality-eyebrow">You are…</div>' +
+            '<h1 class="qr-personality-name" style="color:' + p.color + '">' + escapeHtml(p.name) + '</h1>' +
+            '<p class="qr-personality-tagline">' + escapeHtml(p.tagline) + '</p>' +
+            '<p class="qr-personality-blurb">' + escapeHtml(p.blurb) + '</p>' +
+          '</div>' +
+          '<div class="qr-personality-meters">' + meterRows + '</div>' +
+        '</div>'
+      );
+    },
+    renderHero(rec) {
+      const el = document.getElementById('qr-hero');
+      if (!rec) {
+        el.innerHTML = '<div class="muted">No deck recommendation available.</div>';
+        return;
+      }
+      el.innerHTML = (
+        '<div class="qr-hero-card" data-archetype="' + escapeHtml(rec.archetype) + '">' +
+          '<div class="qr-hero-eyebrow">Your recommended deck</div>' +
+          '<div class="qr-hero-headline">' +
+            '<h2 class="qr-hero-name">' + escapeHtml(rec.archetype) + '</h2>' +
+            '<div class="qr-hero-fit">' +
+              '<span class="qr-hero-fit-num">' + Math.round(rec.fit) + '</span>' +
+              '<span class="qr-hero-fit-label">fit score</span>' +
+            '</div>' +
+          '</div>' +
+          '<p class="qr-hero-blurb">' + escapeHtml(rec.blurb || '') + '</p>' +
+          '<div class="qr-hero-stats">' +
+            '<div class="qr-hero-stat"><span class="qhs-num">' + fmtPct(rec.usage_share, 2) + '</span><span class="qhs-label">meta share</span></div>' +
+            '<div class="qr-hero-stat"><span class="qhs-num ' + colorWinRate(rec.win_rate) + '">' + fmtPct(rec.win_rate, 1) + '</span><span class="qhs-label">win rate</span></div>' +
+            '<div class="qr-hero-stat"><span class="qhs-num">' + (rec.player_count || 0) + '</span><span class="qhs-label">players</span></div>' +
+          '</div>' +
+          '<div class="qr-hero-actions">' +
+            '<button class="quiz-cta" type="button" data-action="view-decklist">' +
+              '<span>View full decklist</span><span class="quiz-cta-arrow">→</span>' +
+            '</button>' +
+            '<a class="quiz-cta quiz-cta-secondary" href="/decks/' + encodeURIComponent(rec.archetype) + '">' +
+              '<span>Open deck page</span>' +
+            '</a>' +
+          '</div>' +
+        '</div>'
+      );
+      el.querySelector('[data-action="view-decklist"]').addEventListener('click', () => {
+        this.openDecklist(rec.archetype);
+      });
+    },
+    renderDivisions(rec) {
+      const el = document.getElementById('qr-divisions');
+      if (!rec || !rec.divisions) {
+        el.innerHTML = '';
+        return;
+      }
+      const divs = ['masters', 'seniors', 'juniors'];
+      // Find max usage for chart scaling.
+      const maxUse = Math.max(0.001, ...divs.map(d => rec.divisions[d].usage_share || 0));
+      const cells = divs.map(d => {
+        const dv = rec.divisions[d];
+        const usePct = (dv.usage_share || 0);
+        const barPct = Math.round((usePct / maxUse) * 100);
+        return (
+          '<div class="qr-div-row">' +
+            '<div class="qr-div-name">' + divisionDot(d) + divisionLabel(d) + '</div>' +
+            '<div class="qr-div-bar"><div class="qr-div-bar-fill qr-div-' + d + '" style="width:' + barPct + '%"></div></div>' +
+            '<div class="qr-div-stats">' +
+              '<span><strong>' + fmtPct(usePct, 2) + '</strong> meta</span>' +
+              '<span class="' + colorWinRate(dv.win_rate) + '"><strong>' + fmtPct(dv.win_rate, 1) + '</strong> win</span>' +
+              '<span><strong>' + (dv.day2_conversion != null ? Math.round(dv.day2_conversion) + '%' : '—') + '</strong> day-2</span>' +
+              '<span class="muted">' + (dv.player_count || 0) + ' players</span>' +
+            '</div>' +
+          '</div>'
+        );
+      }).join('');
+      el.innerHTML = (
+        '<div class="card-head"><h2>How this deck performs across divisions</h2></div>' +
+        '<div class="qr-divisions-body">' + cells + '</div>'
+      );
+    },
+    renderAlternatives(alts) {
+      const grid = document.getElementById('qr-alts-grid');
+      if (!alts.length) {
+        grid.innerHTML = '<div class="muted">No close alternatives.</div>';
+        return;
+      }
+      grid.innerHTML = alts.map((rec, i) => (
+        '<div class="qr-alt-card" data-archetype="' + escapeHtml(rec.archetype) + '" style="--alt-delay:' + (i * 80) + 'ms">' +
+          '<div class="qr-alt-rank">#' + (i + 2) + '</div>' +
+          '<h3 class="qr-alt-name">' + escapeHtml(rec.archetype) + '</h3>' +
+          '<p class="qr-alt-blurb">' + escapeHtml(rec.blurb || '') + '</p>' +
+          '<div class="qr-alt-stats">' +
+            '<span><strong>' + Math.round(rec.fit) + '</strong> fit</span>' +
+            '<span><strong>' + fmtPct(rec.usage_share, 1) + '</strong> meta</span>' +
+            '<span class="' + colorWinRate(rec.win_rate) + '"><strong>' + fmtPct(rec.win_rate, 1) + '</strong> win</span>' +
+          '</div>' +
+          '<div class="qr-alt-actions">' +
+            '<button class="qr-alt-link" type="button" data-action="view-decklist">View decklist</button>' +
+            '<a class="qr-alt-link" href="/decks/' + encodeURIComponent(rec.archetype) + '">Deck page →</a>' +
+          '</div>' +
+        '</div>'
+      )).join('');
+      grid.querySelectorAll('[data-action="view-decklist"]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const card = btn.closest('.qr-alt-card');
+          this.openDecklist(card.dataset.archetype);
+        });
+      });
+    },
+    renderAnswers(answers) {
+      const grid = document.getElementById('qr-answers-grid');
+      grid.innerHTML = answers.map((a, i) => (
+        '<div class="qr-answer-chip">' +
+          '<div class="qr-answer-q">Q' + (i + 1) + ' · ' + escapeHtml(a.prompt) + '</div>' +
+          '<div class="qr-answer-a">' +
+            '<span class="qr-answer-emoji" aria-hidden="true">' + escapeHtml(a.answer_emoji || '') + '</span>' +
+            '<span>' + escapeHtml(a.answer_text) + '</span>' +
+          '</div>' +
+        '</div>'
+      )).join('');
+    },
+    async copyShareLink() {
+      const url = window.location.href;
+      try {
+        await navigator.clipboard.writeText(url);
+        toast('Share link copied!', 'success');
+      } catch (e) {
+        // Fallback: select-and-prompt
+        window.prompt('Copy this link:', url);
+      }
+    },
+    async openDecklist(archetype) {
+      const modal = document.getElementById('qr-modal');
+      const body = document.getElementById('qr-modal-body');
+      const title = document.getElementById('qr-modal-title');
+      title.textContent = archetype + ' — decklist';
+      body.innerHTML = '<div class="muted">Loading…</div>';
+      modal.hidden = false;
+      modal.classList.remove('hidden');
+      try {
+        const data = await api('/api/decks/' + encodeURIComponent(archetype) + '/export');
+        this._currentDecklist = data;
+        const sourceText = data.source_player && data.source_player.name
+          ? 'Source: ' + escapeHtml(data.source_player.name) +
+            (data.source_player.final_standing ? ' · placed #' + data.source_player.final_standing : '') +
+            (data.source_player.tournament_name ? ' · ' + escapeHtml(data.source_player.tournament_name) : '')
+          : '';
+        body.innerHTML = (
+          (sourceText ? '<div class="qr-modal-source muted">' + sourceText + '</div>' : '') +
+          '<pre class="qr-modal-pre">' + escapeHtml(data.text) + '</pre>' +
+          '<p class="muted qr-modal-note">Paste into PTCG Live → Decks → Import. Set codes are not included; the importer will prompt you to choose a printing for each card.</p>'
+        );
+        document.getElementById('qr-modal-copy').onclick = () => this.copyDecklist();
+        document.getElementById('qr-modal-download').onclick = () => this.downloadDecklist();
+      } catch (e) {
+        body.innerHTML = '<div class="muted">Could not load decklist: ' + escapeHtml(e.message || '') + '</div>';
+      }
+    },
+    closeModal() {
+      const modal = document.getElementById('qr-modal');
+      if (!modal) return;
+      modal.hidden = true;
+      modal.classList.add('hidden');
+    },
+    async copyDecklist() {
+      if (!this._currentDecklist) return;
+      try {
+        await navigator.clipboard.writeText(this._currentDecklist.text);
+        toast('Decklist copied!', 'success');
+      } catch (e) {
+        window.prompt('Copy this decklist:', this._currentDecklist.text);
+      }
+    },
+    downloadDecklist() {
+      if (!this._currentDecklist) return;
+      const data = this._currentDecklist;
+      const slug = data.archetype.replace(/[^a-z0-9]+/gi, '-').toLowerCase();
+      const blob = new Blob([data.text], { type: 'text/plain' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = slug + '-ptcg-live.txt';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    },
+  };
+})();

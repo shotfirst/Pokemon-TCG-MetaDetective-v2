@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="quiz-stage" id="quiz-stage" aria-live="polite">
+  <!-- Intro card (shown first) -->
+  <div class="quiz-screen quiz-intro" id="quiz-intro">
+    <div class="quiz-sparkle" aria-hidden="true">
+      <span>✨</span><span>🎴</span><span>⚡</span>
+    </div>
+    <h1 class="quiz-title">What's your deck personality?</h1>
+    <p class="quiz-lede">
+      Answer 10 quick questions and we'll match you with a Pokémon TCG deck that fits your play style — based on real tournament data.
+    </p>
+    <ul class="quiz-bullets">
+      <li><span class="qb-emoji">⏱️</span> Takes about 2 minutes</li>
+      <li><span class="qb-emoji">🎮</span> Mixes TCG &amp; everyday gaming questions</li>
+      <li><span class="qb-emoji">📊</span> Real meta data, not guesses</li>
+      <li><span class="qb-emoji">🔗</span> Get a shareable link at the end</li>
+    </ul>
+    <button class="quiz-cta" id="quiz-start-btn" type="button">
+      <span>Start the quiz</span>
+      <span class="quiz-cta-arrow" aria-hidden="true">→</span>
+    </button>
+  </div>
+
+  <!-- Question card (rendered dynamically) -->
+  <div class="quiz-screen quiz-question hidden" id="quiz-question" hidden>
+    <div class="quiz-progress">
+      <div class="quiz-progress-track">
+        <div class="quiz-progress-fill" id="quiz-progress-fill"></div>
+      </div>
+      <div class="quiz-progress-text">
+        <span class="quiz-step-num" id="quiz-step-num">1</span>
+        <span class="quiz-step-of">of <span id="quiz-step-total">10</span></span>
+      </div>
+    </div>
+    <h2 class="quiz-prompt" id="quiz-prompt">Question text</h2>
+    <p class="quiz-sub" id="quiz-sub">Subtitle</p>
+    <div class="quiz-options" id="quiz-options"></div>
+    <div class="quiz-nav">
+      <button class="quiz-back-btn" id="quiz-back-btn" type="button">← Back</button>
+      <span class="quiz-nav-hint" id="quiz-nav-hint">Pick an answer to continue</span>
+    </div>
+  </div>
+
+  <!-- Loading screen while we compute the result -->
+  <div class="quiz-screen quiz-loading hidden" id="quiz-loading" hidden>
+    <div class="quiz-loading-spinner" aria-hidden="true">
+      <span>🎴</span><span>⚡</span><span>✨</span>
+    </div>
+    <h2>Building your deck profile…</h2>
+    <p class="muted">Crunching meta data from Masters, Seniors &amp; Juniors.</p>
+  </div>
+</section>
+
+<script>
+  window.addEventListener('load', () => MetaScope.quiz.init());
+</script>
+{% endblock %}
