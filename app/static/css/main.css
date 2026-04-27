@@ -112,7 +112,18 @@ a:hover { text-decoration: underline; }
 /* ---------- Division tabs ---------- */
 .division-bar {
   background: var(--bg);
-  padding: 12px 28px 0;
+  padding: 12px 28px;
+  position: sticky;
+  top: var(--topbar-h, 64px);
+  z-index: 40;
+  transition: padding 160ms ease, background 160ms ease, box-shadow 160ms ease;
+}
+.division-bar.compact {
+  padding: 4px 28px;
+  background: rgba(255, 255, 255, 0.85);
+  backdrop-filter: saturate(140%) blur(6px);
+  -webkit-backdrop-filter: saturate(140%) blur(6px);
+  box-shadow: 0 1px 0 var(--border);
 }
 .division-tabs {
   display: inline-flex;
@@ -121,6 +132,12 @@ a:hover { text-decoration: underline; }
   border-radius: 999px;
   padding: 4px;
   box-shadow: var(--shadow);
+  transition: padding 160ms ease, transform 160ms ease;
+  transform-origin: left center;
+}
+.division-bar.compact .division-tabs {
+  padding: 2px;
+  transform: scale(0.82);
 }
 .div-tab {
   padding: 6px 18px;
@@ -132,8 +149,9 @@ a:hover { text-decoration: underline; }
   font-size: 13px;
   color: var(--text-muted);
   cursor: pointer;
-  transition: background 120ms, color 120ms;
+  transition: background 120ms, color 120ms, padding 160ms ease;
 }
+.division-bar.compact .div-tab { padding: 4px 14px; }
 .div-tab:hover { color: var(--text); }
 .div-tab.active { background: var(--primary); color: #fff; }
 

@@ -53,6 +53,47 @@
     });
   }
 
+  // ---------- Sticky/compact division bar ----------
+  // The division bar sits below the topbar and stays sticky on scroll.
+  // It shrinks ("compact") once the user has scrolled past a threshold so
+  // it doesn't eat too much viewport, and expands back near the top.
+  function initStickyDivisionBar() {
+    const topbar = document.querySelector('.topbar');
+    const bar = document.getElementById('division-bar');
+    if (!bar) return;
+
+    function syncTopbarHeight() {
+      const h = topbar ? Math.round(topbar.getBoundingClientRect().height) : 64;
+      document.documentElement.style.setProperty('--topbar-h', h + 'px');
+    }
+    syncTopbarHeight();
+    window.addEventListener('resize', syncTopbarHeight);
+
+    // Hysteresis thresholds prevent flicker right at the boundary.
+    const COMPACT_AT = 120;
+    const EXPAND_AT = 60;
+    let ticking = false;
+    function update() {
+      ticking = false;
+      const y = window.scrollY || window.pageYOffset || 0;
+      const isCompact = bar.classList.contains('compact');
+      if (!isCompact && y > COMPACT_AT) bar.classList.add('compact');
+      else if (isCompact && y < EXPAND_AT) bar.classList.remove('compact');
+    }
+    window.addEventListener('scroll', () => {
+      if (!ticking) {
+        window.requestAnimationFrame(update);
+        ticking = true;
+      }
+    }, { passive: true });
+    update();
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initStickyDivisionBar);
+  } else {
+    initStickyDivisionBar();
+  }
+
   // ---------- Sortable tables ----------
   function makeSortable(table, render) {
     if (!table) return;
