@@ -112,6 +112,7 @@ def api_deck_detail(archetype: str):
     return api_response({
         "summary": summary,
         "matchups": analytics.deck_matchups(archetype, division=div),
+        "counters": analytics.top_counters(archetype, division=div, n=3),
         "consensus": analytics.consensus_decklist(archetype),
         "players": analytics.players_for_archetype(archetype),
     })

@@ -321,12 +321,42 @@
           '?division=' + getDivision());
         this.state.detail = detail;
         this.renderHeader();
+        this.renderCounters();
         this.renderMatchups();
         this.renderConsensus();
         this.renderPlayerSelect();
       } catch (e) {
         toast('Could not load deck: ' + e.message, 'error');
       }
+    },
+    renderCounters() {
+      const list = (this.state.detail && this.state.detail.counters) || [];
+      const host = document.getElementById('counters-list');
+      const card = document.getElementById('counters-card');
+      if (!list.length) {
+        card.hidden = false;
+        host.innerHTML = '<div class="muted" style="padding:8px 4px">No counter data yet — needs at least 3 recorded matches against another deck.</div>';
+        return;
+      }
+      card.hidden = false;
+      host.innerHTML = list.map((c, i) => {
+        const edge = c.win_rate > 50;
+        const rank = i + 1;
+        const rankBadge = ['#1','#2','#3'][i] || ('#' + rank);
+        const cls = edge ? 'success' : 'warn';
+        return '<div class="counter-card" data-archetype="' + escapeHtml(c.archetype) + '">' +
+          '<div class="counter-rank">' + rankBadge + '</div>' +
+          '<div class="counter-name">' + escapeHtml(c.archetype) + '</div>' +
+          '<div class="counter-wr badge ' + cls + '">' + c.win_rate.toFixed(1) + '% win rate</div>' +
+          '<div class="counter-rec muted">' + c.wins + 'W – ' + c.losses + 'L' +
+            (c.ties ? ' – ' + c.ties + 'T' : '') + ' · ' + c.games + ' games</div>' +
+          '</div>';
+      }).join('');
+      host.querySelectorAll('.counter-card').forEach(el => {
+        el.addEventListener('click', () => {
+          window.location.href = '/decks/' + encodeURIComponent(el.dataset.archetype);
+        });
+      });
     },
     renderHeader() {
       const d = this.state.detail || {};

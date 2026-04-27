@@ -211,6 +211,70 @@ def deck_matchups(archetype: str, division: Optional[str] = None) -> list[dict]:
     return out
 
 
+def top_counters(archetype: str, division: Optional[str] = None,
+                 n: int = 3, min_games: int = 3) -> list[dict]:
+    """Top N decks that beat the given archetype, ranked by win rate against it.
+
+    Returns counter decks where the COUNTER's win rate vs `archetype` is highest.
+    Filters to decks with at least `min_games` recorded matches against the target
+    and a positive win rate (> 50%); falls back to "best available" if fewer than
+    `n` decks clear that bar.
+    """
+    rows = []
+    with db.db_cursor() as cur:
+        cur.execute(
+            """
+            SELECT r.result, p1.deck_archetype AS counter,
+                   p2.deck_archetype AS target,
+                   p1.division AS div
+            FROM rounds r
+            JOIN players p1 ON r.player1_id = p1.id
+            JOIN players p2 ON r.player2_id = p2.id
+            WHERE r.result IS NOT NULL AND p2.deck_archetype = ?
+            """,
+            (archetype,),
+        )
+        rows = cur.fetchall()
+
+    by_counter: dict[str, dict] = defaultdict(lambda: {"wins": 0, "losses": 0, "ties": 0})
+    for r in rows:
+        if division and division.lower() != "all" and r["div"] != division.lower():
+            continue
+        counter = r["counter"] or "Unknown"
+        if counter == archetype:
+            continue  # mirror is not a counter
+        if r["result"] == "win":
+            by_counter[counter]["wins"] += 1
+        elif r["result"] == "loss":
+            by_counter[counter]["losses"] += 1
+        elif r["result"] == "tie":
+            by_counter[counter]["ties"] += 1
+
+    candidates = []
+    for counter, m in by_counter.items():
+        games = m["wins"] + m["losses"] + m["ties"]
+        if games < min_games:
+            continue
+        wr = (m["wins"] + 0.5 * m["ties"]) / games * 100 if games else 0
+        candidates.append({
+            "archetype": counter,
+            "win_rate": round(wr, 1),
+            "wins": m["wins"],
+            "losses": m["losses"],
+            "ties": m["ties"],
+            "games": games,
+        })
+
+    # Prefer decks with a real edge (>50%); rank by win-rate then sample size.
+    favorable = [c for c in candidates if c["win_rate"] > 50.0]
+    favorable.sort(key=lambda c: (c["win_rate"], c["games"]), reverse=True)
+    if len(favorable) >= n:
+        return favorable[:n]
+    # Fall back to the best available even if not >50%
+    candidates.sort(key=lambda c: (c["win_rate"], c["games"]), reverse=True)
+    return candidates[:n]
+
+
 def consensus_decklist(archetype: str) -> list[dict]:
     """Aggregate decklists for an archetype across all players."""
     with db.db_cursor() as cur:
