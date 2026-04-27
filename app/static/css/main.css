@@ -473,3 +473,46 @@ a:hover { text-decoration: underline; }
 }
 .counter-card .counter-wr { align-self: flex-start; }
 .counter-card .counter-rec { font-size: 12px; }
+
+/* ---------- Compare divisions page ---------- */
+.compare-table th, .compare-table td { padding: 8px 10px; }
+.compare-table thead tr:first-child th { border-bottom: 1px solid var(--border); }
+.compare-table th.div-group {
+  text-align: center;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  border-bottom: 2px solid transparent;
+}
+.compare-table th.div-overall { color: var(--text); border-bottom-color: var(--border); }
+.compare-table th.div-masters { color: #f6ad55; border-bottom-color: rgba(246,173,85,0.4); }
+.compare-table th.div-seniors { color: #63b3ed; border-bottom-color: rgba(99,179,237,0.4); }
+.compare-table th.div-juniors { color: #68d391; border-bottom-color: rgba(104,211,145,0.4); }
+.compare-table th.archetype-col, .compare-table td.archetype-col {
+  text-align: left; min-width: 220px; font-weight: 600;
+}
+.compare-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.compare-table .num.strong { font-weight: 700; }
+.compare-table .cell-sub { font-size: 10.5px; margin-left: 4px; }
+.compare-table .spread-cell { color: var(--text-muted); font-style: italic; }
+.compare-table tbody tr:hover { background: rgba(255,255,255,0.02); }
+.compare-table .wr-good { color: #68d391; font-weight: 600; }
+.compare-table .wr-bad  { color: #fc8181; font-weight: 600; }
+
+.lift-pill {
+  display: inline-block;
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  letter-spacing: 0.02em;
+}
+.lift-pill.lift-pos  { background: rgba(104,211,145,0.18); color: #68d391; }
+.lift-pill.lift-neg  { background: rgba(252,129,129,0.18); color: #fc8181; }
+.lift-pill.lift-flat { background: rgba(160,174,192,0.15); color: var(--text-muted); }
+
+.compare-legend { margin-top: 14px; display: flex; gap: 14px; flex-wrap: wrap; align-items: center; }
+.compare-legend .lift-pill { margin-right: 4px; }
+.compare-table td.empty { text-align: center; color: var(--text-muted); padding: 28px; }

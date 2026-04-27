@@ -73,6 +73,11 @@ def matches_index():
     return render_template("matches.html", page="matches")
 
 
+@app.route("/compare")
+def compare_index():
+    return render_template("compare.html", page="compare")
+
+
 @app.route("/settings")
 def settings_index():
     return render_template("settings.html", page="settings")
@@ -95,6 +100,16 @@ def api_matrix():
 def api_insights():
     div = _division()
     return api_response(analytics.insights(division=div))
+
+
+@app.route("/api/compare-divisions")
+def api_compare_divisions():
+    try:
+        top_n = int(request.args.get("top_n", "25"))
+    except ValueError:
+        top_n = 25
+    top_n = max(5, min(top_n, 60))
+    return api_response(analytics.compare_divisions(top_n=top_n))
 
 
 # ---------- API: decks ----------

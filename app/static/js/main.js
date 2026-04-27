@@ -645,6 +645,116 @@
     }
   };
 
+  // ---------- Compare divisions ----------
+  MetaScope.compare = {
+    state: { rows: [], fieldSize: {}, sortKey: 'overall', topN: 25 },
+    async init() {
+      initRefreshButton();
+      const topSel = document.getElementById('compare-top-n');
+      const sortSel = document.getElementById('compare-sort');
+      topSel.addEventListener('change', () => {
+        this.state.topN = parseInt(topSel.value, 10) || 25;
+        this.load();
+      });
+      sortSel.addEventListener('change', () => {
+        this.state.sortKey = sortSel.value;
+        this.render();
+      });
+      await this.load();
+    },
+    async load() {
+      const tbody = document.getElementById('compare-tbody');
+      tbody.innerHTML = '<tr><td colspan="13" class="empty">Loading…</td></tr>';
+      try {
+        const data = await api('/api/compare-divisions?top_n=' + this.state.topN);
+        this.state.rows = (data && data.rows) || [];
+        this.state.fieldSize = (data && data.field_size) || {};
+        this.render();
+      } catch (e) {
+        tbody.innerHTML = '<tr><td colspan="13" class="empty">Could not load comparison data.</td></tr>';
+      }
+    },
+    render() {
+      const fs = this.state.fieldSize;
+      document.getElementById('compare-field-summary').textContent =
+        'Field: ' + (fs.masters || 0) + ' Masters · ' +
+        (fs.seniors || 0) + ' Seniors · ' +
+        (fs.juniors || 0) + ' Juniors players.';
+
+      const rows = this.state.rows.slice();
+      const key = this.state.sortKey;
+      const sortFn = (a, b) => {
+        if (key === 'overall') return (b.overall.usage_share || 0) - (a.overall.usage_share || 0);
+        if (key === 'spread')  return (b.spread || 0) - (a.spread || 0);
+        return (b.divisions[key].usage_share || 0) - (a.divisions[key].usage_share || 0);
+      };
+      rows.sort(sortFn);
+
+      const tbody = document.getElementById('compare-tbody');
+      if (!rows.length) {
+        tbody.innerHTML = '<tr><td colspan="13" class="empty">No data yet — wait for the scrape to populate.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = rows.map(r => this.renderRow(r)).join('');
+    },
+    renderRow(r) {
+      const overall = r.overall || {};
+      const divs = r.divisions || {};
+      const cells = ['masters', 'seniors', 'juniors'].map(d => {
+        const dv = divs[d] || {};
+        const usage = (dv.usage_share != null) ? dv.usage_share.toFixed(2) + '%' : '—';
+        const wr = (dv.win_rate != null) ? dv.win_rate.toFixed(1) + '%' : '—';
+        const d2 = (dv.day2_conversion != null) ? dv.day2_conversion.toFixed(0) + '%' : '—';
+        const lift = dv.lift;
+        const liftCell = (lift == null) ? '<span class="muted">—</span>' : this.liftPill(lift);
+        const heatStyle = this.heatStyle(dv.usage_share || 0, r);
+        return (
+          '<td class="num cell-use" style="' + heatStyle + '">' + usage +
+            '<span class="cell-sub muted"> · ' + (dv.player_count || 0) + 'p</span></td>' +
+          '<td class="num">' + this.colorWinRate(dv.win_rate) + wr + '</span>' +
+            '<span class="cell-sub muted" title="Day-2 conversion"> · d2 ' + d2 + '</span></td>' +
+          '<td class="num">' + liftCell + '</td>'
+        );
+      }).join('');
+
+      const overallD2 = (overall.day2_conversion != null)
+        ? overall.day2_conversion.toFixed(0) + '%' : '—';
+      return '<tr>' +
+        '<td class="archetype-col">' + archetypeLink(r.archetype) + '</td>' +
+        '<td class="num strong">' + (overall.usage_share != null ? overall.usage_share.toFixed(2) + '%' : '—') + '</td>' +
+        '<td class="num">' + this.colorWinRate(overall.win_rate) +
+          (overall.win_rate != null ? overall.win_rate.toFixed(1) + '%' : '—') + '</span>' +
+          '<span class="cell-sub muted" title="Day-2 conversion"> · d2 ' + overallD2 + '</span></td>' +
+        cells +
+        '<td class="num spread-cell">' + (r.spread != null ? r.spread.toFixed(2) + '%' : '—') + '</td>' +
+        '</tr>';
+    },
+    liftPill(lift) {
+      const cls = lift > 0.25 ? 'lift-pos' : (lift < -0.25 ? 'lift-neg' : 'lift-flat');
+      const sign = lift > 0 ? '+' : '';
+      return '<span class="lift-pill ' + cls + '">' + sign + lift.toFixed(2) + '</span>';
+    },
+    colorWinRate(wr) {
+      if (wr == null) return '<span>';
+      if (wr >= 55) return '<span class="wr-good">';
+      if (wr <= 45) return '<span class="wr-bad">';
+      return '<span>';
+    },
+    heatStyle(usage, row) {
+      // shade each division's usage cell relative to the row's max usage across divisions
+      const divs = row.divisions || {};
+      const max = Math.max(
+        divs.masters && divs.masters.usage_share || 0,
+        divs.seniors && divs.seniors.usage_share || 0,
+        divs.juniors && divs.juniors.usage_share || 0,
+        0.01
+      );
+      const intensity = Math.min(1, usage / max);
+      const alpha = (intensity * 0.30).toFixed(2);
+      return 'background: rgba(99, 179, 237, ' + alpha + ');';
+    }
+  };
+
   // ---------- Settings ----------
   MetaScope.settings = {
     async init() {

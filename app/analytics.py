@@ -99,6 +99,84 @@ def archetype_stats(division: Optional[str] = None, min_players: int = 1) -> lis
     return results
 
 
+def compare_divisions(top_n: int = 25, min_players: int = 2) -> dict:
+    """Build an archetype × division comparison.
+
+    Returns one row per archetype with usage% / win-rate / Day-2% in each
+    division, plus an "all" overall column and a `lift` field that flags
+    where a division is over- or under-represented vs the overall meta.
+
+    The `top_n` archetypes are picked by overall player count.
+    """
+    overall_stats = archetype_stats(division="all", min_players=min_players)
+    overall_by_arch = {s["archetype"]: s for s in overall_stats}
+    top_arch = [s["archetype"] for s in overall_stats[:top_n]]
+
+    division_stats: dict[str, dict[str, dict]] = {}
+    division_field_size: dict[str, int] = {}
+    with db.db_cursor() as cur:
+        for div in ("masters", "seniors", "juniors"):
+            row = cur.execute(
+                "SELECT COUNT(*) AS n FROM players WHERE division = ?", (div,)
+            ).fetchone()
+            division_field_size[div] = row["n"] or 0
+
+    for div in ("masters", "seniors", "juniors"):
+        if division_field_size[div] == 0:
+            division_stats[div] = {}
+            continue
+        stats = archetype_stats(division=div, min_players=1)
+        division_stats[div] = {s["archetype"]: s for s in stats}
+
+    rows = []
+    overall_total_players = sum(division_field_size.values()) or 1
+    for arch in top_arch:
+        overall = overall_by_arch.get(arch, {})
+        per_div: dict[str, dict] = {}
+        usage_values: list[float] = []  # always 3 values, missing → 0.0
+        for div in ("masters", "seniors", "juniors"):
+            s = division_stats[div].get(arch)
+            if not s:
+                per_div[div] = {
+                    "player_count": 0, "usage_share": 0.0,
+                    "win_rate": None, "day2_conversion": None,
+                    "lift": None,
+                }
+                usage_values.append(0.0)
+                continue
+            usage = s["usage_share"]
+            overall_share = overall.get("usage_share") or 0
+            lift = (usage - overall_share) if overall_share else 0.0
+            per_div[div] = {
+                "player_count": s["player_count"],
+                "usage_share": usage,
+                "win_rate": s["win_rate"],
+                "day2_conversion": s["day2_conversion"],
+                "lift": round(lift, 2),
+            }
+            usage_values.append(usage)
+        rows.append({
+            "archetype": arch,
+            "overall": {
+                "player_count": overall.get("player_count", 0),
+                "usage_share": overall.get("usage_share", 0.0),
+                "win_rate": overall.get("win_rate"),
+                "day2_conversion": overall.get("day2_conversion"),
+            },
+            "divisions": per_div,
+            # Spread = max - min across all 3 divisions, treating absences as 0%.
+            "spread": round(max(usage_values) - min(usage_values), 2),
+        })
+
+    return {
+        "rows": rows,
+        "field_size": {
+            **division_field_size,
+            "all": overall_total_players,
+        },
+    }
+
+
 def matchup_matrix(division: Optional[str] = None, min_matches: int = 5, top_n: int = 12) -> dict:
     """Build a head-to-head matchup matrix across top archetypes."""
     div_sql, div_args = _division_filter(division)
