@@ -108,16 +108,31 @@ def init_db() -> None:
         try:
             conn.executescript(SCHEMA)
             conn.commit()
-            # Seed initial tournament URL if no tournaments exist
             cur = conn.cursor()
-            cur.execute("SELECT COUNT(*) AS n FROM tournaments")
-            count = cur.fetchone()["n"]
-            if count == 0:
+            # Migration: drop legacy non-labs URLs that can no longer be scraped.
+            cur.execute(
+                "SELECT id, url FROM tournaments "
+                "WHERE url LIKE 'https://limitlesstcg.com/tournaments/%'"
+            )
+            legacy_ids = [r["id"] for r in cur.fetchall()]
+            for tid in legacy_ids:
                 cur.execute(
-                    "INSERT OR IGNORE INTO tournaments (url, scrape_status) VALUES (?, 'pending')",
+                    "DELETE FROM decklists WHERE player_id IN "
+                    "(SELECT id FROM players WHERE tournament_id = ?)", (tid,))
+                cur.execute("DELETE FROM rounds WHERE tournament_id = ?", (tid,))
+                cur.execute("DELETE FROM players WHERE tournament_id = ?", (tid,))
+                cur.execute("DELETE FROM tournaments WHERE id = ?", (tid,))
+            # Ensure the seed tournament exists.
+            cur.execute(
+                "SELECT id FROM tournaments WHERE url = ?",
+                (config.SEED_TOURNAMENT_URL,),
+            )
+            if not cur.fetchone():
+                cur.execute(
+                    "INSERT INTO tournaments (url, scrape_status) VALUES (?, 'pending')",
                     (config.SEED_TOURNAMENT_URL,),
                 )
-                conn.commit()
+            conn.commit()
         finally:
             conn.close()
 

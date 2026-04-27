@@ -10,7 +10,7 @@ CACHE_DIR = os.environ.get("CACHE_DIR", str(BASE_DIR / "cache"))
 SCRAPE_INTERVAL_HOURS = int(os.environ.get("SCRAPE_INTERVAL_HOURS", "24"))
 LOG_LEVEL = os.environ.get("LOG_LEVEL", "INFO")
 SEED_TOURNAMENT_URL = os.environ.get(
-    "SEED_TOURNAMENT_URL", "https://limitlesstcg.com/tournaments/539"
+    "SEED_TOURNAMENT_URL", "https://labs.limitlesstcg.com/0062"
 )
 ROTATION_CUTOFF_DATE = os.environ.get("ROTATION_CUTOFF_DATE", "2026-04-20")
 PORT = int(os.environ.get("PORT", "5000"))
@@ -26,3 +26,16 @@ USER_AGENT = (
 )
 
 DIVISIONS = ["masters", "seniors", "juniors"]
+
+# Limitless Labs division URL prefixes: ("internal name", "URL segment")
+# Masters lives at the bare base, Seniors at /SR, Juniors at /JR.
+LABS_DIVISIONS: list[tuple[str, str]] = [
+    ("masters", ""),
+    ("seniors", "SR"),
+    ("juniors", "JR"),
+]
+
+# Cap on decklists fetched per (tournament, division) — top finishers only.
+MAX_DECKLISTS_PER_DIVISION = int(os.environ.get("MAX_DECKLISTS_PER_DIVISION", "64"))
+# Maximum tournament round we'll try to fetch pairings for.
+MAX_ROUNDS = int(os.environ.get("MAX_ROUNDS", "20"))

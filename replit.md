@@ -1,7 +1,7 @@
 # MetaScope — Project Memory
 
 ## What this is
-MetaScope is a locally hosted Pokémon TCG meta dashboard. It scrapes tournament results from limitlesstcg.com, stores them in SQLite, and surfaces dense visual analytics (matchup matrix, scatter plot, auto-generated insights, deck deep-dives, etc.) for serious players preparing for tournaments.
+MetaScope is a locally hosted Pokémon TCG meta dashboard. It scrapes tournament results from **labs.limitlesstcg.com** (the new Limitless Labs platform), stores them in SQLite, and surfaces dense visual analytics (matchup matrix, scatter plot, auto-generated insights, deck deep-dives, etc.) for serious players preparing for tournaments. Each tournament is scraped across all three divisions: Masters, Seniors, and Juniors.
 
 ## Tech stack
 - Python 3.11 + Flask (server-rendered HTML + JSON API)
@@ -42,7 +42,11 @@ app/
 ## Important rules / decisions
 - **Rotation cutoff:** Only tournaments dated ≥ `2026-04-20` are stored. Earlier ones are rejected with status `rejected_pre_rotation`.
 - **No `.env` file.** Config defaults live in `app/config.py` and can still be overridden by real environment variables.
-- **Seed tournament:** Tournament 539 (Prague Regional) is auto-seeded on first run.
+- **Seed tournament:** `https://labs.limitlesstcg.com/0062` (Prague Regional, April 2026) is auto-seeded on first run. Legacy `limitlesstcg.com/tournaments/<id>` rows are auto-purged in `init_db()`.
+- **All 3 divisions per tournament:** scraper iterates `[("masters", ""), ("seniors", "SR"), ("juniors", "JR")]` for standings, pairings, and decklists. Division URL prefix lives at `LABS_DIVISIONS` in `config.py`.
+- **JSON-island parsing:** the labs site is an SPA that hydrates each page with `<script>{"status":200,...,"body":"<escaped JSON>"}</script>`. `scraper._extract_payloads()` pulls those payloads directly — we never parse the visible HTML tables. Standings JSON gives us `placement`, `wins/losses/ties`, `day2`, `topcut`, `deck_id`, `deck_name`, `tp_id` (the per-tournament player id used in URLs).
+- **Per-division decklist cap:** `MAX_DECKLISTS_PER_DIVISION` (default 64) — top finishers only, by placement.
+- **UTF-8:** the labs server omits `charset` from `Content-Type`, so `fetch()` always decodes via `r.content.decode('utf-8')` to preserve names like "Mateusz Łaszkiewicz".
 - **Initial scrape** runs in a background thread on app startup; the dashboard renders empty states gracefully until data lands.
 - **Daily refresh** at midnight UTC via APScheduler (`app/scheduler.py`).
 - **API envelope:** every JSON response is `{"data": ..., "error": null|string, "timestamp": ISO-Z}`.
@@ -73,4 +77,5 @@ app/
 - The matchup matrix is plain HTML/CSS grid (not Plotly) for click events and crisp small text.
 - Consensus decklist groups by `card_type` ('Pokemon' / 'Trainer' / 'Energy') and shows a `core` badge for cards appearing in ≥80% of submitted lists.
 - Adding a new analytics card: extend `app/analytics.py::insights()` and add a CSS class `.insight-card.t-<type>` for the accent color.
-- If Limitless changes its HTML, `app/scraper.py` parsers (`parse_tournament_meta`, `parse_standings`, `parse_pairings`, `parse_decklist`) are the only places to update.
+- If Limitless changes its hydration shape, `app/scraper.py` parsers (`parse_tournament_meta`, `parse_standings`, `parse_pairings`, `parse_decklist`) and the helper `_extract_payloads()` are the only places to update.
+- To add a new tournament: POST `{ "url": "https://labs.limitlesstcg.com/<slug>" }` to `/api/settings/tournaments`. The slug is the path segment after the host (e.g. `0062`); the scraper builds `/<slug>/standings`, `/<slug>/SR/standings`, etc.
