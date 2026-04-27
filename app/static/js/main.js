@@ -1,0 +1,721 @@
+/* MetaScope client — shared utilities + page modules */
+(function () {
+  'use strict';
+
+  const MetaScope = window.MetaScope = window.MetaScope || {};
+
+  // ---------- API helper ----------
+  async function api(path, opts) {
+    const res = await fetch(path, Object.assign({ headers: { 'Accept': 'application/json' } }, opts || {}));
+    let body = null;
+    try { body = await res.json(); } catch (e) { body = null; }
+    if (!res.ok) {
+      const msg = (body && body.error) || ('HTTP ' + res.status);
+      throw new Error(msg);
+    }
+    return body && body.data;
+  }
+
+  // ---------- Toast ----------
+  function toast(message, type) {
+    const host = document.getElementById('toast-host');
+    if (!host) return;
+    const el = document.createElement('div');
+    el.className = 'toast ' + (type || '');
+    el.textContent = message;
+    host.appendChild(el);
+    setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity 200ms'; }, 3500);
+    setTimeout(() => { el.remove(); }, 4000);
+  }
+
+  // ---------- Division state ----------
+  function getDivision() {
+    const url = new URL(window.location.href);
+    return (url.searchParams.get('division') || 'all').toLowerCase();
+  }
+  function setDivision(d) {
+    const url = new URL(window.location.href);
+    if (d === 'all') url.searchParams.delete('division');
+    else url.searchParams.set('division', d);
+    window.history.replaceState({}, '', url);
+  }
+
+  function initDivisionTabs(onChange) {
+    const current = getDivision();
+    document.querySelectorAll('.div-tab').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.division === current);
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.div-tab').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        setDivision(btn.dataset.division);
+        if (onChange) onChange(btn.dataset.division);
+      });
+    });
+  }
+
+  // ---------- Sortable tables ----------
+  function makeSortable(table, render) {
+    if (!table) return;
+    const ths = table.querySelectorAll('thead th[data-sort]');
+    ths.forEach(th => {
+      th.classList.add('sortable-th');
+      if (th.dataset.numeric !== undefined) th.classList.add('numeric');
+      th.addEventListener('click', () => {
+        const key = th.dataset.sort;
+        const isNum = th.dataset.numeric !== undefined;
+        let dir = 'asc';
+        if (th.classList.contains('sort-asc')) dir = 'desc';
+        ths.forEach(o => o.classList.remove('sort-asc', 'sort-desc'));
+        th.classList.add(dir === 'asc' ? 'sort-asc' : 'sort-desc');
+        render(key, dir, isNum);
+      });
+    });
+  }
+
+  function sortRows(rows, key, dir, numeric) {
+    const sign = dir === 'asc' ? 1 : -1;
+    return rows.slice().sort((a, b) => {
+      let va = a[key], vb = b[key];
+      if (va == null) va = numeric ? -Infinity : '';
+      if (vb == null) vb = numeric ? -Infinity : '';
+      if (numeric) return (va - vb) * sign;
+      return String(va).localeCompare(String(vb)) * sign;
+    });
+  }
+
+  // ---------- Refresh button ----------
+  function initRefreshButton() {
+    const btn = document.getElementById('refresh-now');
+    if (!btn) return;
+    btn.addEventListener('click', async () => {
+      btn.classList.add('loading');
+      btn.disabled = true;
+      try {
+        await api('/api/scrape/now', { method: 'POST' });
+        toast('Refresh started — data will update as it completes', 'success');
+      } catch (e) {
+        toast('Refresh failed: ' + e.message, 'error');
+      } finally {
+        setTimeout(() => { btn.classList.remove('loading'); btn.disabled = false; }, 1200);
+      }
+    });
+  }
+
+  function escapeHtml(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  function formatRecord(p) {
+    return (p.record_wins || 0) + '-' + (p.record_losses || 0) +
+      ((p.record_ties || 0) > 0 ? '-' + p.record_ties : '');
+  }
+
+  function archetypeLink(name) {
+    if (!name) return '<span class="muted">Unknown</span>';
+    const n = encodeURIComponent(name);
+    return '<a class="archetype-link" href="/decks/' + n + '">' + escapeHtml(name) + '</a>';
+  }
+
+  function divisionLabel(d) {
+    if (!d) return '<span class="muted">—</span>';
+    return '<span class="badge muted">' + escapeHtml(d) + '</span>';
+  }
+
+  function consistencyColor(score) {
+    if (score >= 70) return 'success';
+    if (score >= 40) return '';
+    return 'warn';
+  }
+
+  // ---------- Dashboard page ----------
+  MetaScope.dashboard = {
+    state: { stats: [], sortKey: 'player_count', sortDir: 'desc', sortNumeric: true },
+    async init() {
+      initRefreshButton();
+      initDivisionTabs(() => this.load());
+      await this.load();
+      const table = document.getElementById('archetype-table');
+      makeSortable(table, (key, dir, numeric) => {
+        this.state.sortKey = key; this.state.sortDir = dir; this.state.sortNumeric = numeric;
+        this.renderTable();
+      });
+      document.querySelectorAll('#archetype-table thead th').forEach(th => {
+        if (th.dataset.sort === 'player_count') th.classList.add('sort-desc');
+      });
+    },
+    async load() {
+      const div = getDivision();
+      const tbody = document.querySelector('#archetype-table tbody');
+      tbody.innerHTML = '<tr><td colspan="8" class="muted">Loading…</td></tr>';
+      document.getElementById('insights-row').innerHTML =
+        '<div class="skeleton-row"><div class="skeleton-card"></div><div class="skeleton-card"></div><div class="skeleton-card"></div></div>';
+
+      try {
+        const [stats, insights, matrix] = await Promise.all([
+          api('/api/meta?division=' + div),
+          api('/api/insights?division=' + div),
+          api('/api/matchup-matrix?division=' + div),
+        ]);
+        this.state.stats = stats || [];
+        this.renderTable();
+        this.renderInsights(insights || []);
+        if (window.MetaScopeCharts) {
+          MetaScopeCharts.scatter('scatter-chart', this.state.stats);
+          MetaScopeCharts.matrix('matchup-matrix', matrix);
+        }
+      } catch (e) {
+        tbody.innerHTML = '<tr><td colspan="8" class="muted">No data yet — try the Refresh button or check Settings.</td></tr>';
+        document.getElementById('insights-row').innerHTML =
+          '<div class="muted" style="padding:14px">No insights yet.</div>';
+        toast('Could not load data: ' + e.message, 'error');
+      }
+    },
+    renderTable() {
+      const rows = sortRows(this.state.stats, this.state.sortKey, this.state.sortDir, this.state.sortNumeric);
+      const tbody = document.querySelector('#archetype-table tbody');
+      if (!rows.length) {
+        tbody.innerHTML = '<tr><td colspan="8" class="muted">No archetype data yet.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = rows.map(r => {
+        const flag = r.underperforming
+          ? '<span class="badge warn" title="Overrepresented but underperforming">⚠ underperforming</span>'
+          : '';
+        return '<tr data-archetype="' + escapeHtml(r.archetype) + '">' +
+          '<td>' + archetypeLink(r.archetype) + '</td>' +
+          '<td class="numeric">' + r.player_count + '</td>' +
+          '<td class="numeric">' + r.usage_share.toFixed(1) + '%</td>' +
+          '<td class="numeric">' + r.win_rate.toFixed(1) + '%</td>' +
+          '<td class="numeric">' + (r.avg_placing != null ? r.avg_placing.toFixed(1) : '—') + '</td>' +
+          '<td class="numeric">' + r.day2_conversion.toFixed(0) + '%</td>' +
+          '<td class="numeric"><span class="badge ' + consistencyColor(r.consistency_score) + '">' +
+            r.consistency_score.toFixed(0) + '</span></td>' +
+          '<td>' + flag + '</td>' +
+          '</tr>';
+      }).join('');
+      tbody.querySelectorAll('tr').forEach(tr => {
+        tr.addEventListener('click', (e) => {
+          if (e.target.tagName === 'A') return;
+          window.location.href = '/decks/' + encodeURIComponent(tr.dataset.archetype);
+        });
+      });
+    },
+    renderInsights(insights) {
+      const host = document.getElementById('insights-row');
+      if (!insights.length) {
+        host.innerHTML = '<div class="muted" style="padding:14px">No insights yet — once data loads, the analyst kicks in.</div>';
+        return;
+      }
+      host.innerHTML = insights.map(i => {
+        const click = i.archetype ? ' clickable' : '';
+        const tag = i.archetype ? ('data-archetype="' + escapeHtml(i.archetype) + '"') : '';
+        return '<div class="insight-card t-' + i.type + click + '" ' + tag + '>' +
+          '<div class="ic-icon">' + i.icon + '</div>' +
+          '<div class="ic-stat">' + i.stat + '</div>' +
+          '<div class="ic-label">' + escapeHtml(i.label) + '</div>' +
+          '</div>';
+      }).join('');
+      host.querySelectorAll('.insight-card.clickable').forEach(c => {
+        c.addEventListener('click', () => {
+          window.location.href = '/decks/' + encodeURIComponent(c.dataset.archetype);
+        });
+      });
+    },
+    openMatchupModal(a1, a2) {
+      const modal = document.getElementById('matchup-modal');
+      const title = document.getElementById('mm-title');
+      const body = document.getElementById('modal-body');
+      title.textContent = a1 + ' vs ' + a2;
+      body.innerHTML = '<div class="muted">Loading matches…</div>';
+      modal.classList.remove('hidden');
+      modal.querySelectorAll('[data-close]').forEach(el => {
+        el.onclick = () => modal.classList.add('hidden');
+      });
+      api('/api/matches?division=' + getDivision() + '&archetype=' + encodeURIComponent(a1))
+        .then(matches => {
+          const filt = (matches || []).filter(m => m.deck1 === a1 && m.deck2 === a2 || m.deck1 === a2 && m.deck2 === a1);
+          if (!filt.length) {
+            body.innerHTML = '<div class="muted">No recorded matches between these decks yet.</div>';
+            return;
+          }
+          body.innerHTML = '<table class="data-table"><thead><tr>' +
+            '<th>Tournament</th><th>Round</th><th>P1</th><th>P2</th><th>Result</th></tr></thead><tbody>' +
+            filt.map(m => {
+              const fromP1View = m.deck1 === a1;
+              const result = fromP1View ? m.result : (m.result === 'win' ? 'loss' : m.result === 'loss' ? 'win' : m.result);
+              return '<tr><td>' + escapeHtml(m.tournament_name || '—') + '</td>' +
+                '<td>R' + (m.round_number || '?') + '</td>' +
+                '<td>' + escapeHtml(m.player1_name || '—') + '</td>' +
+                '<td>' + escapeHtml(m.player2_name || '—') + '</td>' +
+                '<td><span class="result-pill ' + (result || 'tie') + '">' + (result || 'tie') + '</span></td></tr>';
+            }).join('') + '</tbody></table>';
+        })
+        .catch(e => { body.innerHTML = '<div class="muted">Could not load matches: ' + escapeHtml(e.message) + '</div>'; });
+    }
+  };
+
+  // ---------- Decks list page ----------
+  MetaScope.decksList = {
+    state: { stats: [], sortKey: 'player_count', sortDir: 'desc', sortNumeric: true },
+    async init() {
+      initRefreshButton();
+      initDivisionTabs(() => this.load());
+      await this.load();
+      const table = document.getElementById('decks-table');
+      makeSortable(table, (key, dir, numeric) => {
+        this.state.sortKey = key; this.state.sortDir = dir; this.state.sortNumeric = numeric;
+        this.renderTable();
+      });
+    },
+    async load() {
+      try {
+        this.state.stats = await api('/api/decks?division=' + getDivision());
+        this.renderTable();
+      } catch (e) {
+        document.querySelector('#decks-table tbody').innerHTML = '<tr><td colspan="7" class="muted">No data yet.</td></tr>';
+      }
+    },
+    renderTable() {
+      const rows = sortRows(this.state.stats, this.state.sortKey, this.state.sortDir, this.state.sortNumeric);
+      const tbody = document.querySelector('#decks-table tbody');
+      if (!rows.length) { tbody.innerHTML = '<tr><td colspan="7" class="muted">No archetypes yet.</td></tr>'; return; }
+      tbody.innerHTML = rows.map(r =>
+        '<tr data-archetype="' + escapeHtml(r.archetype) + '">' +
+        '<td>' + archetypeLink(r.archetype) + '</td>' +
+        '<td class="numeric">' + r.player_count + '</td>' +
+        '<td class="numeric">' + r.usage_share.toFixed(1) + '%</td>' +
+        '<td class="numeric">' + r.win_rate.toFixed(1) + '%</td>' +
+        '<td class="numeric">' + (r.avg_placing != null ? r.avg_placing.toFixed(1) : '—') + '</td>' +
+        '<td class="numeric">' + r.day2_conversion.toFixed(0) + '%</td>' +
+        '<td class="numeric"><span class="badge ' + consistencyColor(r.consistency_score) + '">' +
+          r.consistency_score.toFixed(0) + '</span></td>' +
+        '</tr>'
+      ).join('');
+      tbody.querySelectorAll('tr').forEach(tr => {
+        tr.addEventListener('click', (e) => {
+          if (e.target.tagName === 'A') return;
+          window.location.href = '/decks/' + encodeURIComponent(tr.dataset.archetype);
+        });
+      });
+    }
+  };
+
+  // ---------- Deck detail page ----------
+  MetaScope.deckDetail = {
+    state: { archetype: '', detail: null, sortKey: 'win_rate', sortDir: 'desc' },
+    async init() {
+      initRefreshButton();
+      this.state.archetype = decodeURIComponent(document.getElementById('archetype-data').value);
+      initDivisionTabs(() => this.load());
+      await this.load();
+      makeSortable(document.getElementById('matchup-table'), (k, d, n) => {
+        this.state.sortKey = k; this.state.sortDir = d; this.state.sortNumeric = n;
+        this.renderMatchups();
+      });
+    },
+    async load() {
+      try {
+        const detail = await api('/api/decks/' + encodeURIComponent(this.state.archetype) +
+          '?division=' + getDivision());
+        this.state.detail = detail;
+        this.renderHeader();
+        this.renderMatchups();
+        this.renderConsensus();
+        this.renderPlayerSelect();
+      } catch (e) {
+        toast('Could not load deck: ' + e.message, 'error');
+      }
+    },
+    renderHeader() {
+      const d = this.state.detail || {};
+      const s = d.summary || {};
+      document.getElementById('deck-summary').textContent =
+        s.player_count ? (s.player_count + ' players · ' + s.usage_share.toFixed(1) + '% of field')
+                       : 'No data for this division';
+      const grid = document.getElementById('deck-stat-grid');
+      if (!s.player_count) { grid.innerHTML = ''; return; }
+      grid.innerHTML = [
+        ['Win Rate', s.win_rate.toFixed(1) + '%'],
+        ['Avg Placing', s.avg_placing != null ? s.avg_placing.toFixed(1) : '—'],
+        ['Day 2 Conversion', s.day2_conversion.toFixed(0) + '%'],
+        ['Consistency Score', s.consistency_score.toFixed(0)],
+        ['Sample (games)', s.games || 0],
+        ['Record', (s.wins||0) + 'W – ' + (s.losses||0) + 'L – ' + (s.ties||0) + 'T'],
+      ].map(([l, v]) =>
+        '<div class="stat-card"><div class="stat-label">' + l + '</div><div class="stat-value">' + v + '</div></div>'
+      ).join('');
+    },
+    renderMatchups() {
+      const tbody = document.querySelector('#matchup-table tbody');
+      const list = (this.state.detail && this.state.detail.matchups) || [];
+      if (!list.length) { tbody.innerHTML = '<tr><td colspan="4" class="muted">No matchups recorded yet.</td></tr>'; return; }
+      const sorted = sortRows(list, this.state.sortKey, this.state.sortDir, this.state.sortKey !== 'opponent');
+      tbody.innerHTML = sorted.map(m =>
+        '<tr><td>' + archetypeLink(m.opponent) + '</td>' +
+        '<td class="numeric">' + m.win_rate.toFixed(1) + '%</td>' +
+        '<td class="numeric">' + m.games + '</td>' +
+        '<td>' + m.wins + 'W – ' + m.losses + 'L – ' + m.ties + 'T</td></tr>'
+      ).join('');
+    },
+    renderConsensus() {
+      const list = (this.state.detail && this.state.detail.consensus) || [];
+      const host = document.getElementById('consensus-list');
+      if (!list.length) {
+        host.innerHTML = '<div class="muted">No decklist data submitted yet for this archetype.</div>';
+        return;
+      }
+      const groups = { 'Pokemon': [], 'Trainer': [], 'Energy': [], 'Other': [] };
+      list.forEach(c => { (groups[c.card_type] || groups['Other']).push(c); });
+      host.innerHTML = ['Pokemon', 'Trainer', 'Energy'].map(type => {
+        if (!groups[type] || !groups[type].length) return '';
+        return '<div class="deck-section"><h3>' + type +
+          ' <span class="count">(' + groups[type].length + ' cards)</span></h3>' +
+          groups[type].map(c =>
+            '<div class="card-row">' +
+              '<span class="qty">' + c.avg_copies.toFixed(1) + '</span>' +
+              '<span class="name">' + escapeHtml(c.card_name) + '</span>' +
+              '<span class="freq">' + c.frequency.toFixed(0) + '%</span>' +
+              '<span class="core-badge">' + (c.frequency >= 80
+                ? '<span class="badge core">core</span>' : '') + '</span>' +
+            '</div>'
+          ).join('') + '</div>';
+      }).join('');
+    },
+    renderPlayerSelect() {
+      const players = (this.state.detail && this.state.detail.players) || [];
+      const sel = document.getElementById('player-select');
+      if (!players.length) {
+        sel.innerHTML = '<option>No players yet</option>';
+        document.getElementById('individual-list').innerHTML = '';
+        return;
+      }
+      sel.innerHTML = '<option value="">— choose player —</option>' +
+        players.map(p =>
+          '<option value="' + p.id + '">' + escapeHtml(p.name) +
+          (p.final_standing ? (' · #' + p.final_standing) : '') +
+          ' · ' + escapeHtml(p.tournament_name || '') + '</option>'
+        ).join('');
+      sel.onchange = async () => {
+        const id = sel.value;
+        const host = document.getElementById('individual-list');
+        if (!id) { host.innerHTML = ''; return; }
+        host.innerHTML = '<div class="muted">Loading…</div>';
+        try {
+          const detail = await api('/api/players/' + id);
+          const cards = detail.decklist || [];
+          if (!cards.length) { host.innerHTML = '<div class="muted">No decklist for this player.</div>'; return; }
+          const groups = { 'Pokemon': [], 'Trainer': [], 'Energy': [], 'Other': [] };
+          cards.forEach(c => { (groups[c.card_type] || groups['Other']).push(c); });
+          host.innerHTML = ['Pokemon', 'Trainer', 'Energy', 'Other'].map(type => {
+            if (!groups[type] || !groups[type].length) return '';
+            return '<div class="deck-section"><h3>' + type + '</h3>' +
+              groups[type].map(c =>
+                '<div class="card-row">' +
+                  '<span class="qty">' + c.quantity + '</span>' +
+                  '<span class="name">' + escapeHtml(c.card_name) + '</span>' +
+                  '<span></span><span></span></div>'
+              ).join('') + '</div>';
+          }).join('');
+        } catch (e) {
+          host.innerHTML = '<div class="muted">Could not load: ' + escapeHtml(e.message) + '</div>';
+        }
+      };
+    }
+  };
+
+  // ---------- Players page ----------
+  MetaScope.players = {
+    state: { rows: [], sortKey: 'final_standing', sortDir: 'asc' },
+    async init() {
+      initRefreshButton();
+      initDivisionTabs(() => this.load());
+      await Promise.all([this.populateFilters(), this.load()]);
+      ['filter-name', 'filter-archetype', 'filter-tournament'].forEach(id => {
+        const el = document.getElementById(id);
+        el.addEventListener(id === 'filter-name' ? 'input' : 'change', () => this.load());
+      });
+      makeSortable(document.getElementById('players-table'), (k, d, n) => {
+        this.state.sortKey = k; this.state.sortDir = d; this.state.sortNumeric = n;
+        this.renderTable();
+      });
+    },
+    async populateFilters() {
+      try {
+        const decks = await api('/api/decks?division=all');
+        const dsel = document.getElementById('filter-archetype');
+        dsel.innerHTML = '<option value="">All archetypes</option>' +
+          (decks || []).map(d => '<option value="' + escapeHtml(d.archetype) + '">' + escapeHtml(d.archetype) + ' (' + d.player_count + ')</option>').join('');
+        const tournaments = await api('/api/settings/tournaments');
+        const tsel = document.getElementById('filter-tournament');
+        tsel.innerHTML = '<option value="">All tournaments</option>' +
+          (tournaments || []).filter(t => t.scrape_status === 'ok').map(t =>
+            '<option value="' + t.id + '">' + escapeHtml(t.name || t.url) + '</option>'
+          ).join('');
+      } catch (e) {/* ignore */}
+    },
+    async load() {
+      const params = new URLSearchParams();
+      params.set('division', getDivision());
+      const name = document.getElementById('filter-name').value.trim();
+      const arch = document.getElementById('filter-archetype').value;
+      const tour = document.getElementById('filter-tournament').value;
+      if (name) params.set('name', name);
+      if (arch) params.set('archetype', arch);
+      if (tour) params.set('tournament', tour);
+      try {
+        this.state.rows = await api('/api/players?' + params.toString());
+        this.renderTable();
+      } catch (e) {
+        document.querySelector('#players-table tbody').innerHTML = '<tr><td colspan="6" class="muted">No data yet.</td></tr>';
+      }
+    },
+    renderTable() {
+      const tbody = document.querySelector('#players-table tbody');
+      const sorted = sortRows(this.state.rows, this.state.sortKey, this.state.sortDir, this.state.sortKey === 'final_standing');
+      if (!sorted.length) { tbody.innerHTML = '<tr><td colspan="6" class="muted">No players match.</td></tr>'; return; }
+      tbody.innerHTML = sorted.map(p =>
+        '<tr data-id="' + p.id + '">' +
+        '<td>' + escapeHtml(p.name) + '</td>' +
+        '<td>' + divisionLabel(p.division) + '</td>' +
+        '<td>' + archetypeLink(p.deck_archetype) + '</td>' +
+        '<td class="muted">' + escapeHtml(p.tournament_name || '—') + '</td>' +
+        '<td class="numeric">' + (p.final_standing != null ? p.final_standing : '—') + '</td>' +
+        '<td>' + formatRecord(p) + '</td>' +
+        '</tr>'
+      ).join('');
+      tbody.querySelectorAll('tr').forEach(tr => {
+        tr.addEventListener('click', (e) => {
+          if (e.target.tagName === 'A') return;
+          window.location.href = '/players/' + tr.dataset.id;
+        });
+      });
+    }
+  };
+
+  // ---------- Player detail ----------
+  MetaScope.playerDetail = {
+    async init() {
+      initRefreshButton();
+      const id = document.getElementById('player-id-data').value;
+      try {
+        const data = await api('/api/players/' + id);
+        const p = data.player;
+        document.getElementById('player-name').textContent = p.name;
+        document.getElementById('player-meta').innerHTML =
+          escapeHtml(p.tournament_name || '') + ' · ' +
+          divisionLabel(p.division) + ' · ' + archetypeLink(p.deck_archetype);
+        const grid = document.getElementById('player-stat-grid');
+        grid.innerHTML = [
+          ['Final Standing', p.final_standing != null ? '#' + p.final_standing : '—'],
+          ['Record', formatRecord(p)],
+          ['Day 2', p.day2_flag ? 'Yes' : 'No'],
+        ].map(([l, v]) =>
+          '<div class="stat-card"><div class="stat-label">' + l + '</div><div class="stat-value">' + v + '</div></div>'
+        ).join('');
+
+        const rounds = data.rounds || [];
+        const rbody = document.querySelector('#rounds-table tbody');
+        if (!rounds.length) { rbody.innerHTML = '<tr><td colspan="5" class="muted">No round data.</td></tr>'; }
+        else {
+          rbody.innerHTML = rounds.map(r =>
+            '<tr>' +
+            '<td>R' + r.round_number + '</td>' +
+            '<td>' + (r.table_number != null ? r.table_number : '—') + '</td>' +
+            '<td>' + (r.opponent_id ?
+              '<a href="/players/' + r.opponent_id + '">' + escapeHtml(r.opponent_name || '—') + '</a>'
+              : escapeHtml(r.opponent_name || '—')) + '</td>' +
+            '<td>' + archetypeLink(r.opponent_deck) + '</td>' +
+            '<td><span class="result-pill ' + (r.result || 'tie') + '">' + (r.result || 'tie') + '</span></td>' +
+            '</tr>'
+          ).join('');
+        }
+
+        const cards = data.decklist || [];
+        if (cards.length) {
+          document.getElementById('decklist-card').hidden = false;
+          const groups = { 'Pokemon': [], 'Trainer': [], 'Energy': [], 'Other': [] };
+          cards.forEach(c => { (groups[c.card_type] || groups['Other']).push(c); });
+          document.getElementById('player-decklist').innerHTML =
+            ['Pokemon', 'Trainer', 'Energy', 'Other'].map(type => {
+              if (!groups[type] || !groups[type].length) return '';
+              return '<div class="deck-section"><h3>' + type + '</h3>' +
+                groups[type].map(c =>
+                  '<div class="card-row">' +
+                    '<span class="qty">' + c.quantity + '</span>' +
+                    '<span class="name">' + escapeHtml(c.card_name) + '</span>' +
+                    '<span></span><span></span></div>'
+                ).join('') + '</div>';
+            }).join('');
+        }
+      } catch (e) {
+        toast('Could not load player: ' + e.message, 'error');
+      }
+    }
+  };
+
+  // ---------- Matches ----------
+  MetaScope.matches = {
+    async init() {
+      initRefreshButton();
+      initDivisionTabs(() => this.load());
+      await Promise.all([this.populateFilters(), this.load()]);
+      ['filter-player', 'filter-archetype', 'filter-round', 'filter-result'].forEach(id => {
+        const el = document.getElementById(id);
+        el.addEventListener(id === 'filter-player' ? 'input' : 'change', () => this.load());
+      });
+    },
+    async populateFilters() {
+      try {
+        const decks = await api('/api/decks?division=all');
+        document.getElementById('filter-archetype').innerHTML =
+          '<option value="">All archetypes</option>' +
+          (decks || []).map(d => '<option value="' + escapeHtml(d.archetype) + '">' + escapeHtml(d.archetype) + '</option>').join('');
+        const rsel = document.getElementById('filter-round');
+        rsel.innerHTML = '<option value="">All rounds</option>' +
+          [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15].map(n => '<option value="'+n+'">Round '+n+'</option>').join('');
+      } catch (e) {/* */}
+    },
+    async load() {
+      const params = new URLSearchParams();
+      params.set('division', getDivision());
+      const ply = document.getElementById('filter-player').value.trim();
+      const arch = document.getElementById('filter-archetype').value;
+      const rnd = document.getElementById('filter-round').value;
+      const res = document.getElementById('filter-result').value;
+      if (ply) params.set('player', ply);
+      if (arch) params.set('archetype', arch);
+      if (rnd) params.set('round', rnd);
+      if (res) params.set('result', res);
+      try {
+        const rows = await api('/api/matches?' + params.toString());
+        const tbody = document.querySelector('#matches-table tbody');
+        if (!rows.length) { tbody.innerHTML = '<tr><td colspan="9" class="muted">No matches found.</td></tr>'; return; }
+        tbody.innerHTML = rows.map(m =>
+          '<tr class="no-hover">' +
+          '<td class="muted">' + escapeHtml(m.tournament_name || '—') + '</td>' +
+          '<td>R' + (m.round_number || '?') + '</td>' +
+          '<td>' + (m.player1_id ?
+            '<a href="/players/' + m.player1_id + '">' + escapeHtml(m.player1_name) + '</a>'
+            : escapeHtml(m.player1_name || '')) + '</td>' +
+          '<td>' + archetypeLink(m.deck1) + '</td>' +
+          '<td class="muted">vs</td>' +
+          '<td>' + (m.player2_id ?
+            '<a href="/players/' + m.player2_id + '">' + escapeHtml(m.player2_name) + '</a>'
+            : escapeHtml(m.player2_name || '')) + '</td>' +
+          '<td>' + archetypeLink(m.deck2) + '</td>' +
+          '<td><span class="result-pill ' + (m.result || 'tie') + '">' + (m.result || '—') + '</span></td>' +
+          '<td>' + divisionLabel(m.division) + '</td>' +
+          '</tr>'
+        ).join('');
+      } catch (e) {
+        document.querySelector('#matches-table tbody').innerHTML = '<tr><td colspan="9" class="muted">Could not load.</td></tr>';
+      }
+    }
+  };
+
+  // ---------- Settings ----------
+  MetaScope.settings = {
+    async init() {
+      initRefreshButton();
+      await Promise.all([this.loadSummary(), this.loadTournaments(), this.loadLog()]);
+      document.getElementById('add-tournament').addEventListener('click', () => this.addTournament());
+      document.getElementById('refresh-all').addEventListener('click', () => this.refreshAll());
+      document.getElementById('refresh-log').addEventListener('click', () => this.loadLog());
+      document.getElementById('new-url').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') this.addTournament();
+      });
+    },
+    async loadSummary() {
+      try {
+        const s = await api('/api/summary');
+        document.getElementById('data-summary').innerHTML = [
+          ['Tournaments', s.tournaments],
+          ['Players', s.players],
+          ['Matches', s.matches],
+          ['Decklists', s.decklists],
+        ].map(([l, v]) =>
+          '<div class="stat-card"><div class="stat-label">' + l + '</div><div class="stat-value">' + v + '</div></div>'
+        ).join('');
+      } catch (e) {/* */}
+    },
+    async loadTournaments() {
+      try {
+        const list = await api('/api/settings/tournaments');
+        const tbody = document.querySelector('#tournaments-table tbody');
+        if (!list.length) {
+          tbody.innerHTML = '<tr><td colspan="6" class="muted">No tournaments registered yet. Add one above.</td></tr>';
+          return;
+        }
+        tbody.innerHTML = list.map(t => {
+          const statusBadge = (() => {
+            switch (t.scrape_status) {
+              case 'ok': return '<span class="badge success">ok</span>';
+              case 'failed': return '<span class="badge danger">failed</span>';
+              case 'in_progress': return '<span class="badge">scraping…</span>';
+              case 'rejected_pre_rotation': return '<span class="badge warn">pre-rotation</span>';
+              default: return '<span class="badge muted">' + escapeHtml(t.scrape_status || 'pending') + '</span>';
+            }
+          })();
+          return '<tr class="no-hover">' +
+            '<td><a href="' + escapeHtml(t.url) + '" target="_blank" rel="noopener">' + escapeHtml(t.url) + '</a></td>' +
+            '<td>' + escapeHtml(t.name || '—') + '</td>' +
+            '<td>' + escapeHtml(t.date || '—') + '</td>' +
+            '<td class="muted">' + escapeHtml(t.last_scraped_at || 'never') + '</td>' +
+            '<td>' + statusBadge + '</td>' +
+            '<td><button class="btn btn-danger" data-remove="' + t.id + '">Remove</button></td>' +
+            '</tr>';
+        }).join('');
+        tbody.querySelectorAll('button[data-remove]').forEach(b => {
+          b.addEventListener('click', async () => {
+            if (!confirm('Remove this tournament and all its data?')) return;
+            try {
+              await api('/api/settings/tournaments/' + b.dataset.remove, { method: 'DELETE' });
+              toast('Tournament removed', 'success');
+              this.loadTournaments(); this.loadSummary();
+            } catch (e) { toast('Remove failed: ' + e.message, 'error'); }
+          });
+        });
+      } catch (e) {/* */}
+    },
+    async loadLog() {
+      try {
+        const data = await api('/api/scrape/log');
+        const lines = (data && data.lines) || [];
+        const v = document.getElementById('log-viewer');
+        v.textContent = lines.length ? lines.join('\n') : '(log is empty)';
+        v.scrollTop = v.scrollHeight;
+      } catch (e) {/* */}
+    },
+    async addTournament() {
+      const input = document.getElementById('new-url');
+      const url = input.value.trim();
+      if (!url) { toast('Please paste a tournament URL', 'warn'); return; }
+      const btn = document.getElementById('add-tournament');
+      btn.disabled = true;
+      try {
+        await api('/api/settings/tournaments', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ url })
+        });
+        toast('Added — scrape started in background', 'success');
+        input.value = '';
+        this.loadTournaments();
+      } catch (e) { toast('Could not add: ' + e.message, 'error'); }
+      finally { btn.disabled = false; }
+    },
+    async refreshAll() {
+      const btn = document.getElementById('refresh-all');
+      btn.disabled = true;
+      try {
+        await api('/api/scrape/now', { method: 'POST' });
+        toast('Refresh started for all tournaments', 'success');
+      } catch (e) { toast('Failed: ' + e.message, 'error'); }
+      finally { setTimeout(() => { btn.disabled = false; }, 1500); }
+    }
+  };
+
+  MetaScope.utils = { api, toast, escapeHtml, getDivision, archetypeLink };
+})();

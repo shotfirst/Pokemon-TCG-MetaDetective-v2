@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="hero">
+  <h1 class="page-title">Settings</h1>
+  <p class="page-sub">Manage tournament URLs, trigger refreshes, and inspect the scrape log.</p>
+</section>
+
+<section class="card">
+  <div class="card-head">
+    <h2>Data Summary</h2>
+  </div>
+  <div class="grid-4 stat-grid" id="data-summary"></div>
+</section>
+
+<section class="card">
+  <div class="card-head">
+    <h2>Tournament URLs</h2>
+    <button id="refresh-all" class="btn btn-primary" type="button">Refresh All Now</button>
+  </div>
+  <div class="add-row row gap">
+    <input id="new-url" class="input grow" type="url"
+           placeholder="https://limitlesstcg.com/tournaments/..." />
+    <button id="add-tournament" class="btn btn-secondary" type="button">Add &amp; Scrape</button>
+  </div>
+  <div class="table-wrap">
+    <table class="data-table" id="tournaments-table">
+      <thead>
+        <tr>
+          <th>URL</th>
+          <th>Name</th>
+          <th>Date</th>
+          <th>Last scraped</th>
+          <th>Status</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody><tr><td colspan="6" class="muted">Loading…</td></tr></tbody>
+    </table>
+  </div>
+</section>
+
+<section class="card">
+  <div class="card-head">
+    <h2>Scrape Log</h2>
+    <button id="refresh-log" class="btn btn-ghost" type="button">Reload</button>
+  </div>
+  <pre id="log-viewer" class="log-viewer">Loading…</pre>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>window.addEventListener('load', () => MetaScope.settings.init());</script>
+{% endblock %}

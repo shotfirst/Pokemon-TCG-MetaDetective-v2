@@ -1,0 +1,181 @@
+"""SQLite database setup and helpers for MetaScope."""
+import sqlite3
+import threading
+from contextlib import contextmanager
+from typing import Iterator, Optional
+
+from . import config
+
+_lock = threading.Lock()
+
+
+def get_connection() -> sqlite3.Connection:
+    """Return a new SQLite connection configured with row factory and foreign keys."""
+    conn = sqlite3.connect(config.DATABASE_PATH, timeout=30, check_same_thread=False)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA foreign_keys = ON")
+    conn.execute("PRAGMA journal_mode = WAL")
+    return conn
+
+
+@contextmanager
+def db_cursor(commit: bool = False) -> Iterator[sqlite3.Cursor]:
+    conn = get_connection()
+    try:
+        cur = conn.cursor()
+        yield cur
+        if commit:
+            conn.commit()
+    finally:
+        conn.close()
+
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS tournaments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    url TEXT NOT NULL UNIQUE,
+    name TEXT,
+    date TEXT,
+    location TEXT,
+    format TEXT,
+    division TEXT,
+    scrape_status TEXT DEFAULT 'pending',
+    last_scraped_at TEXT,
+    error_message TEXT
+);
+
+CREATE TABLE IF NOT EXISTS players (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    tournament_id INTEGER NOT NULL,
+    name TEXT NOT NULL,
+    division TEXT,
+    deck_archetype TEXT DEFAULT 'Unknown',
+    final_standing INTEGER,
+    record_wins INTEGER DEFAULT 0,
+    record_losses INTEGER DEFAULT 0,
+    record_ties INTEGER DEFAULT 0,
+    day2_flag INTEGER DEFAULT 0,
+    decklist_url TEXT,
+    profile_url TEXT,
+    FOREIGN KEY (tournament_id) REFERENCES tournaments(id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_players_tournament ON players(tournament_id);
+CREATE INDEX IF NOT EXISTS idx_players_division ON players(division);
+CREATE INDEX IF NOT EXISTS idx_players_archetype ON players(deck_archetype);
+
+CREATE TABLE IF NOT EXISTS rounds (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    tournament_id INTEGER NOT NULL,
+    round_number INTEGER NOT NULL,
+    player1_id INTEGER,
+    player2_id INTEGER,
+    player1_name TEXT,
+    player2_name TEXT,
+    result TEXT,
+    table_number INTEGER,
+    FOREIGN KEY (tournament_id) REFERENCES tournaments(id) ON DELETE CASCADE,
+    FOREIGN KEY (player1_id) REFERENCES players(id) ON DELETE SET NULL,
+    FOREIGN KEY (player2_id) REFERENCES players(id) ON DELETE SET NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_rounds_tournament ON rounds(tournament_id);
+CREATE INDEX IF NOT EXISTS idx_rounds_player1 ON rounds(player1_id);
+CREATE INDEX IF NOT EXISTS idx_rounds_player2 ON rounds(player2_id);
+
+CREATE TABLE IF NOT EXISTS decklists (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    player_id INTEGER NOT NULL,
+    card_name TEXT NOT NULL,
+    quantity INTEGER NOT NULL,
+    card_type TEXT,
+    FOREIGN KEY (player_id) REFERENCES players(id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_decklists_player ON decklists(player_id);
+
+CREATE TABLE IF NOT EXISTS settings (
+    key TEXT PRIMARY KEY,
+    value TEXT
+);
+"""
+
+
+def init_db() -> None:
+    """Create tables if they don't exist."""
+    with _lock:
+        conn = get_connection()
+        try:
+            conn.executescript(SCHEMA)
+            conn.commit()
+            # Seed initial tournament URL if no tournaments exist
+            cur = conn.cursor()
+            cur.execute("SELECT COUNT(*) AS n FROM tournaments")
+            count = cur.fetchone()["n"]
+            if count == 0:
+                cur.execute(
+                    "INSERT OR IGNORE INTO tournaments (url, scrape_status) VALUES (?, 'pending')",
+                    (config.SEED_TOURNAMENT_URL,),
+                )
+                conn.commit()
+        finally:
+            conn.close()
+
+
+def get_setting(key: str, default: Optional[str] = None) -> Optional[str]:
+    with db_cursor() as cur:
+        cur.execute("SELECT value FROM settings WHERE key = ?", (key,))
+        row = cur.fetchone()
+        return row["value"] if row else default
+
+
+def set_setting(key: str, value: str) -> None:
+    with db_cursor(commit=True) as cur:
+        cur.execute(
+            "INSERT INTO settings(key, value) VALUES(?, ?) "
+            "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+            (key, value),
+        )
+
+
+def list_tournaments() -> list[dict]:
+    with db_cursor() as cur:
+        cur.execute(
+            "SELECT id, url, name, date, location, format, division, "
+            "scrape_status, last_scraped_at, error_message "
+            "FROM tournaments ORDER BY date DESC NULLS LAST, id DESC"
+        )
+        return [dict(r) for r in cur.fetchall()]
+
+
+def add_tournament(url: str) -> int:
+    with db_cursor(commit=True) as cur:
+        cur.execute(
+            "INSERT OR IGNORE INTO tournaments (url, scrape_status) VALUES (?, 'pending')",
+            (url,),
+        )
+        cur.execute("SELECT id FROM tournaments WHERE url = ?", (url,))
+        return cur.fetchone()["id"]
+
+
+def remove_tournament(tournament_id: int) -> None:
+    with db_cursor(commit=True) as cur:
+        cur.execute("DELETE FROM tournaments WHERE id = ?", (tournament_id,))
+
+
+def data_summary() -> dict:
+    with db_cursor() as cur:
+        cur.execute("SELECT COUNT(*) AS n FROM tournaments")
+        tournaments = cur.fetchone()["n"]
+        cur.execute("SELECT COUNT(*) AS n FROM players")
+        players = cur.fetchone()["n"]
+        cur.execute("SELECT COUNT(*) AS n FROM rounds")
+        matches = cur.fetchone()["n"]
+        cur.execute("SELECT COUNT(DISTINCT player_id) AS n FROM decklists")
+        decklists = cur.fetchone()["n"]
+        return {
+            "tournaments": tournaments,
+            "players": players,
+            "matches": matches,
+            "decklists": decklists,
+        }

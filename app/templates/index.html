@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="hero">
+  <h1 class="page-title">Meta Overview</h1>
+  <p class="page-sub">Live archetype performance, head-to-head matchups, and auto-surfaced insights from the latest tournament data.</p>
+</section>
+
+<section class="insights-row" id="insights-row" aria-label="Auto-surfaced insights">
+  <div class="skeleton-row">
+    <div class="skeleton-card"></div>
+    <div class="skeleton-card"></div>
+    <div class="skeleton-card"></div>
+  </div>
+</section>
+
+<section class="grid-2">
+  <div class="card">
+    <div class="card-head">
+      <h2>Usage vs. Win Rate</h2>
+      <p class="muted">Each bubble is an archetype, sized by player count.</p>
+    </div>
+    <div id="scatter-chart" class="chart" style="min-height:380px"></div>
+  </div>
+
+  <div class="card">
+    <div class="card-head">
+      <h2>Head-to-Head Matchup Matrix</h2>
+      <p class="muted">Top archetypes only · ≥5 matches required per cell. Click a cell for matches.</p>
+    </div>
+    <div id="matchup-matrix" class="matrix-wrap"></div>
+  </div>
+</section>
+
+<section class="card">
+  <div class="card-head">
+    <h2>Archetype Summary</h2>
+    <p class="muted">Sortable. Click a row to see deck deep-dive.</p>
+  </div>
+  <div class="table-wrap">
+    <table class="data-table sortable" id="archetype-table">
+      <thead>
+        <tr>
+          <th data-sort="archetype">Archetype</th>
+          <th data-sort="player_count" data-numeric>Players</th>
+          <th data-sort="usage_share" data-numeric>Usage %</th>
+          <th data-sort="win_rate" data-numeric>Win Rate</th>
+          <th data-sort="avg_placing" data-numeric>Avg Placing</th>
+          <th data-sort="day2_conversion" data-numeric>Day 2 %</th>
+          <th data-sort="consistency_score" data-numeric>Consistency</th>
+          <th>Flag</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td colspan="8" class="muted">Loading…</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<div id="matchup-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="mm-title">
+  <div class="modal-backdrop" data-close></div>
+  <div class="modal-panel">
+    <header class="modal-head">
+      <h3 id="mm-title">Matchup detail</h3>
+      <button class="iconbtn" data-close aria-label="Close">×</button>
+    </header>
+    <div id="modal-body" class="modal-body"></div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  window.addEventListener('load', () => MetaScope.dashboard.init());
+</script>
+{% endblock %}

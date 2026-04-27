@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="hero">
+  <a class="back-link" href="/players">← All players</a>
+  <h1 class="page-title" id="player-name">Player</h1>
+  <p class="page-sub" id="player-meta"></p>
+</section>
+
+<section class="grid-3 stat-grid" id="player-stat-grid"></section>
+
+<section class="card">
+  <div class="card-head">
+    <h2>Round-by-Round Results</h2>
+  </div>
+  <div class="table-wrap">
+    <table class="data-table" id="rounds-table">
+      <thead>
+        <tr>
+          <th>Round</th>
+          <th>Table</th>
+          <th>Opponent</th>
+          <th>Opponent Deck</th>
+          <th>Result</th>
+        </tr>
+      </thead>
+      <tbody><tr><td colspan="5" class="muted">Loading…</td></tr></tbody>
+    </table>
+  </div>
+</section>
+
+<section class="card" id="decklist-card" hidden>
+  <div class="card-head">
+    <h2>Decklist</h2>
+  </div>
+  <div id="player-decklist"></div>
+</section>
+
+<input type="hidden" id="player-id-data" value="{{ player_id }}" />
+{% endblock %}
+
+{% block scripts %}
+<script>window.addEventListener('load', () => MetaScope.playerDetail.init());</script>
+{% endblock %}

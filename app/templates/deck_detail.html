@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="hero">
+  <a class="back-link" href="/decks">← All decks</a>
+  <h1 class="page-title" id="deck-title">{{ archetype }}</h1>
+  <p class="page-sub" id="deck-summary"></p>
+</section>
+
+<section class="grid-3 stat-grid" id="deck-stat-grid"></section>
+
+<section class="card">
+  <div class="card-head">
+    <h2>Matchup Breakdown</h2>
+    <p class="muted">How this deck performs against every opponent it has faced.</p>
+  </div>
+  <div class="table-wrap">
+    <table class="data-table sortable" id="matchup-table">
+      <thead>
+        <tr>
+          <th data-sort="opponent">Opponent</th>
+          <th data-sort="win_rate" data-numeric>Win Rate</th>
+          <th data-sort="games" data-numeric>Sample</th>
+          <th>Record</th>
+        </tr>
+      </thead>
+      <tbody><tr><td colspan="4" class="muted">Loading…</td></tr></tbody>
+    </table>
+  </div>
+</section>
+
+<section class="card">
+  <div class="card-head">
+    <h2>Consensus Decklist</h2>
+    <p class="muted">Aggregated from all submitted decklists for this archetype. Cards with ≥80% inclusion are marked as core.</p>
+  </div>
+  <div id="consensus-list"></div>
+</section>
+
+<section class="card">
+  <div class="card-head">
+    <h2>Individual Decklists</h2>
+    <p class="muted">Pick a player to see their exact submitted list.</p>
+  </div>
+  <div class="row gap">
+    <select id="player-select" class="select"></select>
+  </div>
+  <div id="individual-list"></div>
+</section>
+
+<input type="hidden" id="archetype-data" value="{{ archetype }}" />
+{% endblock %}
+
+{% block scripts %}
+<script>window.addEventListener('load', () => MetaScope.deckDetail.init());</script>
+{% endblock %}

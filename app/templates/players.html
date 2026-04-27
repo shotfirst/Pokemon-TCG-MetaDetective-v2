@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="hero">
+  <h1 class="page-title">Players</h1>
+  <p class="page-sub">Search, filter, and compare players across tournaments.</p>
+</section>
+
+<section class="card">
+  <div class="filters row gap">
+    <input type="text" id="filter-name" class="input" placeholder="Search by player name…" />
+    <select id="filter-archetype" class="select"><option value="">All archetypes</option></select>
+    <select id="filter-tournament" class="select"><option value="">All tournaments</option></select>
+  </div>
+  <div class="table-wrap">
+    <table class="data-table sortable" id="players-table">
+      <thead>
+        <tr>
+          <th data-sort="name">Name</th>
+          <th data-sort="division">Division</th>
+          <th data-sort="deck_archetype">Deck</th>
+          <th data-sort="tournament_name">Tournament</th>
+          <th data-sort="final_standing" data-numeric>Place</th>
+          <th>Record</th>
+        </tr>
+      </thead>
+      <tbody><tr><td colspan="6" class="muted">Loading…</td></tr></tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>window.addEventListener('load', () => MetaScope.players.init());</script>
+{% endblock %}

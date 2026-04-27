@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="hero">
+  <h1 class="page-title">Decks</h1>
+  <p class="page-sub">Browse archetypes by usage and performance. Click any deck for the deep-dive.</p>
+</section>
+
+<section class="card">
+  <div class="card-head">
+    <h2>All Archetypes</h2>
+  </div>
+  <div class="table-wrap">
+    <table class="data-table sortable" id="decks-table">
+      <thead>
+        <tr>
+          <th data-sort="archetype">Archetype</th>
+          <th data-sort="player_count" data-numeric>Players</th>
+          <th data-sort="usage_share" data-numeric>Usage %</th>
+          <th data-sort="win_rate" data-numeric>Win Rate</th>
+          <th data-sort="avg_placing" data-numeric>Avg Placing</th>
+          <th data-sort="day2_conversion" data-numeric>Day 2 %</th>
+          <th data-sort="consistency_score" data-numeric>Consistency</th>
+        </tr>
+      </thead>
+      <tbody><tr><td colspan="7" class="muted">Loading…</td></tr></tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>window.addEventListener('load', () => MetaScope.decksList.init());</script>
+{% endblock %}

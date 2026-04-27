@@ -1,0 +1,28 @@
+"""Configuration constants for MetaScope."""
+import os
+from pathlib import Path
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+
+DATABASE_PATH = os.environ.get("DATABASE_PATH", str(BASE_DIR / "data.db"))
+SCRAPE_LOG_PATH = os.environ.get("SCRAPE_LOG_PATH", str(BASE_DIR / "scrape.log"))
+CACHE_DIR = os.environ.get("CACHE_DIR", str(BASE_DIR / "cache"))
+SCRAPE_INTERVAL_HOURS = int(os.environ.get("SCRAPE_INTERVAL_HOURS", "24"))
+LOG_LEVEL = os.environ.get("LOG_LEVEL", "INFO")
+SEED_TOURNAMENT_URL = os.environ.get(
+    "SEED_TOURNAMENT_URL", "https://limitlesstcg.com/tournaments/539"
+)
+ROTATION_CUTOFF_DATE = os.environ.get("ROTATION_CUTOFF_DATE", "2026-04-20")
+PORT = int(os.environ.get("PORT", "5000"))
+HOST = os.environ.get("HOST", "0.0.0.0")
+
+REQUEST_DELAY_SECONDS = float(os.environ.get("REQUEST_DELAY_SECONDS", "1.5"))
+REQUEST_MAX_RETRIES = int(os.environ.get("REQUEST_MAX_RETRIES", "3"))
+REQUEST_TIMEOUT_SECONDS = int(os.environ.get("REQUEST_TIMEOUT_SECONDS", "20"))
+
+USER_AGENT = (
+    "MetaScope/1.0 (+https://example.local) "
+    "PokemonTCG-MetaDashboard"
+)
+
+DIVISIONS = ["masters", "seniors", "juniors"]

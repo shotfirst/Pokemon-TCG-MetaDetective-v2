@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{% block title %}MetaScope — Pokémon TCG Meta Dashboard{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}" />
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" charset="utf-8" defer></script>
+</head>
+<body data-page="{{ page or '' }}">
+  <header class="topbar">
+    <div class="brand">
+      <a href="/" class="brand-link" aria-label="MetaScope home">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" width="28" height="28">
+            <defs>
+              <linearGradient id="brandGrad" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#3B82F6"/>
+                <stop offset="100%" stop-color="#F97316"/>
+              </linearGradient>
+            </defs>
+            <rect x="6" y="3" width="20" height="26" rx="3" fill="none" stroke="url(#brandGrad)" stroke-width="2"/>
+            <path d="M11 16 L16 11 L21 16 L16 21 Z" fill="url(#brandGrad)"/>
+          </svg>
+        </span>
+        <span class="brand-name">MetaScope</span>
+      </a>
+    </div>
+    <nav class="topnav" aria-label="Main">
+      <a href="/" class="navlink {% if page == 'dashboard' %}active{% endif %}">Dashboard</a>
+      <a href="/decks" class="navlink {% if page == 'decks' %}active{% endif %}">Decks</a>
+      <a href="/players" class="navlink {% if page == 'players' %}active{% endif %}">Players</a>
+      <a href="/matches" class="navlink {% if page == 'matches' %}active{% endif %}">Matches</a>
+      <a href="/settings" class="navlink {% if page == 'settings' %}active{% endif %}">Settings</a>
+    </nav>
+    <div class="topbar-actions">
+      <button id="refresh-now" class="btn btn-primary" type="button">
+        <span class="btn-spinner" aria-hidden="true"></span>
+        <span class="btn-label">Refresh Now</span>
+      </button>
+    </div>
+  </header>
+
+  <div class="division-bar" id="division-bar">
+    <div class="division-tabs" role="tablist" aria-label="Division">
+      <button class="div-tab active" data-division="all" role="tab">All</button>
+      <button class="div-tab" data-division="masters" role="tab">Masters</button>
+      <button class="div-tab" data-division="seniors" role="tab">Seniors</button>
+      <button class="div-tab" data-division="juniors" role="tab">Juniors</button>
+    </div>
+  </div>
+
+  <main class="page">
+    {% block content %}{% endblock %}
+  </main>
+
+  <div class="toast-host" id="toast-host" aria-live="polite"></div>
+
+  <footer class="footer">
+    <span>MetaScope · Local Pokémon TCG meta analytics · Data via limitlesstcg.com</span>
+  </footer>
+
+  <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>
