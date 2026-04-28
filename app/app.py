@@ -259,10 +259,11 @@ def api_players():
     archetype = request.args.get("archetype")
     tournament = request.args.get("tournament")
     name_q = request.args.get("name")
+    country = (request.args.get("country") or "").strip().upper()
 
     sql = (
         "SELECT p.id, p.name, p.division, p.deck_archetype, p.final_standing, "
-        "p.record_wins, p.record_losses, p.record_ties, p.day2_flag, "
+        "p.record_wins, p.record_losses, p.record_ties, p.day2_flag, p.country, "
         "t.id AS tournament_id, t.name AS tournament_name, t.date AS tournament_date "
         "FROM players p JOIN tournaments t ON p.tournament_id = t.id WHERE 1=1 "
     )
@@ -279,8 +280,30 @@ def api_players():
     if name_q:
         sql += " AND p.name LIKE ? "
         args.append(f"%{name_q}%")
+    if country:
+        sql += " AND p.country = ? "
+        args.append(country)
     sql += " ORDER BY t.date DESC, p.final_standing ASC LIMIT 1000"
 
+    with db.db_cursor() as cur:
+        cur.execute(sql, args)
+        rows = [dict(r) for r in cur.fetchall()]
+    return api_response(rows)
+
+
+@app.route("/api/players/countries")
+def api_player_countries():
+    """Distinct list of countries with player counts, for the filter dropdown."""
+    div = _division()
+    sql = (
+        "SELECT country, COUNT(*) AS player_count FROM players "
+        "WHERE country IS NOT NULL AND country != '' "
+    )
+    args: list = []
+    if div and div != "all":
+        sql += " AND division = ? "
+        args.append(div)
+    sql += " GROUP BY country ORDER BY player_count DESC, country ASC"
     with db.db_cursor() as cur:
         cur.execute(sql, args)
         rows = [dict(r) for r in cur.fetchall()]
@@ -469,11 +492,22 @@ def initial_scrape_if_pending() -> None:
         scraper.log.exception("Initial scrape failed: %s", e)
 
 
+def _backfill_country_if_needed() -> None:
+    """Cheap one-shot: re-parse cached standings to fill player.country for
+    rows scraped before the column existed. Network-free (cache only)."""
+    try:
+        scraper.backfill_player_countries()
+    except Exception as e:  # noqa: BLE001
+        scraper.log.exception("Country backfill failed: %s", e)
+
+
 def create_app() -> Flask:
     db.init_db()
     scheduler.start_scheduler()
-    # Kick off initial scrape in background so the server can start serving immediately
+    # Kick off initial scrape + country backfill in background so the server
+    # can start serving immediately.
     threading.Thread(target=initial_scrape_if_pending, daemon=True).start()
+    threading.Thread(target=_backfill_country_if_needed, daemon=True).start()
     return app
 
 

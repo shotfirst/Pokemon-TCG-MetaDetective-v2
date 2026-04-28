@@ -58,8 +58,11 @@ app/
 - `GET /api/matchup-matrix?division=...` — matrix payload
 - `GET /api/insights?division=...` — generated insight cards
 - `GET /api/decks` / `GET /api/decks/<archetype>` — list + detail (matchups, consensus, players)
-- `GET /api/players` — filterable player list
+- `GET /api/players` — filterable player list (`?division=&archetype=&tournament=&name=&country=` — country is ISO-2 uppercase, e.g. `PL`)
+- `GET /api/players/countries` — distinct country list with player counts (`?division=` optional), used to populate the Players-page country dropdown
 - `GET /api/players/<id>` — player detail (rounds + decklist)
+
+Schema note: `players.country TEXT` (ISO-2 uppercase, nullable). Idempotent migration in `db.init_db()` adds the column + `idx_players_country` for older DBs. `scraper.parse_standings` extracts it from the standings JSON payload; `scraper.backfill_player_countries()` re-parses cached HTML on startup (cache-only via `fetch_cache_only`, no network) to fill historical NULL rows.
 - `GET /api/matches` — filterable match log
 - `GET /api/settings/tournaments` / `POST` add / `DELETE /<id>`
 - `POST /api/scrape/now` — kick off background re-scrape of all

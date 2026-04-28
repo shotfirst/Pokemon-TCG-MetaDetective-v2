@@ -63,6 +63,18 @@ def _cache_path(url: str) -> str:
     return os.path.join(config.CACHE_DIR, f"{h}.html")
 
 
+def fetch_cache_only(url: str) -> Optional[str]:
+    """Return cached HTML for `url`, or None if not cached. Never hits network."""
+    cache_file = _cache_path(url)
+    if not os.path.exists(cache_file):
+        return None
+    try:
+        with open(cache_file, "r", encoding="utf-8") as f:
+            return f.read()
+    except OSError:
+        return None
+
+
 def fetch(url: str, force: bool = False) -> Optional[str]:
     """Fetch with retries, exponential backoff, and on-disk caching."""
     cache_file = _cache_path(url)
@@ -295,6 +307,7 @@ def parse_standings(html: str, division_internal: str) -> list[dict]:
                 # tp_id is the per-tournament player id used in URLs like /<tid>/player/<tp_id>/decklist
                 # Caller will resolve relative URLs.
                 decklist_url = f"player/{tp_id}/decklist"
+            country = (row.get("country") or "").strip().upper() or None
             out.append({
                 "name": name,
                 "division": division_internal,
@@ -308,6 +321,7 @@ def parse_standings(html: str, division_internal: str) -> list[dict]:
                 "decklist_url": decklist_url,
                 "profile_url": f"player/{tp_id}" if tp_id is not None else None,
                 "external_player_id": tp_id,
+                "country": country,
             })
         except (TypeError, ValueError) as e:
             log.warning("Skipping malformed standings row: %s", e)
@@ -433,8 +447,8 @@ def _insert_players(tournament_id: int, players: list[dict]) -> dict[tuple, int]
             cur.execute(
                 "INSERT INTO players (tournament_id, name, division, deck_archetype, "
                 "final_standing, record_wins, record_losses, record_ties, day2_flag, "
-                "decklist_url, profile_url) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "decklist_url, profile_url, country) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     tournament_id, p["name"], p.get("division"),
                     p.get("deck_archetype", "Unknown"),
@@ -442,6 +456,7 @@ def _insert_players(tournament_id: int, players: list[dict]) -> dict[tuple, int]
                     p.get("record_losses", 0), p.get("record_ties", 0),
                     p.get("day2_flag", 0),
                     p.get("decklist_url"), p.get("profile_url"),
+                    p.get("country"),
                 ),
             )
             pid = cur.lastrowid
@@ -729,3 +744,58 @@ def scrape_pending() -> dict:
             else:
                 results["failed"] += 1
     return results
+
+
+# ---------- backfill ----------
+def backfill_player_countries() -> dict:
+    """One-shot: re-parse cached standings HTML for tournaments scraped before
+    the country column existed, and fill in player.country where it's NULL.
+
+    Cheap because it never touches the network — `fetch()` only reads the
+    on-disk cache when present and returns None otherwise.
+    """
+    from . import db
+
+    updated = 0
+    skipped = 0
+    with db.db_cursor() as cur:
+        cur.execute("SELECT COUNT(*) AS n FROM players WHERE country IS NULL")
+        missing = cur.fetchone()["n"]
+        if missing == 0:
+            return {"updated": 0, "skipped": 0, "missing": 0}
+        cur.execute(
+            "SELECT id, url FROM tournaments "
+            "WHERE scrape_status = 'ok' AND url LIKE '%limitlesstcg.com%'"
+        )
+        tournaments = [dict(r) for r in cur.fetchall()]
+
+    for t in tournaments:
+        if not _is_labs_url(t["url"]):
+            continue
+        base = _normalize_base(t["url"])
+        for div_seg, div_internal in (("", "masters"), ("SR", "seniors"), ("JR", "juniors")):
+            std_url = _div_url(base, div_seg, "standings")
+            html = fetch_cache_only(std_url)
+            if not html:
+                skipped += 1
+                continue
+            try:
+                rows = parse_standings(html, div_internal)
+            except Exception as e:  # pragma: no cover — defensive
+                log.warning("Backfill parse failed for %s: %s", std_url, e)
+                continue
+            with db.db_cursor(commit=True) as cur:
+                for r in rows:
+                    country = r.get("country")
+                    if not country:
+                        continue
+                    cur.execute(
+                        "UPDATE players SET country = ? "
+                        "WHERE tournament_id = ? AND division = ? "
+                        "AND lower(name) = lower(?) AND country IS NULL",
+                        (country, t["id"], div_internal, r["name"]),
+                    )
+                    updated += cur.rowcount
+    log.info("Country backfill: updated=%d, skipped=%d (was missing %d)",
+             updated, skipped, missing)
+    return {"updated": updated, "skipped": skipped, "missing": missing}

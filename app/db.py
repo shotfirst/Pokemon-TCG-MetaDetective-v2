@@ -57,6 +57,7 @@ CREATE TABLE IF NOT EXISTS players (
     day2_flag INTEGER DEFAULT 0,
     decklist_url TEXT,
     profile_url TEXT,
+    country TEXT,
     FOREIGN KEY (tournament_id) REFERENCES tournaments(id) ON DELETE CASCADE
 );
 
@@ -109,6 +110,16 @@ def init_db() -> None:
             conn.executescript(SCHEMA)
             conn.commit()
             cur = conn.cursor()
+            # Idempotent migrations for existing databases.
+            cur.execute("PRAGMA table_info(players)")
+            existing_cols = {r["name"] for r in cur.fetchall()}
+            if "country" not in existing_cols:
+                cur.execute("ALTER TABLE players ADD COLUMN country TEXT")
+            cur.execute(
+                "CREATE INDEX IF NOT EXISTS idx_players_country "
+                "ON players(country)"
+            )
+            conn.commit()
             # Migration: drop legacy non-labs URLs that can no longer be scraped.
             cur.execute(
                 "SELECT id, url FROM tournaments "

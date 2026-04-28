@@ -170,6 +170,15 @@
     return 'warn';
   }
 
+  function countryFlag(code) {
+    if (!code || typeof code !== 'string') return '';
+    const c = code.toUpperCase();
+    if (c.length !== 2 || !/^[A-Z]{2}$/.test(c)) return '';
+    const A = 0x41;
+    const base = 0x1F1E6;
+    return String.fromCodePoint(base + (c.charCodeAt(0) - A), base + (c.charCodeAt(1) - A));
+  }
+
   // ---------- Dashboard page ----------
   MetaScope.dashboard = {
     state: { stats: [], sortKey: 'player_count', sortDir: 'desc', sortNumeric: true },
@@ -501,9 +510,9 @@
     state: { rows: [], sortKey: 'final_standing', sortDir: 'asc' },
     async init() {
       initRefreshButton();
-      initDivisionTabs(() => this.load());
+      initDivisionTabs(() => { this.populateFilters(); this.load(); });
       await Promise.all([this.populateFilters(), this.load()]);
-      ['filter-name', 'filter-archetype', 'filter-tournament'].forEach(id => {
+      ['filter-name', 'filter-archetype', 'filter-country', 'filter-tournament'].forEach(id => {
         const el = document.getElementById(id);
         el.addEventListener(id === 'filter-name' ? 'input' : 'change', () => this.load());
       });
@@ -516,14 +525,28 @@
       try {
         const decks = await api('/api/decks?division=all');
         const dsel = document.getElementById('filter-archetype');
+        const prevArch = dsel.value;
         dsel.innerHTML = '<option value="">All archetypes</option>' +
           (decks || []).map(d => '<option value="' + escapeHtml(d.archetype) + '">' + escapeHtml(d.archetype) + ' (' + d.player_count + ')</option>').join('');
+        if (prevArch) dsel.value = prevArch;
         const tournaments = await api('/api/settings/tournaments');
         const tsel = document.getElementById('filter-tournament');
+        const prevTour = tsel.value;
         tsel.innerHTML = '<option value="">All tournaments</option>' +
           (tournaments || []).filter(t => t.scrape_status === 'ok').map(t =>
             '<option value="' + t.id + '">' + escapeHtml(t.name || t.url) + '</option>'
           ).join('');
+        if (prevTour) tsel.value = prevTour;
+        const countries = await api('/api/players/countries?division=' + encodeURIComponent(getDivision()));
+        const csel = document.getElementById('filter-country');
+        const prevCountry = csel.value;
+        csel.innerHTML = '<option value="">All countries</option>' +
+          (countries || []).map(c => {
+            const code = (c.country || '').toUpperCase();
+            return '<option value="' + escapeHtml(code) + '">' +
+              countryFlag(code) + ' ' + escapeHtml(code) + ' (' + c.player_count + ')</option>';
+          }).join('');
+        if (prevCountry) csel.value = prevCountry;
       } catch (e) {/* ignore */}
     },
     async load() {
@@ -531,31 +554,38 @@
       params.set('division', getDivision());
       const name = document.getElementById('filter-name').value.trim();
       const arch = document.getElementById('filter-archetype').value;
+      const country = document.getElementById('filter-country').value;
       const tour = document.getElementById('filter-tournament').value;
       if (name) params.set('name', name);
       if (arch) params.set('archetype', arch);
+      if (country) params.set('country', country);
       if (tour) params.set('tournament', tour);
       try {
         this.state.rows = await api('/api/players?' + params.toString());
         this.renderTable();
       } catch (e) {
-        document.querySelector('#players-table tbody').innerHTML = '<tr><td colspan="6" class="muted">No data yet.</td></tr>';
+        document.querySelector('#players-table tbody').innerHTML = '<tr><td colspan="7" class="muted">No data yet.</td></tr>';
       }
     },
     renderTable() {
       const tbody = document.querySelector('#players-table tbody');
       const sorted = sortRows(this.state.rows, this.state.sortKey, this.state.sortDir, this.state.sortKey === 'final_standing');
-      if (!sorted.length) { tbody.innerHTML = '<tr><td colspan="6" class="muted">No players match.</td></tr>'; return; }
-      tbody.innerHTML = sorted.map(p =>
-        '<tr data-id="' + p.id + '">' +
+      if (!sorted.length) { tbody.innerHTML = '<tr><td colspan="7" class="muted">No players match.</td></tr>'; return; }
+      tbody.innerHTML = sorted.map(p => {
+        const code = (p.country || '').toUpperCase();
+        const countryCell = code
+          ? '<span title="' + escapeHtml(code) + '">' + countryFlag(code) + ' ' + escapeHtml(code) + '</span>'
+          : '<span class="muted">—</span>';
+        return '<tr data-id="' + p.id + '">' +
         '<td>' + escapeHtml(p.name) + '</td>' +
+        '<td>' + countryCell + '</td>' +
         '<td>' + divisionLabel(p.division) + '</td>' +
         '<td>' + archetypeLink(p.deck_archetype) + '</td>' +
         '<td class="muted">' + escapeHtml(p.tournament_name || '—') + '</td>' +
         '<td class="numeric">' + (p.final_standing != null ? p.final_standing : '—') + '</td>' +
         '<td>' + formatRecord(p) + '</td>' +
-        '</tr>'
-      ).join('');
+        '</tr>';
+      }).join('');
       tbody.querySelectorAll('tr').forEach(tr => {
         tr.addEventListener('click', (e) => {
           if (e.target.tagName === 'A') return;

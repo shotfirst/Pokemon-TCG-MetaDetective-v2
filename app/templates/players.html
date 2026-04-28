@@ -9,6 +9,7 @@
   <div class="filters row gap">
     <input type="text" id="filter-name" class="input" placeholder="Search by player name…" />
     <select id="filter-archetype" class="select"><option value="">All archetypes</option></select>
+    <select id="filter-country" class="select"><option value="">All countries</option></select>
     <select id="filter-tournament" class="select"><option value="">All tournaments</option></select>
   </div>
   <div class="table-wrap">
@@ -16,6 +17,7 @@
       <thead>
         <tr>
           <th data-sort="name">Name</th>
+          <th data-sort="country">Country</th>
           <th data-sort="division">Division</th>
           <th data-sort="deck_archetype">Deck</th>
           <th data-sort="tournament_name">Tournament</th>
@@ -23,7 +25,7 @@
           <th>Record</th>
         </tr>
       </thead>
-      <tbody><tr><td colspan="6" class="muted">Loading…</td></tr></tbody>
+      <tbody><tr><td colspan="7" class="muted">Loading…</td></tr></tbody>
     </table>
   </div>
 </section>
