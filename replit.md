@@ -1,7 +1,18 @@
-# MetaScope — Project Memory
+# MetaDetective — Project Memory
 
 ## What this is
-MetaScope is a locally hosted Pokémon TCG meta dashboard. It scrapes tournament results from **labs.limitlesstcg.com** (the new Limitless Labs platform), stores them in SQLite, and surfaces dense visual analytics (matchup matrix, scatter plot, auto-generated insights, deck deep-dives, etc.) for serious players preparing for tournaments. Each tournament is scraped across all three divisions: Masters, Seniors, and Juniors.
+MetaDetective (formerly "MetaScope" — internal JS namespace `MetaScope` is preserved for compatibility) is a locally hosted Pokémon TCG meta dashboard. It scrapes tournament results from **labs.limitlesstcg.com** (the new Limitless Labs platform), stores them in SQLite, and surfaces dense visual analytics (matchup matrix, scatter plot, auto-generated insights, deck deep-dives, etc.) for serious players preparing for tournaments. Each tournament is scraped across all three divisions: Masters, Seniors, and Juniors.
+
+The brand mark is a Pokeball + Sherlock-style deerstalker hat ("the meta detective"), defined inline as SVG in `app/templates/base.html`.
+
+## Round-2 redesign highlights
+- **Dashboard layout**: Head-to-head matchup matrix is now a full-width row at the top, followed by a 2-up row containing the Usage-vs-Win-Rate insight preview (left) and a Key Meta Insights carousel (right) showing up to 5 auto-surfaced takeaways with prev/next arrows + dot navigation.
+- **Deck detail page**: Prev/Next navigation arrows beside the deck title cycle through archetypes by usage% (family-merged); a Table↔Chart segmented toggle on the Matchup Breakdown card swaps the table for a horizontal Plotly bar chart colored by ±50% edge. Position indicator ("#3 of 55 by usage").
+- **Top nav rebrand**: New MetaDetective logo + name. The Settings nav link is replaced by a primary-colored "↻ Refresh Now" action button inline in the nav. Settings page is still reachable via the gear icon (⚙) in the top-right; "Deck Quiz" is renamed to "Deck Recommender Quiz".
+- **Division pills**: centered in the bar; each pill shows its player count, e.g. "Masters (1,370)". Counts come from `/api/division-counts`.
+- **Settings password gate**: View access is open. Editing (Add/Remove tournaments) requires the admin password (`2026`). The UI exposes an "Unlock Edit" button — entering the correct password caches it in `sessionStorage` (`mdSettingsPwd`) for the tab and is auto-attached as `X-Settings-Password` header on POST/DELETE settings/scrape calls. Backend rejects mutations without the matching header.
+- **Matches page**: Dual search inputs collapsed into a single keyword field that filters by player name OR deck archetype (client-side over a server-pre-filtered result set).
+- **Consistency tooltip**: every "Consistency" `<th>` carries a `title` explaining the 0–100 score (variance of per-player win rates, sample-weighted).
 
 ## Tech stack
 - Python 3.11 + Flask (server-rendered HTML + JSON API)

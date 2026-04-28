@@ -248,6 +248,29 @@ def api_decks():
         division=div, merge_families=_merge_families()))
 
 
+@app.route("/api/decks/<path:archetype>/neighbors")
+def api_deck_neighbors(archetype: str):
+    """Return prev/next archetype names by usage_share (family-merged), so the
+    deck-detail page can offer Prev/Next navigation through the meta."""
+    div = _division()
+    fam_stats = analytics.archetype_stats(division=div, merge_families=True)
+    fam_sorted = sorted(fam_stats, key=lambda r: r.get("usage_share") or 0, reverse=True)
+    names = [s["archetype"] for s in fam_sorted]
+    target = archetype
+    if target not in names:
+        # Variant slug: collapse to its family.
+        target = analytics._family_of(archetype)
+    idx = names.index(target) if target in names else -1
+    prev_name = names[idx - 1] if idx > 0 else None
+    next_name = names[idx + 1] if 0 <= idx < len(names) - 1 else None
+    return api_response({
+        "prev": prev_name,
+        "next": next_name,
+        "position": (idx + 1) if idx >= 0 else None,
+        "total": len(names),
+    })
+
+
 @app.route("/api/decks/<path:archetype>")
 def api_deck_detail(archetype: str):
     div = _division()
@@ -436,6 +459,15 @@ def api_matches():
 
 
 # ---------- API: settings ----------
+SETTINGS_EDIT_PASSWORD = "2026"
+
+
+def _settings_unlocked() -> bool:
+    """Settings mutations require X-Settings-Password header. Read-only is open."""
+    pwd = (request.headers.get("X-Settings-Password") or "").strip()
+    return pwd == SETTINGS_EDIT_PASSWORD
+
+
 @app.route("/api/settings/tournaments", methods=["GET"])
 def api_tournaments_list():
     return api_response(db.list_tournaments())
@@ -443,6 +475,8 @@ def api_tournaments_list():
 
 @app.route("/api/settings/tournaments", methods=["POST"])
 def api_tournaments_add():
+    if not _settings_unlocked():
+        return api_response(error="Settings locked. Enter edit password.", status=403)
     payload = request.get_json(silent=True) or {}
     url = (payload.get("url") or "").strip()
     if not url:
@@ -458,12 +492,27 @@ def api_tournaments_add():
 
 @app.route("/api/settings/tournaments/<int:tid>", methods=["DELETE"])
 def api_tournaments_remove(tid: int):
+    if not _settings_unlocked():
+        return api_response(error="Settings locked. Enter edit password.", status=403)
     db.remove_tournament(tid)
     return api_response({"removed": tid})
 
 
+@app.route("/api/settings/check-password", methods=["POST"])
+def api_settings_check_password():
+    payload = request.get_json(silent=True) or {}
+    pwd = (payload.get("password") or "").strip()
+    return api_response({"ok": pwd == SETTINGS_EDIT_PASSWORD})
+
+
 @app.route("/api/scrape/now", methods=["POST"])
 def api_scrape_now():
+    # NOTE: deliberately NOT password-gated. The "Refresh Now" action lives
+    # in the top nav and is meant to be available to any viewer (this is a
+    # local dashboard, not a public service). Only *editing* the tournament
+    # list (adding/removing URLs) requires the admin password. If this app
+    # is ever exposed publicly, add `if not _settings_unlocked(): return ...`
+    # here as well.
     threading.Thread(target=scraper.scrape_all, daemon=True).start()
     return api_response({"status": "started"})
 
@@ -481,6 +530,24 @@ def api_scrape_log():
 @app.route("/api/summary")
 def api_summary():
     return api_response(db.data_summary())
+
+
+@app.route("/api/division-counts")
+def api_division_counts():
+    """Player counts per division (and overall) for the division pills."""
+    with db.db_cursor() as cur:
+        cur.execute(
+            "SELECT LOWER(COALESCE(division, '')) AS d, COUNT(*) AS n "
+            "FROM players GROUP BY d"
+        )
+        rows = cur.fetchall()
+    counts = {"all": 0, "masters": 0, "seniors": 0, "juniors": 0}
+    for r in rows:
+        counts["all"] += r["n"]
+        d = r["d"]
+        if d in counts:
+            counts[d] = r["n"]
+    return api_response(counts)
 
 
 @app.route("/api/healthz")

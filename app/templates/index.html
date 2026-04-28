@@ -5,16 +5,17 @@
   <p class="page-sub">Live archetype performance, head-to-head matchups, and auto-surfaced insights from the latest tournament data.</p>
 </section>
 
-<section class="insights-row" id="insights-row" aria-label="Auto-surfaced insights">
-  <div class="skeleton-row">
-    <div class="skeleton-card"></div>
-    <div class="skeleton-card"></div>
-    <div class="skeleton-card"></div>
+<!-- Row 1: Head-to-Head Matchup Matrix — full width -->
+<section class="card">
+  <div class="card-head">
+    <h2>Head-to-Head Matchup Matrix</h2>
+    <p class="muted">Top archetypes only · ≥5 matches required per cell. Click a cell for matches.</p>
   </div>
+  <div id="matchup-matrix" class="matrix-wrap"></div>
 </section>
 
-<section class="grid-2">
-  <!-- Usage vs Win Rate: insight preview + open-chart button -->
+<!-- Row 2: Usage vs Win Rate (left)  +  Key Meta Insights carousel (right) -->
+<section class="dash-row-2">
   <div class="card insight-preview-card">
     <div class="card-head">
       <h2>Usage vs. Win Rate</h2>
@@ -31,12 +32,21 @@
     </div>
   </div>
 
-  <div class="card">
-    <div class="card-head">
-      <h2>Head-to-Head Matchup Matrix</h2>
-      <p class="muted">Top archetypes only · ≥5 matches required per cell. Click a cell for matches.</p>
+  <div class="card insights-carousel-card">
+    <div class="card-head between">
+      <div>
+        <h2>Key Meta Insights</h2>
+        <p class="muted">Up to 5 auto-surfaced takeaways. Swipe or use the arrows.</p>
+      </div>
+      <div class="carousel-controls">
+        <button class="iconbtn" id="insights-prev" type="button" aria-label="Previous insight">‹</button>
+        <button class="iconbtn" id="insights-next" type="button" aria-label="Next insight">›</button>
+      </div>
     </div>
-    <div id="matchup-matrix" class="matrix-wrap"></div>
+    <div class="insights-carousel" id="insights-carousel" aria-live="polite">
+      <div class="muted" style="padding:14px">Loading insights…</div>
+    </div>
+    <div class="carousel-dots" id="insights-dots" aria-hidden="true"></div>
   </div>
 </section>
 
@@ -62,7 +72,8 @@
           <th data-sort="win_rate" data-numeric>Win Rate</th>
           <th data-sort="avg_placing" data-numeric>Avg Placing</th>
           <th data-sort="day2_conversion" data-numeric>Day 2 %</th>
-          <th data-sort="consistency_score" data-numeric>Consistency</th>
+          <th data-sort="consistency_score" data-numeric
+              title="Consistency Score (0–100): how reliably this deck performs across players. Higher = more reproducible win rate, lower = highly player-dependent. Computed from variance of per-player win rates, weighted by sample size.">Consistency</th>
           <th>Flag</th>
         </tr>
       </thead>
@@ -132,7 +143,8 @@
               <th data-sort="win_rate" data-numeric>Win Rate</th>
               <th data-sort="avg_placing" data-numeric>Avg Placing</th>
               <th data-sort="day2_conversion" data-numeric>Day 2 %</th>
-              <th data-sort="consistency_score" data-numeric>Consistency</th>
+              <th data-sort="consistency_score" data-numeric
+              title="Consistency Score (0–100): how reliably this deck performs across players. Higher = more reproducible win rate, lower = highly player-dependent. Computed from variance of per-player win rates, weighted by sample size.">Consistency</th>
               <th>Flag</th>
             </tr>
           </thead>

@@ -1,9 +1,16 @@
 {% extends "base.html" %}
 {% block content %}
-<section class="hero">
+<section class="hero deck-hero">
   <a class="back-link" href="/decks">← All decks</a>
-  <h1 class="page-title" id="deck-title">{{ archetype }}</h1>
+  <div class="deck-title-row">
+    <button class="deck-nav-arrow" id="deck-prev-btn" type="button"
+            title="Previous deck (by usage)" aria-label="Previous deck">‹</button>
+    <h1 class="page-title" id="deck-title">{{ archetype }}</h1>
+    <button class="deck-nav-arrow" id="deck-next-btn" type="button"
+            title="Next deck (by usage)" aria-label="Next deck">›</button>
+  </div>
   <p class="page-sub" id="deck-summary"></p>
+  <p class="muted deck-nav-pos" id="deck-nav-pos" hidden></p>
 </section>
 
 <section class="grid-3 stat-grid" id="deck-stat-grid"></section>
@@ -17,22 +24,36 @@
 </section>
 
 <section class="card">
-  <div class="card-head">
-    <h2>Matchup Breakdown</h2>
-    <p class="muted">How this deck performs against every opponent it has faced.</p>
+  <div class="card-head between">
+    <div>
+      <h2>Matchup Breakdown</h2>
+      <p class="muted">How this deck performs against every opponent it has faced.</p>
+    </div>
+    <div class="seg-toggle" id="matchup-view-toggle" role="tablist" aria-label="Matchup view">
+      <button class="seg-btn is-active" data-mode="table" role="tab" aria-selected="true">Table</button>
+      <button class="seg-btn" data-mode="chart" role="tab" aria-selected="false">Chart</button>
+    </div>
   </div>
-  <div class="table-wrap">
-    <table class="data-table sortable" id="matchup-table">
-      <thead>
-        <tr>
-          <th data-sort="opponent">Opponent</th>
-          <th data-sort="win_rate" data-numeric>Win Rate</th>
-          <th data-sort="games" data-numeric>Sample</th>
-          <th>Record</th>
-        </tr>
-      </thead>
-      <tbody><tr><td colspan="4" class="muted">Loading…</td></tr></tbody>
-    </table>
+  <div id="matchup-table-view">
+    <div class="table-wrap">
+      <table class="data-table sortable" id="matchup-table">
+        <thead>
+          <tr>
+            <th data-sort="opponent">Opponent</th>
+            <th data-sort="win_rate" data-numeric>Win Rate</th>
+            <th data-sort="games" data-numeric>Sample</th>
+            <th>Record</th>
+          </tr>
+        </thead>
+        <tbody><tr><td colspan="4" class="muted">Loading…</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+  <div id="matchup-chart-view" hidden>
+    <div id="matchup-chart" style="min-height: 360px;"></div>
+    <p class="muted" style="margin-top:8px; font-size:12px">
+      Bars colored by edge: green &gt; 50% (favorable), red &lt; 50% (unfavorable). Hover for sample size.
+    </p>
   </div>
 </section>
 

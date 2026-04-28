@@ -12,15 +12,24 @@
   <div class="grid-4 stat-grid" id="data-summary"></div>
 </section>
 
-<section class="card">
-  <div class="card-head">
-    <h2>Tournament URLs</h2>
-    <button id="refresh-all" class="btn btn-primary" type="button">Refresh All Now</button>
+<section class="card" id="settings-edit-card">
+  <div class="card-head between">
+    <div>
+      <h2>Tournament URLs</h2>
+      <p class="muted">View is open to everyone. Editing requires the admin password.</p>
+    </div>
+    <div class="row gap">
+      <button id="settings-unlock-btn" class="btn btn-secondary" type="button">🔒 Unlock Edit</button>
+      <button id="refresh-all" class="btn btn-primary" type="button">Refresh All Now</button>
+    </div>
   </div>
-  <div class="add-row row gap">
+  <div class="settings-locked-banner" id="settings-locked-banner">
+    🔒 Settings are <strong>view-only</strong>. Click <em>Unlock Edit</em> and enter the admin password to add or remove tournaments.
+  </div>
+  <div class="add-row row gap" id="settings-add-row">
     <input id="new-url" class="input grow" type="url"
-           placeholder="https://limitlesstcg.com/tournaments/..." />
-    <button id="add-tournament" class="btn btn-secondary" type="button">Add &amp; Scrape</button>
+           placeholder="https://limitlesstcg.com/tournaments/..." disabled />
+    <button id="add-tournament" class="btn btn-secondary" type="button" disabled>Add &amp; Scrape</button>
   </div>
   <div class="table-wrap">
     <table class="data-table" id="tournaments-table">

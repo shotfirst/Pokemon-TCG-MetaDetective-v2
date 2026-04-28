@@ -6,7 +6,18 @@
 
   // ---------- API helper ----------
   async function api(path, opts) {
-    const res = await fetch(path, Object.assign({ headers: { 'Accept': 'application/json' } }, opts || {}));
+    opts = opts || {};
+    const headers = Object.assign({ 'Accept': 'application/json' }, opts.headers || {});
+    // Auto-attach the settings edit password (cached in sessionStorage) on
+    // mutating settings/scrape calls so the user only types it once per tab.
+    const isMutate = opts.method && opts.method.toUpperCase() !== 'GET';
+    const isSettingsPath = /^\/api\/(settings|scrape)\b/.test(path);
+    if (isMutate && isSettingsPath) {
+      const pwd = sessionStorage.getItem('mdSettingsPwd');
+      if (pwd) headers['X-Settings-Password'] = pwd;
+    }
+    const fetchOpts = Object.assign({}, opts, { headers });
+    const res = await fetch(path, fetchOpts);
     let body = null;
     try { body = await res.json(); } catch (e) { body = null; }
     if (!res.ok) {
@@ -51,6 +62,20 @@
         if (onChange) onChange(btn.dataset.division);
       });
     });
+    populateDivisionCounts();
+  }
+
+  async function populateDivisionCounts() {
+    const els = document.querySelectorAll('[data-div-count]');
+    if (!els.length) return;
+    try {
+      const counts = await fetch('/api/division-counts').then(r => r.json()).then(j => j.data || {});
+      els.forEach(el => {
+        const k = el.dataset.divCount;
+        const n = counts[k];
+        if (typeof n === 'number') el.textContent = '(' + n.toLocaleString() + ')';
+      });
+    } catch (e) { /* silent — pills still work without counts */ }
   }
 
   // ---------- Sticky/compact division bar ----------
@@ -329,8 +354,8 @@
       const div = getDivision();
       const tbody = document.querySelector('#archetype-table tbody');
       tbody.innerHTML = '<tr><td colspan="8" class="muted">Loading…</td></tr>';
-      document.getElementById('insights-row').innerHTML =
-        '<div class="skeleton-row"><div class="skeleton-card"></div><div class="skeleton-card"></div><div class="skeleton-card"></div></div>';
+      const carousel = document.getElementById('insights-carousel');
+      if (carousel) carousel.innerHTML = '<div class="muted" style="padding:14px">Loading insights…</div>';
 
       try {
         const merge = this.state.mode;
@@ -341,15 +366,14 @@
         ]);
         this.state.stats = stats || [];
         this.renderTable();
-        this.renderInsights(insights || []);
+        this.renderInsightsCarousel(insights || []);
         this.renderMetaInsightPreview();
         if (window.MetaScopeCharts) {
           MetaScopeCharts.matrix('matchup-matrix', matrix);
         }
       } catch (e) {
         tbody.innerHTML = '<tr><td colspan="8" class="muted">No data yet — try the Refresh button or check Settings.</td></tr>';
-        document.getElementById('insights-row').innerHTML =
-          '<div class="muted" style="padding:14px">No insights yet.</div>';
+        if (carousel) carousel.innerHTML = '<div class="muted" style="padding:14px">No insights yet.</div>';
         const host = document.getElementById('meta-insight-preview');
         if (host) host.innerHTML = '<div class="muted" style="padding:14px">No insight yet — needs data.</div>';
         toast('Could not load data: ' + e.message, 'error');
@@ -517,26 +541,93 @@
         tailHost.hidden = true;
       }
     },
-    renderInsights(insights) {
-      const host = document.getElementById('insights-row');
-      if (!insights.length) {
+    renderInsightsCarousel(insights) {
+      const host = document.getElementById('insights-carousel');
+      if (!host) return;
+      // Up to 5 insights in the dashboard carousel.
+      const items = (insights || []).slice(0, 5);
+      if (!items.length) {
         host.innerHTML = '<div class="muted" style="padding:14px">No insights yet — once data loads, the analyst kicks in.</div>';
+        const dotsEl = document.getElementById('insights-dots');
+        if (dotsEl) dotsEl.innerHTML = '';
         return;
       }
-      host.innerHTML = insights.map(i => {
+      host.innerHTML = items.map(i => {
         const click = i.archetype ? ' clickable' : '';
         const tag = i.archetype ? ('data-archetype="' + escapeHtml(i.archetype) + '"') : '';
-        return '<div class="insight-card t-' + i.type + click + '" ' + tag + '>' +
+        return '<div class="insight-slide t-' + i.type + click + '" ' + tag + '>' +
           '<div class="ic-icon">' + i.icon + '</div>' +
           '<div class="ic-stat">' + i.stat + '</div>' +
           '<div class="ic-label">' + escapeHtml(i.label) + '</div>' +
           '</div>';
       }).join('');
-      host.querySelectorAll('.insight-card.clickable').forEach(c => {
+      // Dots
+      const dotsEl = document.getElementById('insights-dots');
+      if (dotsEl) {
+        dotsEl.innerHTML = items.map((_, idx) =>
+          '<button class="dot' + (idx === 0 ? ' active' : '') + '" data-idx="' + idx +
+          '" type="button" aria-label="Insight ' + (idx + 1) + '"></button>'
+        ).join('');
+      }
+      // Clicks on slides → drill into deck.
+      host.querySelectorAll('.insight-slide.clickable').forEach(c => {
         c.addEventListener('click', () => {
           window.location.href = '/decks/' + encodeURIComponent(c.dataset.archetype);
         });
       });
+      this._wireCarouselControls(host, items.length);
+    },
+    _wireCarouselControls(host, total) {
+      const prev = document.getElementById('insights-prev');
+      const next = document.getElementById('insights-next');
+      const dotsEl = document.getElementById('insights-dots');
+      const slideTo = (idx) => {
+        const slide = host.children[idx];
+        if (!slide) return;
+        host.scrollTo({ left: slide.offsetLeft - host.offsetLeft, behavior: 'smooth' });
+        if (dotsEl) {
+          dotsEl.querySelectorAll('.dot').forEach((d, i) => d.classList.toggle('active', i === idx));
+        }
+        this.state.carouselIdx = idx;
+      };
+      this.state.carouselIdx = 0;
+      if (prev && !prev.dataset.bound) {
+        prev.dataset.bound = '1';
+        prev.addEventListener('click', () => {
+          const cur = this.state.carouselIdx || 0;
+          slideTo((cur - 1 + total) % total);
+        });
+      }
+      if (next && !next.dataset.bound) {
+        next.dataset.bound = '1';
+        next.addEventListener('click', () => {
+          const cur = this.state.carouselIdx || 0;
+          slideTo((cur + 1) % total);
+        });
+      }
+      if (dotsEl && !dotsEl.dataset.bound) {
+        dotsEl.dataset.bound = '1';
+        dotsEl.addEventListener('click', (e) => {
+          const dot = e.target.closest('.dot');
+          if (!dot) return;
+          slideTo(parseInt(dot.dataset.idx, 10) || 0);
+        });
+      }
+      // Update active dot on manual scroll.
+      host.addEventListener('scroll', () => {
+        let nearest = 0, best = Infinity;
+        for (let i = 0; i < host.children.length; i++) {
+          const child = host.children[i];
+          const d = Math.abs(child.offsetLeft - host.scrollLeft - host.offsetLeft);
+          if (d < best) { best = d; nearest = i; }
+        }
+        if (nearest !== this.state.carouselIdx) {
+          this.state.carouselIdx = nearest;
+          if (dotsEl) {
+            dotsEl.querySelectorAll('.dot').forEach((d, i) => d.classList.toggle('active', i === nearest));
+          }
+        }
+      }, { passive: true });
     },
     openMatchupModal(a1, a2) {
       const modal = document.getElementById('matchup-modal');
@@ -677,7 +768,8 @@
 
   // ---------- Deck detail page ----------
   MetaScope.deckDetail = {
-    state: { archetype: '', detail: null, sortKey: 'win_rate', sortDir: 'desc' },
+    state: { archetype: '', detail: null, sortKey: 'win_rate', sortDir: 'desc',
+             matchupView: 'table', neighbors: null },
     async init() {
       initRefreshButton();
       this.state.archetype = decodeURIComponent(document.getElementById('archetype-data').value);
@@ -687,19 +779,119 @@
         this.state.sortKey = k; this.state.sortDir = d; this.state.sortNumeric = n;
         this.renderMatchups();
       });
+      // Wire prev/next deck navigation.
+      const prevBtn = document.getElementById('deck-prev-btn');
+      const nextBtn = document.getElementById('deck-next-btn');
+      if (prevBtn) prevBtn.addEventListener('click', () => this._goNeighbor('prev'));
+      if (nextBtn) nextBtn.addEventListener('click', () => this._goNeighbor('next'));
+      // Wire matchup view toggle using the existing seg-toggle helper.
+      initSegToggle('#matchup-view-toggle', this.state.matchupView, (newMode) => {
+        this.state.matchupView = newMode;
+        // Reflect aria-selected for accessibility on each button.
+        document.querySelectorAll('#matchup-view-toggle .seg-btn').forEach(b => {
+          b.setAttribute('aria-selected', b.dataset.mode === newMode ? 'true' : 'false');
+        });
+        this._showMatchupView();
+      });
+    },
+    _goNeighbor(dir) {
+      const n = this.state.neighbors;
+      if (!n) return;
+      const target = dir === 'prev' ? n.prev : n.next;
+      if (target) window.location.href = '/decks/' + encodeURIComponent(target);
+    },
+    _showMatchupView() {
+      const tableView = document.getElementById('matchup-table-view');
+      const chartView = document.getElementById('matchup-chart-view');
+      if (!tableView || !chartView) return;
+      const isChart = this.state.matchupView === 'chart';
+      tableView.hidden = isChart;
+      chartView.hidden = !isChart;
+      if (isChart) this.renderMatchupChart();
+    },
+    renderMatchupChart() {
+      const list = (this.state.detail && this.state.detail.matchups) || [];
+      if (!list.length || !window.Plotly) {
+        const el = document.getElementById('matchup-chart');
+        if (el) el.innerHTML = '<div class="muted" style="padding:16px">No matchup data to chart.</div>';
+        return;
+      }
+      // Sort by win rate desc so the most favorable matchups are at top.
+      const sorted = list.slice().sort((a, b) => (b.win_rate || 0) - (a.win_rate || 0));
+      const opps = sorted.map(m => m.opponent);
+      const wrs = sorted.map(m => m.win_rate);
+      const colors = wrs.map(w => w >= 50 ? '#22C55E' : '#EF4444');
+      const text = sorted.map(m =>
+        m.wins + 'W–' + m.losses + 'L' + (m.ties ? '–' + m.ties + 'T' : '') + ' (' + m.games + ' games)'
+      );
+      const trace = {
+        type: 'bar', orientation: 'h',
+        x: wrs, y: opps,
+        marker: { color: colors, line: { width: 0 } },
+        text: text, textposition: 'auto',
+        hovertemplate: '<b>%{y}</b><br>Win rate: %{x:.1f}%<br>%{text}<extra></extra>',
+      };
+      const layout = {
+        margin: { l: 160, r: 30, t: 20, b: 40 },
+        height: Math.max(360, 28 * opps.length + 80),
+        xaxis: {
+          title: 'Win rate (%)', range: [0, 100],
+          gridcolor: '#E5E7EB', zeroline: false,
+        },
+        yaxis: { autorange: 'reversed', automargin: true },
+        shapes: [{
+          type: 'line', x0: 50, x1: 50, yref: 'paper', y0: 0, y1: 1,
+          line: { color: '#9CA3AF', width: 2, dash: 'dash' },
+        }],
+        plot_bgcolor: 'white', paper_bgcolor: 'white',
+        font: { family: 'Inter, sans-serif', size: 12 },
+      };
+      Plotly.newPlot('matchup-chart', [trace], layout, { displayModeBar: false, responsive: true });
     },
     async load() {
       try {
-        const detail = await api('/api/decks/' + encodeURIComponent(this.state.archetype) +
-          '?division=' + getDivision());
+        const [detail, neighbors] = await Promise.all([
+          api('/api/decks/' + encodeURIComponent(this.state.archetype) +
+              '?division=' + getDivision()),
+          api('/api/decks/' + encodeURIComponent(this.state.archetype) +
+              '/neighbors?division=' + getDivision()).catch(() => null),
+        ]);
         this.state.detail = detail;
+        this.state.neighbors = neighbors;
         this.renderHeader();
         this.renderCounters();
         this.renderMatchups();
         this.renderConsensus();
         this.renderPlayerSelect();
+        this.renderNeighbors();
+        // If the user is currently viewing the chart, refresh it with the
+        // newly-loaded matchups (e.g. after a division change).
+        if (this.state.matchupView === 'chart') this.renderMatchupChart();
       } catch (e) {
         toast('Could not load deck: ' + e.message, 'error');
+      }
+    },
+    renderNeighbors() {
+      const n = this.state.neighbors;
+      const prevBtn = document.getElementById('deck-prev-btn');
+      const nextBtn = document.getElementById('deck-next-btn');
+      const posEl = document.getElementById('deck-nav-pos');
+      if (!n) {
+        if (prevBtn) prevBtn.disabled = true;
+        if (nextBtn) nextBtn.disabled = true;
+        return;
+      }
+      if (prevBtn) {
+        prevBtn.disabled = !n.prev;
+        prevBtn.title = n.prev ? ('Previous: ' + n.prev) : 'No previous deck';
+      }
+      if (nextBtn) {
+        nextBtn.disabled = !n.next;
+        nextBtn.title = n.next ? ('Next: ' + n.next) : 'No next deck';
+      }
+      if (posEl && n.position && n.total) {
+        posEl.hidden = false;
+        posEl.textContent = '#' + n.position + ' of ' + n.total + ' archetypes by usage';
       }
     },
     renderCounters() {
@@ -985,9 +1177,9 @@
       initRefreshButton();
       initDivisionTabs(() => this.load());
       await Promise.all([this.populateFilters(), this.load()]);
-      ['filter-player', 'filter-archetype', 'filter-round', 'filter-result'].forEach(id => {
+      ['filter-archetype', 'filter-round', 'filter-result'].forEach(id => {
         const el = document.getElementById(id);
-        el.addEventListener(id === 'filter-player' ? 'input' : 'change', () => this.load());
+        if (el) el.addEventListener('change', () => this.load());
       });
       const kw = document.getElementById('filter-keyword');
       if (kw) kw.addEventListener('input', () => this.applyKeywordFilter());
@@ -1006,11 +1198,9 @@
     async load() {
       const params = new URLSearchParams();
       params.set('division', getDivision());
-      const ply = document.getElementById('filter-player').value.trim();
       const arch = document.getElementById('filter-archetype').value;
       const rnd = document.getElementById('filter-round').value;
       const res = document.getElementById('filter-result').value;
-      if (ply) params.set('player', ply);
       if (arch) params.set('archetype', arch);
       if (rnd) params.set('round', rnd);
       if (res) params.set('result', res);
@@ -1178,6 +1368,54 @@
       document.getElementById('new-url').addEventListener('keydown', (e) => {
         if (e.key === 'Enter') this.addTournament();
       });
+      const unlockBtn = document.getElementById('settings-unlock-btn');
+      if (unlockBtn) unlockBtn.addEventListener('click', () => this.toggleLock());
+      // Reflect any cached unlock state from this tab.
+      this.applyLockState();
+    },
+    isUnlocked() {
+      return !!sessionStorage.getItem('mdSettingsPwd');
+    },
+    async toggleLock() {
+      if (this.isUnlocked()) {
+        sessionStorage.removeItem('mdSettingsPwd');
+        toast('Settings locked', 'success');
+        this.applyLockState();
+        this.loadTournaments();
+        return;
+      }
+      const pwd = prompt('Enter admin password to enable editing:');
+      if (!pwd) return;
+      try {
+        const res = await fetch('/api/settings/check-password', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ password: pwd }),
+        }).then(r => r.json());
+        if (res && res.data && res.data.ok) {
+          sessionStorage.setItem('mdSettingsPwd', pwd);
+          toast('Edit mode unlocked', 'success');
+          this.applyLockState();
+          this.loadTournaments();
+        } else {
+          toast('Wrong password', 'error');
+        }
+      } catch (e) { toast('Could not verify: ' + e.message, 'error'); }
+    },
+    applyLockState() {
+      const unlocked = this.isUnlocked();
+      const banner = document.getElementById('settings-locked-banner');
+      if (banner) banner.style.display = unlocked ? 'none' : '';
+      const url = document.getElementById('new-url');
+      const addBtn = document.getElementById('add-tournament');
+      if (url) url.disabled = !unlocked;
+      if (addBtn) addBtn.disabled = !unlocked;
+      const ub = document.getElementById('settings-unlock-btn');
+      if (ub) ub.textContent = unlocked ? '🔓 Lock Edit' : '🔒 Unlock Edit';
+      // Re-render tournament rows to enable/disable Remove buttons.
+      document.querySelectorAll('#tournaments-table button[data-remove]').forEach(b => {
+        b.disabled = !unlocked;
+      });
     },
     async loadSummary() {
       try {
@@ -1216,11 +1454,16 @@
             '<td>' + escapeHtml(t.date || '—') + '</td>' +
             '<td class="muted">' + escapeHtml(t.last_scraped_at || 'never') + '</td>' +
             '<td>' + statusBadge + '</td>' +
-            '<td><button class="btn btn-danger" data-remove="' + t.id + '">Remove</button></td>' +
+            '<td><button class="btn btn-danger" data-remove="' + t.id + '"' +
+              (this.isUnlocked() ? '' : ' disabled') + '>Remove</button></td>' +
             '</tr>';
         }).join('');
         tbody.querySelectorAll('button[data-remove]').forEach(b => {
           b.addEventListener('click', async () => {
+            if (!this.isUnlocked()) {
+              toast('Unlock edit mode to remove tournaments', 'warn');
+              return;
+            }
             if (!confirm('Remove this tournament and all its data?')) return;
             try {
               await api('/api/settings/tournaments/' + b.dataset.remove, { method: 'DELETE' });

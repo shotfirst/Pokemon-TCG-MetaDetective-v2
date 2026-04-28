@@ -1057,3 +1057,198 @@ body.modal-open { overflow: hidden; }
   font-weight: 600;
   font-size: 11px;
 }
+
+/* =====================================================================
+   Round-2 redesign additions (MetaDetective rebrand + UX improvements)
+   ===================================================================== */
+
+/* ---------- Topnav: action-styled refresh-now button ---------- */
+.navlink.navlink-action {
+  font: inherit;
+  border: 1px solid var(--primary);
+  background: var(--primary);
+  color: #fff;
+  border-radius: 8px;
+  padding: 6px 12px;
+  cursor: pointer;
+  display: inline-flex; align-items: center; gap: 6px;
+  font-weight: 600;
+  transition: background 120ms, transform 120ms;
+}
+.navlink.navlink-action:hover { background: var(--primary-dark); }
+.navlink.navlink-action:disabled { opacity: 0.6; cursor: wait; }
+.navlink.navlink-action .btn-spinner { display: none; }
+.navlink.navlink-action.loading .btn-spinner {
+  display: inline-block;
+  width: 12px; height: 12px;
+  border: 2px solid rgba(255,255,255,0.5);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: spin 700ms linear infinite;
+}
+.navlink.navlink-action.loading .btn-label { opacity: 0.85; }
+
+/* ---------- Settings gear icon in topbar-actions ---------- */
+.iconbtn {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 36px; height: 36px;
+  border-radius: 8px;
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 18px; line-height: 1;
+  cursor: pointer;
+  text-decoration: none;
+  transition: background 120ms, color 120ms, border-color 120ms;
+}
+.iconbtn:hover { background: var(--surface); color: var(--text); border-color: var(--text-muted); }
+.iconbtn.active, .iconbtn.settings-link.active {
+  border-color: var(--primary);
+  color: var(--primary);
+  background: rgba(59,130,246,0.08);
+}
+.iconbtn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* ---------- Division pills: center + counts ---------- */
+.division-bar {
+  text-align: center;
+}
+.division-tabs {
+  /* keep inline-flex but allow the wrapper centering above to take effect */
+  display: inline-flex;
+}
+.div-tab {
+  display: inline-flex; align-items: baseline; gap: 6px;
+}
+.div-tab .div-count {
+  font-size: 11px;
+  font-weight: 500;
+  opacity: 0.7;
+  font-variant-numeric: tabular-nums;
+}
+.div-tab.active .div-count { opacity: 0.85; color: rgba(255,255,255,0.92); }
+
+/* ---------- Dashboard row 2: Usage-vs-WR + insights carousel ---------- */
+.dash-row-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+  align-items: stretch;
+}
+.dash-row-2 > .card { display: flex; flex-direction: column; }
+@media (max-width: 1024px) {
+  .dash-row-2 { grid-template-columns: 1fr; }
+}
+
+/* ---------- Insights carousel ---------- */
+.insights-carousel-card { position: relative; }
+.carousel-controls {
+  display: inline-flex; gap: 6px;
+}
+.carousel-controls .iconbtn {
+  width: 32px; height: 32px;
+  font-size: 18px;
+  font-weight: 700;
+}
+.insights-carousel {
+  display: flex;
+  gap: 14px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scroll-behavior: smooth;
+  padding: 4px 4px 12px;
+  flex: 1 1 auto;
+}
+.insights-carousel::-webkit-scrollbar { height: 6px; }
+.insights-carousel::-webkit-scrollbar-thumb { background: #D1D5DB; border-radius: 999px; }
+.insight-slide {
+  flex: 0 0 100%;
+  min-width: 0;
+  scroll-snap-align: start;
+  background: var(--surface);
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--primary);
+  padding: 18px 20px;
+  display: flex; flex-direction: column; gap: 8px;
+  transition: transform 120ms, box-shadow 120ms;
+}
+.insight-slide:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
+.insight-slide .ic-icon { font-size: 22px; }
+.insight-slide .ic-stat {
+  font-size: 32px; font-weight: 800; letter-spacing: -0.02em;
+}
+.insight-slide .ic-label { font-size: 14px; color: var(--text); line-height: 1.4; }
+.insight-slide.t-overrepresented { border-left-color: var(--warning); }
+.insight-slide.t-highest_winrate { border-left-color: var(--success); }
+.insight-slide.t-sleeper { border-left-color: var(--secondary); }
+.insight-slide.t-day2 { border-left-color: var(--primary); }
+.insight-slide.t-most_played { border-left-color: var(--primary-dark); }
+.insight-slide.t-diversity { border-left-color: #8B5CF6; }
+.insight-slide.clickable { cursor: pointer; }
+
+.carousel-dots {
+  display: flex; justify-content: center; gap: 6px;
+  padding-top: 4px;
+}
+.carousel-dots .dot {
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  border: none;
+  background: #D1D5DB;
+  cursor: pointer;
+  padding: 0;
+  transition: background 120ms, transform 120ms;
+}
+.carousel-dots .dot:hover { background: #9CA3AF; }
+.carousel-dots .dot.active { background: var(--primary); transform: scale(1.2); }
+
+/* ---------- Deck detail: prev/next nav arrows + position ---------- */
+.deck-hero { padding-bottom: 4px; }
+.deck-title-row {
+  display: flex; align-items: center; gap: 12px;
+  margin: 4px 0 6px;
+}
+.deck-title-row .page-title { margin: 0; flex: 1 1 auto; min-width: 0; }
+.deck-nav-arrow {
+  flex: 0 0 auto;
+  width: 38px; height: 38px;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  font-size: 22px; line-height: 1; font-weight: 700;
+  color: var(--text);
+  cursor: pointer;
+  transition: background 120ms, border-color 120ms, color 120ms, transform 120ms;
+}
+.deck-nav-arrow:hover:not(:disabled) {
+  background: var(--primary);
+  color: #fff;
+  border-color: var(--primary);
+  transform: translateY(-1px);
+}
+.deck-nav-arrow:disabled { opacity: 0.35; cursor: not-allowed; }
+.deck-nav-pos { font-size: 12px; margin: 0 0 4px; }
+
+/* ---------- Settings password gate ---------- */
+.settings-locked-banner {
+  background: #FEF3C7;
+  border: 1px solid #FDE68A;
+  color: #92400E;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  margin: 4px 0 14px;
+  font-size: 13px;
+}
+.settings-locked-banner em { font-style: normal; font-weight: 600; }
+
+/* ---------- Brand tweak: bigger logo + spacing ---------- */
+.brand-link {
+  display: inline-flex; align-items: center; gap: 10px;
+  text-decoration: none; color: var(--text);
+}
+.brand-name {
+  font-size: 18px; font-weight: 800; letter-spacing: -0.01em;
+}
+.brand-mark { display: inline-flex; align-items: center; }
