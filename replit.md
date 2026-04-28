@@ -54,10 +54,18 @@ app/
 - The two pre-existing artifacts (`api-server`, `mockup-sandbox`) are scaffold defaults that can't be deleted; they run on different ports and are unused by MetaScope.
 
 ## Endpoints (all under `/api`)
-- `GET /api/meta?division=...` — archetype stats
-- `GET /api/matchup-matrix?division=...` — matrix payload
-- `GET /api/insights?division=...` — generated insight cards
-- `GET /api/decks` / `GET /api/decks/<archetype>` — list + detail (matchups, consensus, players)
+- `GET /api/meta?division=...&merge=family|variant` — archetype stats. **Default `merge=family`** collapses variants of the same lead Pokémon (e.g., `Dragapult Blaziken`, `Dragapult Dusknoir` → `Dragapult`). `merge=variant` returns raw archetype names. Family rule: keep first 2 words for trainer-prefix (`Cynthia's …`), `Mega …`, and known multi-word leads (Iron, Roaring, Walking, Brute, Sandy, Scream, Slither, Flutter, Great, Raging, Gouging, Tapu, Type:); else first word. Family rows include `variant_count`.
+- `GET /api/matchup-matrix?division=...&merge=family|variant` — matrix collapses arch1/arch2 by family before bucketing.
+- `GET /api/insights?division=...&merge=family|variant` — insight cards respect merge mode.
+- `GET /api/decks?merge=family|variant` / `GET /api/decks/<archetype>` — list + detail (matchups, consensus, players)
+
+## Dashboard density redesign (Apr 2026)
+The dashboard now favors progressive disclosure over dense panels:
+- **Insight preview card** (replaces the inline scatter): auto-picks one of three headlines — overrepresented underperformer → hidden gem → top dog — with an "Open chart" button that launches a 95vw/95vh full-screen Plotly scatter modal. The modal supports a `Families | Variants` segmented toggle and a search input that highlights matching points (and reveals their labels).
+- **Top-10 archetype preview** (replaces the full table): a "View all archetypes" button opens a full-screen modal containing the full sortable table, an inline search input, the Families|Variants toggle, and an 80/20 long-tail `<details>` ("Show long tail (N archetypes — X.X% of meta)") containing all archetypes beyond the cumulative-80%-usage cutoff.
+- `/decks` gains the same toolbar (Families|Variants toggle + search) and 80/20 long-tail disclosure.
+- `/matches` gains an inline `#filter-keyword` client-side search that filters by player names and deck archetypes.
+- New CSS: `.modal-fullscreen .modal-panel-fs`, `.seg-toggle`/`.seg-btn`, `.meta-insight*`, `.longtail-disclosure`, `body.modal-open`. New JS helpers: `openModal/closeModal`, `splitByUsageThreshold`, `renderArchetypeRow`, `initSegToggle`, `pickHeadlineInsight`, plus extended `MetaScopeCharts.scatter(divId, stats, {fullscreen, highlight, labelTopN})`.
 - `GET /api/players` — filterable player list (`?division=&archetype=&tournament=&name=&country=` — country is ISO-2 uppercase, e.g. `PL`)
 - `GET /api/players/countries` — distinct country list with player counts (`?division=` optional), used to populate the Players-page country dropdown
 - `GET /api/players/<id>` — player detail (rounds + decklist)

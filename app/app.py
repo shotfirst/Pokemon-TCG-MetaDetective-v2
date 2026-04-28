@@ -203,22 +203,31 @@ def api_deck_export(archetype: str):
 
 
 # ---------- API: meta dashboard ----------
+def _merge_families() -> bool:
+    """Read ?merge=family|variant. Default = family (merged)."""
+    val = (request.args.get("merge") or "family").strip().lower()
+    return val != "variant"
+
+
 @app.route("/api/meta")
 def api_meta():
     div = _division()
-    return api_response(analytics.archetype_stats(division=div))
+    return api_response(analytics.archetype_stats(
+        division=div, merge_families=_merge_families()))
 
 
 @app.route("/api/matchup-matrix")
 def api_matrix():
     div = _division()
-    return api_response(analytics.matchup_matrix(division=div))
+    return api_response(analytics.matchup_matrix(
+        division=div, merge_families=_merge_families()))
 
 
 @app.route("/api/insights")
 def api_insights():
     div = _division()
-    return api_response(analytics.insights(division=div))
+    return api_response(analytics.insights(
+        division=div, merge_families=_merge_families()))
 
 
 @app.route("/api/compare-divisions")
@@ -235,14 +244,21 @@ def api_compare_divisions():
 @app.route("/api/decks")
 def api_decks():
     div = _division()
-    return api_response(analytics.archetype_stats(division=div))
+    return api_response(analytics.archetype_stats(
+        division=div, merge_families=_merge_families()))
 
 
 @app.route("/api/decks/<path:archetype>")
 def api_deck_detail(archetype: str):
     div = _division()
-    stats = analytics.archetype_stats(division=div)
-    summary = next((s for s in stats if s["archetype"] == archetype), None)
+    # Look up the summary in family-merged stats first (so a family slug like
+    # "Dragapult" resolves), then fall back to variant-mode for exact-variant
+    # slugs.
+    fam_stats = analytics.archetype_stats(division=div, merge_families=True)
+    summary = next((s for s in fam_stats if s["archetype"] == archetype), None)
+    if summary is None:
+        var_stats = analytics.archetype_stats(division=div, merge_families=False)
+        summary = next((s for s in var_stats if s["archetype"] == archetype), None)
     return api_response({
         "summary": summary,
         "matchups": analytics.deck_matchups(archetype, division=div),
@@ -272,8 +288,9 @@ def api_players():
         sql += " AND p.division = ? "
         args.append(div)
     if archetype:
-        sql += " AND p.deck_archetype = ? "
-        args.append(archetype)
+        names = analytics._archetypes_for_label(archetype)
+        sql += f" AND p.deck_archetype IN ({','.join('?' * len(names))}) "
+        args.extend(names)
     if tournament:
         sql += " AND t.id = ? "
         args.append(int(tournament))
@@ -393,8 +410,11 @@ def api_matches():
         sql += " AND p1.division = ? "
         args.append(div)
     if archetype:
-        sql += " AND (p1.deck_archetype = ? OR p2.deck_archetype = ?) "
-        args.extend([archetype, archetype])
+        names = analytics._archetypes_for_label(archetype)
+        ph = ",".join("?" * len(names))
+        sql += f" AND (p1.deck_archetype IN ({ph}) OR p2.deck_archetype IN ({ph})) "
+        args.extend(names)
+        args.extend(names)
     if player_q:
         sql += " AND (r.player1_name LIKE ? OR r.player2_name LIKE ?) "
         args.extend([f"%{player_q}%", f"%{player_q}%"])

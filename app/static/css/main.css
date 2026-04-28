@@ -897,3 +897,163 @@ a:hover { text-decoration: underline; }
 }
 .qr-modal-note { font-size: 12px; margin: 12px 0 0; }
 .qr-modal-foot { padding: 14px 22px; border-top: 1px solid var(--border); display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; }
+
+/* ---------- Full-screen modal (T002/T003) ---------- */
+body.modal-open { overflow: hidden; }
+
+.modal-fullscreen .modal-panel-fs {
+  width: 95vw;
+  height: 95vh;
+  max-width: 95vw;
+  max-height: 95vh;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+}
+.modal-fullscreen .modal-head {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--border);
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.modal-fullscreen .modal-body-fs {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 16px 18px;
+}
+.modal-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.modal-toolbar .input { min-width: 200px; }
+.iconbtn {
+  background: transparent; border: 1px solid transparent; cursor: pointer;
+  font-size: 22px; line-height: 1; color: var(--text-muted);
+  padding: 4px 10px; border-radius: 8px;
+}
+.iconbtn:hover { background: var(--bg); color: var(--text); }
+
+.chart-fullscreen {
+  width: 100%;
+  height: 100%;
+  min-height: 70vh;
+}
+
+/* ---------- Segmented toggle (Families / Variants) ---------- */
+.seg-toggle {
+  display: inline-flex;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 3px;
+  gap: 2px;
+}
+.seg-btn {
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  padding: 6px 14px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-muted);
+  border-radius: 999px;
+  transition: background 120ms, color 120ms;
+}
+.seg-btn:hover { color: var(--text); }
+.seg-btn.is-active {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+}
+
+/* ---------- Insight preview card ---------- */
+.insight-preview-card .meta-insight-preview { padding: 4px 0 8px; }
+.insight-preview-card .card-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 12px;
+}
+.btn-arrow { display: inline-block; margin-left: 6px; transition: transform 120ms; }
+.btn:hover .btn-arrow { transform: translateX(2px); }
+
+.meta-insight {
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--primary);
+  border-radius: 12px;
+  padding: 14px 16px;
+  background: var(--bg);
+}
+.meta-insight.tone-success { border-left-color: var(--success, #22C55E); }
+.meta-insight.tone-warn { border-left-color: var(--warning, #EAB308); }
+.meta-insight.tone-primary { border-left-color: var(--primary, #3B82F6); }
+
+.meta-insight-kind {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-weight: 700;
+  color: var(--text-muted);
+  margin-bottom: 6px;
+}
+.meta-insight-title {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--text);
+  margin-bottom: 6px;
+}
+.meta-insight-body {
+  font-size: 14px;
+  color: var(--text);
+  margin-bottom: 10px;
+  line-height: 1.5;
+}
+.meta-insight-cta { font-size: 13px; }
+.meta-insight-cta a { color: var(--primary); text-decoration: none; font-weight: 600; }
+.meta-insight-cta a:hover { text-decoration: underline; }
+
+/* ---------- Long-tail disclosure ---------- */
+.longtail-disclosure { margin-top: 16px; }
+.longtail-disclosure > summary {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-muted);
+  padding: 10px 12px;
+  border: 1px dashed var(--border);
+  border-radius: 8px;
+  list-style: none;
+  user-select: none;
+}
+.longtail-disclosure > summary::-webkit-details-marker { display: none; }
+.longtail-disclosure > summary::before {
+  content: '▸';
+  display: inline-block;
+  margin-right: 8px;
+  transition: transform 120ms;
+}
+.longtail-disclosure[open] > summary::before { transform: rotate(90deg); }
+.longtail-disclosure > summary:hover { color: var(--text); }
+.longtail-disclosure[open] > summary { margin-bottom: 8px; }
+
+/* ---------- Card head with actions on the right ---------- */
+.card-head.between {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.card-head.between > div { flex: 1 1 auto; min-width: 0; }
+
+/* Subtle badge for variant counts */
+.badge.subtle {
+  background: var(--bg);
+  color: var(--text-muted);
+  border: 1px solid var(--border);
+  font-weight: 600;
+  font-size: 11px;
+}

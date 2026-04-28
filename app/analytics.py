@@ -7,14 +7,90 @@ from typing import Optional
 from . import db
 
 
+# Multi-word lead Pokémon — when an archetype name STARTS with one of these
+# tokens, the family is the first two words rather than just the first.
+_TWO_WORD_LEADS = frozenset({
+    "Iron",          # Iron Hands, Iron Crown, Iron Valiant, Iron Thorns, Iron Leaves, Iron Boulder
+    "Roaring",       # Roaring Moon
+    "Walking",       # Walking Wake
+    "Brute",         # Brute Bonnet
+    "Sandy",         # Sandy Shocks
+    "Scream",        # Scream Tail
+    "Slither",       # Slither Wing
+    "Flutter",       # Flutter Mane
+    "Great",         # Great Tusk
+    "Raging",        # Raging Bolt
+    "Gouging",       # Gouging Fire
+    "Tapu",          # Tapu Koko / Lele / Bulu / Fini
+    "Type:",         # Type: Null
+    "Mega",          # Mega Lucario, Mega Venusaur, Mega Absol, Mega Charizard, Mega Froslass
+})
+
+
+def _family_of(archetype: Optional[str]) -> str:
+    """Collapse a deck-archetype label to its 'family' for variant merging.
+
+    Rules:
+      - 'Dragapult Blaziken' / 'Dragapult Dusknoir' / 'Dragapult Dudunsparce'
+         all collapse to 'Dragapult'.
+      - Trainer-prefixed decks ("Cynthia's Garchomp", "Rocket's Mewtwo",
+         "N's Zoroark", "Hop's Trevenant", etc.) keep both words because
+         the trainer + Pokémon together identify the deck.
+      - Mega-prefixed decks keep both words ("Mega Lucario" ≠ "Lucario").
+      - Multi-word lead Pokémon ("Iron Hands", "Raging Bolt", "Roaring Moon"…)
+         keep both words.
+      - 'Unknown' / blank → 'Unknown'.
+    """
+    if not archetype:
+        return "Unknown"
+    name = archetype.strip()
+    if not name:
+        return "Unknown"
+    parts = name.split()
+    first = parts[0]
+    # Trainer's-prefixed decks: keep first two tokens.
+    if first.endswith("'s") and len(parts) >= 2:
+        return " ".join(parts[:2])
+    # Multi-word lead Pokémon (incl. Mega-prefixed): keep first two tokens.
+    if first in _TWO_WORD_LEADS and len(parts) >= 2:
+        return " ".join(parts[:2])
+    return first
+
+
 def _division_filter(division: Optional[str]) -> tuple[str, list]:
     if division and division.lower() != "all":
         return " AND p.division = ? ", [division.lower()]
     return "", []
 
 
-def archetype_stats(division: Optional[str] = None, min_players: int = 1) -> list[dict]:
-    """Compute usage / win rate / avg placing / day-2 conversion / consistency for archetypes."""
+def _archetypes_for_label(label: str) -> list[str]:
+    """Return the list of raw deck_archetype names that resolve to `label`.
+
+    If `label` matches a family with multiple variants (e.g. 'Dragapult'
+    matches 'Dragapult', 'Dragapult Blaziken', 'Dragapult Dusknoir', etc.),
+    return all of them. Otherwise return [label] for backward compatibility
+    with exact-variant lookups.
+    """
+    if not label:
+        return []
+    with db.db_cursor() as cur:
+        cur.execute(
+            "SELECT DISTINCT deck_archetype FROM players WHERE deck_archetype IS NOT NULL"
+        )
+        all_names = [r["deck_archetype"] for r in cur.fetchall()]
+    matches = [n for n in all_names if _family_of(n) == label or n == label]
+    return matches if matches else [label]
+
+
+def archetype_stats(division: Optional[str] = None, min_players: int = 1,
+                    merge_families: bool = False) -> list[dict]:
+    """Compute usage / win rate / avg placing / day-2 conversion / consistency for archetypes.
+
+    When `merge_families=True`, variant decks (e.g. 'Dragapult Blaziken',
+    'Dragapult Dusknoir') are collapsed under their family ('Dragapult') and
+    the underlying counts are re-aggregated from raw rows so derived
+    percentages stay correct.
+    """
     div_sql, div_args = _division_filter(division)
 
     with db.db_cursor() as cur:
@@ -22,7 +98,10 @@ def archetype_stats(division: Optional[str] = None, min_players: int = 1) -> lis
             f"""
             SELECT p.deck_archetype AS archetype,
                    COUNT(*) AS player_count,
-                   AVG(p.final_standing * 1.0) AS avg_placing,
+                   SUM(CASE WHEN p.final_standing IS NOT NULL
+                            THEN p.final_standing * 1.0 ELSE 0 END) AS sum_placing,
+                   SUM(CASE WHEN p.final_standing IS NOT NULL
+                            THEN 1 ELSE 0 END) AS placing_count,
                    SUM(p.record_wins) AS total_wins,
                    SUM(p.record_losses) AS total_losses,
                    SUM(p.record_ties) AS total_ties,
@@ -30,11 +109,10 @@ def archetype_stats(division: Optional[str] = None, min_players: int = 1) -> lis
             FROM players p
             WHERE 1=1 {div_sql}
             GROUP BY p.deck_archetype
-            HAVING COUNT(*) >= ?
             """,
-            div_args + [min_players],
+            div_args,
         )
-        rows = [dict(r) for r in cur.fetchall()]
+        raw_rows = [dict(r) for r in cur.fetchall()]
 
         # Total field size for usage share
         cur.execute(
@@ -42,21 +120,49 @@ def archetype_stats(division: Optional[str] = None, min_players: int = 1) -> lis
         )
         total_players = cur.fetchone()["total"] or 1
 
+    # Group rows by display key (family or archetype) and re-aggregate counts.
+    grouped: dict[str, dict] = {}
+    for r in raw_rows:
+        original = r["archetype"] or "Unknown"
+        key = _family_of(original) if merge_families else original
+        g = grouped.setdefault(key, {
+            "archetype": key,
+            "player_count": 0,
+            "sum_placing": 0.0,
+            "placing_count": 0,
+            "total_wins": 0,
+            "total_losses": 0,
+            "total_ties": 0,
+            "day2_count": 0,
+            "variant_count": 0,
+        })
+        g["player_count"] += r["player_count"] or 0
+        g["sum_placing"] += r["sum_placing"] or 0.0
+        g["placing_count"] += r["placing_count"] or 0
+        g["total_wins"] += r["total_wins"] or 0
+        g["total_losses"] += r["total_losses"] or 0
+        g["total_ties"] += r["total_ties"] or 0
+        g["day2_count"] += r["day2_count"] or 0
+        g["variant_count"] += 1
+
     results = []
-    for r in rows:
-        wins = r["total_wins"] or 0
-        losses = r["total_losses"] or 0
-        ties = r["total_ties"] or 0
+    for r in grouped.values():
+        if r["player_count"] < min_players:
+            continue
+        wins = r["total_wins"]
+        losses = r["total_losses"]
+        ties = r["total_ties"]
         games = wins + losses + ties
         win_rate = (wins + 0.5 * ties) / games * 100 if games > 0 else 0.0
         usage_share = r["player_count"] / total_players * 100
-        day2_rate = (r["day2_count"] or 0) / r["player_count"] * 100 if r["player_count"] else 0.0
+        day2_rate = r["day2_count"] / r["player_count"] * 100 if r["player_count"] else 0.0
+        avg_placing = (r["sum_placing"] / r["placing_count"]) if r["placing_count"] else None
         results.append({
-            "archetype": r["archetype"] or "Unknown",
+            "archetype": r["archetype"],
             "player_count": r["player_count"],
             "usage_share": round(usage_share, 2),
             "win_rate": round(win_rate, 2),
-            "avg_placing": round(r["avg_placing"], 2) if r["avg_placing"] else None,
+            "avg_placing": round(avg_placing, 2) if avg_placing is not None else None,
             "day2_conversion": round(day2_rate, 2),
             "wins": wins,
             "losses": losses,
@@ -64,6 +170,7 @@ def archetype_stats(division: Optional[str] = None, min_players: int = 1) -> lis
             "games": games,
             "consistency_score": 0.0,  # filled below
             "underperforming": False,
+            "variant_count": r["variant_count"],
         })
 
     # Consistency score = 0.4 * win_rate_norm + 0.35 * day2_norm + 0.25 * placing_norm (inverted)
@@ -177,14 +284,23 @@ def compare_divisions(top_n: int = 25, min_players: int = 2) -> dict:
     }
 
 
-def matchup_matrix(division: Optional[str] = None, min_matches: int = 5, top_n: int = 12) -> dict:
-    """Build a head-to-head matchup matrix across top archetypes."""
+def matchup_matrix(division: Optional[str] = None, min_matches: int = 5,
+                   top_n: int = 12, merge_families: bool = False) -> dict:
+    """Build a head-to-head matchup matrix across top archetypes.
+
+    When `merge_families=True`, decks are collapsed to families both for
+    determining the top-N axis and for bucketing each match.
+    """
     div_sql, div_args = _division_filter(division)
 
-    # Determine top archetypes by player count
-    stats = archetype_stats(division)
+    # Determine top archetypes by player count (in the same merge mode).
+    stats = archetype_stats(division, merge_families=merge_families)
     top = [s["archetype"] for s in stats[:top_n] if s["archetype"]]
     top_set = set(top)
+
+    def _label(arch: Optional[str]) -> str:
+        a = arch or "Unknown"
+        return _family_of(a) if merge_families else a
 
     matchups: dict[tuple[str, str], dict] = {}
     with db.db_cursor() as cur:
@@ -204,7 +320,7 @@ def matchup_matrix(division: Optional[str] = None, min_matches: int = 5, top_n: 
     for r in rows:
         if division and division.lower() != "all" and r["div1"] != division.lower():
             continue
-        a1, a2 = r["arch1"] or "Unknown", r["arch2"] or "Unknown"
+        a1, a2 = _label(r["arch1"]), _label(r["arch2"])
         if a1 not in top_set or a2 not in top_set:
             continue
         for pair, outcome in [((a1, a2), r["result"])]:
@@ -246,18 +362,20 @@ def matchup_matrix(division: Optional[str] = None, min_matches: int = 5, top_n: 
 
 def deck_matchups(archetype: str, division: Optional[str] = None) -> list[dict]:
     """All matchups for a given archetype against every opponent."""
+    names = _archetypes_for_label(archetype)
+    placeholders = ",".join("?" * len(names))
     rows = []
     with db.db_cursor() as cur:
         cur.execute(
-            """
+            f"""
             SELECT r.result, p1.deck_archetype AS me, p2.deck_archetype AS opp,
                    p1.division AS div
             FROM rounds r
             JOIN players p1 ON r.player1_id = p1.id
             JOIN players p2 ON r.player2_id = p2.id
-            WHERE r.result IS NOT NULL AND p1.deck_archetype = ?
+            WHERE r.result IS NOT NULL AND p1.deck_archetype IN ({placeholders})
             """,
-            (archetype,),
+            tuple(names),
         )
         rows = cur.fetchall()
 
@@ -298,19 +416,22 @@ def top_counters(archetype: str, division: Optional[str] = None,
     and a positive win rate (> 50%); falls back to "best available" if fewer than
     `n` decks clear that bar.
     """
+    names = _archetypes_for_label(archetype)
+    placeholders = ",".join("?" * len(names))
+    name_set = set(names)
     rows = []
     with db.db_cursor() as cur:
         cur.execute(
-            """
+            f"""
             SELECT r.result, p1.deck_archetype AS counter,
                    p2.deck_archetype AS target,
                    p1.division AS div
             FROM rounds r
             JOIN players p1 ON r.player1_id = p1.id
             JOIN players p2 ON r.player2_id = p2.id
-            WHERE r.result IS NOT NULL AND p2.deck_archetype = ?
+            WHERE r.result IS NOT NULL AND p2.deck_archetype IN ({placeholders})
             """,
-            (archetype,),
+            tuple(names),
         )
         rows = cur.fetchall()
 
@@ -319,8 +440,8 @@ def top_counters(archetype: str, division: Optional[str] = None,
         if division and division.lower() != "all" and r["div"] != division.lower():
             continue
         counter = r["counter"] or "Unknown"
-        if counter == archetype:
-            continue  # mirror is not a counter
+        if counter in name_set:
+            continue  # mirror / sibling-variant is not a counter
         if r["result"] == "win":
             by_counter[counter]["wins"] += 1
         elif r["result"] == "loss":
@@ -354,16 +475,22 @@ def top_counters(archetype: str, division: Optional[str] = None,
 
 
 def consensus_decklist(archetype: str) -> list[dict]:
-    """Aggregate decklists for an archetype across all players."""
+    """Aggregate decklists for an archetype across all players.
+
+    If `archetype` is a family label (e.g. 'Dragapult'), aggregates across
+    every variant (`Dragapult Blaziken`, `Dragapult Dusknoir`, …).
+    """
+    names = _archetypes_for_label(archetype)
+    placeholders = ",".join("?" * len(names))
     with db.db_cursor() as cur:
         cur.execute(
-            """
+            f"""
             SELECT d.card_name, d.card_type, d.quantity, d.player_id
             FROM decklists d
             JOIN players p ON d.player_id = p.id
-            WHERE p.deck_archetype = ?
+            WHERE p.deck_archetype IN ({placeholders})
             """,
-            (archetype,),
+            tuple(names),
         )
         rows = cur.fetchall()
 
@@ -410,24 +537,26 @@ def player_decklist(player_id: int) -> list[dict]:
 
 
 def players_for_archetype(archetype: str) -> list[dict]:
+    names = _archetypes_for_label(archetype)
+    placeholders = ",".join("?" * len(names))
     with db.db_cursor() as cur:
         cur.execute(
-            """
-            SELECT p.id, p.name, p.division, p.final_standing,
+            f"""
+            SELECT p.id, p.name, p.division, p.final_standing, p.deck_archetype,
                    p.record_wins, p.record_losses, p.record_ties,
                    t.name AS tournament_name, t.id AS tournament_id
             FROM players p
             JOIN tournaments t ON p.tournament_id = t.id
-            WHERE p.deck_archetype = ?
+            WHERE p.deck_archetype IN ({placeholders})
             ORDER BY p.final_standing ASC NULLS LAST
             """,
-            (archetype,),
+            tuple(names),
         )
         return [dict(r) for r in cur.fetchall()]
 
 
-def insights(division: Optional[str] = None) -> list[dict]:
-    stats = archetype_stats(division)
+def insights(division: Optional[str] = None, merge_families: bool = False) -> list[dict]:
+    stats = archetype_stats(division, merge_families=merge_families)
     if not stats:
         return []
     cards: list[dict] = []

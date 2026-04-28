@@ -179,9 +179,134 @@
     return String.fromCodePoint(base + (c.charCodeAt(0) - A), base + (c.charCodeAt(1) - A));
   }
 
-  // ---------- Dashboard page ----------
+  // ---------- Generic full-screen modal helper ----------
+  function openModal(modalEl) {
+    if (!modalEl) return;
+    modalEl.classList.remove('hidden');
+    document.body.classList.add('modal-open');
+    const onKey = (e) => { if (e.key === 'Escape') closeModal(modalEl, onKey); };
+    modalEl._escHandler = onKey;
+    document.addEventListener('keydown', onKey);
+    modalEl.querySelectorAll('[data-close]').forEach(el => {
+      el.onclick = () => closeModal(modalEl, onKey);
+    });
+  }
+  function closeModal(modalEl, onKey) {
+    modalEl.classList.add('hidden');
+    document.body.classList.remove('modal-open');
+    if (onKey) document.removeEventListener('keydown', onKey);
+    else if (modalEl._escHandler) {
+      document.removeEventListener('keydown', modalEl._escHandler);
+      modalEl._escHandler = null;
+    }
+  }
+
+  // Render the long-tail (cumulative > 80% by usage_share) inside a <details>.
+  function splitByUsageThreshold(rows, threshold) {
+    if (!rows || !rows.length) return { head: [], tail: [], tailShare: 0 };
+    const sorted = rows.slice().sort((a, b) => b.usage_share - a.usage_share);
+    const head = [];
+    const tail = [];
+    let cum = 0;
+    sorted.forEach(r => {
+      if (cum < threshold) { head.push(r); cum += r.usage_share || 0; }
+      else { tail.push(r); }
+    });
+    const tailShare = tail.reduce((s, r) => s + (r.usage_share || 0), 0);
+    return { head, tail, tailShare };
+  }
+
+  function renderArchetypeRow(r) {
+    const flag = r.underperforming
+      ? '<span class="badge warn" title="Overrepresented but underperforming">⚠ underperforming</span>'
+      : '';
+    const variantBadge = (r.variant_count && r.variant_count > 1)
+      ? '<span class="badge subtle" title="Merged from ' + r.variant_count + ' variants">×' + r.variant_count + '</span>'
+      : '';
+    return '<tr data-archetype="' + escapeHtml(r.archetype) + '">' +
+      '<td>' + archetypeLink(r.archetype) + ' ' + variantBadge + '</td>' +
+      '<td class="numeric">' + r.player_count + '</td>' +
+      '<td class="numeric">' + r.usage_share.toFixed(1) + '%</td>' +
+      '<td class="numeric">' + r.win_rate.toFixed(1) + '%</td>' +
+      '<td class="numeric">' + (r.avg_placing != null ? r.avg_placing.toFixed(1) : '—') + '</td>' +
+      '<td class="numeric">' + r.day2_conversion.toFixed(0) + '%</td>' +
+      '<td class="numeric"><span class="badge ' + consistencyColor(r.consistency_score) + '">' +
+        r.consistency_score.toFixed(0) + '</span></td>' +
+      '<td>' + flag + '</td>' +
+      '</tr>';
+  }
+
+  // Wire up the Families/Variants segmented toggle inside any container.
+  function initSegToggle(rootSelector, mode, onChange) {
+    const root = (typeof rootSelector === 'string') ? document.querySelector(rootSelector) : rootSelector;
+    if (!root) return;
+    const btns = root.querySelectorAll('.seg-btn');
+    btns.forEach(b => b.classList.toggle('is-active', b.dataset.mode === mode));
+    btns.forEach(b => {
+      b.onclick = () => {
+        if (b.classList.contains('is-active')) return;
+        btns.forEach(x => x.classList.remove('is-active'));
+        b.classList.add('is-active');
+        onChange(b.dataset.mode);
+      };
+    });
+  }
+
+  // Pick one "most interesting" archetype to feature on the dashboard preview.
+  function pickHeadlineInsight(stats) {
+    if (!stats || !stats.length) return null;
+    // Priority 1: an overrepresented underperformer with reasonable sample.
+    const underperf = stats.filter(s => s.underperforming && s.games >= 30)
+      .sort((a, b) => (b.usage_share - a.usage_share));
+    if (underperf.length) {
+      const s = underperf[0];
+      return {
+        kind: 'underperformer',
+        title: s.archetype + ' — overplayed but underperforming',
+        body: 'Used by ' + s.usage_share.toFixed(1) + '% of the field but winning only ' +
+              s.win_rate.toFixed(1) + '% of games (' + s.games + ' games sampled).',
+        archetype: s.archetype,
+        tone: 'warn',
+      };
+    }
+    // Priority 2: hidden gem — low usage (< median), high WR, decent sample.
+    const sorted = stats.slice().sort((a, b) => a.usage_share - b.usage_share);
+    const medianUsage = sorted[Math.floor(sorted.length / 2)].usage_share;
+    const gems = stats.filter(s => s.usage_share < medianUsage && s.games >= 50 && s.win_rate >= 55)
+      .sort((a, b) => b.win_rate - a.win_rate);
+    if (gems.length) {
+      const s = gems[0];
+      return {
+        kind: 'gem',
+        title: s.archetype + ' — hidden gem',
+        body: 'Only ' + s.usage_share.toFixed(1) + '% of the field plays it, yet it wins ' +
+              s.win_rate.toFixed(1) + '% of games (' + s.games + ' games sampled).',
+        archetype: s.archetype,
+        tone: 'success',
+      };
+    }
+    // Fallback: top dog — highest player count.
+    const top = stats.slice().sort((a, b) => b.player_count - a.player_count)[0];
+    return {
+      kind: 'topdog',
+      title: top.archetype + ' — leading the meta',
+      body: 'The most-played archetype at ' + top.usage_share.toFixed(1) +
+            '% usage and a ' + top.win_rate.toFixed(1) + '% win rate.',
+      archetype: top.archetype,
+      tone: 'primary',
+    };
+  }
+
   MetaScope.dashboard = {
-    state: { stats: [], sortKey: 'player_count', sortDir: 'desc', sortNumeric: true },
+    state: {
+      stats: [], sortKey: 'player_count', sortDir: 'desc', sortNumeric: true,
+      mode: 'family',                  // dashboard-wide default
+      modalMode: 'family',             // archetype modal mode
+      modalSortKey: 'player_count', modalSortDir: 'desc', modalSortNumeric: true,
+      modalSearch: '',
+      chartMode: 'family',             // chart modal mode
+      chartHighlight: '',
+    },
     async init() {
       initRefreshButton();
       initDivisionTabs(() => this.load());
@@ -194,6 +319,11 @@
       document.querySelectorAll('#archetype-table thead th').forEach(th => {
         if (th.dataset.sort === 'player_count') th.classList.add('sort-desc');
       });
+      // Wire modal openers.
+      const openChart = document.getElementById('open-meta-chart-btn');
+      if (openChart) openChart.addEventListener('click', () => this.openChartModal());
+      const openArch = document.getElementById('open-archetype-modal-btn');
+      if (openArch) openArch.addEventListener('click', () => this.openArchetypeModal());
     },
     async load() {
       const div = getDivision();
@@ -203,54 +333,189 @@
         '<div class="skeleton-row"><div class="skeleton-card"></div><div class="skeleton-card"></div><div class="skeleton-card"></div></div>';
 
       try {
+        const merge = this.state.mode;
         const [stats, insights, matrix] = await Promise.all([
-          api('/api/meta?division=' + div),
-          api('/api/insights?division=' + div),
-          api('/api/matchup-matrix?division=' + div),
+          api('/api/meta?division=' + div + '&merge=' + merge),
+          api('/api/insights?division=' + div + '&merge=' + merge),
+          api('/api/matchup-matrix?division=' + div + '&merge=' + merge),
         ]);
         this.state.stats = stats || [];
         this.renderTable();
         this.renderInsights(insights || []);
+        this.renderMetaInsightPreview();
         if (window.MetaScopeCharts) {
-          MetaScopeCharts.scatter('scatter-chart', this.state.stats);
           MetaScopeCharts.matrix('matchup-matrix', matrix);
         }
       } catch (e) {
         tbody.innerHTML = '<tr><td colspan="8" class="muted">No data yet — try the Refresh button or check Settings.</td></tr>';
         document.getElementById('insights-row').innerHTML =
           '<div class="muted" style="padding:14px">No insights yet.</div>';
+        const host = document.getElementById('meta-insight-preview');
+        if (host) host.innerHTML = '<div class="muted" style="padding:14px">No insight yet — needs data.</div>';
         toast('Could not load data: ' + e.message, 'error');
       }
     },
     renderTable() {
-      const rows = sortRows(this.state.stats, this.state.sortKey, this.state.sortDir, this.state.sortNumeric);
+      // Dashboard preview: top 10 only.
+      const all = this.state.stats || [];
+      const top = sortRows(all, this.state.sortKey, this.state.sortDir, this.state.sortNumeric).slice(0, 10);
       const tbody = document.querySelector('#archetype-table tbody');
-      if (!rows.length) {
+      if (!top.length) {
         tbody.innerHTML = '<tr><td colspan="8" class="muted">No archetype data yet.</td></tr>';
         return;
       }
-      tbody.innerHTML = rows.map(r => {
-        const flag = r.underperforming
-          ? '<span class="badge warn" title="Overrepresented but underperforming">⚠ underperforming</span>'
-          : '';
-        return '<tr data-archetype="' + escapeHtml(r.archetype) + '">' +
-          '<td>' + archetypeLink(r.archetype) + '</td>' +
-          '<td class="numeric">' + r.player_count + '</td>' +
-          '<td class="numeric">' + r.usage_share.toFixed(1) + '%</td>' +
-          '<td class="numeric">' + r.win_rate.toFixed(1) + '%</td>' +
-          '<td class="numeric">' + (r.avg_placing != null ? r.avg_placing.toFixed(1) : '—') + '</td>' +
-          '<td class="numeric">' + r.day2_conversion.toFixed(0) + '%</td>' +
-          '<td class="numeric"><span class="badge ' + consistencyColor(r.consistency_score) + '">' +
-            r.consistency_score.toFixed(0) + '</span></td>' +
-          '<td>' + flag + '</td>' +
-          '</tr>';
-      }).join('');
+      tbody.innerHTML = top.map(renderArchetypeRow).join('');
       tbody.querySelectorAll('tr').forEach(tr => {
         tr.addEventListener('click', (e) => {
           if (e.target.tagName === 'A') return;
           window.location.href = '/decks/' + encodeURIComponent(tr.dataset.archetype);
         });
       });
+    },
+    renderMetaInsightPreview() {
+      const host = document.getElementById('meta-insight-preview');
+      if (!host) return;
+      const ins = pickHeadlineInsight(this.state.stats);
+      if (!ins) {
+        host.innerHTML = '<div class="muted" style="padding:14px">No insight yet — needs data.</div>';
+        return;
+      }
+      host.innerHTML =
+        '<div class="meta-insight tone-' + ins.tone + '">' +
+        '<div class="meta-insight-kind">' + escapeHtml(ins.kind === 'underperformer' ? '⚠ Overplayed underperformer'
+                                          : ins.kind === 'gem' ? '✨ Hidden gem'
+                                          : '🏆 Leading the meta') + '</div>' +
+        '<div class="meta-insight-title">' + escapeHtml(ins.title) + '</div>' +
+        '<div class="meta-insight-body">' + escapeHtml(ins.body) + '</div>' +
+        '<div class="meta-insight-cta"><a class="link" href="/decks/' + encodeURIComponent(ins.archetype) +
+          '">Deep-dive on ' + escapeHtml(ins.archetype) + ' →</a></div>' +
+        '</div>';
+    },
+    // -------- Chart modal --------
+    openChartModal() {
+      const modal = document.getElementById('meta-chart-modal');
+      if (!modal) return;
+      this.state.chartMode = this.state.mode;  // sync with current preview mode
+      this.state.chartHighlight = '';
+      const search = document.getElementById('meta-chart-search');
+      if (search) {
+        search.value = '';
+        search.oninput = () => {
+          this.state.chartHighlight = search.value.trim();
+          this.renderChartModal();
+        };
+      }
+      initSegToggle(modal.querySelector('.seg-toggle'), this.state.chartMode, async (newMode) => {
+        this.state.chartMode = newMode;
+        await this.refreshChartStats();
+        this.renderChartModal();
+      });
+      openModal(modal);
+      this.renderChartModal();
+    },
+    async refreshChartStats() {
+      try {
+        const div = getDivision();
+        this.state.chartStats = await api('/api/meta?division=' + div + '&merge=' + this.state.chartMode);
+      } catch (e) {
+        this.state.chartStats = [];
+        toast('Could not load chart data: ' + e.message, 'error');
+      }
+    },
+    renderChartModal() {
+      const stats = (this.state.chartMode === this.state.mode)
+        ? (this.state.chartStats || this.state.stats)
+        : (this.state.chartStats || []);
+      if (window.MetaScopeCharts && MetaScopeCharts.scatter) {
+        MetaScopeCharts.scatter('meta-chart-fullscreen', stats, {
+          fullscreen: true,
+          highlight: this.state.chartHighlight,
+          labelTopN: 12,
+        });
+      }
+    },
+    // -------- Archetype-summary modal --------
+    openArchetypeModal() {
+      const modal = document.getElementById('archetype-modal');
+      if (!modal) return;
+      this.state.modalMode = this.state.mode;
+      this.state.modalSearch = '';
+      const search = document.getElementById('archetype-modal-search');
+      if (search) {
+        search.value = '';
+        search.oninput = () => {
+          this.state.modalSearch = search.value.trim().toLowerCase();
+          this.renderArchetypeModal();
+        };
+      }
+      initSegToggle(modal.querySelector('.seg-toggle'), this.state.modalMode, async (newMode) => {
+        this.state.modalMode = newMode;
+        await this.refreshModalStats();
+        this.renderArchetypeModal();
+      });
+      const table = document.getElementById('archetype-modal-table');
+      if (table && !table.dataset.sortableBound) {
+        makeSortable(table, (key, dir, numeric) => {
+          this.state.modalSortKey = key;
+          this.state.modalSortDir = dir;
+          this.state.modalSortNumeric = numeric;
+          this.renderArchetypeModal();
+        });
+        table.dataset.sortableBound = '1';
+      }
+      openModal(modal);
+      this.refreshModalStats().then(() => this.renderArchetypeModal());
+    },
+    async refreshModalStats() {
+      try {
+        const div = getDivision();
+        this.state.modalStats = await api('/api/meta?division=' + div + '&merge=' + this.state.modalMode);
+      } catch (e) {
+        this.state.modalStats = [];
+        toast('Could not load: ' + e.message, 'error');
+      }
+    },
+    renderArchetypeModal() {
+      const all = this.state.modalStats || [];
+      const q = this.state.modalSearch || '';
+      const filtered = q ? all.filter(r => (r.archetype || '').toLowerCase().includes(q)) : all;
+      const sorted = sortRows(filtered, this.state.modalSortKey, this.state.modalSortDir, this.state.modalSortNumeric);
+      // Apply 80/20 split when no search and the natural order is by usage.
+      let head = sorted, tail = [], tailShare = 0;
+      if (!q) {
+        const split = splitByUsageThreshold(filtered, 80);
+        head = sortRows(split.head, this.state.modalSortKey, this.state.modalSortDir, this.state.modalSortNumeric);
+        tail = sortRows(split.tail, this.state.modalSortKey, this.state.modalSortDir, this.state.modalSortNumeric);
+        tailShare = split.tailShare;
+      }
+      const tbody = document.querySelector('#archetype-modal-table tbody');
+      if (!head.length) {
+        tbody.innerHTML = '<tr><td colspan="8" class="muted">No archetypes match.</td></tr>';
+      } else {
+        tbody.innerHTML = head.map(renderArchetypeRow).join('');
+        tbody.querySelectorAll('tr').forEach(tr => {
+          tr.addEventListener('click', (e) => {
+            if (e.target.tagName === 'A') return;
+            window.location.href = '/decks/' + encodeURIComponent(tr.dataset.archetype);
+          });
+        });
+      }
+      const tailHost = document.getElementById('archetype-modal-longtail');
+      const tailTbody = document.querySelector('#archetype-modal-tail-table tbody');
+      if (tail.length) {
+        tailHost.hidden = false;
+        tailHost.querySelector('summary').textContent =
+          'Show long tail (' + tail.length + ' archetypes — ' + tailShare.toFixed(1) + '% of meta)';
+        tailTbody.innerHTML = tail.map(renderArchetypeRow).join('');
+        tailTbody.querySelectorAll('tr').forEach(tr => {
+          tr.addEventListener('click', (e) => {
+            if (e.target.tagName === 'A') return;
+            window.location.href = '/decks/' + encodeURIComponent(tr.dataset.archetype);
+          });
+        });
+      } else {
+        tailHost.hidden = true;
+      }
     },
     renderInsights(insights) {
       const host = document.getElementById('insights-row');
@@ -308,10 +573,24 @@
 
   // ---------- Decks list page ----------
   MetaScope.decksList = {
-    state: { stats: [], sortKey: 'player_count', sortDir: 'desc', sortNumeric: true },
+    state: {
+      stats: [], sortKey: 'player_count', sortDir: 'desc', sortNumeric: true,
+      mode: 'family', search: '',
+    },
     async init() {
       initRefreshButton();
       initDivisionTabs(() => this.load());
+      const search = document.getElementById('decks-search');
+      if (search) search.addEventListener('input', () => {
+        this.state.search = search.value.trim().toLowerCase();
+        this.renderTable();
+      });
+      const seg = document.querySelector('#decks-table')
+        ? document.querySelector('.seg-toggle')
+        : null;
+      if (seg) initSegToggle(seg, this.state.mode, async (newMode) => {
+        this.state.mode = newMode; await this.load();
+      });
       await this.load();
       const table = document.getElementById('decks-table');
       makeSortable(table, (key, dir, numeric) => {
@@ -321,34 +600,78 @@
     },
     async load() {
       try {
-        this.state.stats = await api('/api/decks?division=' + getDivision());
+        this.state.stats = await api('/api/decks?division=' + getDivision() + '&merge=' + this.state.mode);
         this.renderTable();
       } catch (e) {
         document.querySelector('#decks-table tbody').innerHTML = '<tr><td colspan="7" class="muted">No data yet.</td></tr>';
       }
     },
     renderTable() {
-      const rows = sortRows(this.state.stats, this.state.sortKey, this.state.sortDir, this.state.sortNumeric);
+      const all = this.state.stats || [];
+      const q = this.state.search;
+      const filtered = q ? all.filter(r => (r.archetype || '').toLowerCase().includes(q)) : all;
+      const sorted = sortRows(filtered, this.state.sortKey, this.state.sortDir, this.state.sortNumeric);
+      let head = sorted, tail = [], tailShare = 0;
+      if (!q) {
+        const split = splitByUsageThreshold(filtered, 80);
+        head = sortRows(split.head, this.state.sortKey, this.state.sortDir, this.state.sortNumeric);
+        tail = sortRows(split.tail, this.state.sortKey, this.state.sortDir, this.state.sortNumeric);
+        tailShare = split.tailShare;
+      }
       const tbody = document.querySelector('#decks-table tbody');
-      if (!rows.length) { tbody.innerHTML = '<tr><td colspan="7" class="muted">No archetypes yet.</td></tr>'; return; }
-      tbody.innerHTML = rows.map(r =>
-        '<tr data-archetype="' + escapeHtml(r.archetype) + '">' +
-        '<td>' + archetypeLink(r.archetype) + '</td>' +
-        '<td class="numeric">' + r.player_count + '</td>' +
-        '<td class="numeric">' + r.usage_share.toFixed(1) + '%</td>' +
-        '<td class="numeric">' + r.win_rate.toFixed(1) + '%</td>' +
-        '<td class="numeric">' + (r.avg_placing != null ? r.avg_placing.toFixed(1) : '—') + '</td>' +
-        '<td class="numeric">' + r.day2_conversion.toFixed(0) + '%</td>' +
-        '<td class="numeric"><span class="badge ' + consistencyColor(r.consistency_score) + '">' +
-          r.consistency_score.toFixed(0) + '</span></td>' +
-        '</tr>'
-      ).join('');
-      tbody.querySelectorAll('tr').forEach(tr => {
-        tr.addEventListener('click', (e) => {
-          if (e.target.tagName === 'A') return;
-          window.location.href = '/decks/' + encodeURIComponent(tr.dataset.archetype);
+      if (!head.length) {
+        tbody.innerHTML = '<tr><td colspan="7" class="muted">No archetypes match.</td></tr>';
+      } else {
+        tbody.innerHTML = head.map(r =>
+          '<tr data-archetype="' + escapeHtml(r.archetype) + '">' +
+          '<td>' + archetypeLink(r.archetype) +
+            ((r.variant_count && r.variant_count > 1)
+              ? ' <span class="badge subtle" title="Merged from ' + r.variant_count + ' variants">×' + r.variant_count + '</span>'
+              : '') +
+          '</td>' +
+          '<td class="numeric">' + r.player_count + '</td>' +
+          '<td class="numeric">' + r.usage_share.toFixed(1) + '%</td>' +
+          '<td class="numeric">' + r.win_rate.toFixed(1) + '%</td>' +
+          '<td class="numeric">' + (r.avg_placing != null ? r.avg_placing.toFixed(1) : '—') + '</td>' +
+          '<td class="numeric">' + r.day2_conversion.toFixed(0) + '%</td>' +
+          '<td class="numeric"><span class="badge ' + consistencyColor(r.consistency_score) + '">' +
+            r.consistency_score.toFixed(0) + '</span></td>' +
+          '</tr>'
+        ).join('');
+        tbody.querySelectorAll('tr').forEach(tr => {
+          tr.addEventListener('click', (e) => {
+            if (e.target.tagName === 'A') return;
+            window.location.href = '/decks/' + encodeURIComponent(tr.dataset.archetype);
+          });
         });
-      });
+      }
+      const tailHost = document.getElementById('decks-longtail');
+      const tailTbody = document.querySelector('#decks-tail-table tbody');
+      if (tailHost && tail.length) {
+        tailHost.hidden = false;
+        tailHost.querySelector('summary').textContent =
+          'Show long tail (' + tail.length + ' archetypes — ' + tailShare.toFixed(1) + '% of meta)';
+        tailTbody.innerHTML = tail.map(r =>
+          '<tr data-archetype="' + escapeHtml(r.archetype) + '">' +
+          '<td>' + archetypeLink(r.archetype) + '</td>' +
+          '<td class="numeric">' + r.player_count + '</td>' +
+          '<td class="numeric">' + r.usage_share.toFixed(1) + '%</td>' +
+          '<td class="numeric">' + r.win_rate.toFixed(1) + '%</td>' +
+          '<td class="numeric">' + (r.avg_placing != null ? r.avg_placing.toFixed(1) : '—') + '</td>' +
+          '<td class="numeric">' + r.day2_conversion.toFixed(0) + '%</td>' +
+          '<td class="numeric"><span class="badge ' + consistencyColor(r.consistency_score) + '">' +
+            r.consistency_score.toFixed(0) + '</span></td>' +
+          '</tr>'
+        ).join('');
+        tailTbody.querySelectorAll('tr').forEach(tr => {
+          tr.addEventListener('click', (e) => {
+            if (e.target.tagName === 'A') return;
+            window.location.href = '/decks/' + encodeURIComponent(tr.dataset.archetype);
+          });
+        });
+      } else if (tailHost) {
+        tailHost.hidden = true;
+      }
     }
   };
 
@@ -666,6 +989,8 @@
         const el = document.getElementById(id);
         el.addEventListener(id === 'filter-player' ? 'input' : 'change', () => this.load());
       });
+      const kw = document.getElementById('filter-keyword');
+      if (kw) kw.addEventListener('input', () => this.applyKeywordFilter());
     },
     async populateFilters() {
       try {
@@ -690,29 +1015,45 @@
       if (rnd) params.set('round', rnd);
       if (res) params.set('result', res);
       try {
-        const rows = await api('/api/matches?' + params.toString());
-        const tbody = document.querySelector('#matches-table tbody');
-        if (!rows.length) { tbody.innerHTML = '<tr><td colspan="9" class="muted">No matches found.</td></tr>'; return; }
-        tbody.innerHTML = rows.map(m =>
-          '<tr class="no-hover">' +
-          '<td class="muted">' + escapeHtml(m.tournament_name || '—') + '</td>' +
-          '<td>R' + (m.round_number || '?') + '</td>' +
-          '<td>' + (m.player1_id ?
-            '<a href="/players/' + m.player1_id + '">' + escapeHtml(m.player1_name) + '</a>'
-            : escapeHtml(m.player1_name || '')) + '</td>' +
-          '<td>' + archetypeLink(m.deck1) + '</td>' +
-          '<td class="muted">vs</td>' +
-          '<td>' + (m.player2_id ?
-            '<a href="/players/' + m.player2_id + '">' + escapeHtml(m.player2_name) + '</a>'
-            : escapeHtml(m.player2_name || '')) + '</td>' +
-          '<td>' + archetypeLink(m.deck2) + '</td>' +
-          '<td><span class="result-pill ' + (m.result || 'tie') + '">' + (m.result || '—') + '</span></td>' +
-          '<td>' + divisionLabel(m.division) + '</td>' +
-          '</tr>'
-        ).join('');
+        this._rows = await api('/api/matches?' + params.toString());
+        this.applyKeywordFilter();
       } catch (e) {
         document.querySelector('#matches-table tbody').innerHTML = '<tr><td colspan="9" class="muted">Could not load.</td></tr>';
       }
+    },
+    applyKeywordFilter() {
+      const rows = this._rows || [];
+      const tbody = document.querySelector('#matches-table tbody');
+      const kwEl = document.getElementById('filter-keyword');
+      const kw = kwEl ? kwEl.value.trim().toLowerCase() : '';
+      const filtered = kw
+        ? rows.filter(m => {
+            const hay = ((m.player1_name || '') + ' ' + (m.player2_name || '') + ' ' +
+                        (m.deck1 || '') + ' ' + (m.deck2 || '')).toLowerCase();
+            return hay.includes(kw);
+          })
+        : rows;
+      if (!filtered.length) {
+        tbody.innerHTML = '<tr><td colspan="9" class="muted">No matches ' + (kw ? 'match.' : 'found.') + '</td></tr>';
+        return;
+      }
+      tbody.innerHTML = filtered.map(m =>
+        '<tr class="no-hover">' +
+        '<td class="muted">' + escapeHtml(m.tournament_name || '—') + '</td>' +
+        '<td>R' + (m.round_number || '?') + '</td>' +
+        '<td>' + (m.player1_id ?
+          '<a href="/players/' + m.player1_id + '">' + escapeHtml(m.player1_name) + '</a>'
+          : escapeHtml(m.player1_name || '')) + '</td>' +
+        '<td>' + archetypeLink(m.deck1) + '</td>' +
+        '<td class="muted">vs</td>' +
+        '<td>' + (m.player2_id ?
+          '<a href="/players/' + m.player2_id + '">' + escapeHtml(m.player2_name) + '</a>'
+          : escapeHtml(m.player2_name || '')) + '</td>' +
+        '<td>' + archetypeLink(m.deck2) + '</td>' +
+        '<td><span class="result-pill ' + (m.result || 'tie') + '">' + (m.result || '—') + '</span></td>' +
+        '<td>' + divisionLabel(m.division) + '</td>' +
+        '</tr>'
+      ).join('');
     }
   };
 

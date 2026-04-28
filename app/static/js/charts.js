@@ -51,22 +51,48 @@
     ];
   }
 
-  function scatter(divId, stats) {
+  function scatter(divId, stats, opts) {
+    opts = opts || {};
     const host = document.getElementById(divId);
     if (!host) return;
     if (!window.Plotly) {
-      setTimeout(() => scatter(divId, stats), 200);
+      setTimeout(() => scatter(divId, stats, opts), 200);
       return;
     }
     if (!stats || !stats.length) {
       host.innerHTML = '<div class="muted" style="padding:14px">No archetype data yet.</div>';
       return;
     }
+    const fullscreen = !!opts.fullscreen;
+    const highlight = (opts.highlight || '').toLowerCase();
+    // Label only the top-N by usage to avoid overlap; in fullscreen show more.
+    const labelTopN = opts.labelTopN != null
+      ? opts.labelTopN
+      : (fullscreen ? 12 : 6);
+
+    const indexed = stats.map((s, i) => ({ s, i }));
+    const sortedByUsage = indexed.slice().sort((a, b) => b.s.usage_share - a.s.usage_share);
+    const labelSet = new Set(sortedByUsage.slice(0, labelTopN).map(x => x.i));
+    if (highlight) {
+      stats.forEach((s, i) => {
+        if ((s.archetype || '').toLowerCase().includes(highlight)) labelSet.add(i);
+      });
+    }
+
     const xs = stats.map(s => s.usage_share);
     const ys = stats.map(s => s.win_rate);
-    const sizes = stats.map(s => Math.max(12, Math.min(60, Math.sqrt(s.player_count) * 8)));
-    const colors = stats.map(s => colorFor(s.consistency_score));
+    const sizeBoost = fullscreen ? 1.3 : 1;
+    const sizes = stats.map(s => Math.max(12, Math.min(80, Math.sqrt(s.player_count) * 8 * sizeBoost)));
+    const colors = stats.map((s, i) => {
+      if (highlight && (s.archetype || '').toLowerCase().includes(highlight)) return PALETTE.secondary;
+      return colorFor(s.consistency_score);
+    });
+    const opacities = stats.map((s, i) => {
+      if (!highlight) return 0.78;
+      return (s.archetype || '').toLowerCase().includes(highlight) ? 0.95 : 0.25;
+    });
     const labels = stats.map(s => s.archetype);
+    const visibleLabels = stats.map((s, i) => labelSet.has(i) ? s.archetype : '');
     const text = stats.map(s =>
       '<b>' + s.archetype + '</b><br>' +
       'Players: ' + s.player_count + '<br>' +
@@ -74,7 +100,8 @@
       'Win rate: ' + s.win_rate.toFixed(1) + '%<br>' +
       'Avg place: ' + (s.avg_placing != null ? s.avg_placing.toFixed(1) : '—') + '<br>' +
       'Day 2: ' + s.day2_conversion.toFixed(0) + '%<br>' +
-      'Consistency: ' + s.consistency_score.toFixed(0)
+      'Consistency: ' + s.consistency_score.toFixed(0) +
+      (s.variant_count && s.variant_count > 1 ? '<br>Variants merged: ' + s.variant_count : '')
     );
     const xMax = Math.max(20, Math.max.apply(null, xs) * 1.2);
     const yMax = Math.max(70, Math.max.apply(null, ys) * 1.1);
@@ -83,31 +110,31 @@
 
     const trace = {
       x: xs, y: ys, mode: 'markers+text', type: 'scatter',
-      text: labels, textposition: 'top center',
-      textfont: { size: 10, color: PALETTE.text, family: 'Inter' },
+      text: visibleLabels, textposition: 'top center',
+      textfont: { size: fullscreen ? 12 : 10, color: PALETTE.text, family: 'Inter' },
       hovertext: text, hovertemplate: '%{hovertext}<extra></extra>',
       marker: {
         size: sizes,
         color: colors,
-        opacity: 0.78,
+        opacity: opacities,
         line: { color: '#fff', width: 1.5 },
       },
       customdata: labels,
     };
 
     const layout = {
-      margin: { l: 50, r: 20, t: 20, b: 48 },
+      margin: { l: fullscreen ? 70 : 50, r: 20, t: 20, b: fullscreen ? 60 : 48 },
       paper_bgcolor: 'rgba(0,0,0,0)',
       plot_bgcolor: 'rgba(0,0,0,0)',
       xaxis: {
-        title: { text: 'Usage share (%)', font: { size: 12, color: PALETTE.muted } },
+        title: { text: 'Usage share (%)', font: { size: fullscreen ? 14 : 12, color: PALETTE.muted } },
         gridcolor: PALETTE.border, zerolinecolor: PALETTE.border, range: [0, xMax],
-        tickfont: { color: PALETTE.muted, size: 11 },
+        tickfont: { color: PALETTE.muted, size: fullscreen ? 13 : 11 },
       },
       yaxis: {
-        title: { text: 'Win rate (%)', font: { size: 12, color: PALETTE.muted } },
+        title: { text: 'Win rate (%)', font: { size: fullscreen ? 14 : 12, color: PALETTE.muted } },
         gridcolor: PALETTE.border, zerolinecolor: PALETTE.border, range: [0, yMax],
-        tickfont: { color: PALETTE.muted, size: 11 },
+        tickfont: { color: PALETTE.muted, size: fullscreen ? 13 : 11 },
       },
       hoverlabel: { bgcolor: '#fff', bordercolor: PALETTE.border, font: { family: 'Inter' } },
       shapes: quadrantShapes(usageMid, wrMid),
