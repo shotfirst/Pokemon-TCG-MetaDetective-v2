@@ -1257,30 +1257,58 @@ body.modal-open { overflow: hidden; }
    ROUND-3 REDESIGN — appended additions
    ============================================================ */
 
-/* ---------- Logo: brand SVG hover anims + wordmark gradient ---------- */
+/* ---------- Logo: brand SVG hover anims + wordmark rainbow gradient ----
+   On hover, the entire brand mark (pokeball + deerstalker + magnifier)
+   grows 30% as a single unit. The magnifying glass keeps a small extra
+   tilt to preserve the playful "inspecting" motion. */
 .brand-svg { display: block; overflow: visible; }
+.brand-mark {
+  transform-origin: center center;
+  transition: transform 260ms cubic-bezier(.2,.8,.2,1.2);
+}
 .brand-pokeball,
 .brand-hat,
 .brand-glass {
   transform-origin: center;
-  transition: transform 220ms cubic-bezier(.2,.8,.2,1.2);
+  transition: transform 260ms cubic-bezier(.2,.8,.2,1.2);
 }
 .brand-glass {
   transform-origin: 36px 32px;
 }
-.brand-link:hover .brand-pokeball { transform: scale(1.04); }
-.brand-link:hover .brand-hat      { transform: translateY(-1px); }
-.brand-link:hover .brand-glass    { transform: scale(1.28) rotate(-12deg); }
+.brand-link:hover .brand-mark     { transform: scale(1.30); }
+.brand-link:hover .brand-glass    { transform: rotate(-12deg); }
 .brand-link:hover .brand-svg      { filter: drop-shadow(0 4px 8px rgba(59,130,246,0.20)); }
 
+/* Slow-moving rainbow fill that cycles through blue → purple → green →
+   yellow → red and back. The gradient is twice as wide as the text and
+   we shift its background-position to give the illusion of movement. */
 .brand-name {
-  background: linear-gradient(90deg, var(--primary) 0%, #8B5CF6 50%, var(--danger) 100%);
+  background: linear-gradient(
+    90deg,
+    #2563EB 0%,    /* blue */
+    #8B5CF6 20%,   /* purple */
+    #16A34A 40%,   /* green */
+    #DC2626 60%,   /* red */
+    #F59E0B 80%,   /* yellow */
+    #2563EB 100%   /* loop back to blue */
+  );
+  background-size: 300% 100%;
+  background-position: 0% 50%;
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
   -webkit-text-fill-color: transparent;
   font-weight: 800;
   letter-spacing: -0.01em;
+  animation: brand-rainbow-shift 12s linear infinite;
+}
+@keyframes brand-rainbow-shift {
+  0%   { background-position:   0% 50%; }
+  100% { background-position: 300% 50%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .brand-name { animation: none; }
+  .brand-mark, .brand-glass { transition: none; }
 }
 
 /* ---------- Topbar refresh icon button ---------- */
@@ -1335,15 +1363,24 @@ body.modal-open { overflow: hidden; }
   background: var(--primary); color: #fff; border-color: var(--primary);
 }
 
-/* ---------- Filters bar (tournament multi + division pills) ---------- */
+/* ---------- Filters bar (tournament multi + division pills) ----------
+   The division-bar must always be visually centered horizontally on the
+   page. The tournament-multi (when shown) sits flush-left without
+   pushing the centered division pills off-axis — so we use a 3-column
+   grid: [left-rail | centered division | right-rail]. */
 .filters-bar {
-  display: flex; align-items: center; flex-wrap: wrap; gap: 12px;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 12px;
   padding: 10px 24px;
   background: var(--surface);
   border-bottom: 1px solid var(--border);
   position: sticky; top: 0; z-index: 30;
 }
-.filters-bar .division-bar { padding: 0; border: 0; background: transparent; }
+.filters-bar .tournament-multi { justify-self: start; grid-column: 1; }
+.filters-bar .division-bar     { justify-self: center; grid-column: 2;
+                                 padding: 0; border: 0; background: transparent; }
 
 /* ---------- Tournament multi-select dropdown ---------- */
 .tournament-multi { position: relative; }
@@ -1400,7 +1437,16 @@ body.modal-open { overflow: hidden; }
 
 /* ---------- Insights carousel — 3 visible, looping ---------- */
 .insights-carousel-card .card-head { padding-bottom: 8px; }
-.carousel-controls { display: flex; gap: 6px; }
+/* Pin the carousel arrows flush-right inside the card-head, even though
+   the shared `.card-head.between > div { flex: 1 1 auto }` rule would
+   otherwise expand the controls cell to ~50% width and leave the
+   buttons floating in the middle. */
+.card-head.between > .carousel-controls {
+  flex: 0 0 auto;
+  margin-left: auto;
+  display: inline-flex;
+  gap: 6px;
+}
 .insights-carousel-viewport {
   overflow: hidden;
   width: 100%;

@@ -307,7 +307,7 @@
     if (!btn) return;
     try {
       const h = await api('/api/health');
-      btn.title = 'Refresh data\nLast updated: ' + _formatRefreshTime(h && h.last_scraped_at);
+      btn.title = 'Last refreshed: ' + _formatRefreshTime(h && h.last_scraped_at);
     } catch (e) { /* keep static title */ }
   }
   function initRefreshButton() {
