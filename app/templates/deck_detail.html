@@ -59,6 +59,43 @@
 
 <section class="card">
   <div class="card-head">
+    <h2>Deck Anatomy</h2>
+    <p class="muted">How players finish, what fills the 60 cards, and where pilots disagree.</p>
+  </div>
+  <div class="deck-viz-grid">
+    <div class="viz-tile" id="viz-standings-tile">
+      <div class="viz-tile-head">
+        <h3>Standings Distribution</h3>
+        <div class="seg-toggle viz-toggle" id="standings-view-toggle" role="tablist" aria-label="Standings view">
+          <button class="seg-btn is-active" data-mode="bar" role="tab" aria-selected="true">Bar</button>
+          <button class="seg-btn" data-mode="table" role="tab" aria-selected="false">Table</button>
+        </div>
+      </div>
+      <div id="viz-standings-bar" class="viz-chart"></div>
+      <div id="viz-standings-table" class="viz-table-wrap" hidden></div>
+      <p class="muted viz-foot">How this archetype's pilots finished across all tracked events.</p>
+    </div>
+
+    <div class="viz-tile" id="viz-cardtype-tile">
+      <div class="viz-tile-head">
+        <h3>Card-Type Breakdown</h3>
+      </div>
+      <div id="viz-cardtype-donut" class="viz-chart"></div>
+      <p class="muted viz-foot">Total card quantities aggregated across every submitted decklist.</p>
+    </div>
+
+    <div class="viz-tile" id="viz-flex-tile">
+      <div class="viz-tile-head">
+        <h3>Flex-Slot Variance</h3>
+      </div>
+      <div id="viz-flex-table" class="viz-table-wrap"></div>
+      <p class="muted viz-foot">Cards where pilots disagree the most — high standard deviation in copies played. Mean / σ across <span id="viz-flex-n">—</span> lists.</p>
+    </div>
+  </div>
+</section>
+
+<section class="card">
+  <div class="card-head">
     <h2>Consensus Decklist</h2>
     <p class="muted">Aggregated from all submitted decklists for this archetype. Cards with ≥80% inclusion are marked as core.</p>
   </div>

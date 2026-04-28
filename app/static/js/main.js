@@ -4,6 +4,25 @@
 
   const MetaScope = window.MetaScope = window.MetaScope || {};
 
+  // ---------- Cross-page filter state ----------
+  // tournamentIds is a Set<number>; empty means "all tournaments". The
+  // selection persists across page navigation via sessionStorage.
+  function _loadTournamentIds() {
+    try {
+      const raw = sessionStorage.getItem('mdTournamentIds');
+      if (!raw) return new Set();
+      return new Set(JSON.parse(raw).map(Number));
+    } catch (e) { return new Set(); }
+  }
+  function _saveTournamentIds() {
+    try {
+      sessionStorage.setItem('mdTournamentIds',
+        JSON.stringify(Array.from(MetaScope.state.tournamentIds)));
+    } catch (e) {/* ignore */}
+  }
+  MetaScope.state = MetaScope.state || {};
+  MetaScope.state.tournamentIds = _loadTournamentIds();
+
   // ---------- API helper ----------
   async function api(path, opts) {
     opts = opts || {};
@@ -15,6 +34,15 @@
     if (isMutate && isSettingsPath) {
       const pwd = sessionStorage.getItem('mdSettingsPwd');
       if (pwd) headers['X-Settings-Password'] = pwd;
+    }
+    // Auto-attach the tournament-multi filter to every analytics endpoint.
+    // We skip settings/scrape routes (they describe sources, not analytics).
+    const tids = MetaScope.state.tournamentIds;
+    const skipFilter = isSettingsPath || /^\/api\/(health|healthz)\b/.test(path);
+    if (tids && tids.size && !skipFilter) {
+      const csv = Array.from(tids).join(',');
+      const sep = path.includes('?') ? '&' : '?';
+      path = path + sep + 'tournament_ids=' + encodeURIComponent(csv);
     }
     const fetchOpts = Object.assign({}, opts, { headers });
     const res = await fetch(path, fetchOpts);
@@ -62,6 +90,10 @@
         if (onChange) onChange(btn.dataset.division);
       });
     });
+    // Initialize the tournament multi-select alongside division tabs and
+    // wire its onChange to the same page-level handler so the page reloads
+    // when the user picks a different tournament filter.
+    initTournamentMulti(() => { if (onChange) onChange(getDivision()); });
     populateDivisionCounts();
   }
 
@@ -69,7 +101,8 @@
     const els = document.querySelectorAll('[data-div-count]');
     if (!els.length) return;
     try {
-      const counts = await fetch('/api/division-counts').then(r => r.json()).then(j => j.data || {});
+      // Use api() so the tournament-multi filter is applied to division counts.
+      const counts = await api('/api/division-counts');
       els.forEach(el => {
         const k = el.dataset.divCount;
         const n = counts[k];
@@ -77,6 +110,113 @@
       });
     } catch (e) { /* silent — pills still work without counts */ }
   }
+
+  // ---------- Tournament multi-select ----------
+  // Hidden when fewer than 2 tournaments exist. Empty selection = all.
+  // Triggers the page-level reload via the optional onChange callback so
+  // every page wires up its data refresh.
+  async function initTournamentMulti(onChange) {
+    const wrap = document.getElementById('tournament-multi');
+    if (!wrap) return;
+    let list = [];
+    try { list = await api('/api/settings/tournaments-list'); }
+    catch (e) { wrap.hidden = true; return; }
+    list = list || [];
+    if (list.length < 2) {
+      // Single tournament (or none) — nothing to filter, hide the control.
+      wrap.hidden = true;
+      // Drop any stale selection so backend isn't filtered to a missing id.
+      if (MetaScope.state.tournamentIds.size) {
+        MetaScope.state.tournamentIds.clear();
+        _saveTournamentIds();
+      }
+      return;
+    }
+    // Drop any stored ids that no longer exist (e.g. a tournament was removed).
+    const validIds = new Set(list.map(t => t.id));
+    let pruned = false;
+    Array.from(MetaScope.state.tournamentIds).forEach(id => {
+      if (!validIds.has(id)) { MetaScope.state.tournamentIds.delete(id); pruned = true; }
+    });
+    if (pruned) _saveTournamentIds();
+
+    wrap.hidden = false;
+    const trigger = document.getElementById('tm-trigger');
+    const popover = document.getElementById('tm-popover');
+    const labelEl = document.getElementById('tm-label');
+    const optsHost = document.getElementById('tm-options');
+
+    function renderLabel() {
+      const n = MetaScope.state.tournamentIds.size;
+      if (n === 0) { labelEl.textContent = 'All tournaments'; return; }
+      if (n === 1) {
+        const id = Array.from(MetaScope.state.tournamentIds)[0];
+        const t = list.find(x => x.id === id);
+        labelEl.textContent = t ? t.label : '1 tournament';
+        return;
+      }
+      labelEl.textContent = n + ' of ' + list.length + ' tournaments';
+    }
+    function renderOptions() {
+      optsHost.innerHTML = list.map(t =>
+        '<label class="tm-opt">' +
+          '<input type="checkbox" data-tid="' + t.id + '"' +
+          (MetaScope.state.tournamentIds.has(t.id) ? ' checked' : '') + '>' +
+          '<span class="tm-opt-label">' + escapeHtml(t.label) + '</span>' +
+        '</label>'
+      ).join('');
+    }
+    renderOptions();
+    renderLabel();
+
+    if (!trigger.dataset.bound) {
+      trigger.dataset.bound = '1';
+      trigger.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const willOpen = popover.hidden;
+        popover.hidden = !willOpen;
+        trigger.setAttribute('aria-expanded', String(willOpen));
+      });
+      document.addEventListener('click', (e) => {
+        if (!wrap.contains(e.target)) {
+          popover.hidden = true;
+          trigger.setAttribute('aria-expanded', 'false');
+        }
+      });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && !popover.hidden) {
+          popover.hidden = true;
+          trigger.setAttribute('aria-expanded', 'false');
+        }
+      });
+    }
+
+    function fireChange() {
+      _saveTournamentIds();
+      renderLabel();
+      populateDivisionCounts();
+      if (onChange) onChange();
+    }
+
+    optsHost.onchange = (e) => {
+      const cb = e.target.closest('input[data-tid]');
+      if (!cb) return;
+      const id = parseInt(cb.dataset.tid, 10);
+      if (cb.checked) MetaScope.state.tournamentIds.add(id);
+      else MetaScope.state.tournamentIds.delete(id);
+      fireChange();
+    };
+    wrap.querySelectorAll('[data-tm-action]').forEach(b => {
+      b.onclick = () => {
+        const action = b.dataset.tmAction;
+        MetaScope.state.tournamentIds.clear();
+        if (action === 'all') list.forEach(t => MetaScope.state.tournamentIds.add(t.id));
+        renderOptions();
+        fireChange();
+      };
+    });
+  }
+  MetaScope.initTournamentMulti = initTournamentMulti;
 
   // ---------- Sticky/compact division bar ----------
   // The division bar sits below the topbar and stays sticky on scroll.
@@ -150,21 +290,47 @@
   }
 
   // ---------- Refresh button ----------
+  function _formatRefreshTime(iso) {
+    if (!iso) return 'never';
+    try {
+      const d = new Date(iso.endsWith('Z') || /[+-]\d\d:?\d\d$/.test(iso) ? iso : iso + 'Z');
+      if (isNaN(d.getTime())) return iso;
+      const now = new Date();
+      const sec = Math.round((now - d) / 1000);
+      if (sec < 60) return sec + 's ago';
+      if (sec < 3600) return Math.round(sec / 60) + 'm ago';
+      if (sec < 86400) return Math.round(sec / 3600) + 'h ago';
+      return d.toLocaleString();
+    } catch (e) { return iso; }
+  }
+  async function _refreshTooltip(btn) {
+    if (!btn) return;
+    try {
+      const h = await api('/api/health');
+      btn.title = 'Refresh data\nLast updated: ' + _formatRefreshTime(h && h.last_scraped_at);
+    } catch (e) { /* keep static title */ }
+  }
   function initRefreshButton() {
     const btn = document.getElementById('refresh-now');
     if (!btn) return;
-    btn.addEventListener('click', async () => {
-      btn.classList.add('loading');
-      btn.disabled = true;
-      try {
-        await api('/api/scrape/now', { method: 'POST' });
-        toast('Refresh started — data will update as it completes', 'success');
-      } catch (e) {
-        toast('Refresh failed: ' + e.message, 'error');
-      } finally {
-        setTimeout(() => { btn.classList.remove('loading'); btn.disabled = false; }, 1200);
-      }
-    });
+    if (!btn.dataset.bound) {
+      btn.dataset.bound = '1';
+      btn.addEventListener('click', async () => {
+        btn.classList.add('loading');
+        btn.disabled = true;
+        try {
+          await api('/api/scrape/now', { method: 'POST' });
+          toast('Refresh started — data will update as it completes', 'success');
+          // Poll the tooltip a few times so it updates after the scrape finishes.
+          [3000, 8000, 18000].forEach(ms => setTimeout(() => _refreshTooltip(btn), ms));
+        } catch (e) {
+          toast('Refresh failed: ' + e.message, 'error');
+        } finally {
+          setTimeout(() => { btn.classList.remove('loading'); btn.disabled = false; }, 1200);
+        }
+      });
+    }
+    _refreshTooltip(btn);
   }
 
   function escapeHtml(s) {
@@ -356,6 +522,8 @@
       tbody.innerHTML = '<tr><td colspan="8" class="muted">Loading…</td></tr>';
       const carousel = document.getElementById('insights-carousel');
       if (carousel) carousel.innerHTML = '<div class="muted" style="padding:14px">Loading insights…</div>';
+      const callouts = document.getElementById('callout-stack');
+      if (callouts) callouts.innerHTML = '<div class="muted" style="padding:14px">Loading callouts…</div>';
 
       try {
         const merge = this.state.mode;
@@ -367,17 +535,90 @@
         this.state.stats = stats || [];
         this.renderTable();
         this.renderInsightsCarousel(insights || []);
-        this.renderMetaInsightPreview();
+        this.renderScatterAndCallouts();
         if (window.MetaScopeCharts) {
           MetaScopeCharts.matrix('matchup-matrix', matrix);
         }
       } catch (e) {
         tbody.innerHTML = '<tr><td colspan="8" class="muted">No data yet — try the Refresh button or check Settings.</td></tr>';
         if (carousel) carousel.innerHTML = '<div class="muted" style="padding:14px">No insights yet.</div>';
-        const host = document.getElementById('meta-insight-preview');
-        if (host) host.innerHTML = '<div class="muted" style="padding:14px">No insight yet — needs data.</div>';
+        if (callouts) callouts.innerHTML = '<div class="muted" style="padding:14px">No callouts yet — needs data.</div>';
         toast('Could not load data: ' + e.message, 'error');
       }
+    },
+    renderScatterAndCallouts() {
+      const stats = this.state.stats || [];
+      // Scatter on the left.
+      if (window.MetaScopeCharts && MetaScopeCharts.scatter) {
+        MetaScopeCharts.scatter('meta-scatter', stats, { fullscreen: false, labelTopN: 6 });
+      }
+      // Callouts on the right — sleeper / overplayed / sweet-spot.
+      const host = document.getElementById('callout-stack');
+      if (!host) return;
+      if (!stats.length) {
+        host.innerHTML = '<div class="muted" style="padding:14px">No archetype data yet.</div>';
+        return;
+      }
+      const eligible = stats.filter(s => (s.games || 0) >= 20);
+      if (!eligible.length) {
+        host.innerHTML = '<div class="muted" style="padding:14px">Not enough match data yet for callouts.</div>';
+        return;
+      }
+      const sortedUsage = eligible.slice().sort((a, b) => a.usage_share - b.usage_share);
+      const medianUsage = sortedUsage[Math.floor(sortedUsage.length / 2)].usage_share;
+      const totalGames = eligible.reduce((s, x) => s + (x.games || 0), 0);
+      const meanWR = totalGames
+        ? eligible.reduce((s, x) => s + (x.win_rate * (x.games || 0)), 0) / totalGames
+        : 50;
+
+      const lowUsage = eligible.filter(s => s.usage_share < medianUsage);
+      const highUsage = eligible.filter(s => s.usage_share >= medianUsage);
+
+      const sleeper = lowUsage
+        .filter(s => s.win_rate >= meanWR)
+        .sort((a, b) => b.win_rate - a.win_rate)[0]
+        || lowUsage.slice().sort((a, b) => b.win_rate - a.win_rate)[0];
+
+      const overplayed = highUsage
+        .filter(s => s.win_rate < meanWR)
+        .sort((a, b) => (b.usage_share * (meanWR - b.win_rate)) - (a.usage_share * (meanWR - a.win_rate)))[0]
+        || highUsage.slice().sort((a, b) => a.win_rate - b.win_rate)[0];
+
+      const sweetSpot = highUsage
+        .filter(s => s.win_rate >= meanWR)
+        .sort((a, b) => (b.win_rate * b.usage_share) - (a.win_rate * a.usage_share))[0]
+        || highUsage.slice().sort((a, b) => b.win_rate - a.win_rate)[0];
+
+      const cards = [
+        { tag: 'Sleeper',     emoji: '🌱', tone: 'success', archetype: sleeper,
+          tagline: 'Low usage, strong results — under-the-radar pick.' },
+        { tag: 'Overplayed',  emoji: '⚠',  tone: 'warn',    archetype: overplayed,
+          tagline: 'Popular but underdelivering — easy to over-prepare for it.' },
+        { tag: 'Sweet Spot',  emoji: '🏆', tone: 'primary', archetype: sweetSpot,
+          tagline: 'Heavy usage AND winning — the meta benchmark.' },
+      ];
+      host.innerHTML = cards.map(c => {
+        if (!c.archetype) {
+          return '<div class="callout-card tone-' + c.tone + ' empty">' +
+            '<div class="callout-tag">' + escapeHtml(c.emoji) + ' ' + escapeHtml(c.tag) + '</div>' +
+            '<div class="callout-empty muted">Not enough data yet.</div>' +
+            '</div>';
+        }
+        const a = c.archetype;
+        return '<a class="callout-card tone-' + c.tone +
+          '" href="/decks/' + encodeURIComponent(a.archetype) + '">' +
+          '<div class="callout-tag">' + escapeHtml(c.emoji) + ' ' + escapeHtml(c.tag) + '</div>' +
+          '<div class="callout-name">' + escapeHtml(a.archetype) + '</div>' +
+          '<div class="callout-stats">' +
+            '<span class="cs-num">' + a.usage_share.toFixed(1) + '%</span>' +
+            '<span class="cs-lbl">usage</span>' +
+            '<span class="cs-sep">·</span>' +
+            '<span class="cs-num">' + a.win_rate.toFixed(1) + '%</span>' +
+            '<span class="cs-lbl">WR</span>' +
+          '</div>' +
+          '<div class="callout-tagline">' + escapeHtml(c.tagline) + '</div>' +
+          '</a>';
+      }).join('');
     },
     renderTable() {
       // Dashboard preview: top 10 only.
@@ -395,25 +636,6 @@
           window.location.href = '/decks/' + encodeURIComponent(tr.dataset.archetype);
         });
       });
-    },
-    renderMetaInsightPreview() {
-      const host = document.getElementById('meta-insight-preview');
-      if (!host) return;
-      const ins = pickHeadlineInsight(this.state.stats);
-      if (!ins) {
-        host.innerHTML = '<div class="muted" style="padding:14px">No insight yet — needs data.</div>';
-        return;
-      }
-      host.innerHTML =
-        '<div class="meta-insight tone-' + ins.tone + '">' +
-        '<div class="meta-insight-kind">' + escapeHtml(ins.kind === 'underperformer' ? '⚠ Overplayed underperformer'
-                                          : ins.kind === 'gem' ? '✨ Hidden gem'
-                                          : '🏆 Leading the meta') + '</div>' +
-        '<div class="meta-insight-title">' + escapeHtml(ins.title) + '</div>' +
-        '<div class="meta-insight-body">' + escapeHtml(ins.body) + '</div>' +
-        '<div class="meta-insight-cta"><a class="link" href="/decks/' + encodeURIComponent(ins.archetype) +
-          '">Deep-dive on ' + escapeHtml(ins.archetype) + ' →</a></div>' +
-        '</div>';
     },
     // -------- Chart modal --------
     openChartModal() {
@@ -544,8 +766,8 @@
     renderInsightsCarousel(insights) {
       const host = document.getElementById('insights-carousel');
       if (!host) return;
-      // Up to 5 insights in the dashboard carousel.
-      const items = (insights || []).slice(0, 5);
+      // Up to 9 insights in the dashboard carousel; 3 visible at a time.
+      const items = (insights || []).slice(0, 9);
       if (!items.length) {
         host.innerHTML = '<div class="muted" style="padding:14px">No insights yet — once data loads, the analyst kicks in.</div>';
         const dotsEl = document.getElementById('insights-dots');
@@ -578,56 +800,58 @@
       this._wireCarouselControls(host, items.length);
     },
     _wireCarouselControls(host, total) {
+      // Three-visible looping carousel. The leftmost-visible slide index is
+      // clamped to [0, max(0, total-3)] and wraps both ways.
       const prev = document.getElementById('insights-prev');
       const next = document.getElementById('insights-next');
       const dotsEl = document.getElementById('insights-dots');
+      const visible = Math.min(3, total);
+      const lastIdx = Math.max(0, total - visible);
       const slideTo = (idx) => {
+        // Wrap both directions: from 0 ← lastIdx; from lastIdx → 0.
+        if (idx < 0) idx = lastIdx;
+        if (idx > lastIdx) idx = 0;
+        // Each slide is calc((100% - 2*gap)/3); shift by (idx * (slideW + gap)).
+        // Easiest: use the actual layout offsetLeft of the target slide.
         const slide = host.children[idx];
-        if (!slide) return;
-        host.scrollTo({ left: slide.offsetLeft - host.offsetLeft, behavior: 'smooth' });
+        if (slide) {
+          host.style.transform = 'translateX(' + (-slide.offsetLeft) + 'px)';
+        }
         if (dotsEl) {
           dotsEl.querySelectorAll('.dot').forEach((d, i) => d.classList.toggle('active', i === idx));
         }
         this.state.carouselIdx = idx;
       };
-      this.state.carouselIdx = 0;
-      if (prev && !prev.dataset.bound) {
-        prev.dataset.bound = '1';
-        prev.addEventListener('click', () => {
-          const cur = this.state.carouselIdx || 0;
-          slideTo((cur - 1 + total) % total);
-        });
-      }
-      if (next && !next.dataset.bound) {
-        next.dataset.bound = '1';
-        next.addEventListener('click', () => {
-          const cur = this.state.carouselIdx || 0;
-          slideTo((cur + 1) % total);
-        });
-      }
-      if (dotsEl && !dotsEl.dataset.bound) {
-        dotsEl.dataset.bound = '1';
-        dotsEl.addEventListener('click', (e) => {
+      // Render dots — one per "left-edge position" reachable.
+      if (dotsEl) {
+        const dotCount = lastIdx + 1;
+        dotsEl.innerHTML = Array.from({ length: dotCount }, (_, i) =>
+          '<button class="dot' + (i === 0 ? ' active' : '') + '" data-idx="' + i +
+          '" type="button" aria-label="Window ' + (i + 1) + '"></button>'
+        ).join('');
+        dotsEl.onclick = (e) => {
           const dot = e.target.closest('.dot');
           if (!dot) return;
           slideTo(parseInt(dot.dataset.idx, 10) || 0);
-        });
+        };
       }
-      // Update active dot on manual scroll.
-      host.addEventListener('scroll', () => {
-        let nearest = 0, best = Infinity;
-        for (let i = 0; i < host.children.length; i++) {
-          const child = host.children[i];
-          const d = Math.abs(child.offsetLeft - host.scrollLeft - host.offsetLeft);
-          if (d < best) { best = d; nearest = i; }
-        }
-        if (nearest !== this.state.carouselIdx) {
-          this.state.carouselIdx = nearest;
-          if (dotsEl) {
-            dotsEl.querySelectorAll('.dot').forEach((d, i) => d.classList.toggle('active', i === nearest));
+      this.state.carouselIdx = 0;
+      // Reset transform on re-render so we land at index 0.
+      host.style.transform = 'translateX(0)';
+      if (prev) prev.onclick = () => slideTo((this.state.carouselIdx || 0) - 1);
+      if (next) next.onclick = () => slideTo((this.state.carouselIdx || 0) + 1);
+      // Stash the latest slideTo so the (single, module-level) resize handler
+      // can call into the most recent render's geometry. Re-rendering the
+      // carousel just rebinds this closure — it does NOT add a new listener.
+      this._carouselSlideTo = slideTo;
+      if (!this._carouselResizeBound) {
+        this._carouselResizeBound = true;
+        window.addEventListener('resize', () => {
+          if (typeof this._carouselSlideTo === 'function') {
+            this._carouselSlideTo(this.state.carouselIdx || 0);
           }
-        }
-      }, { passive: true });
+        }, { passive: true });
+      }
     },
     openMatchupModal(a1, a2) {
       const modal = document.getElementById('matchup-modal');
@@ -793,6 +1017,15 @@
         });
         this._showMatchupView();
       });
+      // Wire standings (bar/table) view toggle on the new viz section.
+      this.state.standingsView = 'bar';
+      initSegToggle('#standings-view-toggle', this.state.standingsView, (newMode) => {
+        this.state.standingsView = newMode;
+        document.querySelectorAll('#standings-view-toggle .seg-btn').forEach(b => {
+          b.setAttribute('aria-selected', b.dataset.mode === newMode ? 'true' : 'false');
+        });
+        this._showStandingsView();
+      });
     },
     _goNeighbor(dir) {
       const n = this.state.neighbors;
@@ -850,25 +1083,103 @@
     },
     async load() {
       try {
-        const [detail, neighbors] = await Promise.all([
-          api('/api/decks/' + encodeURIComponent(this.state.archetype) +
-              '?division=' + getDivision()),
-          api('/api/decks/' + encodeURIComponent(this.state.archetype) +
-              '/neighbors?division=' + getDivision()).catch(() => null),
+        const arch = encodeURIComponent(this.state.archetype);
+        const div = getDivision();
+        const [detail, neighbors, viz] = await Promise.all([
+          api('/api/decks/' + arch + '?division=' + div),
+          api('/api/decks/' + arch + '/neighbors?division=' + div).catch(() => null),
+          api('/api/decks/' + arch + '/viz?division=' + div).catch(() => null),
         ]);
         this.state.detail = detail;
         this.state.neighbors = neighbors;
+        this.state.viz = viz;
         this.renderHeader();
         this.renderCounters();
         this.renderMatchups();
         this.renderConsensus();
         this.renderPlayerSelect();
         this.renderNeighbors();
+        this.renderViz();
         // If the user is currently viewing the chart, refresh it with the
         // newly-loaded matchups (e.g. after a division change).
         if (this.state.matchupView === 'chart') this.renderMatchupChart();
       } catch (e) {
         toast('Could not load deck: ' + e.message, 'error');
+      }
+    },
+    renderViz() {
+      const v = this.state.viz || {};
+      // -- Standings distribution --
+      const buckets = (v.standings_distribution || []).filter(b => b);
+      const tableHost = document.getElementById('viz-standings-table');
+      const barHost = document.getElementById('viz-standings-bar');
+      if (!buckets.length) {
+        if (barHost) barHost.innerHTML = '<div class="muted" style="padding:16px">No standings data yet.</div>';
+        if (tableHost) tableHost.innerHTML = '';
+      } else {
+        if (tableHost) {
+          const totalPilots = buckets.reduce((s, b) => s + (b.count || 0), 0) || 1;
+          tableHost.innerHTML =
+            '<table class="data-table viz-data-table"><thead><tr>' +
+            '<th>Bucket</th><th class="numeric">Pilots</th><th class="numeric">Share</th>' +
+            '</tr></thead><tbody>' +
+            buckets.map(b => {
+              const pct = ((b.count || 0) * 100 / totalPilots).toFixed(1);
+              return '<tr><td>' + escapeHtml(b.label || b.bucket || '—') + '</td>' +
+                '<td class="numeric">' + (b.count || 0) + '</td>' +
+                '<td class="numeric">' + pct + '%</td></tr>';
+            }).join('') +
+            '</tbody></table>';
+        }
+      }
+      this._showStandingsView();
+
+      // -- Card-type breakdown --
+      const types = (v.card_type_breakdown || [])
+        .map(t => ({ label: t.type, value: t.quantity }))
+        .filter(t => t.value > 0);
+      if (window.MetaScopeCharts && MetaScopeCharts.donut) {
+        MetaScopeCharts.donut('viz-cardtype-donut', types);
+      }
+
+      // -- Flex-slot variance table --
+      const flex = v.flex_slot_variance || [];
+      const fhost = document.getElementById('viz-flex-table');
+      const nLabel = document.getElementById('viz-flex-n');
+      if (!fhost) return;
+      if (!flex.length) {
+        fhost.innerHTML = '<div class="muted" style="padding:16px">Not enough decklists to detect flex slots yet.</div>';
+        if (nLabel) nLabel.textContent = '—';
+      } else {
+        if (nLabel) nLabel.textContent = String(flex[0].total_lists || flex.length);
+        fhost.innerHTML =
+          '<table class="data-table viz-data-table"><thead><tr>' +
+          '<th>Card</th><th>Type</th>' +
+          '<th class="numeric">Mean</th><th class="numeric">σ</th>' +
+          '<th class="numeric">Range</th><th class="numeric">Lists</th>' +
+          '</tr></thead><tbody>' +
+          flex.map(c =>
+            '<tr><td>' + escapeHtml(c.card_name) + '</td>' +
+            '<td><span class="badge subtle">' + escapeHtml(c.card_type || '—') + '</span></td>' +
+            '<td class="numeric">' + (c.mean != null ? c.mean.toFixed(2) : '—') + '</td>' +
+            '<td class="numeric strong">' + (c.std != null ? c.std.toFixed(2) : '—') + '</td>' +
+            '<td class="numeric muted">' + c.min + '–' + c.max + '</td>' +
+            '<td class="numeric muted">' + c.lists_present + '/' + c.total_lists + '</td>' +
+            '</tr>'
+          ).join('') +
+          '</tbody></table>';
+      }
+    },
+    _showStandingsView() {
+      const tableHost = document.getElementById('viz-standings-table');
+      const barHost = document.getElementById('viz-standings-bar');
+      if (!tableHost || !barHost) return;
+      const isBar = (this.state.standingsView || 'bar') === 'bar';
+      barHost.hidden = !isBar;
+      tableHost.hidden = isBar;
+      if (isBar && window.MetaScopeCharts && MetaScopeCharts.standingsBar) {
+        const buckets = (this.state.viz && this.state.viz.standings_distribution) || [];
+        MetaScopeCharts.standingsBar('viz-standings-bar', buckets);
       }
     },
     renderNeighbors() {
@@ -1082,9 +1393,32 @@
         document.querySelector('#players-table tbody').innerHTML = '<tr><td colspan="7" class="muted">No data yet.</td></tr>';
       }
     },
+    _placeCell(p) {
+      // Trophies for top 3, plain number otherwise, em-dash for unranked.
+      const fs = p.final_standing;
+      if (fs == null) return '<span class="place-cell place-none muted">—</span>';
+      if (fs === 1) return '<span class="place-cell place-trophy place-1" title="1st">🥇 <span class="place-num">1</span></span>';
+      if (fs === 2) return '<span class="place-cell place-trophy place-2" title="2nd">🥈 <span class="place-num">2</span></span>';
+      if (fs === 3) return '<span class="place-cell place-trophy place-3" title="3rd">🥉 <span class="place-num">3</span></span>';
+      return '<span class="place-cell place-num">' + fs + '</span>';
+    },
+    _sortPlayers(rows, key, dir) {
+      // Special-case final_standing: NULLs always at end regardless of dir.
+      if (key === 'final_standing') {
+        const sign = dir === 'asc' ? 1 : -1;
+        return rows.slice().sort((a, b) => {
+          const av = a.final_standing, bv = b.final_standing;
+          if (av == null && bv == null) return 0;
+          if (av == null) return 1;
+          if (bv == null) return -1;
+          return (av - bv) * sign;
+        });
+      }
+      return sortRows(rows, key, dir, this.state.sortNumeric);
+    },
     renderTable() {
       const tbody = document.querySelector('#players-table tbody');
-      const sorted = sortRows(this.state.rows, this.state.sortKey, this.state.sortDir, this.state.sortKey === 'final_standing');
+      const sorted = this._sortPlayers(this.state.rows, this.state.sortKey, this.state.sortDir);
       if (!sorted.length) { tbody.innerHTML = '<tr><td colspan="7" class="muted">No players match.</td></tr>'; return; }
       tbody.innerHTML = sorted.map(p => {
         const code = (p.country || '').toUpperCase();
@@ -1092,13 +1426,13 @@
           ? '<span title="' + escapeHtml(code) + '">' + countryFlag(code) + ' ' + escapeHtml(code) + '</span>'
           : '<span class="muted">—</span>';
         return '<tr data-id="' + p.id + '">' +
+        '<td class="numeric">' + this._placeCell(p) + '</td>' +
+        '<td class="record-cell">' + formatRecord(p) + '</td>' +
+        '<td>' + divisionLabel(p.division) + '</td>' +
         '<td>' + escapeHtml(p.name) + '</td>' +
         '<td>' + countryCell + '</td>' +
-        '<td>' + divisionLabel(p.division) + '</td>' +
         '<td>' + archetypeLink(p.deck_archetype) + '</td>' +
         '<td class="muted">' + escapeHtml(p.tournament_name || '—') + '</td>' +
-        '<td class="numeric">' + (p.final_standing != null ? p.final_standing : '—') + '</td>' +
-        '<td>' + formatRecord(p) + '</td>' +
         '</tr>';
       }).join('');
       tbody.querySelectorAll('tr').forEach(tr => {
@@ -1107,6 +1441,13 @@
           window.location.href = '/players/' + tr.dataset.id;
         });
       });
+      // Mark Place column header as default sort indicator on first paint.
+      const placeTh = document.querySelector('#players-table thead th[data-sort="final_standing"]');
+      if (placeTh && !placeTh.classList.contains('sort-asc') && !placeTh.classList.contains('sort-desc')) {
+        if (this.state.sortKey === 'final_standing' && this.state.sortDir === 'asc') {
+          placeTh.classList.add('sort-asc');
+        }
+      }
     }
   };
 

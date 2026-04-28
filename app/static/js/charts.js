@@ -235,5 +235,92 @@
     return c;
   }
 
-  window.MetaScopeCharts = { scatter, matrix };
+  // ---------- Donut (card-type breakdown) ----------
+  const TYPE_COLORS = {
+    Pokemon: '#3B82F6',   // blue
+    Trainer: '#F97316',   // orange
+    Energy:  '#EAB308',   // yellow
+    Other:   '#9CA3AF',   // gray
+  };
+
+  function donut(divId, items, opts) {
+    opts = opts || {};
+    const host = document.getElementById(divId);
+    if (!host) return;
+    if (!window.Plotly) {
+      setTimeout(() => donut(divId, items, opts), 200);
+      return;
+    }
+    if (!items || !items.length) {
+      host.innerHTML = '<div class="muted" style="padding:14px">No decklist data yet.</div>';
+      return;
+    }
+    const labels = items.map(i => i.label);
+    const values = items.map(i => i.value);
+    const total = values.reduce((s, v) => s + v, 0);
+    const colors = labels.map(l => TYPE_COLORS[l] || PALETTE.muted);
+    const trace = {
+      type: 'pie', labels, values, hole: 0.55,
+      marker: { colors, line: { color: '#fff', width: 2 } },
+      textinfo: 'label+percent',
+      textposition: 'outside',
+      hovertemplate: '<b>%{label}</b><br>%{value} cards · %{percent}<extra></extra>',
+      sort: false,
+    };
+    const layout = {
+      margin: { l: 10, r: 10, t: 10, b: 10 },
+      paper_bgcolor: 'rgba(0,0,0,0)',
+      showlegend: false,
+      height: opts.height || 260,
+      annotations: [{
+        text: '<b>' + total + '</b><br><span style="font-size:11px;color:#6B7280">total cards</span>',
+        showarrow: false, x: 0.5, y: 0.5, font: { size: 18, color: PALETTE.text },
+      }],
+      font: { family: 'Inter' },
+    };
+    Plotly.newPlot(host, [trace], layout, PLOTLY_CONFIG);
+  }
+
+  // ---------- Standings histogram bar ----------
+  function standingsBar(divId, buckets, opts) {
+    opts = opts || {};
+    const host = document.getElementById(divId);
+    if (!host) return;
+    if (!window.Plotly) {
+      setTimeout(() => standingsBar(divId, buckets, opts), 200);
+      return;
+    }
+    if (!buckets || !buckets.length) {
+      host.innerHTML = '<div class="muted" style="padding:14px">No standings data yet.</div>';
+      return;
+    }
+    const xs = buckets.map(b => b.label || b.bucket);
+    const ys = buckets.map(b => b.count);
+    // Highlight Top-8 with success color, "Unranked" muted, others primary.
+    const colors = buckets.map(b => {
+      const lab = b.label || b.bucket || '';
+      if (/unranked/i.test(lab)) return PALETTE.muted;
+      if (/^1[\u2013-]8$|^Top.?8$/.test(lab)) return PALETTE.success;
+      return PALETTE.primary;
+    });
+    const trace = {
+      type: 'bar', x: xs, y: ys, marker: { color: colors, line: { width: 0 } },
+      text: ys.map(v => v > 0 ? String(v) : ''),
+      textposition: 'outside',
+      hovertemplate: '<b>%{x}</b><br>%{y} pilots<extra></extra>',
+    };
+    const layout = {
+      margin: { l: 40, r: 16, t: 20, b: 50 },
+      paper_bgcolor: 'rgba(0,0,0,0)', plot_bgcolor: 'rgba(0,0,0,0)',
+      height: opts.height || 260,
+      xaxis: { tickfont: { color: PALETTE.muted, size: 11 }, fixedrange: true },
+      yaxis: { gridcolor: PALETTE.border, tickfont: { color: PALETTE.muted, size: 11 },
+               fixedrange: true, rangemode: 'tozero' },
+      showlegend: false,
+      font: { family: 'Inter' },
+    };
+    Plotly.newPlot(host, [trace], layout, PLOTLY_CONFIG);
+  }
+
+  window.MetaScopeCharts = { scatter, matrix, donut, standingsBar };
 })();

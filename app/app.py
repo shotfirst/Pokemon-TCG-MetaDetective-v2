@@ -42,6 +42,19 @@ def _division() -> str | None:
     return div
 
 
+def _tournament_ids() -> list[int] | None:
+    """Parse the optional ?tournament_ids=1,2,3 filter. Returns None when empty."""
+    raw = (request.args.get("tournament_ids") or "").strip()
+    if not raw:
+        return None
+    out: list[int] = []
+    for part in raw.split(","):
+        part = part.strip()
+        if part.isdigit():
+            out.append(int(part))
+    return out or None
+
+
 # ---------- HTML routes ----------
 @app.route("/")
 def home():
@@ -213,21 +226,24 @@ def _merge_families() -> bool:
 def api_meta():
     div = _division()
     return api_response(analytics.archetype_stats(
-        division=div, merge_families=_merge_families()))
+        division=div, merge_families=_merge_families(),
+        tournament_ids=_tournament_ids()))
 
 
 @app.route("/api/matchup-matrix")
 def api_matrix():
     div = _division()
     return api_response(analytics.matchup_matrix(
-        division=div, merge_families=_merge_families()))
+        division=div, merge_families=_merge_families(),
+        tournament_ids=_tournament_ids()))
 
 
 @app.route("/api/insights")
 def api_insights():
     div = _division()
     return api_response(analytics.insights(
-        division=div, merge_families=_merge_families()))
+        division=div, merge_families=_merge_families(),
+        tournament_ids=_tournament_ids()))
 
 
 @app.route("/api/compare-divisions")
@@ -237,7 +253,8 @@ def api_compare_divisions():
     except ValueError:
         top_n = 25
     top_n = max(5, min(top_n, 60))
-    return api_response(analytics.compare_divisions(top_n=top_n))
+    return api_response(analytics.compare_divisions(
+        top_n=top_n, tournament_ids=_tournament_ids()))
 
 
 # ---------- API: decks ----------
@@ -245,7 +262,8 @@ def api_compare_divisions():
 def api_decks():
     div = _division()
     return api_response(analytics.archetype_stats(
-        division=div, merge_families=_merge_families()))
+        division=div, merge_families=_merge_families(),
+        tournament_ids=_tournament_ids()))
 
 
 @app.route("/api/decks/<path:archetype>/neighbors")
@@ -253,7 +271,9 @@ def api_deck_neighbors(archetype: str):
     """Return prev/next archetype names by usage_share (family-merged), so the
     deck-detail page can offer Prev/Next navigation through the meta."""
     div = _division()
-    fam_stats = analytics.archetype_stats(division=div, merge_families=True)
+    tids = _tournament_ids()
+    fam_stats = analytics.archetype_stats(
+        division=div, merge_families=True, tournament_ids=tids)
     fam_sorted = sorted(fam_stats, key=lambda r: r.get("usage_share") or 0, reverse=True)
     names = [s["archetype"] for s in fam_sorted]
     target = archetype
@@ -274,21 +294,31 @@ def api_deck_neighbors(archetype: str):
 @app.route("/api/decks/<path:archetype>")
 def api_deck_detail(archetype: str):
     div = _division()
+    tids = _tournament_ids()
     # Look up the summary in family-merged stats first (so a family slug like
     # "Dragapult" resolves), then fall back to variant-mode for exact-variant
     # slugs.
-    fam_stats = analytics.archetype_stats(division=div, merge_families=True)
+    fam_stats = analytics.archetype_stats(
+        division=div, merge_families=True, tournament_ids=tids)
     summary = next((s for s in fam_stats if s["archetype"] == archetype), None)
     if summary is None:
-        var_stats = analytics.archetype_stats(division=div, merge_families=False)
+        var_stats = analytics.archetype_stats(
+            division=div, merge_families=False, tournament_ids=tids)
         summary = next((s for s in var_stats if s["archetype"] == archetype), None)
     return api_response({
         "summary": summary,
-        "matchups": analytics.deck_matchups(archetype, division=div),
-        "counters": analytics.top_counters(archetype, division=div, n=3),
-        "consensus": analytics.consensus_decklist(archetype),
-        "players": analytics.players_for_archetype(archetype),
+        "matchups": analytics.deck_matchups(archetype, division=div, tournament_ids=tids),
+        "counters": analytics.top_counters(archetype, division=div, n=3, tournament_ids=tids),
+        "consensus": analytics.consensus_decklist(archetype, division=div, tournament_ids=tids),
+        "players": analytics.players_for_archetype(archetype, division=div, tournament_ids=tids),
     })
+
+
+@app.route("/api/decks/<path:archetype>/viz")
+def api_deck_viz(archetype: str):
+    div = _division()
+    return api_response(analytics.deck_viz(
+        archetype, division=div, tournament_ids=_tournament_ids()))
 
 
 # ---------- API: players ----------
@@ -297,6 +327,7 @@ def api_players():
     div = _division()
     archetype = request.args.get("archetype")
     tournament = request.args.get("tournament")
+    tids = _tournament_ids()
     name_q = request.args.get("name")
     country = (request.args.get("country") or "").strip().upper()
 
@@ -317,13 +348,19 @@ def api_players():
     if tournament:
         sql += " AND t.id = ? "
         args.append(int(tournament))
+    if tids:
+        ph = ",".join("?" * len(tids))
+        sql += f" AND p.tournament_id IN ({ph}) "
+        args.extend(tids)
     if name_q:
         sql += " AND p.name LIKE ? "
         args.append(f"%{name_q}%")
     if country:
         sql += " AND p.country = ? "
         args.append(country)
-    sql += " ORDER BY t.date DESC, p.final_standing ASC LIMIT 1000"
+    # Default sort: place ASC, NULL standings (drops, no-shows) at the end.
+    sql += (" ORDER BY CASE WHEN p.final_standing IS NULL THEN 1 ELSE 0 END, "
+            " p.final_standing ASC, t.date DESC LIMIT 1000")
 
     with db.db_cursor() as cur:
         cur.execute(sql, args)
@@ -333,8 +370,13 @@ def api_players():
 
 @app.route("/api/players/countries")
 def api_player_countries():
-    """Distinct list of countries with player counts, for the filter dropdown."""
+    """Distinct list of countries with player counts, for the filter dropdown.
+
+    Honors both the active division pill and the tournament multi-select so
+    the dropdown options always match the rows currently displayed.
+    """
     div = _division()
+    tids = _tournament_ids()
     sql = (
         "SELECT country, COUNT(*) AS player_count FROM players "
         "WHERE country IS NOT NULL AND country != '' "
@@ -343,6 +385,10 @@ def api_player_countries():
     if div and div != "all":
         sql += " AND division = ? "
         args.append(div)
+    if tids:
+        ph = ",".join("?" * len(tids))
+        sql += f" AND tournament_id IN ({ph}) "
+        args.extend(tids)
     sql += " GROUP BY country ORDER BY player_count DESC, country ASC"
     with db.db_cursor() as cur:
         cur.execute(sql, args)
@@ -417,6 +463,7 @@ def api_matches():
     round_q = request.args.get("round")
     result_q = request.args.get("result")
 
+    tids = _tournament_ids()
     sql = (
         "SELECT r.id, r.round_number, r.table_number, r.result, "
         "r.player1_id, r.player2_id, r.player1_name, r.player2_name, "
@@ -432,6 +479,10 @@ def api_matches():
     if div and div != "all":
         sql += " AND p1.division = ? "
         args.append(div)
+    if tids:
+        ph = ",".join("?" * len(tids))
+        sql += f" AND r.tournament_id IN ({ph}) "
+        args.extend(tids)
     if archetype:
         names = analytics._archetypes_for_label(archetype)
         ph = ",".join("?" * len(names))
@@ -535,11 +586,17 @@ def api_summary():
 @app.route("/api/division-counts")
 def api_division_counts():
     """Player counts per division (and overall) for the division pills."""
+    tids = _tournament_ids()
+    sql = ("SELECT LOWER(COALESCE(division, '')) AS d, COUNT(*) AS n "
+           "FROM players WHERE 1=1 ")
+    args: list = []
+    if tids:
+        ph = ",".join("?" * len(tids))
+        sql += f" AND tournament_id IN ({ph}) "
+        args.extend(tids)
+    sql += " GROUP BY d"
     with db.db_cursor() as cur:
-        cur.execute(
-            "SELECT LOWER(COALESCE(division, '')) AS d, COUNT(*) AS n "
-            "FROM players GROUP BY d"
-        )
+        cur.execute(sql, args)
         rows = cur.fetchall()
     counts = {"all": 0, "masters": 0, "seniors": 0, "juniors": 0}
     for r in rows:
@@ -553,6 +610,34 @@ def api_division_counts():
 @app.route("/api/healthz")
 def healthz():
     return api_response({"status": "ok"})
+
+
+@app.route("/api/health")
+def api_health():
+    """App health + last-scraped timestamp for the refresh-button tooltip."""
+    with db.db_cursor() as cur:
+        cur.execute("SELECT MAX(last_scraped_at) AS last FROM tournaments")
+        row = cur.fetchone()
+    last = row["last"] if row else None
+    return api_response({"status": "ok", "last_scraped_at": last})
+
+
+@app.route("/api/settings/tournaments-list")
+def api_tournaments_dropdown():
+    """Compact tournaments list for the dashboard multi-select dropdown."""
+    rows = db.list_tournaments()
+    out = []
+    for t in rows:
+        if t.get("scrape_status") not in ("ok", "success"):
+            # Hide tournaments that haven't been scraped yet — they have no data.
+            continue
+        name = t.get("name") or "Tournament"
+        date = t.get("date") or ""
+        label = f"{name} · {date}" if date else name
+        out.append({
+            "id": t["id"], "name": name, "date": date, "label": label,
+        })
+    return api_response(out)
 
 
 # ---------- error handlers ----------

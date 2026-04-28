@@ -21,7 +21,7 @@ from typing import Optional
 QUESTIONS: list[dict] = [
     {
         "id": 1,
-        "prompt": "It's Mario Kart night. What's your style?",
+        "prompt": "It's Mario Kart with friends. What's your style?",
         "subtitle": "How do you like to compete?",
         "options": [
             {"text": "Floor it from start to finish",         "emoji": "🏎️", "v": {"a": +2, "c": 0,  "r": +1, "x": -1}},
@@ -236,7 +236,7 @@ ARCHETYPE_PROFILES: dict[str, dict] = {
     "N's Zoroark":          {"v": {"a": -1, "c": +2, "r": +1, "x": 7}, "blurb": "Clever Trainer-supported Zoroark deck full of surprise lines."},
     "Ogerpon Meganium":     {"v": {"a": -1, "c": 0,  "r": -2, "x": 5}, "blurb": "Healing-focused Grass deck that grinds out wins by never dying."},
     "Raging Bolt Ogerpon":  {"v": {"a": +1, "c": 0,  "r": -1, "x": 5}, "blurb": "Big Lightning attacker with a steady, reliable damage curve."},
-    "Crustle":              {"v": {"a": +2, "c": 0,  "r": +1, "x": 3}, "blurb": "Sleeper rock pick with a surprisingly fast clock."},
+    "Crustle":              {"v": {"a": -1, "c": +1, "r": -1, "x": 4}, "blurb": "Slow, grindy rock-stall deck that wears the opponent down with chip damage and refuses to die."},
     "Festival Lead":        {"v": {"a": -2, "c": +1, "r": 0,  "x": 6}, "blurb": "Disruption deck that locks the opponent and slowly wins."},
     "Okidogi Barbaracle":   {"v": {"a": +1, "c": 0,  "r": +1, "x": 5}, "blurb": "Toxic chip damage that piles up while you swing for KOs."},
     "Grimmsnarl Froslass":  {"v": {"a": -1, "c": +1, "r": 0,  "x": 6}, "blurb": "Status-condition control that hates seeing opponents play their hand."},

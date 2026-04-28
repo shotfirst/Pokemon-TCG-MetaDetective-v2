@@ -5,7 +5,27 @@
   <p class="page-sub">Live archetype performance, head-to-head matchups, and auto-surfaced insights from the latest tournament data.</p>
 </section>
 
-<!-- Row 1: Head-to-Head Matchup Matrix — full width -->
+<!-- Row 1: Insights carousel — full width, 3 visible, up to 9 cards, loops both directions -->
+<section class="card insights-carousel-card">
+  <div class="card-head between">
+    <div>
+      <h2>Key Meta Insights</h2>
+      <p class="muted">Up to nine auto-surfaced takeaways. Three are visible at a time — use the arrows to scroll.</p>
+    </div>
+    <div class="carousel-controls">
+      <button class="iconbtn" id="insights-prev" type="button" aria-label="Previous insight">‹</button>
+      <button class="iconbtn" id="insights-next" type="button" aria-label="Next insight">›</button>
+    </div>
+  </div>
+  <div class="insights-carousel-viewport">
+    <div class="insights-carousel-track" id="insights-carousel" aria-live="polite">
+      <div class="muted" style="padding:14px">Loading insights…</div>
+    </div>
+  </div>
+  <div class="carousel-dots" id="insights-dots" aria-hidden="true"></div>
+</section>
+
+<!-- Row 2: Head-to-Head Matchup Matrix — full width -->
 <section class="card">
   <div class="card-head">
     <h2>Head-to-Head Matchup Matrix</h2>
@@ -14,39 +34,23 @@
   <div id="matchup-matrix" class="matrix-wrap"></div>
 </section>
 
-<!-- Row 2: Usage vs Win Rate (left)  +  Key Meta Insights carousel (right) -->
-<section class="dash-row-2">
-  <div class="card insight-preview-card">
-    <div class="card-head">
+<!-- Row 3: Usage vs Win Rate scatter (left) + 3 callout cards (right) -->
+<section class="card dash-row-3">
+  <div class="card-head between">
+    <div>
       <h2>Usage vs. Win Rate</h2>
-      <p class="muted">One headline insight from the meta. Open the full chart for the complete picture.</p>
+      <p class="muted">Each bubble is one archetype — sized by player count, colored by consistency.</p>
     </div>
-    <div id="meta-insight-preview" class="meta-insight-preview">
-      <div class="muted" style="padding:14px">Loading insight…</div>
-    </div>
-    <div class="card-actions">
-      <button class="btn btn-primary" id="open-meta-chart-btn" type="button">
-        Open chart
-        <span class="btn-arrow" aria-hidden="true">→</span>
-      </button>
-    </div>
+    <button class="btn btn-secondary" id="open-meta-chart-btn" type="button">
+      Full chart
+      <span class="btn-arrow" aria-hidden="true">→</span>
+    </button>
   </div>
-
-  <div class="card insights-carousel-card">
-    <div class="card-head between">
-      <div>
-        <h2>Key Meta Insights</h2>
-        <p class="muted">Up to 5 auto-surfaced takeaways. Swipe or use the arrows.</p>
-      </div>
-      <div class="carousel-controls">
-        <button class="iconbtn" id="insights-prev" type="button" aria-label="Previous insight">‹</button>
-        <button class="iconbtn" id="insights-next" type="button" aria-label="Next insight">›</button>
-      </div>
-    </div>
-    <div class="insights-carousel" id="insights-carousel" aria-live="polite">
-      <div class="muted" style="padding:14px">Loading insights…</div>
-    </div>
-    <div class="carousel-dots" id="insights-dots" aria-hidden="true"></div>
+  <div class="dash-row-3-grid">
+    <div id="meta-scatter" class="chart chart-medium"></div>
+    <aside class="callout-stack" id="callout-stack" aria-label="Highlighted archetypes">
+      <div class="muted" style="padding:14px">Loading callouts…</div>
+    </aside>
   </div>
 </section>
 
