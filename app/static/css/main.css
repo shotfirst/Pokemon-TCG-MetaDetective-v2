@@ -34,9 +34,10 @@ a:hover { text-decoration: underline; }
 
 /* ---------- Topbar ---------- */
 .topbar {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
   align-items: center;
-  gap: 24px;
+  gap: 16px;
   padding: 14px 28px;
   background: var(--surface);
   border-bottom: 1px solid var(--border);
@@ -59,8 +60,7 @@ a:hover { text-decoration: underline; }
 }
 .topnav {
   display: flex; gap: 4px;
-  margin-left: 24px;
-  flex: 1;
+  justify-content: center;
 }
 .navlink {
   padding: 8px 14px;
@@ -1376,11 +1376,12 @@ body.modal-open { overflow: hidden; }
   padding: 10px 24px;
   background: var(--surface);
   border-bottom: 1px solid var(--border);
-  position: sticky; top: 0; z-index: 30;
+  position: sticky; top: var(--topbar-h, 64px); z-index: 30;
 }
 .filters-bar .tournament-multi { justify-self: start; grid-column: 1; }
 .filters-bar .division-bar     { justify-self: center; grid-column: 2;
-                                 padding: 0; border: 0; background: transparent; }
+                                 padding: 0; border: 0; background: transparent;
+                                 position: static; }
 
 /* ---------- Tournament multi-select dropdown ---------- */
 .tournament-multi { position: relative; }
