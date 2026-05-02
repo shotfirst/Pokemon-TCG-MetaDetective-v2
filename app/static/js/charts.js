@@ -23,7 +23,6 @@
   };
 
   function colorFor(score) {
-    // map 0..100 to gradient
     const t = Math.max(0, Math.min(1, score / 100));
     if (t > 0.7) return PALETTE.success;
     if (t > 0.45) return PALETTE.primary;
@@ -31,26 +30,13 @@
     return PALETTE.danger;
   }
 
-  function quadrantShapes(usageMid, wrMid) {
-    return [
-      { type: 'line', x0: usageMid, x1: usageMid, y0: 0, y1: 100, line: { color: PALETTE.border, width: 1, dash: 'dot' } },
-      { type: 'line', x0: 0, x1: 100, y0: wrMid, y1: wrMid, line: { color: PALETTE.border, width: 1, dash: 'dot' } },
-    ];
-  }
-
-  function quadrantAnnotations(usageMid, wrMid, xMax, yMax) {
-    return [
-      { x: xMax, y: yMax, text: 'Meta Staple', showarrow: false, xanchor: 'right', yanchor: 'top',
-        font: { size: 11, color: PALETTE.muted } },
-      { x: 0, y: yMax, text: 'Sleeper', showarrow: false, xanchor: 'left', yanchor: 'top',
-        font: { size: 11, color: PALETTE.muted } },
-      { x: xMax, y: 0, text: 'Overplayed', showarrow: false, xanchor: 'right', yanchor: 'bottom',
-        font: { size: 11, color: PALETTE.muted } },
-      { x: 0, y: 0, text: 'Fringe', showarrow: false, xanchor: 'left', yanchor: 'bottom',
-        font: { size: 11, color: PALETTE.muted } },
-    ];
-  }
-
+  // ---------- Usage-rank scatter ----------
+  // X-axis = popularity rank (1 = most played), so archetypes always spread evenly
+  // regardless of how skewed usage_share is.
+  // Bubble size = usage_share (communicates meta footprint).
+  // Bubble color = consistency score (green = consistent, red = high-variance).
+  // Y-axis = win rate.
+  // Quadrants: Meta Staple / Sleeper / Overplayed / Fringe.
   function scatter(divId, stats, opts) {
     opts = opts || {};
     const host = document.getElementById(divId);
@@ -63,56 +49,108 @@
       host.innerHTML = '<div class="muted" style="padding:14px">No archetype data yet.</div>';
       return;
     }
+
     const fullscreen = !!opts.fullscreen;
     const highlight = (opts.highlight || '').toLowerCase();
-    // Label only the top-N by usage to avoid overlap; in fullscreen show more.
-    const labelTopN = opts.labelTopN != null
-      ? opts.labelTopN
-      : (fullscreen ? 12 : 6);
 
-    const indexed = stats.map((s, i) => ({ s, i }));
-    const sortedByUsage = indexed.slice().sort((a, b) => b.s.usage_share - a.s.usage_share);
-    const labelSet = new Set(sortedByUsage.slice(0, labelTopN).map(x => x.i));
-    if (highlight) {
-      stats.forEach((s, i) => {
-        if ((s.archetype || '').toLowerCase().includes(highlight)) labelSet.add(i);
-      });
+    // Only show archetypes with enough games for a meaningful win rate.
+    // Compact = tighter threshold (dashboard real estate is limited),
+    // fullscreen = looser so curious players can explore more of the field.
+    const minGames = opts.minGames != null ? opts.minGames : (fullscreen ? 10 : 20);
+    const eligible = stats.filter(s => (s.games || 0) >= minGames);
+    if (!eligible.length) {
+      host.innerHTML = '<div class="muted" style="padding:14px">Not enough match data yet.</div>';
+      return;
     }
 
-    const xs = stats.map(s => s.usage_share);
-    const ys = stats.map(s => s.win_rate);
-    const sizeBoost = fullscreen ? 1.3 : 1;
-    const sizes = stats.map(s => Math.max(12, Math.min(80, Math.sqrt(s.player_count) * 8 * sizeBoost)));
-    const colors = stats.map((s, i) => {
+    // Sort by usage descending → assign rank 1..n
+    const sorted = eligible.slice().sort((a, b) => b.usage_share - a.usage_share);
+    const n = sorted.length;
+
+    const xs = sorted.map((_, i) => i + 1);
+    const ys = sorted.map(s => s.win_rate);
+
+    // Bubble size proportional to usage_share — gives instant sense of meta footprint
+    const sizeBoost = fullscreen ? 1.4 : 1;
+    const sizes = sorted.map(s =>
+      Math.max(9, Math.min(58, Math.sqrt(s.usage_share) * 13 * sizeBoost))
+    );
+
+    const colors = sorted.map(s => {
       if (highlight && (s.archetype || '').toLowerCase().includes(highlight)) return PALETTE.secondary;
       return colorFor(s.consistency_score);
     });
-    const opacities = stats.map((s, i) => {
-      if (!highlight) return 0.78;
-      return (s.archetype || '').toLowerCase().includes(highlight) ? 0.95 : 0.25;
+    const opacities = sorted.map(s => {
+      if (!highlight) return 0.85;
+      return (s.archetype || '').toLowerCase().includes(highlight) ? 0.95 : 0.18;
     });
-    const labels = stats.map(s => s.archetype);
-    const visibleLabels = stats.map((s, i) => labelSet.has(i) ? s.archetype : '');
-    const text = stats.map(s =>
+
+    // In compact mode: label top-N bubbles with archetype name.
+    // In fullscreen: names go on the x-axis ticks — no duplicate bubble text.
+    const labelTopN = fullscreen ? 0 : (opts.labelTopN != null ? opts.labelTopN : 8);
+    const visibleLabels = sorted.map((s, i) =>
+      (!fullscreen && i < labelTopN) ? s.archetype : ''
+    );
+
+    const hovertext = sorted.map((s, i) =>
       '<b>' + s.archetype + '</b><br>' +
-      'Players: ' + s.player_count + '<br>' +
-      'Usage: ' + s.usage_share.toFixed(1) + '%<br>' +
+      'Popularity rank: #' + (i + 1) + ' of ' + n + '<br>' +
+      'Usage share: ' + s.usage_share.toFixed(1) + '%<br>' +
       'Win rate: ' + s.win_rate.toFixed(1) + '%<br>' +
-      'Avg place: ' + (s.avg_placing != null ? s.avg_placing.toFixed(1) : '—') + '<br>' +
-      'Day 2: ' + s.day2_conversion.toFixed(0) + '%<br>' +
-      'Consistency: ' + s.consistency_score.toFixed(0) +
+      'Players: ' + s.player_count + '   (' + s.games + ' games)<br>' +
+      'Avg placing: ' + (s.avg_placing != null ? s.avg_placing.toFixed(1) : '—') + '<br>' +
+      'Day 2 rate: ' + s.day2_conversion.toFixed(0) + '%<br>' +
+      'Consistency: ' + s.consistency_score.toFixed(0) + '/100' +
       (s.variant_count && s.variant_count > 1 ? '<br>Variants merged: ' + s.variant_count : '')
     );
-    const xMax = Math.max(20, Math.max.apply(null, xs) * 1.2);
-    const yMax = Math.max(70, Math.max.apply(null, ys) * 1.1);
-    const usageMid = xMax * 0.4;
-    const wrMid = 50;
+
+    const labels = sorted.map(s => s.archetype);
+
+    // Quadrant geometry
+    const xMid = (n + 1) / 2;
+    const yMid = 50;
+    const xMax = n + 0.7;
+    const rawMin = Math.min.apply(null, ys);
+    const rawMax = Math.max.apply(null, ys);
+    const yMin = Math.min(35, rawMin - 3);
+    const yMax = Math.max(65, rawMax + 4);
+
+    // X-axis: fullscreen shows archetype names as tick labels (rotated);
+    // compact shows rank numbers with a descriptive title.
+    let xAxis;
+    if (fullscreen) {
+      xAxis = {
+        title: { text: '← More Popular  ·  Popularity Rank  ·  Less Popular →', font: { size: 13, color: PALETTE.muted } },
+        tickvals: sorted.map((_, i) => i + 1),
+        ticktext: sorted.map(s => s.archetype),
+        tickangle: -42,
+        tickfont: { color: PALETTE.muted, size: 11, family: 'Inter' },
+        gridcolor: PALETTE.border,
+        zerolinecolor: PALETTE.border,
+        range: [0.3, xMax],
+        fixedrange: true,
+      };
+    } else {
+      xAxis = {
+        title: { text: '← More Popular  ·  Rank  ·  Less Popular →', font: { size: 11, color: PALETTE.muted } },
+        tickfont: { color: PALETTE.muted, size: 10 },
+        gridcolor: PALETTE.border,
+        zerolinecolor: PALETTE.border,
+        range: [0.3, xMax],
+        dtick: n <= 12 ? 1 : (n <= 20 ? 2 : 5),
+        fixedrange: true,
+      };
+    }
 
     const trace = {
-      x: xs, y: ys, mode: 'markers+text', type: 'scatter',
-      text: visibleLabels, textposition: 'top center',
-      textfont: { size: fullscreen ? 12 : 10, color: PALETTE.text, family: 'Inter' },
-      hovertext: text, hovertemplate: '%{hovertext}<extra></extra>',
+      x: xs, y: ys,
+      mode: 'markers+text',
+      type: 'scatter',
+      text: visibleLabels,
+      textposition: 'top center',
+      textfont: { size: 10, color: PALETTE.text, family: 'Inter' },
+      hovertext: hovertext,
+      hovertemplate: '%{hovertext}<extra></extra>',
       marker: {
         size: sizes,
         color: colors,
@@ -122,23 +160,78 @@
       customdata: labels,
     };
 
+    // Quadrant labels — positioned in the center of each quadrant
+    const qLabelY_top = yMax - (yMax - yMid) * 0.18;
+    const qLabelY_bot = yMin + (yMid - yMin) * 0.12;
+    const qLabelX_left = xMid * 0.42;
+    const qLabelX_right = xMid + (xMax - xMid) * 0.58;
+
+    const quadrantAnnotations = [
+      {
+        x: qLabelX_left, y: qLabelY_top,
+        text: '<b>Meta Staple</b><br><span style="font-size:10px">Popular &amp; winning</span>',
+        showarrow: false, xanchor: 'center', yanchor: 'top',
+        font: { size: 11, color: PALETTE.success },
+        bgcolor: 'rgba(240,253,244,0.85)', borderpad: 4,
+        bordercolor: '#BBF7D0', borderwidth: 1,
+      },
+      {
+        x: qLabelX_right, y: qLabelY_top,
+        text: '<b>Sleeper</b><br><span style="font-size:10px">Underplayed but winning</span>',
+        showarrow: false, xanchor: 'center', yanchor: 'top',
+        font: { size: 11, color: PALETTE.primary },
+        bgcolor: 'rgba(239,246,255,0.85)', borderpad: 4,
+        bordercolor: '#BFDBFE', borderwidth: 1,
+      },
+      {
+        x: qLabelX_left, y: qLabelY_bot,
+        text: '<b>Overplayed</b><br><span style="font-size:10px">Popular but struggling</span>',
+        showarrow: false, xanchor: 'center', yanchor: 'bottom',
+        font: { size: 11, color: '#B45309' },
+        bgcolor: 'rgba(255,251,235,0.85)', borderpad: 4,
+        bordercolor: '#FDE68A', borderwidth: 1,
+      },
+      {
+        x: qLabelX_right, y: qLabelY_bot,
+        text: '<b>Fringe</b><br><span style="font-size:10px">Rare &amp; struggling</span>',
+        showarrow: false, xanchor: 'center', yanchor: 'bottom',
+        font: { size: 11, color: PALETTE.muted },
+        bgcolor: 'rgba(249,250,251,0.85)', borderpad: 4,
+        bordercolor: PALETTE.border, borderwidth: 1,
+      },
+    ];
+
     const layout = {
-      margin: { l: fullscreen ? 70 : 50, r: 20, t: 20, b: fullscreen ? 60 : 48 },
+      margin: {
+        l: fullscreen ? 64 : 52,
+        r: 24,
+        t: fullscreen ? 16 : 28,
+        b: fullscreen ? 180 : 54,
+      },
       paper_bgcolor: 'rgba(0,0,0,0)',
       plot_bgcolor: 'rgba(0,0,0,0)',
-      xaxis: {
-        title: { text: 'Usage share (%)', font: { size: fullscreen ? 14 : 12, color: PALETTE.muted } },
-        gridcolor: PALETTE.border, zerolinecolor: PALETTE.border, range: [0, xMax],
-        tickfont: { color: PALETTE.muted, size: fullscreen ? 13 : 11 },
-      },
+      xaxis: xAxis,
       yaxis: {
-        title: { text: 'Win rate (%)', font: { size: fullscreen ? 14 : 12, color: PALETTE.muted } },
-        gridcolor: PALETTE.border, zerolinecolor: PALETTE.border, range: [0, yMax],
+        title: { text: 'Win Rate (%)', font: { size: fullscreen ? 14 : 12, color: PALETTE.muted } },
+        gridcolor: PALETTE.border,
+        zerolinecolor: PALETTE.border,
+        range: [yMin, yMax],
         tickfont: { color: PALETTE.muted, size: fullscreen ? 13 : 11 },
+        ticksuffix: '%',
+        fixedrange: true,
       },
-      hoverlabel: { bgcolor: '#fff', bordercolor: PALETTE.border, font: { family: 'Inter' } },
-      shapes: quadrantShapes(usageMid, wrMid),
-      annotations: quadrantAnnotations(usageMid, wrMid, xMax, yMax),
+      hoverlabel: { bgcolor: '#fff', bordercolor: PALETTE.border, font: { family: 'Inter', size: 13 } },
+      shapes: [
+        {
+          type: 'line', x0: xMid, x1: xMid, y0: yMin, y1: yMax,
+          line: { color: '#CBD5E1', width: 1.5, dash: 'dot' },
+        },
+        {
+          type: 'line', x0: 0, x1: xMax, y0: yMid, y1: yMid,
+          line: { color: '#CBD5E1', width: 1.5, dash: 'dot' },
+        },
+      ],
+      annotations: quadrantAnnotations,
       showlegend: false,
       font: { family: 'Inter' },
     };
@@ -181,7 +274,6 @@
     grid.className = 'matrix-grid';
     grid.style.gridTemplateColumns = '160px repeat(' + cols + ', minmax(56px, 1fr))';
 
-    // Header row: empty + col labels
     grid.appendChild(emptyCell());
     arches.forEach(a => {
       const c = document.createElement('div');
@@ -237,10 +329,10 @@
 
   // ---------- Donut (card-type breakdown) ----------
   const TYPE_COLORS = {
-    Pokemon: '#3B82F6',   // blue
-    Trainer: '#F97316',   // orange
-    Energy:  '#EAB308',   // yellow
-    Other:   '#9CA3AF',   // gray
+    Pokemon: '#3B82F6',
+    Trainer: '#F97316',
+    Energy:  '#EAB308',
+    Other:   '#9CA3AF',
   };
 
   function donut(divId, items, opts) {
@@ -296,7 +388,6 @@
     }
     const xs = buckets.map(b => b.label || b.bucket);
     const ys = buckets.map(b => b.count);
-    // Highlight Top-8 with success color, "Unranked" muted, others primary.
     const colors = buckets.map(b => {
       const lab = b.label || b.bucket || '';
       if (/unranked/i.test(lab)) return PALETTE.muted;
