@@ -6,3 +6,9 @@ id = "6RrlXrrLDGWjemHtI36P4"
 uri = "file://METADETECTIVE_BLUEPRINT.md"
 type = "text"
 title = "MetaDetective — Full Project Blueprint"
+
+[[outputs]]
+id = "ZGhcZnwvNlLlcCeUTtP3G"
+uri = "file://REPLIT_INIT_PROMPT.md"
+type = "text"
+title = "MetaDetective — Replit Init Prompt"
