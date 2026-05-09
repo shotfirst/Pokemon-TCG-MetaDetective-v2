@@ -1,0 +1,8 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "6RrlXrrLDGWjemHtI36P4"
+uri = "file://METADETECTIVE_BLUEPRINT.md"
+type = "text"
+title = "MetaDetective — Full Project Blueprint"
