@@ -1385,6 +1385,7 @@ body.modal-open { overflow: hidden; }
 .filters-bar .division-bar     { justify-self: center; grid-column: 2;
                                  padding: 0; border: 0; background: transparent;
                                  position: static; }
+.filters-bar .division-bar.compact { box-shadow: none; }
 
 /* ---------- Tournament single-select dropdown ---------- */
 .tournament-multi { position: relative; }
