@@ -111,10 +111,12 @@
     } catch (e) { /* silent — pills still work without counts */ }
   }
 
-  // ---------- Tournament multi-select ----------
-  // Hidden when fewer than 2 tournaments exist. Empty selection = all.
-  // Triggers the page-level reload via the optional onChange callback so
-  // every page wires up its data refresh.
+  // ---------- Tournament single-select ----------
+  // Always visible once at least one tournament has been scraped.
+  // "All Tournaments" is the default (empty selection = combine all).
+  // Selecting one tournament filters every analytics API to that event only.
+  // State is stored as a Set<number> with 0 or 1 elements for compatibility
+  // with the existing api() helper that appends ?tournament_ids=.
   async function initTournamentMulti(onChange) {
     const wrap = document.getElementById('tournament-multi');
     if (!wrap) return;
@@ -122,23 +124,26 @@
     try { list = await api('/api/settings/tournaments-list'); }
     catch (e) { wrap.hidden = true; return; }
     list = list || [];
-    if (list.length < 2) {
-      // Single tournament (or none) — nothing to filter, hide the control.
+
+    // Hide only when no scraped tournaments exist yet.
+    if (!list.length) {
       wrap.hidden = true;
-      // Drop any stale selection so backend isn't filtered to a missing id.
-      if (MetaScope.state.tournamentIds.size) {
-        MetaScope.state.tournamentIds.clear();
-        _saveTournamentIds();
-      }
+      MetaScope.state.tournamentIds.clear();
+      _saveTournamentIds();
       return;
     }
-    // Drop any stored ids that no longer exist (e.g. a tournament was removed).
+
+    // Single-select: prune stale IDs and cap to at most one selection.
     const validIds = new Set(list.map(t => t.id));
-    let pruned = false;
     Array.from(MetaScope.state.tournamentIds).forEach(id => {
-      if (!validIds.has(id)) { MetaScope.state.tournamentIds.delete(id); pruned = true; }
+      if (!validIds.has(id)) MetaScope.state.tournamentIds.delete(id);
     });
-    if (pruned) _saveTournamentIds();
+    if (MetaScope.state.tournamentIds.size > 1) {
+      const first = Array.from(MetaScope.state.tournamentIds)[0];
+      MetaScope.state.tournamentIds.clear();
+      MetaScope.state.tournamentIds.add(first);
+    }
+    _saveTournamentIds();
 
     wrap.hidden = false;
     const trigger = document.getElementById('tm-trigger');
@@ -146,26 +151,47 @@
     const labelEl = document.getElementById('tm-label');
     const optsHost = document.getElementById('tm-options');
 
+    function getSelectedId() {
+      return MetaScope.state.tournamentIds.size === 1
+        ? Array.from(MetaScope.state.tournamentIds)[0]
+        : null;
+    }
+
     function renderLabel() {
-      const n = MetaScope.state.tournamentIds.size;
-      if (n === 0) { labelEl.textContent = 'All tournaments'; return; }
-      if (n === 1) {
-        const id = Array.from(MetaScope.state.tournamentIds)[0];
-        const t = list.find(x => x.id === id);
-        labelEl.textContent = t ? t.label : '1 tournament';
-        return;
-      }
-      labelEl.textContent = n + ' of ' + list.length + ' tournaments';
+      const id = getSelectedId();
+      if (id === null) { labelEl.textContent = 'All Tournaments'; return; }
+      const t = list.find(x => x.id === id);
+      labelEl.textContent = t ? t.name : 'Tournament';
     }
+
     function renderOptions() {
-      optsHost.innerHTML = list.map(t =>
-        '<label class="tm-opt">' +
-          '<input type="checkbox" data-tid="' + t.id + '"' +
-          (MetaScope.state.tournamentIds.has(t.id) ? ' checked' : '') + '>' +
-          '<span class="tm-opt-label">' + escapeHtml(t.label) + '</span>' +
-        '</label>'
-      ).join('');
+      const sel = getSelectedId();
+      const isAll = sel === null;
+      const rows = [
+        '<div class="tm-opt tm-opt-all' + (isAll ? ' selected' : '') + '" data-tid="all">' +
+          '<span class="tm-opt-check" aria-hidden="true">' + (isAll ? '✓' : '') + '</span>' +
+          '<span class="tm-opt-info">' +
+            '<span class="tm-opt-name">All Tournaments</span>' +
+            '<span class="tm-opt-date">' + list.length + ' tournament' + (list.length !== 1 ? 's' : '') + ' combined</span>' +
+          '</span>' +
+        '</div>',
+        '<div class="tm-opts-divider"></div>',
+      ];
+      list.forEach(t => {
+        const isSel = t.id === sel;
+        rows.push(
+          '<div class="tm-opt' + (isSel ? ' selected' : '') + '" data-tid="' + t.id + '">' +
+            '<span class="tm-opt-check" aria-hidden="true">' + (isSel ? '✓' : '') + '</span>' +
+            '<span class="tm-opt-info">' +
+              '<span class="tm-opt-name">' + escapeHtml(t.name) + '</span>' +
+              (t.date ? '<span class="tm-opt-date">' + escapeHtml(t.date) + '</span>' : '') +
+            '</span>' +
+          '</div>'
+        );
+      });
+      optsHost.innerHTML = rows.join('');
     }
+
     renderOptions();
     renderLabel();
 
@@ -191,30 +217,20 @@
       });
     }
 
-    function fireChange() {
+    optsHost.onclick = (e) => {
+      const row = e.target.closest('[data-tid]');
+      if (!row) return;
+      const raw = row.dataset.tid;
+      MetaScope.state.tournamentIds.clear();
+      if (raw !== 'all') MetaScope.state.tournamentIds.add(parseInt(raw, 10));
       _saveTournamentIds();
+      renderOptions();
       renderLabel();
       populateDivisionCounts();
+      popover.hidden = true;
+      trigger.setAttribute('aria-expanded', 'false');
       if (onChange) onChange();
-    }
-
-    optsHost.onchange = (e) => {
-      const cb = e.target.closest('input[data-tid]');
-      if (!cb) return;
-      const id = parseInt(cb.dataset.tid, 10);
-      if (cb.checked) MetaScope.state.tournamentIds.add(id);
-      else MetaScope.state.tournamentIds.delete(id);
-      fireChange();
     };
-    wrap.querySelectorAll('[data-tm-action]').forEach(b => {
-      b.onclick = () => {
-        const action = b.dataset.tmAction;
-        MetaScope.state.tournamentIds.clear();
-        if (action === 'all') list.forEach(t => MetaScope.state.tournamentIds.add(t.id));
-        renderOptions();
-        fireChange();
-      };
-    });
   }
   MetaScope.initTournamentMulti = initTournamentMulti;
 
