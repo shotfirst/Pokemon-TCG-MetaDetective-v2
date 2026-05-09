@@ -830,30 +830,97 @@
         if (dotsEl) dotsEl.innerHTML = '';
         return;
       }
-      host.innerHTML = items.map(i => {
+
+      const TYPE_LABELS = {
+        most_played:      '🃏 Most Played',
+        overrepresented:  '⚠️ Overplayed',
+        highest_winrate:  '🏆 Best Win Rate',
+        sleeper:          '⚡ Sleeper Pick',
+        day2:             '📊 Day 2 Rate',
+        diversity:        '🎯 Field Diversity',
+      };
+
+      host.innerHTML = items.map((i, idx) => {
         const click = i.archetype ? ' clickable' : '';
-        const tag = i.archetype ? ('data-archetype="' + escapeHtml(i.archetype) + '"') : '';
-        return '<div class="insight-slide t-' + i.type + click + '" ' + tag + '>' +
-          '<div class="ic-icon">' + i.icon + '</div>' +
-          '<div class="ic-stat">' + i.stat + '</div>' +
+        const tag   = i.archetype ? ('data-archetype="' + escapeHtml(i.archetype) + '"') : '';
+        const badge = TYPE_LABELS[i.type] || i.icon;
+        const cta   = i.archetype ? '<div class="ic-cta">View deck →</div>' : '';
+        return (
+          '<div class="insight-slide t-' + i.type + click + '" ' + tag +
+          ' data-slide-idx="' + idx + '">' +
+          '<div class="insight-slide-bg" data-bg-idx="' + idx + '"></div>' +
+          '<div class="insight-slide-overlay"></div>' +
+          '<div class="insight-slide-content">' +
+          '<div class="ic-badge">' + badge + '</div>' +
+          '<div class="ic-stat">' + escapeHtml(i.stat) + '</div>' +
           '<div class="ic-label">' + escapeHtml(i.label) + '</div>' +
-          '</div>';
+          cta +
+          '</div>' +
+          '</div>'
+        );
       }).join('');
-      // Dots
-      const dotsEl = document.getElementById('insights-dots');
-      if (dotsEl) {
-        dotsEl.innerHTML = items.map((_, idx) =>
-          '<button class="dot' + (idx === 0 ? ' active' : '') + '" data-idx="' + idx +
-          '" type="button" aria-label="Insight ' + (idx + 1) + '"></button>'
-        ).join('');
-      }
+
       // Clicks on slides → drill into deck.
       host.querySelectorAll('.insight-slide.clickable').forEach(c => {
         c.addEventListener('click', () => {
           window.location.href = '/decks/' + encodeURIComponent(c.dataset.archetype);
         });
       });
+
       this._wireCarouselControls(host, items.length);
+
+      // Fetch card art for each slide asynchronously.
+      items.forEach((item, idx) => {
+        const bgEl = host.querySelector('.insight-slide-bg[data-bg-idx="' + idx + '"]');
+        if (!bgEl) return;
+        if (!item.archetype) {
+          bgEl.classList.add('fallback-' + item.type);
+          return;
+        }
+        MetaScope._fetchCardImage(item.archetype, item.type).then(url => {
+          if (url) {
+            bgEl.style.backgroundImage = 'url(' + url + ')';
+            // Fade in once loaded.
+            const img = new Image();
+            img.onload = () => bgEl.classList.add('loaded');
+            img.onerror = () => bgEl.classList.add('fallback-' + item.type);
+            img.src = url;
+          } else {
+            bgEl.classList.add('fallback-' + item.type);
+          }
+        });
+      });
+    },
+
+    // Pokémon TCG API image cache — avoids re-fetching on division/tournament switches.
+    _cardImageCache: {},
+    async _fetchCardImage(archetype, type) {
+      if (archetype in this._cardImageCache) return this._cardImageCache[archetype];
+
+      // Strip common suffixes to get the base Pokémon name for the search.
+      // e.g. "Dragapult ex" → "Dragapult ex", "Charizard ex / Pidgeot ex" → "Charizard ex"
+      const primaryName = archetype.split('/')[0].trim();
+
+      // Build query: prefer ex/V cards, fall back to any named card.
+      const query = encodeURIComponent('name:"' + primaryName + '"');
+      const url   = 'https://api.pokemontcg.io/v2/cards?q=' + query +
+                    '&orderBy=-set.releaseDate&pageSize=20&select=id,name,images,supertype';
+      try {
+        const res  = await fetch(url, { signal: AbortSignal.timeout(6000) });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const json = await res.json();
+        const cards = (json.data || []).filter(c => c.supertype === 'Pokémon');
+
+        // Prefer ex / V / VMAX / VSTAR variants for visual impact.
+        const exCard = cards.find(c => /\s(ex|EX|V|VMAX|VSTAR|GX)\b/.test(c.name));
+        const chosen = exCard || cards[0];
+        const imgUrl = chosen ? (chosen.images.large || chosen.images.small || null) : null;
+        this._cardImageCache[archetype] = imgUrl;
+        return imgUrl;
+      } catch (_) {
+        this._cardImageCache[archetype] = null;
+        return null;
+      }
     },
     _wireCarouselControls(host, total) {
       // Three-visible looping carousel. The leftmost-visible slide index is
