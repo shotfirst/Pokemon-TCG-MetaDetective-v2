@@ -234,33 +234,66 @@
   }
   MetaScope.initTournamentMulti = initTournamentMulti;
 
-  // ---------- Sticky/compact division bar ----------
-  // The division bar sits below the topbar and stays sticky on scroll.
-  // It shrinks ("compact") once the user has scrolled past a threshold so
-  // it doesn't eat too much viewport, and expands back near the top.
+  // ---------- Sticky/compact division bar + auto-hide global nav ----------
+  // The tournament nav (filters-bar) is always sticky at the top of the
+  // viewport. The global nav (topbar) hides on scroll-down and reappears
+  // on scroll-up — signalling the user's intent to navigate away.
   function initStickyDivisionBar() {
     const topbar = document.querySelector('.topbar');
     const bar = document.getElementById('division-bar');
     if (!bar) return;
 
-    function syncTopbarHeight() {
-      const h = topbar ? Math.round(topbar.getBoundingClientRect().height) : 64;
-      document.documentElement.style.setProperty('--topbar-h', h + 'px');
-    }
-    syncTopbarHeight();
-    window.addEventListener('resize', syncTopbarHeight);
+    let topbarH = topbar ? Math.round(topbar.getBoundingClientRect().height) : 64;
 
-    // Hysteresis thresholds prevent flicker right at the boundary.
+    function setTopbarH(px) {
+      document.documentElement.style.setProperty('--topbar-h', px + 'px');
+    }
+    setTopbarH(topbarH);
+
+    window.addEventListener('resize', () => {
+      topbarH = topbar ? Math.round(topbar.getBoundingClientRect().height) : 64;
+      // If topbar is currently visible, keep --topbar-h in sync.
+      if (!topbar || !topbar.classList.contains('topbar-hidden')) {
+        setTopbarH(topbarH);
+      }
+    });
+
+    // Compact thresholds for the division bar (hysteresis prevents flicker).
     const COMPACT_AT = 120;
-    const EXPAND_AT = 60;
+    const EXPAND_AT  = 60;
+    // Only hide the topbar after the user has scrolled past this offset so
+    // it doesn't vanish immediately on tiny movements.
+    const HIDE_AT = 80;
+
+    let lastY   = window.scrollY || 0;
     let ticking = false;
+
     function update() {
       ticking = false;
-      const y = window.scrollY || window.pageYOffset || 0;
+      const y  = window.scrollY || window.pageYOffset || 0;
+      const dy = y - lastY;
+      lastY = y;
+
+      // Compact/expand the division bar.
       const isCompact = bar.classList.contains('compact');
       if (!isCompact && y > COMPACT_AT) bar.classList.add('compact');
       else if (isCompact && y < EXPAND_AT) bar.classList.remove('compact');
+
+      // Auto-hide / restore the topbar based on scroll direction.
+      if (topbar) {
+        const isHidden = topbar.classList.contains('topbar-hidden');
+        if (!isHidden && dy > 0 && y > HIDE_AT) {
+          // Scrolling down past the threshold — slide topbar off-screen.
+          topbar.classList.add('topbar-hidden');
+          setTopbarH(0);
+        } else if (isHidden && (dy < 0 || y <= 10)) {
+          // Scrolling up, or back at the very top — restore topbar.
+          topbar.classList.remove('topbar-hidden');
+          setTopbarH(topbarH);
+        }
+      }
     }
+
     window.addEventListener('scroll', () => {
       if (!ticking) {
         window.requestAnimationFrame(update);
