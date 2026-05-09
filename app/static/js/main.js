@@ -877,7 +877,7 @@
           bgEl.classList.add('fallback-' + item.type);
           return;
         }
-        MetaScope._fetchCardImage(item.archetype, item.type).then(url => {
+        this._fetchCardImage(item.archetype, item.type).then(url => {
           if (url) {
             bgEl.style.backgroundImage = 'url(' + url + ')';
             // Fade in once loaded.
