@@ -764,7 +764,7 @@
       }
       const tailHost = document.getElementById('archetype-modal-longtail');
       const tailTbody = document.getElementById('archetype-modal-tail-tbody');
-      if (tail.length) {
+      if (tailHost && tailTbody && tail.length) {
         tailHost.hidden = false;
         tailTbody.hidden = true;
         const label = '(' + tail.length + ' archetypes — ' + tailShare.toFixed(1) + '% of meta)';
@@ -985,7 +985,7 @@
       }
       const tailHost = document.getElementById('decks-longtail');
       const tailTbody = document.getElementById('decks-tail-tbody');
-      if (tailHost && tail.length) {
+      if (tailHost && tailTbody && tail.length) {
         tailHost.hidden = false;
         tailTbody.hidden = true;
         const label = '(' + tail.length + ' archetypes — ' + tailShare.toFixed(1) + '% of meta)';
@@ -1016,6 +1016,7 @@
         });
       } else if (tailHost) {
         tailHost.hidden = true;
+        if (tailTbody) tailTbody.hidden = true;
       }
     }
   };
