@@ -763,11 +763,18 @@
         });
       }
       const tailHost = document.getElementById('archetype-modal-longtail');
-      const tailTbody = document.querySelector('#archetype-modal-tail-table tbody');
+      const tailTbody = document.getElementById('archetype-modal-tail-tbody');
       if (tail.length) {
         tailHost.hidden = false;
-        tailHost.querySelector('summary').textContent =
-          'Show long tail (' + tail.length + ' archetypes — ' + tailShare.toFixed(1) + '% of meta)';
+        tailTbody.hidden = true;
+        const label = '(' + tail.length + ' archetypes — ' + tailShare.toFixed(1) + '% of meta)';
+        const btn = document.getElementById('archetype-modal-longtail-btn');
+        btn.textContent = 'Show long tail ' + label;
+        btn.onclick = () => {
+          const nowOpen = tailTbody.hidden;
+          tailTbody.hidden = !nowOpen;
+          btn.textContent = (nowOpen ? 'Hide' : 'Show') + ' long tail ' + label;
+        };
         tailTbody.innerHTML = tail.map(renderArchetypeRow).join('');
         tailTbody.querySelectorAll('tr').forEach(tr => {
           tr.addEventListener('click', (e) => {
@@ -977,11 +984,18 @@
         });
       }
       const tailHost = document.getElementById('decks-longtail');
-      const tailTbody = document.querySelector('#decks-tail-table tbody');
+      const tailTbody = document.getElementById('decks-tail-tbody');
       if (tailHost && tail.length) {
         tailHost.hidden = false;
-        tailHost.querySelector('summary').textContent =
-          'Show long tail (' + tail.length + ' archetypes — ' + tailShare.toFixed(1) + '% of meta)';
+        tailTbody.hidden = true;
+        const label = '(' + tail.length + ' archetypes — ' + tailShare.toFixed(1) + '% of meta)';
+        const btn = document.getElementById('decks-longtail-btn');
+        btn.textContent = 'Show long tail ' + label;
+        btn.onclick = () => {
+          const nowOpen = tailTbody.hidden;
+          tailTbody.hidden = !nowOpen;
+          btn.textContent = (nowOpen ? 'Hide' : 'Show') + ' long tail ' + label;
+        };
         tailTbody.innerHTML = tail.map(r =>
           '<tr data-archetype="' + escapeHtml(r.archetype) + '">' +
           '<td>' + archetypeLink(r.archetype) + '</td>' +

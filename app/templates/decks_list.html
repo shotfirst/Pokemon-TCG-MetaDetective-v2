@@ -31,13 +31,11 @@
         </tr>
       </thead>
       <tbody><tr><td colspan="7" class="muted">Loading…</td></tr></tbody>
+      <tbody id="decks-tail-tbody" hidden></tbody>
     </table>
-    <details id="decks-longtail" class="longtail-disclosure" hidden>
-      <summary>Show long tail</summary>
-      <table class="data-table" id="decks-tail-table">
-        <tbody></tbody>
-      </table>
-    </details>
+    <div id="decks-longtail" class="longtail-disclosure" hidden>
+      <button type="button" class="longtail-btn" id="decks-longtail-btn">Show long tail</button>
+    </div>
   </div>
 </section>
 {% endblock %}

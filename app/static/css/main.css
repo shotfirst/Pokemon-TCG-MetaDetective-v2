@@ -1016,28 +1016,25 @@ body.modal-open { overflow: hidden; }
 .meta-insight-cta a:hover { text-decoration: underline; }
 
 /* ---------- Long-tail disclosure ---------- */
-.longtail-disclosure { margin-top: 16px; }
-.longtail-disclosure > summary {
-  cursor: pointer;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-muted);
-  padding: 10px 12px;
-  border: 1px dashed var(--border);
-  border-radius: 8px;
-  list-style: none;
+.longtail-disclosure { margin-top: 4px; }
+.longtail-btn {
+  display: inline-flex; align-items: center;
+  background: none; border: 1px dashed var(--border);
+  border-radius: 8px; cursor: pointer;
+  font-size: 13px; font-weight: 600; color: var(--text-muted);
+  padding: 10px 14px; width: 100%;
+  transition: color 120ms, border-color 120ms, background 120ms;
   user-select: none;
 }
-.longtail-disclosure > summary::-webkit-details-marker { display: none; }
-.longtail-disclosure > summary::before {
+.longtail-btn::before {
   content: '▸';
   display: inline-block;
   margin-right: 8px;
-  transition: transform 120ms;
+  font-size: 10px;
+  transition: transform 160ms;
 }
-.longtail-disclosure[open] > summary::before { transform: rotate(90deg); }
-.longtail-disclosure > summary:hover { color: var(--text); }
-.longtail-disclosure[open] > summary { margin-bottom: 8px; }
+.longtail-btn.open::before { transform: rotate(90deg); }
+.longtail-btn:hover { color: var(--text); border-color: var(--primary); background: rgba(59,130,246,0.03); }
 
 /* ---------- Card head with actions on the right ---------- */
 .card-head.between {
