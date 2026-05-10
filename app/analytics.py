@@ -418,7 +418,14 @@ def matchup_matrix(division: Optional[str] = None, min_matches: int = 5,
                 row.append({"win_rate": round(wr, 1), "wins": m["wins"],
                             "losses": m["losses"], "ties": m["ties"], "games": games})
         matrix.append(row)
-    return {"archetypes": top, "matrix": matrix}
+
+    hints = [_headline_card_for_archetype(a, division=division, tournament_ids=tournament_ids) for a in top]
+    resolved = _card_image.resolve_hints_parallel(hints)
+    archetype_entries = [
+        {"name": a, "card_image_url": url}
+        for a, url in zip(top, resolved)
+    ]
+    return {"archetypes": archetype_entries, "matrix": matrix}
 
 
 def deck_matchups(archetype: str, division: Optional[str] = None,

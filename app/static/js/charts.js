@@ -274,22 +274,60 @@
     grid.className = 'matrix-grid';
     grid.style.gridTemplateColumns = '160px repeat(' + cols + ', minmax(56px, 1fr))';
 
+    function archName(a) { return (a && typeof a === 'object') ? a.name : a; }
+    function archImg(a)  { return (a && typeof a === 'object') ? (a.card_image_url || null) : null; }
+
     grid.appendChild(emptyCell());
     arches.forEach(a => {
-      const c = document.createElement('div');
-      c.className = 'matrix-col-label';
-      c.textContent = a;
-      c.title = a;
-      grid.appendChild(c);
+      const name = archName(a);
+      const url  = archImg(a);
+      const wrap = document.createElement('div');
+      wrap.className = 'matrix-col-label-wrap';
+      wrap.title = name;
+      if (url) {
+        const img = document.createElement('img');
+        img.className = 'arch-thumb matrix-col-thumb';
+        img.src = url;
+        img.alt = '';
+        img.loading = 'lazy';
+        wrap.appendChild(img);
+      } else {
+        const ph = document.createElement('div');
+        ph.className = 'arch-thumb arch-thumb-ph matrix-col-thumb';
+        wrap.appendChild(ph);
+      }
+      const txt = document.createElement('span');
+      txt.className = 'matrix-col-text';
+      txt.textContent = name;
+      wrap.appendChild(txt);
+      grid.appendChild(wrap);
     });
 
-    arches.forEach((row, i) => {
+    arches.forEach((rowArch, i) => {
+      const rowName = archName(rowArch);
+      const rowUrl  = archImg(rowArch);
       const lab = document.createElement('div');
       lab.className = 'matrix-axis-label';
-      lab.textContent = row;
-      lab.title = row;
+      lab.title = rowName;
+      if (rowUrl) {
+        const img = document.createElement('img');
+        img.className = 'arch-thumb';
+        img.src = rowUrl;
+        img.alt = '';
+        img.loading = 'lazy';
+        lab.appendChild(img);
+      } else {
+        const ph = document.createElement('div');
+        ph.className = 'arch-thumb arch-thumb-ph';
+        lab.appendChild(ph);
+      }
+      const txt = document.createElement('span');
+      txt.className = 'matrix-row-text';
+      txt.textContent = rowName;
+      lab.appendChild(txt);
       grid.appendChild(lab);
-      arches.forEach((col, j) => {
+      arches.forEach((colArch, j) => {
+        const colName = archName(colArch);
         const cell = document.createElement('div');
         const m = data.matrix[i][j];
         if (i === j) {
@@ -306,10 +344,10 @@
           cell.innerHTML = '<span class="wr">' + m.win_rate.toFixed(0) + '%</span>' +
             '<span class="rec">' + m.wins + 'W–' + m.losses + 'L' +
             (m.ties ? '–' + m.ties + 'T' : '') + '</span>';
-          cell.title = row + ' vs ' + col + ': ' + m.win_rate.toFixed(1) + '% (' + m.games + ' games)';
+          cell.title = rowName + ' vs ' + colName + ': ' + m.win_rate.toFixed(1) + '% (' + m.games + ' games)';
           cell.addEventListener('click', () => {
             if (window.MetaScope && MetaScope.dashboard && MetaScope.dashboard.openMatchupModal) {
-              MetaScope.dashboard.openMatchupModal(row, col);
+              MetaScope.dashboard.openMatchupModal(rowName, colName);
             }
           });
         }
