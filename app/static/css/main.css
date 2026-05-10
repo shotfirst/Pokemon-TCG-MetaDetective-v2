@@ -400,6 +400,12 @@ a:hover { text-decoration: underline; }
 .decklist-head-controls {
   display: flex; align-items: center; gap: 8px; flex-shrink: 0;
 }
+/* Action buttons group: never grows, always sits at the far right. */
+.decklist-head-actions {
+  display: flex; align-items: center; gap: 8px;
+  flex: 0 0 auto;
+  margin-left: auto;
+}
 
 /* ---------- Decklist sections ---------- */
 .deck-section { margin-top: 14px; }

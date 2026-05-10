@@ -2702,11 +2702,15 @@
       }
 
       // Populate thumbnail images asynchronously.
+      // IMPORTANT: crossOrigin must be set BEFORE src — this ensures the response
+      // is cached with CORS context so the canvas download can reuse it without
+      // tainting the canvas (which would make toDataURL() produce a blank image).
       host.querySelectorAll('.gallery-thumb[data-card-name]').forEach(async thumb => {
         const img = thumb.querySelector('.gallery-thumb-img');
         if (!img) return;
         const url = await this._fetchThumbUrl(thumb.dataset.cardName, thumb.dataset.cardNumber || '');
         if (url) {
+          img.crossOrigin = 'anonymous';
           img.onload = () => img.classList.add('loaded');
           img.onerror = () => {};
           img.src = url;
@@ -2769,14 +2773,20 @@
         .map(([label, key]) => ({ label, cards: groups[key] }));
 
       // Force-fetch ALL card images (do not rely on hover cache alone).
+      // Use a single cache-bust token per download session.  This guarantees
+      // a fresh network request in the correct CORS context — if the same URL
+      // was previously loaded WITHOUT crossOrigin (e.g. while browsing the
+      // gallery), the browser's cached copy is non-CORS and would taint the
+      // canvas, making toDataURL() produce a blank/empty image.
       const imageMap = {};
+      const _cbToken = '?_cb=' + Date.now();
       const loadImg = url => new Promise(res => {
         const img = new Image();
         img.crossOrigin = 'anonymous';
         img.onload  = () => res(img);
         img.onerror = () => res(null);
-        setTimeout(() => res(null), 12000);
-        img.src = url;
+        setTimeout(() => res(null), 14000);
+        img.src = url + _cbToken;
       });
 
       await Promise.all(sections.flatMap(sec => sec.cards.map(async c => {
@@ -2866,8 +2876,17 @@
       const player = (this._playerName || '').replace(/[/\\?%*:|"<>]/g, '-');
       const filename = (deck + ' decklist' + (player ? ' by ' + player : '') + '.jpg').trim();
 
+      let dataUrl;
+      try {
+        dataUrl = canvas.toDataURL('image/jpeg', 0.93);
+      } catch (secErr) {
+        if (btn) btn.classList.remove('btn-spinning');
+        toast('Could not export image — a card image blocked cross-origin access. Try again.', 'error');
+        return;
+      }
+
       const link = document.createElement('a');
-      link.href     = canvas.toDataURL('image/jpeg', 0.93);
+      link.href     = dataUrl;
       link.download = filename;
       link.click();
 
