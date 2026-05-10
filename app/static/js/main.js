@@ -877,7 +877,7 @@
           bgEl.classList.add('fallback-' + item.type);
           return;
         }
-        this._fetchCardImage(item.archetype, item.type).then(url => {
+        this._fetchCardImage(item.archetype, item.type, item.card_hint || null).then(url => {
           if (url) {
             bgEl.style.backgroundImage = 'url(' + url + ')';
             // Fade in once loaded.
@@ -894,19 +894,28 @@
 
     // Pokémon TCG API image cache — avoids re-fetching on division/tournament switches.
     _cardImageCache: {},
-    async _fetchCardImage(archetype, type) {
-      if (archetype in this._cardImageCache) return this._cardImageCache[archetype];
+    async _fetchCardImage(archetype, type, cardHint) {
+      // Build a cache key: if we have a precise hint, key by card+set+num; else by archetype name.
+      const cacheKey = (cardHint && cardHint.card_set && cardHint.card_number)
+        ? (cardHint.card_name + '|' + cardHint.card_set + '|' + cardHint.card_number)
+        : archetype;
+      if (cacheKey in this._cardImageCache) return this._cardImageCache[cacheKey];
 
-      // Strip common suffixes to get the base Pokémon name for the search.
-      // e.g. "Dragapult ex" → "Dragapult ex", "Charizard ex / Pidgeot ex" → "Charizard ex"
-      const primaryName = archetype.split('/')[0].trim();
+      let apiUrl;
+      if (cardHint && cardHint.card_set && cardHint.card_number) {
+        // Precise lookup: card name + number — finds the exact printing every time.
+        const q = encodeURIComponent('name:"' + cardHint.card_name + '" number:' + cardHint.card_number);
+        apiUrl = 'https://api.pokemontcg.io/v2/cards?q=' + q + '&pageSize=5&select=id,name,images,supertype';
+      } else {
+        // Fallback: fuzzy name search, prefer newer sets.
+        const primaryName = archetype.split('/')[0].trim();
+        const q = encodeURIComponent('name:"' + primaryName + '"');
+        apiUrl = 'https://api.pokemontcg.io/v2/cards?q=' + q +
+                 '&orderBy=-set.releaseDate&pageSize=20&select=id,name,images,supertype';
+      }
 
-      // Build query: prefer ex/V cards, fall back to any named card.
-      const query = encodeURIComponent('name:"' + primaryName + '"');
-      const url   = 'https://api.pokemontcg.io/v2/cards?q=' + query +
-                    '&orderBy=-set.releaseDate&pageSize=20&select=id,name,images,supertype';
       try {
-        const res  = await fetch(url, { signal: AbortSignal.timeout(6000) });
+        const res  = await fetch(apiUrl, { signal: AbortSignal.timeout(6000) });
         if (!res.ok) throw new Error('HTTP ' + res.status);
         const json = await res.json();
         const cards = (json.data || []).filter(c => c.supertype === 'Pokémon');
@@ -915,10 +924,10 @@
         const exCard = cards.find(c => /\s(ex|EX|V|VMAX|VSTAR|GX)\b/.test(c.name));
         const chosen = exCard || cards[0];
         const imgUrl = chosen ? (chosen.images.large || chosen.images.small || null) : null;
-        this._cardImageCache[archetype] = imgUrl;
+        this._cardImageCache[cacheKey] = imgUrl;
         return imgUrl;
       } catch (_) {
-        this._cardImageCache[archetype] = null;
+        this._cardImageCache[cacheKey] = null;
         return null;
       }
     },

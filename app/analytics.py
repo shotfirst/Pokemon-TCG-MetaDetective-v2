@@ -749,10 +749,58 @@ def deck_viz(archetype: str,
     }
 
 
+_PLACEHOLDER_ARCHETYPES = frozenset({"unknown", "", "other", "n/a"})
+
+
+def _headline_card_for_archetype(
+    archetype: str,
+    division: Optional[str] = None,
+    tournament_ids: Optional[list[int]] = None,
+) -> dict | None:
+    """Return the most-used Pokemon card (name, set_code, card_number) for an archetype.
+
+    Used to attach a precise image hint to insight cards so the frontend can
+    query the Pokémon TCG API by card number rather than a fuzzy name search.
+    """
+    names = _archetypes_for_label(archetype)
+    if not names:
+        return None
+    placeholders = ",".join("?" * len(names))
+    flt_sql, flt_args = _player_filter(division, tournament_ids)
+    with db.db_cursor() as cur:
+        cur.execute(
+            f"""
+            SELECT d.card_name, d.set_code, d.card_number, COUNT(*) AS cnt
+            FROM decklists d
+            JOIN players p ON d.player_id = p.id
+            WHERE p.deck_archetype IN ({placeholders})
+              AND d.card_type = 'Pokemon'
+              AND d.set_code IS NOT NULL
+              {flt_sql}
+            GROUP BY d.card_name, d.set_code, d.card_number
+            ORDER BY cnt DESC
+            LIMIT 1
+            """,
+            tuple(names) + tuple(flt_args),
+        )
+        row = cur.fetchone()
+    if row:
+        return {
+            "card_name": row["card_name"],
+            "card_set": row["set_code"],
+            "card_number": row["card_number"],
+        }
+    return None
+
+
 def insights(division: Optional[str] = None, merge_families: bool = False,
              tournament_ids: Optional[list[int]] = None) -> list[dict]:
     stats = archetype_stats(division, merge_families=merge_families,
                             tournament_ids=tournament_ids)
+    if not stats:
+        return []
+    # Exclude placeholder archetype labels from all insight picks.
+    stats = [s for s in stats if (s["archetype"] or "").lower().strip() not in _PLACEHOLDER_ARCHETYPES]
     if not stats:
         return []
     cards: list[dict] = []
@@ -762,39 +810,46 @@ def insights(division: Optional[str] = None, merge_families: bool = False,
     else:
         div_prefix = ""
 
+    def _with_hint(d: dict) -> dict:
+        """Attach card_hint for the frontend image lookup, then return the dict."""
+        arch = d.get("archetype")
+        if arch:
+            d["card_hint"] = _headline_card_for_archetype(arch, division, tournament_ids)
+        return d
+
     # 1. Most played
     most = max(stats, key=lambda r: r["player_count"])
-    cards.append({
+    cards.append(_with_hint({
         "type": "most_played",
         "icon": "🃏",
         "stat": f"{most['usage_share']:.0f}%",
         "label": f"{div_prefix}{most['archetype']} is the #1 played deck ({most['player_count']} players, {most['usage_share']:.1f}% of field).",
         "archetype": most["archetype"],
-    })
+    }))
 
     # 2. Overrepresented but underperforming
     under = [s for s in stats if s["underperforming"] and s["player_count"] >= 3]
     if under:
         u = max(under, key=lambda r: r["usage_share"])
-        cards.append({
+        cards.append(_with_hint({
             "type": "overrepresented",
             "icon": "⚠️",
             "stat": f"{u['win_rate']:.0f}%",
             "label": f"{u['archetype']} wins less than expected for its popularity ({u['usage_share']:.1f}% of field, {u['win_rate']:.1f}% win rate). Consider teching against it.",
             "archetype": u["archetype"],
-        })
+        }))
 
     # 3. Highest win rate (with sample size)
     eligible_wr = [s for s in stats if s["games"] >= 10]
     if eligible_wr:
         best = max(eligible_wr, key=lambda r: r["win_rate"])
-        cards.append({
+        cards.append(_with_hint({
             "type": "highest_winrate",
             "icon": "🏆",
             "stat": f"{best['win_rate']:.0f}%",
             "label": f"{best['archetype']} has the best win rate ({best['win_rate']:.1f}% across {best['games']} games).",
             "archetype": best["archetype"],
-        })
+        }))
 
     # 4. Sleeper pick (low usage, high win rate)
     avg_usage = sum(s["usage_share"] for s in stats) / len(stats)
@@ -805,27 +860,27 @@ def insights(division: Optional[str] = None, merge_families: bool = False,
     ]
     if sleepers:
         sleeper = max(sleepers, key=lambda r: r["win_rate"])
-        cards.append({
+        cards.append(_with_hint({
             "type": "sleeper",
             "icon": "⚡",
             "stat": f"{sleeper['win_rate']:.0f}%",
             "label": f"{sleeper['archetype']} is underplayed ({sleeper['usage_share']:.1f}%) but winning above average ({sleeper['win_rate']:.1f}%) — potential sleeper pick.",
             "archetype": sleeper["archetype"],
-        })
+        }))
 
     # 5. Best Day 2 converter
     eligible_d2 = [s for s in stats if s["player_count"] >= 3 and s["day2_conversion"] > 0]
     if eligible_d2:
         d2 = max(eligible_d2, key=lambda r: r["day2_conversion"])
-        cards.append({
+        cards.append(_with_hint({
             "type": "day2",
             "icon": "📊",
             "stat": f"{d2['day2_conversion']:.0f}%",
             "label": f"{d2['archetype']} converts to Day 2 more than any other archetype ({d2['day2_conversion']:.0f}% conversion).",
             "archetype": d2["archetype"],
-        })
+        }))
 
-    # 6. Diversity
+    # 6. Diversity — no archetype/card hint needed.
     diversity = len(stats)
     cards.append({
         "type": "diversity",
@@ -834,6 +889,7 @@ def insights(division: Optional[str] = None, merge_families: bool = False,
         "label": f"{div_prefix}the field shows {diversity} distinct archetypes — "
                  f"{'a diverse meta' if diversity >= 10 else 'a concentrated meta'}.",
         "archetype": None,
+        "card_hint": None,
     })
 
     return cards
