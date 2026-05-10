@@ -379,26 +379,16 @@
 
     function renderLabel() {
       const id = getSelectedId();
-      const badgeEl = document.getElementById('tm-badge');
       const mobileTitle = document.getElementById('mobile-topbar-title');
       if (id === null) {
         labelEl.textContent = 'All Tournaments';
         if (mobileTitle) mobileTitle.textContent = 'All Tournaments';
         trigger.classList.remove('tm-trigger--active');
-        if (badgeEl) {
-          if (list.length > 1) {
-            badgeEl.textContent = list.length;
-            badgeEl.hidden = false;
-          } else {
-            badgeEl.hidden = true;
-          }
-        }
       } else {
         const t = list.find(x => x.id === id);
         labelEl.textContent = t ? t.name : 'Tournament';
         if (mobileTitle) mobileTitle.textContent = t ? t.name : 'MetaDetective';
         trigger.classList.add('tm-trigger--active');
-        if (badgeEl) { badgeEl.hidden = true; }
       }
     }
 
