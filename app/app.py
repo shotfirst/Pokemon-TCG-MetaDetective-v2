@@ -21,6 +21,15 @@ app = Flask(__name__, template_folder="templates", static_folder="static")
 app.config["JSON_SORT_KEYS"] = False
 app.config["TEMPLATES_AUTO_RELOAD"] = True
 
+# Stamp computed once at process start — changes on every deploy/restart,
+# which is exactly when browsers need to fetch fresh JS/CSS.
+_STATIC_VERSION = str(int(datetime.utcnow().timestamp()))
+
+
+@app.context_processor
+def inject_static_version():
+    return {"static_v": _STATIC_VERSION}
+
 
 # ---------- scrape single-flight guard ----------
 # Lock + thread spawning live in `app.scrape_state` so the scheduler and
