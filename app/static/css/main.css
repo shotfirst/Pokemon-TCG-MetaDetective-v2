@@ -2542,28 +2542,32 @@ td.match-player-winner .match-player-name {
   /* ----- Body: compensate for fixed bottom nav ----- */
   body { padding-bottom: calc(56px + env(safe-area-inset-bottom)); }
 
-  /* ----- Topbar: centered brand on mobile, hide desktop nav ----- */
+  /* ----- Topbar: compact centered brand on mobile, hide desktop nav ----- */
   .topbar {
     display: flex;
     justify-content: center;
     align-items: center;
-    padding: 8px 14px;
+    padding: 5px 14px;
+    min-height: unset;
   }
   .brand { justify-self: unset; }
+  /* Shrink the SVG logo on mobile for a compact bar */
+  .brand-svg { width: 28px !important; height: 26px !important; }
+  .brand-name { display: block; font-size: 15px; }
   .topnav { display: none; }
   .topbar-actions { display: none; }
-  /* Re-show brand wordmark on mobile (overrides the max-700px rule above) */
-  .brand-name { display: block; }
   .mobile-topbar-title { display: none; }
 
-  /* ----- Filters bar: stacked, centered, no share button ----- */
+  /* ----- Filters bar: stacked, centered, sticky ----- */
   .filters-bar {
     display: flex;
     flex-direction: column;
     align-items: center;
     padding: 5px 12px;
     gap: 5px;
-    position: relative;
+    position: sticky;           /* keep the base sticky — do NOT use relative */
+    top: var(--topbar-h, 52px); /* tracks topbar height set by JS */
+    z-index: 30;
   }
   /* Tournament trigger: full width, centred label */
   .filters-bar .tournament-multi { width: 100%; }
