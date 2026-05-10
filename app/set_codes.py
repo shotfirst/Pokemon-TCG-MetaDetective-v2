@@ -79,18 +79,21 @@ def unmapped_set_codes() -> list[str]:
     return sorted(result)
 
 
-def warn_unmapped() -> None:
+def warn_unmapped(logger: logging.Logger | None = None) -> None:
     """Log a WARNING for every set code in the DB not covered by SET_CODE_MAP.
 
     Called at startup so gaps are visible in the scrape log immediately.
+    Pass an explicit *logger* to route messages through a different handler
+    (e.g. the scraper's file-backed logger so warnings land in scrape.log).
     """
+    dest = logger or log
     gaps = unmapped_set_codes()
     if gaps:
-        log.warning(
+        dest.warning(
             "SET CODE GAPS — card images may fail for %d code(s): %s  "
             "Add them to app/set_codes.py SET_CODE_MAP.",
             len(gaps),
             ", ".join(gaps),
         )
     else:
-        log.info("set_codes: all DB set codes are mapped — no gaps detected")
+        dest.info("set_codes: all DB set codes are mapped — no gaps detected")

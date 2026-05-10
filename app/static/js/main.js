@@ -519,6 +519,9 @@
               toast('Data updated', 'success');
               MetaScope.playerDetail.load();
             }
+            if (MetaScope.settings && MetaScope.settings.loadSetCodeGaps) {
+              MetaScope.settings.loadSetCodeGaps();
+            }
           }
         }
 
@@ -2745,6 +2748,8 @@
           // more times so the display catches up as the scrape finishes.
           _loadLastUpdated();
           [5000, 15000, 30000].forEach(ms => setTimeout(_loadLastUpdated, ms));
+          // Re-check for unmapped set codes once the scrape settles.
+          [5000, 15000, 30000].forEach(ms => setTimeout(() => this.loadSetCodeGaps(), ms));
         } catch (e) { toast('Failed: ' + e.message, 'error'); }
         finally { setTimeout(() => { btn.disabled = false; btn.classList.remove('loading'); }, 1500); }
       });

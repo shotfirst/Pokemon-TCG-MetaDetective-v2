@@ -32,7 +32,7 @@ from urllib.parse import urljoin, urlparse
 import requests
 from bs4 import BeautifulSoup
 
-from . import config, db
+from . import config, db, set_codes
 
 
 # ---------- logging ----------
@@ -760,6 +760,7 @@ def scrape_tournament(tournament_id: int, force: bool = False) -> bool:
 
         _mark_status(tournament_id, "ok")
         log.info("=== Done scraping tournament %s ===", tournament_id)
+        set_codes.warn_unmapped(log)
         return True
 
     except Exception as e:  # noqa: BLE001
