@@ -11,10 +11,17 @@ automatically by the JS fallback (`key.toLowerCase()`).
 from __future__ import annotations
 
 import logging
+import time
+
+import requests
 
 from . import db
 
 log = logging.getLogger(__name__)
+
+TCG_API_BASE = "https://api.pokemontcg.io/v2/sets"
+_REQUEST_TIMEOUT = 10
+_RATE_LIMIT_DELAY = 0.25
 
 # Limitless code (uppercase) → TCG API set.id
 SET_CODE_MAP: dict[str, str] = {
@@ -97,3 +104,70 @@ def warn_unmapped(logger: logging.Logger | None = None) -> None:
         )
     else:
         dest.info("set_codes: all DB set codes are mapped — no gaps detected")
+
+
+def validate_api_set_ids(
+    api_key: str | None = None,
+    logger: logging.Logger | None = None,
+) -> bool:
+    """Validate every set.id in SET_CODE_MAP against the live Pokémon TCG API.
+
+    Makes one GET request per mapped entry (rate-limited to 4 req/s).
+    Logs a WARNING for every 404 or network error, and an INFO summary at the
+    end.  Pass an explicit *logger* to route messages into a specific handler
+    (e.g. the scraper's file-backed logger so entries land in scrape.log).
+
+    Returns True if all set.ids resolved successfully, False otherwise.
+    """
+    dest = logger or log
+    headers: dict[str, str] = {}
+    if api_key:
+        headers["X-Api-Key"] = api_key
+
+    failures: list[tuple[str, str, str]] = []
+
+    for lim_code, tcg_id in sorted(SET_CODE_MAP.items()):
+        url = f"{TCG_API_BASE}/{tcg_id}"
+        try:
+            resp = requests.get(url, headers=headers, timeout=_REQUEST_TIMEOUT)
+        except requests.RequestException as exc:
+            reason = f"network error: {exc}"
+            failures.append((lim_code, tcg_id, reason))
+            dest.warning(
+                "SET ID CHECK — %s → %s FAILED (%s). "
+                "Fix: update SET_CODE_MAP in app/set_codes.py.",
+                lim_code, tcg_id, reason,
+            )
+            time.sleep(_RATE_LIMIT_DELAY)
+            continue
+
+        if resp.status_code == 200:
+            try:
+                name = resp.json().get("data", {}).get("name", "?")
+            except Exception:
+                name = "?"
+            dest.info("SET ID CHECK — %s → %s OK (%s)", lim_code, tcg_id, name)
+        else:
+            reason = f"HTTP {resp.status_code}"
+            failures.append((lim_code, tcg_id, reason))
+            dest.warning(
+                "SET ID CHECK — %s → %s FAILED (%s). "
+                "Fix: update SET_CODE_MAP in app/set_codes.py. "
+                "Lookup: %s?q=name:<set-name>&select=id,name,ptcgoCode",
+                lim_code, tcg_id, reason, TCG_API_BASE,
+            )
+
+        time.sleep(_RATE_LIMIT_DELAY)
+
+    total = len(SET_CODE_MAP)
+    passed = total - len(failures)
+    if failures:
+        dest.warning(
+            "SET ID CHECK complete — %d/%d passed, %d failure(s): %s",
+            passed, total, len(failures),
+            ", ".join(f"{lc}->{tid}" for lc, tid, _ in failures),
+        )
+        return False
+
+    dest.info("SET ID CHECK complete — %d/%d passed, all set IDs are valid.", passed, total)
+    return True

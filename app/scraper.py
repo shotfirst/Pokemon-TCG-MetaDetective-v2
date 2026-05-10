@@ -847,6 +847,13 @@ def scrape_all(force: bool = False) -> dict:
     log.info("Bulk scrape complete: %s", results)
     if results["ok"] > 0:
         _start_warmup_thread()
+    set_codes.warn_unmapped(logger=log)
+    threading.Thread(
+        target=set_codes.validate_api_set_ids,
+        kwargs={"logger": log},
+        daemon=True,
+        name="set-id-check",
+    ).start()
     return results
 
 
