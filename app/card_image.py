@@ -65,13 +65,38 @@ def _name_ok(card_name: str, expected: str) -> bool:
 
 
 def _pick_valid(cards: list[dict], expected: str, fuzzy: bool) -> Optional[str]:
+    """Select the best image URL from a list of TCG API card records.
+
+    Preference order when fuzzy=True:
+      1. If the *expected name itself* has an EX/V/VMAX suffix, prefer a card
+         whose name also has that suffix (e.g. "Charizard ex" → Charizard ex).
+      2. Otherwise prefer an *exact* name match to avoid returning an EX variant
+         for a base-card query (e.g. "Slowking" must not return "Slowking ex").
+      3. Fallback: any card whose name contains the expected string.
+    When fuzzy=False (pinned lookup) steps 1 and 2 are skipped — the caller
+    already filtered by set+number, so any name-containing match is fine.
+    """
     if not cards:
         return None
+    # Determine whether the requested card is itself an EX/V/VMAX variant.
+    expected_is_ex = bool(_EX_PATTERN.search(expected))
     if fuzzy:
-        for c in cards:
-            if _EX_PATTERN.search(c.get("name", "")) and _name_ok(c.get("name", ""), expected):
-                imgs = c.get("images", {})
-                return imgs.get("large") or imgs.get("small")
+        if expected_is_ex:
+            # Prefer the EX/V/VMAX card that matches the expected name.
+            for c in cards:
+                if _EX_PATTERN.search(c.get("name", "")) and _name_ok(c.get("name", ""), expected):
+                    imgs = c.get("images", {})
+                    return imgs.get("large") or imgs.get("small")
+        else:
+            # Base-card query: prefer an exact name match so that a plain
+            # "Slowking" search doesn't return "Slowking ex" ahead of "Slowking".
+            for c in cards:
+                name = c.get("name", "")
+                if name.lower() == expected.lower():
+                    imgs = c.get("images", {})
+                    return imgs.get("large") or imgs.get("small")
+    # Final fallback (and the only pass for pinned lookups): any card whose
+    # name contains the expected string.
     for c in cards:
         if _name_ok(c.get("name", ""), expected):
             imgs = c.get("images", {})
