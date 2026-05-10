@@ -658,14 +658,17 @@
       const dy = y - lastY;
       lastY = y;
 
-      // Compact/expand the division bar.
-      const isCompact = bar.classList.contains('compact');
-      if (!isCompact && y > COMPACT_AT) bar.classList.add('compact');
-      else if (isCompact && y < EXPAND_AT) bar.classList.remove('compact');
+      // Compact/expand the division bar — desktop only.
+      if (!window.matchMedia('(max-width: 640px)').matches) {
+        const isCompact = bar.classList.contains('compact');
+        if (!isCompact && y > COMPACT_AT) bar.classList.add('compact');
+        else if (isCompact && y < EXPAND_AT) bar.classList.remove('compact');
+      }
 
       // Auto-hide / restore the topbar based on scroll direction.
-      // Disabled on mobile — the bottom nav handles navigation there.
-      if (topbar && !window.matchMedia('(max-width: 640px)').matches) {
+      // On mobile the logo bar hides; the two-tier filter bar (tournament +
+      // division) remains sticky so users always have those controls.
+      if (topbar) {
         const isHidden = topbar.classList.contains('topbar-hidden');
         if (!isHidden && dy > 0 && y > HIDE_AT) {
           // Scrolling down past the threshold — slide topbar off-screen.

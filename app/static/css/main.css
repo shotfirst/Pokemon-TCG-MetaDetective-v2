@@ -2556,27 +2556,38 @@ td.match-player-winner .match-player-name {
   .brand-name { display: block; }
   .mobile-topbar-title { display: none; }
 
-  /* ----- Filters bar: stacked, centered ----- */
+  /* ----- Filters bar: stacked, centered, no share button ----- */
   .filters-bar {
     display: flex;
     flex-direction: column;
     align-items: center;
-    padding: 8px 12px;
-    gap: 8px;
+    padding: 5px 12px;
+    gap: 5px;
     position: relative;
   }
-  .filters-bar .tournament-multi { width: 100%; display: flex; justify-content: center; }
-  .filters-bar .filters-bar-end  {
-    position: absolute;
-    right: 12px; top: 50%;
-    transform: translateY(-50%);
+  /* Tournament trigger: full width, centred label */
+  .filters-bar .tournament-multi { width: 100%; }
+  .filters-bar .tm-trigger {
+    width: 100%;
+    justify-content: center;
+    border-radius: 8px;
   }
+  /* Share link: hidden on mobile */
+  .filters-bar .filters-bar-end { display: none; }
   .filters-bar .division-bar {
     width: 100%;
     padding: 0; position: static; background: transparent; box-shadow: none;
   }
-  /* Show the 4 tab buttons on mobile; keep dropdown hidden */
-  .filters-bar .division-tabs { display: flex; width: 100%; }
+  /* Division tabs: evenly spaced across full width */
+  .filters-bar .division-tabs {
+    display: flex;
+    width: 100%;
+    justify-content: space-evenly;
+  }
+  .filters-bar .div-tab {
+    flex: 1;
+    justify-content: center;
+  }
   .div-select { display: none; }
 
   /* ----- Page padding ----- */
@@ -2626,7 +2637,7 @@ td.match-player-winner .match-player-name {
   }
   .insights-carousel-track::-webkit-scrollbar { display: none; }
   .insights-carousel-track > .insight-slide {
-    flex: 0 0 calc(66.7% - 6px);
+    flex: 0 0 calc(73.3% - 6px);
     scroll-snap-align: start;
     aspect-ratio: 2 / 3;
   }
