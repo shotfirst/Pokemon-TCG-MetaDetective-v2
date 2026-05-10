@@ -1940,6 +1940,26 @@ body.modal-open { overflow: hidden; }
   background-size: 200% 100%;
   animation: shimmer 1.6s ease-in-out infinite;
   border: none;
+  opacity: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.arch-thumb-ph::before {
+  content: '';
+  display: block;
+  width: 12px;
+  height: 16px;
+  background-color: var(--text-muted);
+  opacity: 0.45;
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 14'%3E%3Cpath fill-rule='evenodd' d='M1 0A1 1 0 0 0 0 1v12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V1a1 1 0 0 0-1-1H1zm0 1h8v12H1V1zM2 4h6v1H2V4zm0 2.5h6v1H2v-1zm0 2.5h4v1H2V9z'/%3E%3C/svg%3E");
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 14'%3E%3Cpath fill-rule='evenodd' d='M1 0A1 1 0 0 0 0 1v12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V1a1 1 0 0 0-1-1H1zm0 1h8v12H1V1zM2 4h6v1H2V4zm0 2.5h6v1H2v-1zm0 2.5h4v1H2V9z'/%3E%3C/svg%3E");
+  mask-size: contain;
+  -webkit-mask-size: contain;
+  mask-repeat: no-repeat;
+  -webkit-mask-repeat: no-repeat;
+  mask-position: center;
+  -webkit-mask-position: center;
 }
 
 /* ---------- Match history P1/P2 cells ---------- */
