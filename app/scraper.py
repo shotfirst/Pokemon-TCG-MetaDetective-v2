@@ -877,7 +877,7 @@ def scrape_tournament(tournament_id: int, force: bool = False, _warmup: bool = T
         # Invalidate the in-memory archetype-label cache so the next analytics
         # call sees the freshly scraped archetypes instead of stale entries.
         from . import analytics as _analytics  # local import avoids circular dep
-        _analytics._invalidate_archetype_label_cache()
+        _analytics.invalidate_analytics_cache()  # clears archetype labels + result cache
         set_codes.warn_unmapped(log)
         if _run_set_id_check:
             threading.Thread(

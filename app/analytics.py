@@ -3,9 +3,54 @@ from __future__ import annotations
 
 from collections import defaultdict
 from typing import Optional
+import time as _time
+import threading as _threading
 
 from . import card_image as _card_image
 from . import db
+
+
+# ---------------------------------------------------------------------------
+# In-process analytics cache (90-second TTL, per-call-signature key).
+# Avoids re-running heavy SQLite queries on every page load.
+# Invalidated by invalidate_analytics_cache() after each scrape.
+# ---------------------------------------------------------------------------
+_cache_lock = _threading.Lock()
+_cache_store: dict[str, tuple[float, object]] = {}  # key → (monotonic_ts, value)
+_CACHE_TTL = 90.0  # seconds
+
+
+def _ck(*parts) -> str:
+    """Build a cache key from a list of parts, normalising list/tuple args."""
+    norm = []
+    for p in parts:
+        if isinstance(p, (list, tuple)):
+            norm.append(repr(tuple(sorted(p))))
+        else:
+            norm.append(repr(p))
+    return "\x00".join(norm)
+
+
+def _cget(key: str):
+    with _cache_lock:
+        entry = _cache_store.get(key)
+    if entry is not None:
+        ts, val = entry
+        if (_time.monotonic() - ts) < _CACHE_TTL:
+            return val, True
+    return None, False
+
+
+def _cput(key: str, value) -> None:
+    with _cache_lock:
+        _cache_store[key] = (_time.monotonic(), value)
+
+
+def invalidate_analytics_cache() -> None:
+    """Clear all cached analytics results. Call after a scrape completes."""
+    with _cache_lock:
+        _cache_store.clear()
+    _invalidate_archetype_label_cache()
 
 
 # Multi-word lead Pokémon — when an archetype name STARTS with one of these
@@ -136,6 +181,10 @@ def archetype_stats(division: Optional[str] = None, min_players: int = 1,
     the underlying counts are re-aggregated from raw rows so derived
     percentages stay correct.
     """
+    _key = _ck("archetype_stats", division, min_players, merge_families, tournament_ids)
+    _val, _hit = _cget(_key)
+    if _hit:
+        return _val  # type: ignore[return-value]
     flt_sql, flt_args = _player_filter(division, tournament_ids)
 
     with db.db_cursor() as cur:
@@ -248,6 +297,7 @@ def archetype_stats(division: Optional[str] = None, min_players: int = 1,
             )
 
     results.sort(key=lambda r: r["player_count"], reverse=True)
+    _cput(_key, results)
     return results
 
 
@@ -368,6 +418,10 @@ def matchup_matrix(division: Optional[str] = None, min_matches: int = 5,
     When `merge_families=True`, decks are collapsed to families both for
     determining the top-N axis and for bucketing each match.
     """
+    _key = _ck("matchup_matrix", division, min_matches, top_n, merge_families, tournament_ids)
+    _val, _hit = _cget(_key)
+    if _hit:
+        return _val  # type: ignore[return-value]
     # Determine top archetypes by player count (in the same merge mode).
     stats = archetype_stats(division, merge_families=merge_families,
                             tournament_ids=tournament_ids)
@@ -452,7 +506,9 @@ def matchup_matrix(division: Optional[str] = None, min_matches: int = 5,
         {"name": a, "card_image_url": url, "card_category": cat}
         for a, url, cat in zip(top, resolved, categories)
     ]
-    return {"archetypes": archetype_entries, "matrix": matrix}
+    result = {"archetypes": archetype_entries, "matrix": matrix}
+    _cput(_key, result)
+    return result
 
 
 def deck_matchups(archetype: str, division: Optional[str] = None,
@@ -964,13 +1020,19 @@ def _headline_card_for_archetype(
 
 def insights(division: Optional[str] = None, merge_families: bool = False,
              tournament_ids: Optional[list[int]] = None) -> list[dict]:
+    _key = _ck("insights", division, merge_families, tournament_ids)
+    _val, _hit = _cget(_key)
+    if _hit:
+        return _val  # type: ignore[return-value]
     stats = archetype_stats(division, merge_families=merge_families,
                             tournament_ids=tournament_ids)
     if not stats:
+        _cput(_key, [])
         return []
     # Exclude placeholder archetype labels from all insight picks.
     stats = [s for s in stats if (s["archetype"] or "").lower().strip() not in _PLACEHOLDER_ARCHETYPES]
     if not stats:
+        _cput(_key, [])
         return []
     cards: list[dict] = []
     div_label = (division or "all").capitalize()
@@ -1086,4 +1148,5 @@ def insights(division: Optional[str] = None, merge_families: bool = False,
         else:
             c["card_category"] = None
 
+    _cput(_key, cards)
     return cards

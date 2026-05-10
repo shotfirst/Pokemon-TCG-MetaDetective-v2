@@ -1037,55 +1037,104 @@
       const openArch = document.getElementById('open-archetype-modal-btn');
       if (openArch) openArch.addEventListener('click', () => this.openArchetypeModal());
     },
+    // Generation counter: incremented on every load() call so callbacks from
+    // a previous (stale) request don't overwrite a newer load's results.
+    _loadGen: 0,
+
     async load() {
+      const gen = ++this._loadGen;
+      const self = this;
       const div = getDivision();
+      const merge = this.state.mode;
+
+      // Reset every section to a loading skeleton immediately.
       const tbody = document.querySelector('#archetype-table tbody');
-      tbody.innerHTML = '<tr><td colspan="8" class="muted">Loading…</td></tr>';
+      if (tbody) tbody.innerHTML = '<tr><td colspan="8" class="muted">Loading…</td></tr>';
       const carousel = document.getElementById('insights-carousel');
       if (carousel) carousel.innerHTML = '<div class="muted" style="padding:14px">Loading insights…</div>';
       const callouts = document.getElementById('callout-stack');
       if (callouts) callouts.innerHTML = '<div class="muted" style="padding:14px">Loading callouts…</div>';
+      const matrixEl = document.getElementById('matchup-matrix');
+      if (matrixEl) matrixEl.innerHTML = '<div class="muted" style="padding:14px">Loading matrix…</div>';
 
-      // Plan A→B→C fallback: use Promise.allSettled so a failure in one call
-      // does not discard successful results from the others.  Whatever data
-      // arrives is rendered; a toast explains any partial failure.
-      const merge = this.state.mode;
-      const [statsR, insightsR, matrixR] = await Promise.allSettled([
-        api('/api/meta?division='           + div + '&merge=' + merge),
-        api('/api/insights?division='       + div + '&merge=' + merge),
-        api('/api/matchup-matrix?division=' + div + '&merge=' + merge),
-      ]);
+      // Remove any leftover retry button from a previous stalled load.
+      this._clearRetryBtn();
 
-      const stats   = statsR.status   === 'fulfilled' ? (statsR.value   || [])   : null;
-      const insights= insightsR.status === 'fulfilled' ? (insightsR.value|| [])   : null;
-      const matrix  = matrixR.status   === 'fulfilled' ? (matrixR.value  || null) : null;
+      // Track which sections have resolved so the watchdog knows what's done.
+      const resolved = { stats: false, insights: false, matrix: false };
 
-      // Show a toast for each failed call so the user knows which piece is missing.
-      [['stats', statsR], ['insights', insightsR], ['matrix', matrixR]].forEach(([label, r]) => {
-        if (r.status === 'rejected') {
-          toast('Could not load ' + label + ': ' + r.reason.message, 'error');
+      // ── Progressive rendering: fire all three in parallel but render each
+      //    section the moment ITS promise settles, rather than waiting for all.
+      const statsP = api('/api/meta?division=' + div + '&merge=' + merge)
+        .then(stats => {
+          if (gen !== self._loadGen) return;
+          resolved.stats = true;
+          if (stats != null) self.state.stats = stats;
+          self.renderTable();
+          self.renderScatterAndCallouts();
+        })
+        .catch(e => {
+          if (gen !== self._loadGen) return;
+          resolved.stats = true;
+          if (tbody) tbody.innerHTML = '<tr><td colspan="8" class="muted">Could not load stats — ' + escapeHtml(e.message || '') + '</td></tr>';
+          toast('Could not load archetype stats: ' + (e.message || 'unknown error'), 'error');
+        });
+
+      const insightsP = api('/api/insights?division=' + div + '&merge=' + merge)
+        .then(insights => {
+          if (gen !== self._loadGen) return;
+          resolved.insights = true;
+          self.renderInsightsCarousel(insights || []);
+        })
+        .catch(e => {
+          if (gen !== self._loadGen) return;
+          resolved.insights = true;
+          if (carousel) carousel.innerHTML = '<div class="muted" style="padding:14px">Could not load insights.</div>';
+          toast('Could not load insights: ' + (e.message || 'unknown error'), 'error');
+        });
+
+      const matrixP = api('/api/matchup-matrix?division=' + div + '&merge=' + merge)
+        .then(matrix => {
+          if (gen !== self._loadGen) return;
+          resolved.matrix = true;
+          if (matrix != null) self.state.matrix = matrix;
+          self.renderMobileMatchupList();
+          if (window.MetaScopeCharts) MetaScopeCharts.matrix('matchup-matrix', self.state.matrix);
+        })
+        .catch(e => {
+          if (gen !== self._loadGen) return;
+          resolved.matrix = true;
+          toast('Could not load matchup matrix: ' + (e.message || 'unknown error'), 'error');
+        });
+
+      // Watchdog: if any section is still pending after 12 s, surface a retry button.
+      const watchdog = setTimeout(() => {
+        if (gen !== self._loadGen) return;
+        if (!resolved.stats || !resolved.insights || !resolved.matrix) {
+          self._showRetryBtn(() => self.load());
         }
-      });
+      }, 12000);
 
-      if (stats === null && insights === null && matrix === null) {
-        // Total failure — show error state everywhere.
-        tbody.innerHTML = '<tr><td colspan="8" class="muted">No data yet — try the Refresh button or check Settings.</td></tr>';
-        if (carousel) carousel.innerHTML = '<div class="muted" style="padding:14px">No insights yet.</div>';
-        if (callouts) callouts.innerHTML = '<div class="muted" style="padding:14px">No callouts yet — needs data.</div>';
-        return;
-      }
+      await Promise.allSettled([statsP, insightsP, matrixP]);
+      clearTimeout(watchdog);
+      if (gen === self._loadGen) this._clearRetryBtn();
+    },
 
-      // Partial success: keep existing state for any slot that failed so a
-      // division switch that only breaks one endpoint doesn't wipe the rest.
-      if (stats   !== null) this.state.stats  = stats;
-      if (matrix  !== null) this.state.matrix = matrix;
-      this.renderTable();
-      this.renderInsightsCarousel(insights !== null ? insights : []);
-      this.renderScatterAndCallouts();
-      this.renderMobileMatchupList();
-      if (window.MetaScopeCharts) {
-        MetaScopeCharts.matrix('matchup-matrix', this.state.matrix);
-      }
+    // Show a fixed "Retry" button when the watchdog fires.
+    _showRetryBtn(onClick) {
+      if (document.getElementById('md-retry-btn')) return;
+      const btn = document.createElement('button');
+      btn.id = 'md-retry-btn';
+      btn.className = 'btn btn-sm btn-secondary';
+      btn.style.cssText = 'position:fixed;bottom:80px;right:16px;z-index:9999;box-shadow:0 4px 16px rgba(0,0,0,0.18)';
+      btn.textContent = '↺ Retry loading';
+      btn.addEventListener('click', () => { this._clearRetryBtn(); onClick(); });
+      document.body.appendChild(btn);
+      toast('Data is taking longer than expected — click Retry to try again.', 'warn');
+    },
+    _clearRetryBtn() {
+      const btn = document.getElementById('md-retry-btn');
+      if (btn) btn.remove();
     },
     renderScatterAndCallouts() {
       const stats = this.state.stats || [];
