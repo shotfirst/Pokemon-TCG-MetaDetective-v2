@@ -222,13 +222,10 @@ def _merge_families() -> bool:
     return val != "variant"
 
 
-@app.route("/api/meta")
-def api_meta():
-    div = _division()
-    tids = _tournament_ids()
-    stats = analytics.archetype_stats(
-        division=div, merge_families=_merge_families(),
-        tournament_ids=tids)
+def _attach_card_fields(stats: list[dict], div: str | None,
+                        tids: list[int] | None) -> list[dict]:
+    """Resolve card hints and attach card_hint / card_image_url / card_category
+    to each row in *stats* in-place. Returns the mutated list for chaining."""
     hints = [
         analytics._headline_card_for_archetype(r["archetype"], div, tids)
         for r in stats
@@ -241,7 +238,17 @@ def api_meta():
             analytics._card_category_for_archetype(row["archetype"], tids, div)
             if hint is None else None
         )
-    return api_response(stats)
+    return stats
+
+
+@app.route("/api/meta")
+def api_meta():
+    div = _division()
+    tids = _tournament_ids()
+    stats = analytics.archetype_stats(
+        division=div, merge_families=_merge_families(),
+        tournament_ids=tids)
+    return api_response(_attach_card_fields(stats, div, tids))
 
 
 @app.route("/api/matchup-matrix")
@@ -279,19 +286,7 @@ def api_decks():
     stats = analytics.archetype_stats(
         division=div, merge_families=_merge_families(),
         tournament_ids=tids)
-    hints = [
-        analytics._headline_card_for_archetype(r["archetype"], div, tids)
-        for r in stats
-    ]
-    urls = card_image.resolve_hints_parallel(hints)
-    for row, hint, url in zip(stats, hints, urls):
-        row["card_hint"] = hint
-        row["card_image_url"] = url
-        row["card_category"] = (
-            analytics._card_category_for_archetype(row["archetype"], tids, div)
-            if hint is None else None
-        )
-    return api_response(stats)
+    return api_response(_attach_card_fields(stats, div, tids))
 
 
 @app.route("/api/decks/<path:archetype>/neighbors")

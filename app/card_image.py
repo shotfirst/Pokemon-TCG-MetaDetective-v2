@@ -15,19 +15,18 @@ from typing import Optional
 import requests
 
 from . import config, db
+from .set_codes import SET_CODE_MAP as _SET_CODE_MAP
 
 logger = logging.getLogger(__name__)
-
-# Mirrors the JS _SET_CODE_MAP exactly.
-_SET_CODE_MAP: dict[str, str] = {
-    "MEG": "me1",
-    "SVI": "sv1",
-    "PFL": "paf",
-}
 
 _TCG_API_BASE = "https://api.pokemontcg.io/v2/cards"
 _SELECT = "id,name,images,supertype"
 _REQUEST_TIMEOUT = 8
+
+# Module-level session — reused across all card-image lookups instead of
+# creating a new Session per _fetch_from_api call.
+_session = requests.Session()
+_session.headers["User-Agent"] = config.USER_AGENT
 
 CACHE_TTL_DAYS: int = int(getattr(config, "CARD_IMAGE_CACHE_TTL_DAYS", 7))
 
@@ -72,14 +71,11 @@ def _fetch_from_api(hint: dict) -> Optional[str]:
     card_set = hint.get("card_set")
     card_number = hint.get("card_number")
 
-    session = requests.Session()
-    session.headers["User-Agent"] = config.USER_AGENT
-
     if card_set and card_number:
         set_id = _normalise_set_code(card_set)
         q = 'name:"{}" number:{} set.id:{}'.format(card_name, card_number, set_id)
         try:
-            r = session.get(
+            r = _session.get(
                 _TCG_API_BASE,
                 params={"q": q, "pageSize": "5", "select": _SELECT},
                 timeout=_REQUEST_TIMEOUT,
@@ -95,7 +91,7 @@ def _fetch_from_api(hint: dict) -> Optional[str]:
 
     q = 'name:"{}"'.format(card_name)
     try:
-        r = session.get(
+        r = _session.get(
             _TCG_API_BASE,
             params={"q": q, "orderBy": "-set.releaseDate", "pageSize": "20", "select": _SELECT},
             timeout=_REQUEST_TIMEOUT,

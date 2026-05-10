@@ -84,6 +84,16 @@ def _division_filter(division: Optional[str]) -> tuple[str, list]:
     return _player_filter(division=division)
 
 
+_archetypes_for_label_cache: dict[str, list[str]] = {}
+_archetypes_for_label_all_names: list[str] = []
+
+
+def _invalidate_archetype_label_cache() -> None:
+    """Clear the _archetypes_for_label cache (call after a scrape completes)."""
+    _archetypes_for_label_cache.clear()
+    _archetypes_for_label_all_names.clear()
+
+
 def _archetypes_for_label(label: str) -> list[str]:
     """Return the list of raw deck_archetype names that resolve to `label`.
 
@@ -91,16 +101,29 @@ def _archetypes_for_label(label: str) -> list[str]:
     matches 'Dragapult', 'Dragapult Blaziken', 'Dragapult Dusknoir', etc.),
     return all of them. Otherwise return [label] for backward compatibility
     with exact-variant lookups.
+
+    Results are cached in a process-level dict so repeated calls (e.g. for
+    every archetype row during a matchup matrix build) don't each hit the DB.
+    Call `_invalidate_archetype_label_cache()` after data changes.
     """
     if not label:
         return []
-    with db.db_cursor() as cur:
-        cur.execute(
-            "SELECT DISTINCT deck_archetype FROM players WHERE deck_archetype IS NOT NULL"
-        )
-        all_names = [r["deck_archetype"] for r in cur.fetchall()]
+    if label in _archetypes_for_label_cache:
+        return _archetypes_for_label_cache[label]
+    # Populate the shared all_names list once per cache lifetime.
+    if not _archetypes_for_label_all_names:
+        with db.db_cursor() as cur:
+            cur.execute(
+                "SELECT DISTINCT deck_archetype FROM players WHERE deck_archetype IS NOT NULL"
+            )
+            _archetypes_for_label_all_names.extend(
+                r["deck_archetype"] for r in cur.fetchall()
+            )
+    all_names = _archetypes_for_label_all_names
     matches = [n for n in all_names if _family_of(n) == label or n == label]
-    return matches if matches else [label]
+    result = matches if matches else [label]
+    _archetypes_for_label_cache[label] = result
+    return result
 
 
 def archetype_stats(division: Optional[str] = None, min_players: int = 1,

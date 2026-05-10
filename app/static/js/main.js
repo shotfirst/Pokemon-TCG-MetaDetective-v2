@@ -383,6 +383,39 @@
       });
     }
 
+    // Reload whichever page is currently active after a successful scrape.
+    // Shows a "Data updated" toast and calls the page module's .load() method.
+    function _reloadCurrentPage() {
+      if (document.getElementById('matchup-matrix') &&
+          MetaScope.dashboard && MetaScope.dashboard.load) {
+        toast('Data updated', 'success');
+        MetaScope.dashboard.load();
+      } else if (document.getElementById('players-table') &&
+          MetaScope.players && MetaScope.players.load) {
+        toast('Data updated', 'success');
+        MetaScope.players.load();
+      } else if (document.getElementById('matches-table') &&
+          MetaScope.matches && MetaScope.matches.load) {
+        toast('Data updated', 'success');
+        MetaScope.matches.load();
+      } else if (document.getElementById('decks-table') &&
+          MetaScope.decksList && MetaScope.decksList.load) {
+        toast('Data updated', 'success');
+        MetaScope.decksList.load();
+      } else if (document.getElementById('archetype-data') &&
+          MetaScope.deckDetail && MetaScope.deckDetail.load) {
+        toast('Data updated', 'success');
+        MetaScope.deckDetail.load();
+      } else if (document.getElementById('player-id-data') &&
+          MetaScope.playerDetail && MetaScope.playerDetail.load) {
+        toast('Data updated', 'success');
+        MetaScope.playerDetail.load();
+      }
+      if (MetaScope.settings && MetaScope.settings.loadSetCodeGaps) {
+        MetaScope.settings.loadSetCodeGaps();
+      }
+    }
+
     optsHost.onclick = (e) => {
       // Refresh-all button click: scrape all tournaments at once.
       const refreshAllBtn = e.target.closest('.tm-refresh-all-btn');
@@ -428,37 +461,9 @@
                         });
                         renderOptions();
                         setAllSpinning(false);
-                        // Reload page data so stale content is replaced immediately.
-                        // Only fire when at least one tournament actually succeeded
-                        // (not just timed out or errored).
                         const SUCCESS = new Set(['ok', 'success']);
-                        const anySuccess = rows.some(x => SUCCESS.has(x.scrape_status));
-                        if (anySuccess) {
-                          if (document.getElementById('matchup-matrix') &&
-                              MetaScope.dashboard && MetaScope.dashboard.load) {
-                            toast('Data updated', 'success');
-                            MetaScope.dashboard.load();
-                          } else if (document.getElementById('players-table') &&
-                              MetaScope.players && MetaScope.players.load) {
-                            toast('Data updated', 'success');
-                            MetaScope.players.load();
-                          } else if (document.getElementById('matches-table') &&
-                              MetaScope.matches && MetaScope.matches.load) {
-                            toast('Data updated', 'success');
-                            MetaScope.matches.load();
-                          } else if (document.getElementById('decks-table') &&
-                              MetaScope.decksList && MetaScope.decksList.load) {
-                            toast('Data updated', 'success');
-                            MetaScope.decksList.load();
-                          } else if (document.getElementById('archetype-data') &&
-                              MetaScope.deckDetail && MetaScope.deckDetail.load) {
-                            toast('Data updated', 'success');
-                            MetaScope.deckDetail.load();
-                          } else if (document.getElementById('player-id-data') &&
-                              MetaScope.playerDetail && MetaScope.playerDetail.load) {
-                            toast('Data updated', 'success');
-                            MetaScope.playerDetail.load();
-                          }
+                        if (rows.some(x => SUCCESS.has(x.scrape_status))) {
+                          _reloadCurrentPage();
                         }
                       }
                     })
@@ -488,40 +493,10 @@
           renderOptions();
           const btn = optsHost.querySelector('[data-refresh-tid="' + tid + '"]');
           if (btn) { btn.disabled = false; btn.classList.remove('spinning'); }
-          // Reload page data so stale content is replaced immediately.
-          // Only fire when the scrape actually succeeded
-          // (not on error, timeout, or POST failure paths where updatedEntry is null).
           const didSucceed = updatedEntry &&
             (updatedEntry.scrape_status === 'ok' || updatedEntry.scrape_status === 'success');
           if (didSucceed) {
-            if (document.getElementById('matchup-matrix') &&
-                MetaScope.dashboard && MetaScope.dashboard.load) {
-              toast('Data updated', 'success');
-              MetaScope.dashboard.load();
-            } else if (document.getElementById('players-table') &&
-                MetaScope.players && MetaScope.players.load) {
-              toast('Data updated', 'success');
-              MetaScope.players.load();
-            } else if (document.getElementById('matches-table') &&
-                MetaScope.matches && MetaScope.matches.load) {
-              toast('Data updated', 'success');
-              MetaScope.matches.load();
-            } else if (document.getElementById('decks-table') &&
-                MetaScope.decksList && MetaScope.decksList.load) {
-              toast('Data updated', 'success');
-              MetaScope.decksList.load();
-            } else if (document.getElementById('archetype-data') &&
-                MetaScope.deckDetail && MetaScope.deckDetail.load) {
-              toast('Data updated', 'success');
-              MetaScope.deckDetail.load();
-            } else if (document.getElementById('player-id-data') &&
-                MetaScope.playerDetail && MetaScope.playerDetail.load) {
-              toast('Data updated', 'success');
-              MetaScope.playerDetail.load();
-            }
-            if (MetaScope.settings && MetaScope.settings.loadSetCodeGaps) {
-              MetaScope.settings.loadSetCodeGaps();
-            }
+            _reloadCurrentPage();
           }
         }
 
