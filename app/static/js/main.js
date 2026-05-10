@@ -865,13 +865,17 @@
 
   // Helper: generate a card-art-missing placeholder HTML string.
   // Shows a Pokeball silhouette + initials only when the name has >= 2 words.
-  // Single-word or blank names (energy/trainer archetypes) show just the Pokeball.
-  function artPlaceholderHtml(name) {
+  // When `category` is provided (e.g. "Trainer", "Energy") a coloured badge is
+  // shown instead of initials so the user knows why there is no card art.
+  function artPlaceholderHtml(name, category) {
     const words = (name || '').split(/[\s\/\-]+/).filter(Boolean);
-    const initials = words.length >= 2
+    const initials = (!category && words.length >= 2)
       ? words.slice(0, 2).map(function(w) { return w[0].toUpperCase(); }).join('')
       : '';
     const tooltip = escapeHtml(name ? 'No card art for \u201c' + name + '\u201d' : 'No card art');
+    const badgeHtml = category
+      ? '<span class="art-placeholder-badge badge-cat-' + category.toLowerCase() + '">' + escapeHtml(category) + '</span>'
+      : '';
     return '<div class="art-placeholder" title="' + tooltip + '">' +
       '<svg class="art-placeholder-ball" viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' +
         '<circle cx="16" cy="16" r="13.5" stroke="currentColor" stroke-width="1.5" fill="none"/>' +
@@ -880,6 +884,7 @@
         '<circle cx="16" cy="16" r="4.5" stroke="currentColor" stroke-width="1.5" fill="currentColor" fill-opacity="0.1"/>' +
         '<circle cx="16" cy="16" r="2" fill="currentColor"/>' +
       '</svg>' +
+      badgeHtml +
       (initials ? '<span class="art-placeholder-initials">' + initials + '</span>' : '') +
       '</div>';
   }
@@ -1245,12 +1250,12 @@
             img.onload = () => bgEl.classList.add('loaded');
             img.onerror = () => {
               bgEl.classList.add('fallback-' + item.type);
-              bgEl.innerHTML = artPlaceholderHtml(item.archetype);
+              bgEl.innerHTML = artPlaceholderHtml(item.archetype, item.card_category || null);
             };
             img.src = url;
           } else {
             bgEl.classList.add('fallback-' + item.type);
-            bgEl.innerHTML = artPlaceholderHtml(item.archetype);
+            bgEl.innerHTML = artPlaceholderHtml(item.archetype, item.card_category || null);
           }
         });
       });
@@ -1893,7 +1898,8 @@
               if (bg) bg.classList.add('fallback-hero');
               if (left) {
                 left.querySelectorAll('.art-placeholder').forEach(el => el.remove());
-                left.insertAdjacentHTML('beforeend', artPlaceholderHtml(this.state.archetype));
+                const cat = (this.state.detail && this.state.detail.card_category) || null;
+                left.insertAdjacentHTML('beforeend', artPlaceholderHtml(this.state.archetype, cat));
               }
             };
           }
@@ -1902,7 +1908,8 @@
           if (img) img.style.display = 'none';
           if (left) {
             left.querySelectorAll('.art-placeholder').forEach(el => el.remove());
-            left.insertAdjacentHTML('beforeend', artPlaceholderHtml(this.state.archetype));
+            const cat = (this.state.detail && this.state.detail.card_category) || null;
+            left.insertAdjacentHTML('beforeend', artPlaceholderHtml(this.state.archetype, cat));
           }
         }
       });

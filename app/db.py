@@ -91,6 +91,7 @@ CREATE TABLE IF NOT EXISTS decklists (
     card_name TEXT NOT NULL,
     quantity INTEGER NOT NULL,
     card_type TEXT,
+    card_subtype TEXT,
     FOREIGN KEY (player_id) REFERENCES players(id) ON DELETE CASCADE
 );
 
@@ -134,6 +135,23 @@ def init_db() -> None:
                 cur.execute("ALTER TABLE decklists ADD COLUMN set_code TEXT")
             if "card_number" not in dl_cols:
                 cur.execute("ALTER TABLE decklists ADD COLUMN card_number TEXT")
+            if "card_subtype" not in dl_cols:
+                cur.execute("ALTER TABLE decklists ADD COLUMN card_subtype TEXT")
+                # Backfill subtypes for existing rows using the scraper lookup table.
+                from .scraper import _infer_card_subtype
+                cur.execute(
+                    "SELECT id, card_name, card_type FROM decklists WHERE card_type = 'Trainer'"
+                )
+                trainer_rows = cur.fetchall()
+                updates: list[tuple[str, int]] = []
+                for row in trainer_rows:
+                    st = _infer_card_subtype(row["card_name"])
+                    if st:
+                        updates.append((st, row["id"]))
+                if updates:
+                    cur.executemany(
+                        "UPDATE decklists SET card_subtype = ? WHERE id = ?", updates
+                    )
             conn.commit()
             # Migration: drop legacy non-labs URLs that can no longer be scraped.
             cur.execute(

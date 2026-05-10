@@ -237,6 +237,10 @@ def api_meta():
     for row, hint, url in zip(stats, hints, urls):
         row["card_hint"] = hint
         row["card_image_url"] = url
+        row["card_category"] = (
+            analytics._card_category_for_archetype(row["archetype"], tids, div)
+            if hint is None else None
+        )
     return api_response(stats)
 
 
@@ -283,6 +287,10 @@ def api_decks():
     for row, hint, url in zip(stats, hints, urls):
         row["card_hint"] = hint
         row["card_image_url"] = url
+        row["card_category"] = (
+            analytics._card_category_for_archetype(row["archetype"], tids, div)
+            if hint is None else None
+        )
     return api_response(stats)
 
 
@@ -326,10 +334,12 @@ def api_deck_detail(archetype: str):
             division=div, merge_families=False, tournament_ids=tids)
         summary = next((s for s in var_stats if s["archetype"] == archetype), None)
     hint = analytics._headline_card_for_archetype(archetype, division=div, tournament_ids=tids)
+    card_cat = analytics._card_category_for_archetype(archetype, tids, div) if hint is None else None
     return api_response({
         "summary": summary,
         "card_hint": hint,
         "card_image_url": card_image.resolve_hint(hint),
+        "card_category": card_cat,
         "matchups": analytics.deck_matchups(archetype, division=div, tournament_ids=tids),
         "counters": analytics.top_counters(archetype, division=div, n=3, tournament_ids=tids),
         "consensus": analytics.consensus_decklist(archetype, division=div, tournament_ids=tids),

@@ -375,6 +375,64 @@ def parse_pairings(html: str, round_number: int) -> list[dict]:
 
 _TYPE_MAP = {"pokemon": "Pokemon", "trainer": "Trainer", "energy": "Energy"}
 
+# ----- Trainer sub-type lookup -----
+# Maps canonical card names → "Item" | "Supporter" | "Stadium".
+# Covers the cards present in current tournament data; new sets will have
+# card_subtype = NULL until they are added here or the column is backfilled
+# via another mechanism.
+_ITEM_CARDS: frozenset[str] = frozenset({
+    "Air Balloon", "Binding Mochi", "Brave Bangle", "Buddy-Buddy Poffin",
+    "Bug Catching Set", "Counter Gain", "Crushing Hammer",
+    "Energy Retrieval", "Energy Search", "Energy Switch", "Enhanced Hammer",
+    "Fighting Gong", "Glass Trumpet", "Handheld Fan", "Hero's Cape",
+    "Hop's Bag", "Hop's Choice Band", "Jumbo Ice Cream", "Lucky Helmet",
+    "Max Rod", "Maximum Belt", "Mega Signal", "Miracle Headset",
+    "N's PP Up", "Night Stretcher", "Poké Pad", "Pokégear 3.0",
+    "Powerglass", "Premium Power Pro", "Rare Candy", "Roto-Stick",
+    "Sacred Ash", "Sacred Charm", "Scoop Up Cyclone", "Secret Box",
+    "Sparkling Crystal", "Super Potion", "Switch", "Tera Orb",
+    "Tool Scrapper", "Ultra Ball", "Wondrous Patch",
+})
+
+_SUPPORTER_CARDS: frozenset[str] = frozenset({
+    "Acerola's Mischief", "Black Belt's Training", "Boss's Orders", "Briar",
+    "Brock's Scouting", "Carmine", "Ciphermaniac's Codebreaking",
+    "Colress's Tenacity", "Cook", "Crispin", "Cynthia's Power Weight",
+    "Cyrano", "Dawn", "Eri", "Harlequin", "Hassel", "Hilda",
+    "Janine's Secret Art", "Judge", "Kieran", "Lacey", "Lana's Aid",
+    "Larry's Skill", "Lillie's Determination", "Lillie's Pearl",
+    "Morty's Conviction", "N's Plan", "Pokémon Center Lady",
+    "Rosa's Encouragement", "Salvatore", "Surfer", "Tarragon",
+    "Team Rocket's Archer", "Team Rocket's Ariana", "Team Rocket's Giovanni",
+    "Team Rocket's Petrel", "Team Rocket's Proton", "Team Rocket's Transceiver",
+    "Unfair Stamp", "Wally's Compassion", "Xerosic's Machinations",
+})
+
+_STADIUM_CARDS: frozenset[str] = frozenset({
+    "Academy at Night", "Area Zero Underdepths", "Battle Cage",
+    "Community Center", "Festival Grounds", "Forest of Vitality",
+    "Gravity Mountain", "Jamming Tower", "Lively Stadium", "Lumiose City",
+    "N's Castle", "Postwick", "Risky Ruins", "Spikemuth Gym",
+    "Surfing Beach", "Team Rocket's Factory", "Team Rocket's Watchtower",
+})
+
+
+def _infer_card_subtype(card_name: str) -> Optional[str]:
+    """Return 'Item', 'Supporter', or 'Stadium' for a Trainer card name.
+
+    Returns None when the card is not in the lookup table.  Unknown cards
+    are logged at DEBUG level so that new-set coverage gaps are visible in
+    the scrape log and the lookup sets can be kept up to date.
+    """
+    if card_name in _ITEM_CARDS:
+        return "Item"
+    if card_name in _SUPPORTER_CARDS:
+        return "Supporter"
+    if card_name in _STADIUM_CARDS:
+        return "Stadium"
+    log.debug("Unknown trainer subtype for card %r — defaulting to None", card_name)
+    return None
+
 
 def parse_decklist(html: str) -> list[dict]:
     """Parse a decklist JSON island into a list of {card_name, quantity, card_type}."""
@@ -395,10 +453,12 @@ def parse_decklist(html: str) -> list[dict]:
                 name = (c.get("name") or "").strip()
                 if qty < 1 or not name:
                     continue
+                subtype = _infer_card_subtype(name) if ctype == "Trainer" else None
                 cards.append({
                     "card_name": name,
                     "quantity": qty,
                     "card_type": ctype,
+                    "card_subtype": subtype,
                     "set_code": (c.get("set") or "").strip() or None,
                     "card_number": (c.get("number") or "").strip() or None,
                 })
@@ -532,10 +592,10 @@ def _insert_decklist(player_id: int, cards: list[dict]) -> None:
     with db.db_cursor(commit=True) as cur:
         for c in cards:
             cur.execute(
-                "INSERT INTO decklists (player_id, card_name, quantity, card_type, set_code, card_number) "
-                "VALUES (?, ?, ?, ?, ?, ?)",
+                "INSERT INTO decklists (player_id, card_name, quantity, card_type, card_subtype, set_code, card_number) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?)",
                 (player_id, c["card_name"], c["quantity"], c.get("card_type"),
-                 c.get("set_code"), c.get("card_number")),
+                 c.get("card_subtype"), c.get("set_code"), c.get("card_number")),
             )
 
 

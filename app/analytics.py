@@ -778,6 +778,78 @@ def deck_viz(archetype: str,
 _PLACEHOLDER_ARCHETYPES = frozenset({"unknown", "", "other", "n/a"})
 
 
+def _card_category_for_archetype(
+    archetype: str,
+    tournament_ids: Optional[list[int]] = None,
+    division: Optional[str] = None,
+) -> Optional[str]:
+    """Return the dominant card category for an archetype that has no Pokémon.
+
+    Queries the decklist composition for the archetype, respecting both the
+    active `division` and `tournament_ids` filters so the badge is consistent
+    with the rest of the page's stats.  If the deck contains Pokémon cards it
+    returns None (normal deck).  Otherwise it returns the dominant non-Pokémon
+    type string ("Trainer", "Energy", or "Item") so the UI can render an
+    informative badge on the Pokéball placeholder.
+    """
+    names = _archetypes_for_label(archetype)
+    if not names:
+        return None
+    placeholders = ",".join("?" * len(names))
+    flt_sql, flt_args = _player_filter(division=division, tournament_ids=tournament_ids)
+    with db.db_cursor() as cur:
+        cur.execute(
+            f"""
+            SELECT d.card_type, SUM(d.quantity) AS total
+            FROM decklists d
+            JOIN players p ON d.player_id = p.id
+            WHERE p.deck_archetype IN ({placeholders}) {flt_sql}
+            GROUP BY d.card_type
+            """,
+            tuple(names) + tuple(flt_args),
+        )
+        rows = cur.fetchall()
+    if not rows:
+        return None
+    type_totals: dict[str, int] = {}
+    for r in rows:
+        ct = (r["card_type"] or "Other").strip()
+        type_totals[ct] = type_totals.get(ct, 0) + (r["total"] or 0)
+    if type_totals.get("Pokemon", 0) > 0:
+        return None
+    trainer = type_totals.get("Trainer", 0)
+    energy = type_totals.get("Energy", 0)
+    if trainer == 0 and energy == 0:
+        return None
+    if energy > trainer:
+        return "Energy"
+    # Trainer-dominant — check whether Items out-weigh Supporters/Stadiums.
+    with db.db_cursor() as cur:
+        cur.execute(
+            f"""
+            SELECT d.card_subtype, SUM(d.quantity) AS total
+            FROM decklists d
+            JOIN players p ON d.player_id = p.id
+            WHERE p.deck_archetype IN ({placeholders})
+              AND d.card_type = 'Trainer'
+              AND d.card_subtype IS NOT NULL
+              {flt_sql}
+            GROUP BY d.card_subtype
+            """,
+            tuple(names) + tuple(flt_args),
+        )
+        sub_rows = cur.fetchall()
+    if sub_rows:
+        sub_totals: dict[str, int] = {
+            r["card_subtype"]: (r["total"] or 0) for r in sub_rows
+        }
+        item_qty = sub_totals.get("Item", 0)
+        non_item_qty = sum(v for k, v in sub_totals.items() if k != "Item")
+        if item_qty > non_item_qty:
+            return "Item"
+    return "Trainer"
+
+
 def _headline_card_for_archetype(
     archetype: str,
     division: Optional[str] = None,
@@ -973,5 +1045,11 @@ def insights(division: Optional[str] = None, merge_families: bool = False,
     for c in cards:
         h = c.get("card_hint")
         c["card_image_url"] = key_to_url.get(_card_image._cache_key(h) if h else None)
+        if h is None and c.get("archetype"):
+            c["card_category"] = _card_category_for_archetype(
+                c["archetype"], tournament_ids=tournament_ids, division=division
+            )
+        else:
+            c["card_category"] = None
 
     return cards
