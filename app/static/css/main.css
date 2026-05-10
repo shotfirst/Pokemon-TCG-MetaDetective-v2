@@ -37,8 +37,8 @@ a:hover { text-decoration: underline; }
   display: grid;
   grid-template-columns: auto 1fr auto;
   align-items: center;
-  gap: 16px;
-  padding: 14px 28px;
+  gap: 8px;
+  padding: 10px 20px;
   background: var(--surface);
   border-bottom: 1px solid var(--border);
   position: sticky; top: 0; z-index: 50;
@@ -51,34 +51,45 @@ a:hover { text-decoration: underline; }
   transform: translateY(-100%);
 }
 .brand .brand-link {
-  display: flex; align-items: center; gap: 10px;
+  display: flex; align-items: center; gap: 8px;
   text-decoration: none; color: var(--text);
 }
 .brand-name {
   font-weight: 800;
-  font-size: 18px;
+  font-size: 17px;
   letter-spacing: -0.01em;
   background: linear-gradient(90deg, var(--primary), var(--secondary));
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
+  white-space: nowrap;
 }
 .topnav {
-  display: flex; gap: 4px;
+  display: flex; gap: 1px;
   justify-content: center;
+  flex-wrap: nowrap;
+  overflow: hidden;
 }
 .navlink {
-  padding: 8px 14px;
+  padding: 6px 10px;
   border-radius: var(--radius-sm);
   color: var(--text-muted);
   font-weight: 500;
-  font-size: 14px;
+  font-size: 13px;
   text-decoration: none;
+  white-space: nowrap;
   transition: background 120ms, color 120ms;
 }
 .navlink:hover { background: rgba(59,130,246,0.06); color: var(--primary); text-decoration: none; }
 .navlink.active { background: var(--primary); color: #fff; }
-.topbar-actions { display: flex; align-items: center; gap: 8px; }
+.topbar-actions { display: flex; align-items: center; gap: 6px; }
+
+/* Hide brand wordmark on very narrow screens to give nav more room */
+@media (max-width: 700px) {
+  .brand-name { display: none; }
+  .topbar { padding: 8px 12px; gap: 4px; }
+  .navlink { padding: 5px 7px; font-size: 12px; }
+}
 
 /* ---------- Buttons ---------- */
 .btn {
