@@ -768,8 +768,11 @@
     const variantBadge = (r.variant_count && r.variant_count > 1)
       ? '<span class="badge subtle" title="Merged from ' + r.variant_count + ' variants">×' + r.variant_count + '</span>'
       : '';
+    const thumbHtml = r.card_image_url
+      ? '<img class="arch-thumb" src="' + escapeHtml(r.card_image_url) + '" alt="" loading="lazy">'
+      : '<div class="arch-thumb arch-thumb-ph"></div>';
     return '<tr data-archetype="' + escapeHtml(r.archetype) + '">' +
-      '<td>' + archetypeLink(r.archetype) + ' ' + variantBadge + '</td>' +
+      '<td><div class="arch-name-cell">' + thumbHtml + '<span>' + archetypeLink(r.archetype) + ' ' + variantBadge + '</span></div></td>' +
       '<td class="numeric">' + r.player_count + '</td>' +
       '<td class="numeric">' + r.usage_share.toFixed(1) + '%</td>' +
       '<td class="numeric">' + r.win_rate.toFixed(1) + '%</td>' +
@@ -975,8 +978,12 @@
             '</div>';
         }
         const a = c.archetype;
-        return '<a class="callout-card tone-' + c.tone +
+        const artHtml = a.card_image_url
+          ? '<div class="callout-art" style="background-image:url(' + escapeHtml(a.card_image_url) + ')"></div>'
+          : '';
+        return '<a class="callout-card tone-' + c.tone + (a.card_image_url ? ' has-art' : '') +
           '" href="/decks/' + encodeURIComponent(a.archetype) + '">' +
+          artHtml +
           '<div class="callout-tag">' + escapeHtml(c.emoji) + ' ' + escapeHtml(c.tag) + '</div>' +
           '<div class="callout-name">' + escapeHtml(a.archetype) + '</div>' +
           '<div class="callout-stats">' +

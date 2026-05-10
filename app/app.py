@@ -225,9 +225,19 @@ def _merge_families() -> bool:
 @app.route("/api/meta")
 def api_meta():
     div = _division()
-    return api_response(analytics.archetype_stats(
+    tids = _tournament_ids()
+    stats = analytics.archetype_stats(
         division=div, merge_families=_merge_families(),
-        tournament_ids=_tournament_ids()))
+        tournament_ids=tids)
+    hints = [
+        analytics._headline_card_for_archetype(r["archetype"], div, tids)
+        for r in stats
+    ]
+    urls = card_image.resolve_hints_parallel(hints)
+    for row, hint, url in zip(stats, hints, urls):
+        row["card_hint"] = hint
+        row["card_image_url"] = url
+    return api_response(stats)
 
 
 @app.route("/api/matchup-matrix")

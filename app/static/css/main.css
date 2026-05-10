@@ -1776,8 +1776,26 @@ body.modal-open { overflow: hidden; }
   display: flex; flex-direction: column; gap: 12px;
   min-width: 0;
 }
+/* ---------- Archetype table thumbnails ---------- */
+.arch-name-cell {
+  display: flex; align-items: center; gap: 8px;
+}
+.arch-thumb {
+  flex-shrink: 0;
+  width: 28px; height: 39px;
+  object-fit: cover; object-position: center top;
+  border-radius: 3px;
+  border: 1px solid var(--border);
+  background: var(--surface-alt);
+}
+.arch-thumb-ph {
+  background: var(--surface-alt);
+  border: 1px dashed var(--border);
+}
+
 .callout-card {
   display: block;
+  position: relative; overflow: hidden;
   text-decoration: none;
   background: var(--surface);
   border: 1px solid var(--border);
@@ -1796,6 +1814,17 @@ body.modal-open { overflow: hidden; }
 .callout-card.tone-warn    { border-left-color: var(--warning); }
 .callout-card.tone-primary { border-left-color: var(--primary); }
 .callout-card.empty { opacity: 0.8; cursor: default; }
+/* Card art watermark on the right side of a callout card */
+.callout-art {
+  position: absolute; top: 0; right: -8px; bottom: 0;
+  width: 90px;
+  background-size: auto 130%;
+  background-position: center top;
+  background-repeat: no-repeat;
+  -webkit-mask-image: linear-gradient(to left, rgba(0,0,0,0.18) 0%, transparent 100%);
+  mask-image: linear-gradient(to left, rgba(0,0,0,0.18) 0%, transparent 100%);
+  pointer-events: none;
+}
 .callout-tag {
   font-size: 11px; font-weight: 700; text-transform: uppercase;
   letter-spacing: 0.06em; color: var(--text-muted);
