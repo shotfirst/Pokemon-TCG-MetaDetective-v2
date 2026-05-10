@@ -637,6 +637,8 @@ def api_tournaments_dropdown():
         label = f"{name} · {date}" if date else name
         out.append({
             "id": t["id"], "name": name, "date": date, "label": label,
+            "last_scraped_at": t.get("last_scraped_at"),
+            "scrape_status": t.get("scrape_status"),
         })
     return api_response(out)
 

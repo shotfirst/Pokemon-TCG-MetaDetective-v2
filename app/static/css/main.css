@@ -1429,7 +1429,7 @@ body.modal-open { overflow: hidden; }
 
 .tm-popover {
   position: absolute; top: calc(100% + 6px); left: 0;
-  min-width: 300px; max-width: 400px;
+  min-width: 420px; max-width: 520px;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -1470,6 +1470,21 @@ body.modal-open { overflow: hidden; }
 }
 .tm-opt-date {
   font-size: 11px; color: var(--text-muted); font-weight: 400;
+}
+.tm-opt-name-row {
+  display: flex; align-items: center; gap: 5px; min-width: 0;
+}
+.tm-opt-name-row .tm-opt-name {
+  flex: 1 1 auto;
+}
+.tm-opt-status-ok {
+  flex: 0 0 auto;
+  font-size: 11px; color: #22c55e;
+  line-height: 1;
+}
+.tm-opt-refreshed {
+  font-size: 10px; color: var(--text-muted); font-weight: 400;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 
 /* ---------- Insights carousel — 3 visible, looping ---------- */

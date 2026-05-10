@@ -179,12 +179,28 @@
       ];
       list.forEach(t => {
         const isSel = t.id === sel;
+        const isOk = t.scrape_status === 'ok' || t.scrape_status === 'success';
+        let refreshLine = '';
+        if (t.last_scraped_at) {
+          try {
+            const d = new Date(t.last_scraped_at);
+            if (!Number.isNaN(d.getTime())) {
+              const formatted = d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) +
+                ' · ' + d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+              refreshLine = '<span class="tm-opt-refreshed">Refreshed ' + formatted + '</span>';
+            }
+          } catch (e) { /* ignore bad dates */ }
+        }
         rows.push(
           '<div class="tm-opt' + (isSel ? ' selected' : '') + '" data-tid="' + t.id + '">' +
             '<span class="tm-opt-check" aria-hidden="true">' + (isSel ? '✓' : '') + '</span>' +
             '<span class="tm-opt-info">' +
-              '<span class="tm-opt-name">' + escapeHtml(t.name) + '</span>' +
+              '<span class="tm-opt-name-row">' +
+                '<span class="tm-opt-name">' + escapeHtml(t.name) + '</span>' +
+                (isOk ? '<span class="tm-opt-status-ok" aria-label="Scrape OK" title="Scrape completed successfully">✔</span>' : '') +
+              '</span>' +
               (t.date ? '<span class="tm-opt-date">' + escapeHtml(t.date) + '</span>' : '') +
+              refreshLine +
             '</span>' +
           '</div>'
         );
