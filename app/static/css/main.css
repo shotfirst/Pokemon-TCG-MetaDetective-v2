@@ -1404,6 +1404,18 @@ body.modal-open { overflow: hidden; }
   padding: 6px;
   overflow: hidden;
 }
+/* Tablet / mid-size laptops: promote the positioning ancestor to
+   .filters-bar (position:sticky, full viewport width) so right: 8px lands
+   near the viewport's right edge instead of the narrow trigger wrapper. */
+@media (min-width: 501px) and (max-width: 780px) {
+  .tournament-multi { position: static; }
+  .tm-popover {
+    left: auto;
+    right: 8px;
+    min-width: 0;
+    max-width: min(520px, calc(100vw - 16px));
+  }
+}
 @media (max-width: 500px) {
   /* Let .filters-bar (position:sticky) become the positioning ancestor so the
      popover can be anchored to the full viewport-width bar instead of the
