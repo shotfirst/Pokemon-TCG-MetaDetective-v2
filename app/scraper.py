@@ -684,7 +684,7 @@ def _start_warmup_thread() -> None:
 
 
 # ---------- orchestration ----------
-def scrape_tournament(tournament_id: int, force: bool = False, _warmup: bool = True) -> bool:
+def scrape_tournament(tournament_id: int, force: bool = False, _warmup: bool = True, _run_set_id_check: bool = True) -> bool:
     """Scrape one tournament across all three divisions. Returns True on success."""
     with db.db_cursor() as cur:
         cur.execute("SELECT url FROM tournaments WHERE id = ?", (tournament_id,))
@@ -815,6 +815,13 @@ def scrape_tournament(tournament_id: int, force: bool = False, _warmup: bool = T
         _mark_status(tournament_id, "ok")
         log.info("=== Done scraping tournament %s ===", tournament_id)
         set_codes.warn_unmapped(log)
+        if _run_set_id_check:
+            threading.Thread(
+                target=set_codes.validate_api_set_ids,
+                kwargs={"logger": log},
+                daemon=True,
+                name="set-id-check",
+            ).start()
         if _warmup:
             _start_warmup_thread()
         return True
@@ -832,7 +839,7 @@ def scrape_all(force: bool = False) -> dict:
     for t in tournaments:
         # Suppress per-tournament warm-up; a single warm-up fires after all
         # tournaments are done so it sees the complete refreshed dataset.
-        ok = scrape_tournament(t["id"], force=force, _warmup=False)
+        ok = scrape_tournament(t["id"], force=force, _warmup=False, _run_set_id_check=False)
         if ok:
             results["ok"] += 1
         else:
@@ -869,7 +876,7 @@ def scrape_pending() -> dict:
     for tid in ids:
         # Suppress per-tournament warm-up; a single warm-up fires after all
         # pending tournaments are done so it sees the complete dataset.
-        ok = scrape_tournament(tid, _warmup=False)
+        ok = scrape_tournament(tid, _warmup=False, _run_set_id_check=False)
         if ok:
             results["ok"] += 1
         else:
