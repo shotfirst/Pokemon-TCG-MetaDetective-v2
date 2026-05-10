@@ -1549,6 +1549,119 @@
         return null;
       }
     },
+
+    // ---- Card hover preview popup ----
+    _cardHover: {
+      _popup: null,
+      _cache: {},
+      _timer: null,
+      _current: null,
+
+      _ensurePopup() {
+        if (this._popup) return;
+        const el = document.createElement('div');
+        el.className = 'card-preview-popup';
+        el.innerHTML = '<img class="cpp-img" src="" alt="" />';
+        document.body.appendChild(el);
+        this._popup = el;
+      },
+
+      attach(host) {
+        this._ensurePopup();
+        host.querySelectorAll('.card-hoverable[data-card-name]').forEach(row => {
+          row.addEventListener('mouseenter', () => this._scheduleShow(row));
+          row.addEventListener('mouseleave', () => this._hide());
+        });
+      },
+
+      _scheduleShow(row) {
+        clearTimeout(this._timer);
+        this._timer = setTimeout(() => this._show(row), 80);
+      },
+
+      async _show(row) {
+        const name   = row.dataset.cardName;
+        const number = row.dataset.cardNumber || '';
+        const set    = row.dataset.cardSet    || '';
+        if (!name) return;
+
+        const cacheKey = name + '|' + number;
+        this._current = cacheKey;
+
+        // Position immediately (before image loads) so the popup doesn't jump.
+        this._position(row);
+        const popup = this._popup;
+        popup.classList.add('visible');
+
+        if (cacheKey in this._cache) {
+          this._applyImage(this._cache[cacheKey]);
+          return;
+        }
+
+        // Fetch from TCG API — prefer exact number lookup.
+        let apiUrl;
+        if (number) {
+          const q = encodeURIComponent('name:"' + name + '" number:' + number);
+          apiUrl = 'https://api.pokemontcg.io/v2/cards?q=' + q +
+                   '&orderBy=-set.releaseDate&pageSize=5&select=id,name,images,supertype';
+        } else {
+          const q = encodeURIComponent('name:"' + name + '"');
+          apiUrl = 'https://api.pokemontcg.io/v2/cards?q=' + q +
+                   '&orderBy=-set.releaseDate&pageSize=20&select=id,name,images,supertype';
+        }
+        try {
+          const res  = await fetch(apiUrl, { signal: AbortSignal.timeout(7000) });
+          const json = await res.json();
+          const cards = json.data || [];
+          const chosen = cards[0];
+          const url = chosen ? (chosen.images.large || chosen.images.small || null) : null;
+          this._cache[cacheKey] = url;
+          if (this._current === cacheKey) this._applyImage(url);
+        } catch (_) {
+          this._cache[cacheKey] = null;
+        }
+      },
+
+      _applyImage(url) {
+        const img = this._popup.querySelector('.cpp-img');
+        if (!img) return;
+        if (url) {
+          img.src = url;
+          img.style.display = '';
+        } else {
+          img.style.display = 'none';
+        }
+      },
+
+      _hide() {
+        clearTimeout(this._timer);
+        this._current = null;
+        if (this._popup) this._popup.classList.remove('visible');
+      },
+
+      _position(anchor) {
+        const rect   = anchor.getBoundingClientRect();
+        const popW   = 240;
+        const popH   = 336; // approx for 240px wide card
+        const margin = 12;
+        const vw     = window.innerWidth;
+        const vh     = window.innerHeight;
+
+        // Horizontal: prefer right of the row, flip left if near edge.
+        let left = rect.right + margin;
+        if (left + popW > vw - margin) left = rect.left - popW - margin;
+        left = Math.max(margin, left);
+
+        // Vertical: align top with row, clamp to viewport.
+        let top = rect.top;
+        if (top + popH > vh - margin) top = vh - popH - margin;
+        top = Math.max(margin, top);
+
+        this._popup.style.left = left + 'px';
+        this._popup.style.top  = top  + 'px';
+      },
+    },
+
     renderMatchups() {
       const tbody = document.querySelector('#matchup-table tbody');
       const list = (this.state.detail && this.state.detail.matchups) || [];
@@ -1616,7 +1729,12 @@
             const setTag = (c.set_code && c.card_number)
               ? '<span class="card-set-badge">' + escapeHtml(c.set_code) + ' ' + escapeHtml(c.card_number) + '</span>'
               : (c.set_code ? '<span class="card-set-badge">' + escapeHtml(c.set_code) + '</span>' : '');
-            return '<div class="card-row">' +
+            const hoverAttrs = c.card_name
+              ? ' data-card-name="' + escapeHtml(c.card_name) + '"' +
+                (c.card_number ? ' data-card-number="' + escapeHtml(c.card_number) + '"' : '') +
+                (c.set_code    ? ' data-card-set="'    + escapeHtml(c.set_code)    + '"' : '')
+              : '';
+            return '<div class="card-row card-hoverable"' + hoverAttrs + '>' +
               '<span class="qty">' + c.avg_copies.toFixed(1) + '</span>' +
               '<span class="name">' + escapeHtml(c.card_name) + setTag + '</span>' +
               '<span class="freq">' + c.frequency.toFixed(0) + '%</span>' +
@@ -1625,6 +1743,7 @@
             '</div>';
           }).join('') + '</div>';
       }).join('');
+      this._cardHover.attach(host);
     },
     renderPlayerSelect() {
       const players = (this.state.detail && this.state.detail.players) || [];
@@ -1658,12 +1777,18 @@
                 const setTag = (c.set_code && c.card_number)
                   ? '<span class="card-set-badge">' + escapeHtml(c.set_code) + ' ' + escapeHtml(c.card_number) + '</span>'
                   : (c.set_code ? '<span class="card-set-badge">' + escapeHtml(c.set_code) + '</span>' : '');
-                return '<div class="card-row">' +
+                const hoverAttrs = c.card_name
+                  ? ' data-card-name="' + escapeHtml(c.card_name) + '"' +
+                    (c.card_number ? ' data-card-number="' + escapeHtml(c.card_number) + '"' : '') +
+                    (c.set_code   ? ' data-card-set="'    + escapeHtml(c.set_code)    + '"' : '')
+                  : '';
+                return '<div class="card-row card-hoverable"' + hoverAttrs + '>' +
                   '<span class="qty">' + c.quantity + '</span>' +
                   '<span class="name">' + escapeHtml(c.card_name) + setTag + '</span>' +
                   '<span></span><span></span></div>';
               }).join('') + '</div>';
           }).join('');
+          this._cardHover.attach(host);
         } catch (e) {
           host.innerHTML = '<div class="muted">Could not load: ' + escapeHtml(e.message) + '</div>';
         }

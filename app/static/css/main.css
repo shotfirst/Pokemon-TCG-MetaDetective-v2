@@ -1979,6 +1979,35 @@ body.modal-open { overflow: hidden; }
 .dnc-thumb.loaded { opacity: 1; }
 
 /* ================================================================
+   CARD HOVER PREVIEW POPUP
+   ================================================================ */
+.card-preview-popup {
+  position: fixed;
+  z-index: 9999;
+  width: 240px;
+  pointer-events: none;
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: 0 16px 48px rgba(0,0,0,0.55), 0 4px 12px rgba(0,0,0,0.3);
+  opacity: 0;
+  transform: translateY(8px) scale(0.97);
+  transition: opacity 150ms ease-out, transform 150ms ease-out;
+}
+.card-preview-popup.visible {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+.cpp-img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 14px;
+}
+/* Cursor hint on hoverable rows */
+.card-hoverable { cursor: default; }
+.card-hoverable:hover { background: var(--bg); }
+
+/* ================================================================
    MATCHUP TABLE — show-more for low sample rows
    ================================================================ */
 .matchup-small-hidden { display: none; }
