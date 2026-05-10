@@ -2028,9 +2028,17 @@
       _applyImage(url) {
         const img = this._popup.querySelector('.cpp-img');
         if (!img) return;
+        img.classList.remove('loaded');
         if (url) {
-          img.src = url;
           img.style.display = '';
+          img.onload = () => img.classList.add('loaded');
+          img.onerror = () => img.classList.add('loaded');
+          if (img.src === url && img.complete && img.naturalWidth) {
+            // Already loaded — skip re-assign and trigger the class directly.
+            img.classList.add('loaded');
+          } else {
+            img.src = url;
+          }
         } else {
           img.style.display = 'none';
         }

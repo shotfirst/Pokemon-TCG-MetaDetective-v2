@@ -2147,7 +2147,10 @@ body.modal-open { overflow: hidden; }
   width: 100%;
   height: auto;
   border-radius: 14px;
+  opacity: 0;
+  transition: opacity 0.35s ease;
 }
+.cpp-img.loaded { opacity: 1; }
 /* Hoverable row highlight — left accent border + background tint */
 .card-hoverable { cursor: default; transition: background 80ms ease, box-shadow 80ms ease; }
 .card-hoverable:hover {
