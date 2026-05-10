@@ -104,6 +104,7 @@ a:hover { text-decoration: underline; }
   transition: background 120ms, transform 80ms, box-shadow 120ms;
 }
 .btn:active { transform: translateY(1px); }
+.btn-sm { padding: 5px 11px; font-size: 12px; }
 .btn-primary { background: var(--primary); color: #fff; }
 .btn-primary:hover { background: var(--primary-dark); }
 .btn-secondary { background: var(--secondary); color: #fff; }

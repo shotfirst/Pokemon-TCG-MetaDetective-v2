@@ -19,6 +19,7 @@ from . import analytics, card_image, config, db, quiz, scraper, scheduler, set_c
 
 app = Flask(__name__, template_folder="templates", static_folder="static")
 app.config["JSON_SORT_KEYS"] = False
+app.config["TEMPLATES_AUTO_RELOAD"] = True
 
 
 # ---------- helpers ----------
