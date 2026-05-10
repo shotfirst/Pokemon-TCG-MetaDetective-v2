@@ -220,7 +220,7 @@
         ticksuffix: '%',
         fixedrange: true,
       },
-      hoverlabel: { bgcolor: '#fff', bordercolor: PALETTE.border, font: { family: 'Inter', size: 13 } },
+      hoverlabel: { bgcolor: '#fff', bordercolor: PALETTE.border, font: { family: 'Inter', size: 13, color: '#111827' } },
       shapes: [
         {
           type: 'line', x0: xMid, x1: xMid, y0: yMin, y1: yMax,
