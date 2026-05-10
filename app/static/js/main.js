@@ -417,6 +417,10 @@
                               MetaScope.decksList && MetaScope.decksList.load) {
                             toast('Data updated', 'success');
                             MetaScope.decksList.load();
+                          } else if (document.getElementById('archetype-data') &&
+                              MetaScope.deckDetail && MetaScope.deckDetail.load) {
+                            toast('Data updated', 'success');
+                            MetaScope.deckDetail.load();
                           }
                         }
                       }
@@ -469,6 +473,10 @@
                 MetaScope.decksList && MetaScope.decksList.load) {
               toast('Data updated', 'success');
               MetaScope.decksList.load();
+            } else if (document.getElementById('archetype-data') &&
+                MetaScope.deckDetail && MetaScope.deckDetail.load) {
+              toast('Data updated', 'success');
+              MetaScope.deckDetail.load();
             }
           }
         }
