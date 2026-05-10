@@ -204,9 +204,22 @@
         document.querySelectorAll('.div-tab').forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
         setDivision(btn.dataset.division);
+        const ds = document.getElementById('div-select');
+        if (ds) ds.value = btn.dataset.division;
         if (onChange) onChange(btn.dataset.division);
       });
     });
+    // Mobile division dropdown — mirrors the tab buttons.
+    const divSelect = document.getElementById('div-select');
+    if (divSelect) {
+      divSelect.value = current;
+      divSelect.addEventListener('change', () => {
+        const d = divSelect.value;
+        document.querySelectorAll('.div-tab').forEach(b => b.classList.toggle('active', b.dataset.division === d));
+        setDivision(d);
+        if (onChange) onChange(d);
+      });
+    }
     // Await tournament multi-select so URL ?t= param is applied to state
     // BEFORE callers invoke their first this.load() call.  Without this await,
     // the first data fetch on a shared link (e.g. /?t=2) would still use the
@@ -314,8 +327,10 @@
     function renderLabel() {
       const id = getSelectedId();
       const badgeEl = document.getElementById('tm-badge');
+      const mobileTitle = document.getElementById('mobile-topbar-title');
       if (id === null) {
         labelEl.textContent = 'All Tournaments';
+        if (mobileTitle) mobileTitle.textContent = 'All Tournaments';
         trigger.classList.remove('tm-trigger--active');
         if (badgeEl) {
           if (list.length > 1) {
@@ -328,6 +343,7 @@
       } else {
         const t = list.find(x => x.id === id);
         labelEl.textContent = t ? t.name : 'Tournament';
+        if (mobileTitle) mobileTitle.textContent = t ? t.name : 'MetaDetective';
         trigger.classList.add('tm-trigger--active');
         if (badgeEl) { badgeEl.hidden = true; }
       }

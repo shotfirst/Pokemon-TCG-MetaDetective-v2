@@ -15,6 +15,7 @@
     <div class="brand">
       <a href="/" class="brand-link" aria-label="MetaDetective home">
         <span class="brand-mark" aria-hidden="true">
+          {# mobile-topbar-title sits here structurally but is styled for mobile only #}
           {# Pokeball + deerstalker hat + tilted magnifying glass — "the detective". #}
           <svg viewBox="0 0 48 44" width="40" height="36" role="img" aria-label="MetaDetective logo" class="brand-svg">
             <defs>
@@ -54,6 +55,8 @@
         <span class="brand-name">MetaDetective</span>
       </a>
     </div>
+    <!-- Mobile: show active tournament name instead of full nav -->
+    <span class="mobile-topbar-title" id="mobile-topbar-title" aria-live="polite"></span>
     <nav class="topnav" aria-label="Main">
       <a href="/" class="navlink {% if page == 'dashboard' %}active{% endif %}">Dashboard</a>
       <a href="/decks" class="navlink {% if page == 'decks' %}active{% endif %}">Decks</a>
@@ -102,6 +105,13 @@
           <span class="div-count" data-div-count="juniors"></span>
         </button>
       </div>
+      <!-- Mobile: compact division dropdown replacing the 4 tabs -->
+      <select class="div-select" id="div-select" aria-label="Division">
+        <option value="all">All Divisions</option>
+        <option value="masters">Masters</option>
+        <option value="seniors">Seniors</option>
+        <option value="juniors">Juniors</option>
+      </select>
     </div>
     <div class="filters-bar-end">
       <div id="stale-warning" class="stale-warning-pill" hidden aria-live="polite">
