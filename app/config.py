@@ -13,6 +13,11 @@ SEED_TOURNAMENT_URL = os.environ.get(
     "SEED_TOURNAMENT_URL", "https://labs.limitlesstcg.com/0062"
 )
 ROTATION_CUTOFF_DATE = os.environ.get("ROTATION_CUTOFF_DATE", "2026-04-20")
+
+# Admin password for settings/scrape endpoints. Override with a strong value
+# via the SETTINGS_EDIT_PASSWORD secret in the Replit Secrets panel.
+# The fallback "2026" keeps local dev working without requiring the secret.
+SETTINGS_EDIT_PASSWORD = os.environ.get("SETTINGS_EDIT_PASSWORD", "2026")
 PORT = int(os.environ.get("PORT", "5000"))
 HOST = os.environ.get("HOST", "0.0.0.0")
 

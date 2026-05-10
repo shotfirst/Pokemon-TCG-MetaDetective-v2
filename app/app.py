@@ -548,13 +548,11 @@ def api_matches():
 
 
 # ---------- API: settings ----------
-SETTINGS_EDIT_PASSWORD = "2026"
-
-
+# Password is read from config, which reads SETTINGS_EDIT_PASSWORD env secret.
 def _settings_unlocked() -> bool:
     """Settings mutations require X-Settings-Password header. Read-only is open."""
     pwd = (request.headers.get("X-Settings-Password") or "").strip()
-    return pwd == SETTINGS_EDIT_PASSWORD
+    return pwd == config.SETTINGS_EDIT_PASSWORD
 
 
 @app.route("/api/settings/tournaments", methods=["GET"])
@@ -592,7 +590,7 @@ def api_tournaments_remove(tid: int):
 def api_settings_check_password():
     payload = request.get_json(silent=True) or {}
     pwd = (payload.get("password") or "").strip()
-    return api_response({"ok": pwd == SETTINGS_EDIT_PASSWORD})
+    return api_response({"ok": pwd == config.SETTINGS_EDIT_PASSWORD})
 
 
 @app.route("/api/settings/set-code-map")
