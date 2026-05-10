@@ -325,6 +325,16 @@
                     });
                     renderOptions();
                     setAllSpinning(false);
+                    // Reload dashboard charts so stale data is replaced immediately.
+                    // Only fire when on the dashboard page and at least one tournament
+                    // actually succeeded (not just timed out or errored).
+                    const SUCCESS = new Set(['ok', 'success']);
+                    const anySuccess = rows.some(x => SUCCESS.has(x.scrape_status));
+                    if (anySuccess && document.getElementById('matchup-matrix') &&
+                        MetaScope.dashboard && MetaScope.dashboard.load) {
+                      toast('Data updated', 'success');
+                      MetaScope.dashboard.load();
+                    }
                   }
                 })
                 .catch(() => { if (attempts >= maxAttempts) { clearInterval(poll); renderOptions(); setAllSpinning(false); } });
@@ -351,6 +361,16 @@
           renderOptions();
           const btn = optsHost.querySelector('[data-refresh-tid="' + tid + '"]');
           if (btn) { btn.disabled = false; btn.classList.remove('spinning'); }
+          // Reload dashboard charts so stale data is replaced immediately.
+          // Only fire when on the dashboard page and the scrape actually succeeded
+          // (not on error, timeout, or POST failure paths where updatedEntry is null).
+          const didSucceed = updatedEntry &&
+            (updatedEntry.scrape_status === 'ok' || updatedEntry.scrape_status === 'success');
+          if (didSucceed && document.getElementById('matchup-matrix') &&
+              MetaScope.dashboard && MetaScope.dashboard.load) {
+            toast('Data updated', 'success');
+            MetaScope.dashboard.load();
+          }
         }
 
         fetch('/api/scrape/' + tid, { method: 'POST' })
