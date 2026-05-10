@@ -199,6 +199,7 @@
         const staleTag = isStale
           ? '<span class="tm-opt-stale-badge" title="Data not refreshed in over ' + STALE_THRESHOLD_HOURS + ' hours">Stale</span>'
           : '';
+        const refreshSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>';
         rows.push(
           '<div class="tm-opt' + (isSel ? ' selected' : '') + '" data-tid="' + t.id + '">' +
             '<span class="tm-opt-check" aria-hidden="true">' + (isSel ? '✓' : '') + '</span>' +
@@ -207,6 +208,7 @@
                 '<span class="tm-opt-name">' + escapeHtml(t.name) + '</span>' +
                 staleTag +
                 (isOk ? '<span class="tm-opt-status-ok" aria-label="Scrape OK" title="Scrape completed successfully">✔</span>' : '') +
+                '<button class="tm-opt-refresh-btn" data-refresh-tid="' + t.id + '" title="Refresh this tournament" aria-label="Refresh ' + escapeHtml(t.name) + '">' + refreshSvg + '</button>' +
               '</span>' +
               (t.date ? '<span class="tm-opt-date">' + escapeHtml(t.date) + '</span>' : '') +
               refreshLine +
@@ -243,6 +245,49 @@
     }
 
     optsHost.onclick = (e) => {
+      // Refresh-button click: trigger per-tournament scrape, show spinner.
+      const refreshBtn = e.target.closest('.tm-opt-refresh-btn');
+      if (refreshBtn) {
+        e.stopPropagation();
+        if (refreshBtn.disabled) return;
+        const tid = parseInt(refreshBtn.dataset.refreshTid, 10);
+        refreshBtn.disabled = true;
+        refreshBtn.classList.add('spinning');
+        // Helper: stop spinner and re-enable button for this tid, then re-render.
+        function finishRefresh(updatedEntry) {
+          if (updatedEntry) {
+            const idx = list.findIndex(x => x.id === tid);
+            if (idx !== -1) { list[idx] = updatedEntry; }
+          }
+          renderOptions();
+          const btn = optsHost.querySelector('[data-refresh-tid="' + tid + '"]');
+          if (btn) { btn.disabled = false; btn.classList.remove('spinning'); }
+        }
+
+        fetch('/api/scrape/' + tid, { method: 'POST' })
+          .then(r => r.ok ? r.json() : Promise.reject(r.status))
+          .then(() => {
+            // Poll /api/settings/tournaments (returns ALL rows regardless of status)
+            // until the tournament reaches a terminal scrape_status.
+            const TERMINAL = new Set(['ok', 'success', 'error', 'failed', 'rejected_pre_rotation']);
+            let attempts = 0;
+            const maxAttempts = 20;
+            const poll = setInterval(() => {
+              attempts++;
+              fetch('/api/settings/tournaments')
+                .then(r => r.json())
+                .then(json => {
+                  const updated = (json.data || []).find(x => x.id === tid);
+                  const done = !updated || TERMINAL.has((updated || {}).scrape_status) || attempts >= maxAttempts;
+                  if (done) { clearInterval(poll); finishRefresh(updated || null); }
+                })
+                .catch(() => { if (attempts >= maxAttempts) { clearInterval(poll); finishRefresh(null); } });
+            }, 2000);
+          })
+          .catch(() => finishRefresh(null));
+        return;
+      }
+
       const row = e.target.closest('[data-tid]');
       if (!row) return;
       const raw = row.dataset.tid;

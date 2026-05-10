@@ -557,6 +557,17 @@ def api_settings_check_password():
     return api_response({"ok": pwd == SETTINGS_EDIT_PASSWORD})
 
 
+@app.route("/api/scrape/<int:tid>", methods=["POST"])
+def api_scrape_tournament(tid: int):
+    """Scrape a single tournament by ID. Not password-gated (same policy as scrape/now)."""
+    with db.db_cursor() as cur:
+        row = cur.execute("SELECT id FROM tournaments WHERE id = ?", (tid,)).fetchone()
+    if not row:
+        return api_response(error="Tournament not found", status=404)
+    threading.Thread(target=scraper.scrape_tournament, args=(tid,), daemon=True).start()
+    return api_response({"id": tid, "status": "scrape_started"})
+
+
 @app.route("/api/scrape/now", methods=["POST"])
 def api_scrape_now():
     # NOTE: deliberately NOT password-gated. The "Refresh Now" action lives
