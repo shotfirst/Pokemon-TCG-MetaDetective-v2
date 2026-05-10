@@ -1695,14 +1695,18 @@ body.modal-open { overflow: hidden; }
 .insights-carousel-track > .insight-slide.t-diversity        .ic-badge { background: rgba(139,92,246,0.35); }
 
 /* Fallback gradient backgrounds by type when no card image is found */
-.insight-slide-bg.fallback-overrepresented { background: linear-gradient(135deg, #78350f 0%, #d97706 100%); opacity: 1; }
-.insight-slide-bg.fallback-highest_winrate  { background: linear-gradient(135deg, #14532d 0%, #16a34a 100%); opacity: 1; }
-.insight-slide-bg.fallback-sleeper          { background: linear-gradient(135deg, #7c2d12 0%, #ea580c 100%); opacity: 1; }
-.insight-slide-bg.fallback-day2             { background: linear-gradient(135deg, #1e3a8a 0%, #3b82f6 100%); opacity: 1; }
-.insight-slide-bg.fallback-most_played      { background: linear-gradient(135deg, #312e81 0%, #6366f1 100%); opacity: 1; }
-.insight-slide-bg.fallback-diversity        { background: linear-gradient(135deg, #4a1d96 0%, #8b5cf6 100%); opacity: 1; }
+.insight-slide-bg.fallback-overrepresented { background: linear-gradient(135deg, #78350f 0%, #d97706 100%); animation: art-placeholder-fadein 0.35s ease forwards; }
+.insight-slide-bg.fallback-highest_winrate  { background: linear-gradient(135deg, #14532d 0%, #16a34a 100%); animation: art-placeholder-fadein 0.35s ease forwards; }
+.insight-slide-bg.fallback-sleeper          { background: linear-gradient(135deg, #7c2d12 0%, #ea580c 100%); animation: art-placeholder-fadein 0.35s ease forwards; }
+.insight-slide-bg.fallback-day2             { background: linear-gradient(135deg, #1e3a8a 0%, #3b82f6 100%); animation: art-placeholder-fadein 0.35s ease forwards; }
+.insight-slide-bg.fallback-most_played      { background: linear-gradient(135deg, #312e81 0%, #6366f1 100%); animation: art-placeholder-fadein 0.35s ease forwards; }
+.insight-slide-bg.fallback-diversity        { background: linear-gradient(135deg, #4a1d96 0%, #8b5cf6 100%); animation: art-placeholder-fadein 0.35s ease forwards; }
 
 /* ---- Art-missing placeholder (carousel + deck hero) ---- */
+@keyframes art-placeholder-fadein {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
 .art-placeholder {
   display: flex;
   flex-direction: column;
@@ -1712,6 +1716,8 @@ body.modal-open { overflow: hidden; }
   color: rgba(255,255,255,0.35);
   pointer-events: none;
   user-select: none;
+  opacity: 0;
+  animation: art-placeholder-fadein 0.35s ease forwards;
 }
 .art-placeholder-ball {
   width: 52px;
@@ -1745,7 +1751,7 @@ body.modal-open { overflow: hidden; }
 /* Deck hero: fallback gradient when no card art is available */
 .dvh-bg.fallback-hero {
   background: linear-gradient(135deg, #1e293b 0%, #334155 100%);
-  opacity: 1;
+  animation: art-placeholder-fadein 0.35s ease forwards;
 }
 
 .carousel-dots { display: flex; gap: 6px; justify-content: center; padding: 10px 0 4px; }
