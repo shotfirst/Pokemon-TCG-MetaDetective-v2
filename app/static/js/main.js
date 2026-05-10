@@ -793,7 +793,7 @@
       ? '<img class="arch-thumb" src="' + escapeHtml(r.card_image_url) + '" alt="" loading="lazy">'
       : '<div class="arch-thumb arch-thumb-ph"></div>';
     return '<tr data-archetype="' + escapeHtml(r.archetype) + '">' +
-      '<td><div class="arch-name-cell">' + thumbHtml + '<span>' + archetypeLink(r.archetype) + ' ' + variantBadge + categoryBadgeHtml(r.card_category || null) + '</span></div></td>' +
+      '<td><div class="arch-name-cell">' + thumbHtml + '<span title="' + escapeHtml(r.archetype) + '">' + archetypeLink(r.archetype) + ' ' + variantBadge + categoryBadgeHtml(r.card_category || null) + '</span></div></td>' +
       '<td class="numeric">' + r.player_count + '</td>' +
       '<td class="numeric">' + r.usage_share.toFixed(1) + '%</td>' +
       '<td class="numeric">' + r.win_rate.toFixed(1) + '%</td>' +
@@ -1529,7 +1529,7 @@
             ? '<img class="arch-thumb" src="' + escapeHtml(r.card_image_url) + '" alt="" loading="lazy">'
             : '<div class="arch-thumb arch-thumb-ph"></div>';
           return '<tr data-archetype="' + escapeHtml(r.archetype) + '">' +
-          '<td><div class="arch-name-cell">' + thumbHtml + '<span>' + archetypeLink(r.archetype) + variantBadge + categoryBadgeHtml(r.card_category || null) + '</span></div></td>' +
+          '<td><div class="arch-name-cell">' + thumbHtml + '<span title="' + escapeHtml(r.archetype) + '">' + archetypeLink(r.archetype) + variantBadge + categoryBadgeHtml(r.card_category || null) + '</span></div></td>' +
           '<td class="numeric">' + r.player_count + '</td>' +
           '<td class="numeric">' + r.usage_share.toFixed(1) + '%</td>' +
           '<td class="numeric">' + r.win_rate.toFixed(1) + '%</td>' +
@@ -1565,7 +1565,7 @@
             ? '<img class="arch-thumb" src="' + escapeHtml(r.card_image_url) + '" alt="" loading="lazy">'
             : '<div class="arch-thumb arch-thumb-ph"></div>';
           return '<tr data-archetype="' + escapeHtml(r.archetype) + '">' +
-          '<td><div class="arch-name-cell">' + thumbHtml + '<span>' + archetypeLink(r.archetype) + categoryBadgeHtml(r.card_category || null) + '</span></div></td>' +
+          '<td><div class="arch-name-cell">' + thumbHtml + '<span title="' + escapeHtml(r.archetype) + '">' + archetypeLink(r.archetype) + categoryBadgeHtml(r.card_category || null) + '</span></div></td>' +
           '<td class="numeric">' + r.player_count + '</td>' +
           '<td class="numeric">' + r.usage_share.toFixed(1) + '%</td>' +
           '<td class="numeric">' + r.win_rate.toFixed(1) + '%</td>' +
@@ -1798,7 +1798,7 @@
       // Wire prev button
       if (prevBtn) {
         prevBtn.disabled = !n.prev;
-        if (prevLabel) prevLabel.textContent = n.prev || '';
+        if (prevLabel) { prevLabel.textContent = n.prev || ''; prevLabel.title = n.prev || ''; }
         if (n.prev && prevThumb) {
           this._fetchCardImage(n.prev, 'nav', null).then(url => {
             if (url) {
@@ -1812,7 +1812,7 @@
       // Wire next button
       if (nextBtn) {
         nextBtn.disabled = !n.next;
-        if (nextLabel) nextLabel.textContent = n.next || '';
+        if (nextLabel) { nextLabel.textContent = n.next || ''; nextLabel.title = n.next || ''; }
         if (n.next && nextThumb) {
           this._fetchCardImage(n.next, 'nav', null).then(url => {
             if (url) {
@@ -2716,7 +2716,7 @@
         ? '<img class="arch-thumb" src="' + escapeHtml(r.card_image_url) + '" alt="" loading="lazy">'
         : '<div class="arch-thumb arch-thumb-ph"></div>';
       return '<tr>' +
-        '<td class="archetype-col"><div class="arch-name-cell">' + thumbHtml + '<span>' + archetypeLink(r.archetype) + '</span></div></td>' +
+        '<td class="archetype-col"><div class="arch-name-cell">' + thumbHtml + '<span title="' + escapeHtml(r.archetype) + '">' + archetypeLink(r.archetype) + '</span></div></td>' +
         '<td class="num strong">' + (overall.usage_share != null ? overall.usage_share.toFixed(2) + '%' : '—') + '</td>' +
         '<td class="num">' + this.colorWinRate(overall.win_rate) +
           (overall.win_rate != null ? overall.win_rate.toFixed(1) + '%' : '—') + '</span>' +
