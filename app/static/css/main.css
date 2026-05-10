@@ -376,6 +376,12 @@ a:hover { text-decoration: underline; }
   text-overflow: ellipsis;
   max-height: 90px;
 }
+/* Badge inside matrix column/row headers: gap already handles spacing */
+.matrix-col-label-wrap .arch-cat-badge,
+.matrix-axis-label .arch-cat-badge {
+  margin-left: 0;
+  flex-shrink: 0;
+}
 
 /* ---------- Decklist sections ---------- */
 .deck-section { margin-top: 14px; }

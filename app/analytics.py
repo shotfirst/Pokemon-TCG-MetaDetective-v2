@@ -421,9 +421,13 @@ def matchup_matrix(division: Optional[str] = None, min_matches: int = 5,
 
     hints = [_headline_card_for_archetype(a, division=division, tournament_ids=tournament_ids) for a in top]
     resolved = _card_image.resolve_hints_parallel(hints)
+    categories = [
+        _card_category_for_archetype(a, tournament_ids=tournament_ids, division=division)
+        for a in top
+    ]
     archetype_entries = [
-        {"name": a, "card_image_url": url}
-        for a, url in zip(top, resolved)
+        {"name": a, "card_image_url": url, "card_category": cat}
+        for a, url, cat in zip(top, resolved, categories)
     ]
     return {"archetypes": archetype_entries, "matrix": matrix}
 

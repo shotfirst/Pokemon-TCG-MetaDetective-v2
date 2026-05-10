@@ -276,6 +276,16 @@
 
     function archName(a) { return (a && typeof a === 'object') ? a.name : a; }
     function archImg(a)  { return (a && typeof a === 'object') ? (a.card_image_url || null) : null; }
+    function archCat(a)  { return (a && typeof a === 'object') ? (a.card_category || null) : null; }
+    const CAT_SLUG = { trainer: 'trainer', energy: 'energy', item: 'item' };
+    function makeCatBadge(category) {
+      if (!category) return null;
+      const slug = CAT_SLUG[category.toLowerCase()] || 'other';
+      const span = document.createElement('span');
+      span.className = 'arch-cat-badge badge-cat-' + slug;
+      span.textContent = category;
+      return span;
+    }
 
     grid.appendChild(emptyCell());
     arches.forEach(a => {
@@ -306,6 +316,8 @@
       txt.className = 'matrix-col-text';
       txt.textContent = name;
       wrap.appendChild(txt);
+      const colBadge = makeCatBadge(archCat(a));
+      if (colBadge) wrap.appendChild(colBadge);
       grid.appendChild(wrap);
     });
 
@@ -337,6 +349,8 @@
       txt.className = 'matrix-row-text';
       txt.textContent = rowName;
       lab.appendChild(txt);
+      const rowBadge = makeCatBadge(archCat(rowArch));
+      if (rowBadge) lab.appendChild(rowBadge);
       grid.appendChild(lab);
       arches.forEach((colArch, j) => {
         const colName = archName(colArch);
