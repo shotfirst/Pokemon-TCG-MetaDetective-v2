@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from typing import Optional
+import random as _random
 import time as _time
 import threading as _threading
 
@@ -11,13 +12,15 @@ from . import db
 
 
 # ---------------------------------------------------------------------------
-# In-process analytics cache (90-second TTL, per-call-signature key).
-# Avoids re-running heavy SQLite queries on every page load.
+# In-process analytics cache (10-minute base TTL, per-call-signature key).
+# Each entry stores an *expiry_at* timestamp (not born_at) so individual
+# entries can carry ±10% jitter — preventing all 24+ warm-up entries from
+# expiring simultaneously and triggering a thundering-herd recomputation.
 # Invalidated by invalidate_analytics_cache() after each scrape.
 # ---------------------------------------------------------------------------
 _cache_lock = _threading.Lock()
-_cache_store: dict[str, tuple[float, object]] = {}  # key → (monotonic_ts, value)
-_CACHE_TTL = 600.0  # seconds (10 minutes)
+_cache_store: dict[str, tuple[float, object]] = {}  # key → (expiry_at, value)
+_CACHE_TTL = 600.0  # seconds (10-minute base TTL)
 
 
 def _ck(*parts) -> str:
@@ -35,15 +38,19 @@ def _cget(key: str):
     with _cache_lock:
         entry = _cache_store.get(key)
     if entry is not None:
-        ts, val = entry
-        if (_time.monotonic() - ts) < _CACHE_TTL:
+        expiry, val = entry
+        if _time.monotonic() < expiry:
             return val, True
     return None, False
 
 
 def _cput(key: str, value) -> None:
+    # ±10% jitter spreads expiry across a 2-minute window so all entries
+    # warmed at startup don't expire simultaneously (thundering-herd fix).
+    jitter = _random.uniform(-_CACHE_TTL * 0.1, _CACHE_TTL * 0.1)
+    expiry = _time.monotonic() + _CACHE_TTL + jitter
     with _cache_lock:
-        _cache_store[key] = (_time.monotonic(), value)
+        _cache_store[key] = (expiry, value)
 
 
 def invalidate_analytics_cache() -> None:

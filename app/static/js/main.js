@@ -1096,31 +1096,115 @@
           toast('Could not load matchup matrix: ' + (e.message || 'unknown error'), 'error');
         });
 
-      // Watchdog: if any section is still pending after 12 s, surface a retry button.
+      // Watchdog: if any section is still pending after 12 s, start the
+      // auto-reconnect loop instead of requiring a manual button click.
       const watchdog = setTimeout(() => {
         if (gen !== self._loadGen) return;
         if (!resolved.stats || !resolved.insights || !resolved.matrix) {
-          self._showRetryBtn(() => self.load());
+          self._startReconnect(() => self.load());
         }
       }, 12000);
 
       await Promise.allSettled([statsP, insightsP, matrixP]);
       clearTimeout(watchdog);
-      if (gen === self._loadGen) this._clearRetryBtn();
+      if (gen === self._loadGen) this._stopReconnect();
     },
 
-    // Show a fixed "Retry" button when the watchdog fires.
-    _showRetryBtn(onClick) {
-      if (document.getElementById('md-retry-btn')) return;
-      const btn = document.createElement('button');
-      btn.id = 'md-retry-btn';
-      btn.className = 'btn btn-sm btn-secondary';
-      btn.style.cssText = 'position:fixed;bottom:80px;right:16px;z-index:9999;box-shadow:0 4px 16px rgba(0,0,0,0.18)';
-      btn.textContent = '↺ Retry loading';
-      btn.addEventListener('click', () => { this._clearRetryBtn(); onClick(); });
-      document.body.appendChild(btn);
-      toast('Data is taking longer than expected — click Retry to try again.', 'warn');
+    // ── Auto-reconnect system ───────────────────────────────────────────────
+    // When the server is unresponsive, poll /api/healthz with exponential
+    // backoff (3 s → 15 s cap) and automatically re-trigger load() the moment
+    // the server recovers.  A persistent banner keeps the user informed.
+    _reconnectTimer: null,
+    _reconnecting: false,
+
+    _startReconnect(retryFn) {
+      if (this._reconnecting) return;
+      this._reconnecting = true;
+      this._showReconnectBanner(retryFn);
+      let delay = 3000;
+      const maxDelay = 15000;
+      const self = this;
+      const poll = () => {
+        const ctrl = new AbortController();
+        const t = setTimeout(() => ctrl.abort(), 5000);
+        fetch('/api/healthz', { signal: ctrl.signal })
+          .then(r => {
+            clearTimeout(t);
+            if (!self._reconnecting) return;
+            if (r.ok) {
+              self._stopReconnect();
+              retryFn();
+            } else {
+              delay = Math.min(Math.round(delay * 1.5), maxDelay);
+              self._reconnectTimer = setTimeout(poll, delay);
+            }
+          })
+          .catch(() => {
+            clearTimeout(t);
+            if (!self._reconnecting) return;
+            delay = Math.min(Math.round(delay * 1.5), maxDelay);
+            self._reconnectTimer = setTimeout(poll, delay);
+          });
+      };
+      this._reconnectTimer = setTimeout(poll, 3000);
     },
+
+    _stopReconnect() {
+      this._reconnecting = false;
+      clearTimeout(this._reconnectTimer);
+      this._reconnectTimer = null;
+      this._hideReconnectBanner();
+    },
+
+    _showReconnectBanner(retryFn) {
+      if (document.getElementById('md-reconnect-banner')) return;
+      // Inject spinner keyframes once.
+      if (!document.getElementById('md-reconnect-style')) {
+        const s = document.createElement('style');
+        s.id = 'md-reconnect-style';
+        s.textContent = '@keyframes md-spin{to{transform:rotate(360deg)}}';
+        document.head.appendChild(s);
+      }
+      const el = document.createElement('div');
+      el.id = 'md-reconnect-banner';
+      el.style.cssText = [
+        'position:fixed', 'bottom:0', 'left:0', 'right:0', 'z-index:9999',
+        'background:linear-gradient(90deg,#1a1a2e,#16213e)',
+        'color:#e2e8f0', 'padding:12px 20px',
+        'display:flex', 'align-items:center', 'gap:12px',
+        'box-shadow:0 -4px 20px rgba(0,0,0,0.4)',
+        'font-size:14px', 'border-top:2px solid #e53e3e',
+      ].join(';');
+      const spinner = document.createElement('span');
+      spinner.style.cssText = 'display:inline-block;width:16px;height:16px;border:2px solid rgba(255,255,255,0.25);border-top-color:#fff;border-radius:50%;animation:md-spin 0.8s linear infinite;flex-shrink:0';
+      const msg = document.createElement('span');
+      msg.textContent = 'Server not responding \u2014 reconnecting automatically\u2026';
+      const btn = document.createElement('button');
+      btn.textContent = 'Retry now';
+      btn.style.cssText = 'margin-left:auto;padding:5px 14px;background:#3182ce;border:none;border-radius:6px;color:#fff;cursor:pointer;font-size:13px;font-weight:600;white-space:nowrap';
+      btn.addEventListener('click', () => { this._stopReconnect(); retryFn(); });
+      el.appendChild(spinner);
+      el.appendChild(msg);
+      el.appendChild(btn);
+      document.body.appendChild(el);
+      toast('Server not responding \u2014 reconnecting automatically\u2026', 'warn');
+    },
+
+    _hideReconnectBanner() {
+      const el = document.getElementById('md-reconnect-banner');
+      if (el) {
+        el.style.transition = 'opacity 0.3s,transform 0.3s';
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(100%)';
+        setTimeout(() => { if (el.parentNode) el.parentNode.removeChild(el); }, 350);
+      }
+      // Also clear any legacy retry button that might be present.
+      const btn = document.getElementById('md-retry-btn');
+      if (btn) btn.remove();
+    },
+
+    // Keep these stubs for any other call-sites that may reference them.
+    _showRetryBtn(onClick) { this._startReconnect(onClick); },
     _clearRetryBtn() {
       const btn = document.getElementById('md-retry-btn');
       if (btn) btn.remove();

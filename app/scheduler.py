@@ -1,9 +1,10 @@
-"""APScheduler setup for daily auto-refresh."""
+"""APScheduler setup for daily auto-refresh and proactive cache re-warming."""
 import logging
 from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.cron import CronTrigger
+from apscheduler.triggers.interval import IntervalTrigger
 
-from . import config, scraper
+from . import analytics, config, scraper
 
 log = logging.getLogger("metascope.scheduler")
 
@@ -21,7 +22,7 @@ def start_scheduler() -> None:
     sched = get_scheduler()
     if sched.running:
         return
-    # Daily at midnight UTC
+    # Daily at midnight UTC — full scrape of all tournaments.
     sched.add_job(
         scraper.scrape_all,
         trigger=CronTrigger(hour=0, minute=0),
@@ -29,5 +30,14 @@ def start_scheduler() -> None:
         replace_existing=True,
         misfire_grace_time=3600,
     )
+    # Proactive cache re-warm every 8 minutes — before the 10-minute TTL
+    # expires — so users never hit a cold-cache thundering herd mid-session.
+    sched.add_job(
+        analytics.warmup_cache,
+        trigger=IntervalTrigger(minutes=8),
+        id="cache_rewarm",
+        replace_existing=True,
+        kwargs={"logger": log},
+    )
     sched.start()
-    log.info("Scheduler started — daily scrape at 00:00 UTC")
+    log.info("Scheduler started — daily scrape at 00:00 UTC, cache re-warm every 8 min")

@@ -1,0 +1,8 @@
+Collecting gunicorn
+  Downloading gunicorn-26.0.0-py3-none-any.whl.metadata (5.4 kB)
+Collecting packaging (from gunicorn)
+  Downloading packaging-26.2-py3-none-any.whl.metadata (3.5 kB)
+Downloading gunicorn-26.0.0-py3-none-any.whl (212 kB)
+Downloading packaging-26.2-py3-none-any.whl (100 kB)
+Installing collected packages: packaging, gunicorn
+Successfully installed gunicorn-26.0.0 packaging-26.2
