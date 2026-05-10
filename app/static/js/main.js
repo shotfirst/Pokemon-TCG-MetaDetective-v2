@@ -909,6 +909,7 @@
           api('/api/matchup-matrix?division=' + div + '&merge=' + merge),
         ]);
         this.state.stats = stats || [];
+        this.state.matrix = matrix || null;
         this.renderTable();
         this.renderInsightsCarousel(insights || []);
         this.renderScatterAndCallouts();
@@ -1379,7 +1380,21 @@
       const modal = document.getElementById('matchup-modal');
       const title = document.getElementById('mm-title');
       const body = document.getElementById('modal-body');
-      title.textContent = a1 + ' vs ' + a2;
+      const archetypes = (this.state.matrix && this.state.matrix.archetypes) || [];
+      const urlMap = {};
+      archetypes.forEach(a => {
+        const name = (a && typeof a === 'object') ? a.name : a;
+        const url  = (a && typeof a === 'object') ? (a.card_image_url || null) : null;
+        if (name) urlMap[name] = url;
+      });
+      function thumbHtml(name) {
+        const url = urlMap[name];
+        if (url) return '<img class="arch-thumb" src="' + escapeHtml(url) + '" alt="" style="vertical-align:middle;margin-right:6px">';
+        return '<div class="arch-thumb arch-thumb-ph" style="display:inline-block;vertical-align:middle;margin-right:6px"></div>';
+      }
+      title.innerHTML = thumbHtml(a1) + escapeHtml(a1) +
+        '<span style="margin:0 10px;font-weight:400;opacity:.6">vs</span>' +
+        thumbHtml(a2) + escapeHtml(a2);
       body.innerHTML = '<div class="muted">Loading matches…</div>';
       modal.classList.remove('hidden');
       modal.querySelectorAll('[data-close]').forEach(el => {

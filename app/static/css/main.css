@@ -478,7 +478,7 @@ a:hover { text-decoration: underline; }
   display: flex; justify-content: space-between; align-items: center;
   padding: 14px 18px; border-bottom: 1px solid var(--border);
 }
-.modal-head h3 { margin: 0; font-size: 16px; }
+.modal-head h3 { margin: 0; font-size: 16px; display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
 .modal-body { padding: 14px 18px; overflow: auto; }
 .iconbtn {
   background: transparent; border: none; font-size: 22px; cursor: pointer; color: var(--text-muted);
