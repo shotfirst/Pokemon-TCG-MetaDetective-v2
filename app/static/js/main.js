@@ -2514,18 +2514,25 @@
 
   // ---------- Compare divisions ----------
   MetaScope.compare = {
-    state: { rows: [], fieldSize: {}, sortKey: 'overall', topN: 25 },
+    state: { rows: [], fieldSize: {}, sortKey: 'overall', sortDir: 1, topN: 25 },
     async init() {
       initDivisionTabs();
       const topSel = document.getElementById('compare-top-n');
-      const sortSel = document.getElementById('compare-sort');
       topSel.addEventListener('change', () => {
         this.state.topN = parseInt(topSel.value, 10) || 25;
         this.load();
       });
-      sortSel.addEventListener('change', () => {
-        this.state.sortKey = sortSel.value;
-        this.render();
+      document.querySelectorAll('#compare-table th[data-sort]').forEach(th => {
+        th.addEventListener('click', () => {
+          const key = th.dataset.sort;
+          if (this.state.sortKey === key) {
+            this.state.sortDir *= -1;
+          } else {
+            this.state.sortKey = key;
+            this.state.sortDir = -1;
+          }
+          this.render();
+        });
       });
       await this.load();
     },
@@ -2541,6 +2548,28 @@
         tbody.innerHTML = '<tr><td colspan="13" class="empty">Could not load comparison data.</td></tr>';
       }
     },
+    _sortValue(row, key) {
+      const overall = row.overall || {};
+      const divs = row.divisions || {};
+      if (key === 'overall')       return overall.usage_share || 0;
+      if (key === 'overall_wr')    return overall.win_rate != null ? overall.win_rate : -Infinity;
+      if (key === 'spread')        return row.spread || 0;
+      if (key === 'archetype')     return (row.archetype || '').toLowerCase();
+      const [div, field] = key.split('_');
+      const dv = divs[div] || {};
+      if (!field)       return dv.usage_share || 0;
+      if (field === 'wr')   return dv.win_rate != null ? dv.win_rate : -Infinity;
+      if (field === 'lift') return dv.lift != null ? dv.lift : -Infinity;
+      return 0;
+    },
+    updateSortIndicators() {
+      document.querySelectorAll('#compare-table th[data-sort]').forEach(th => {
+        th.classList.remove('sort-asc', 'sort-desc');
+        if (th.dataset.sort === this.state.sortKey) {
+          th.classList.add(this.state.sortDir === 1 ? 'sort-desc' : 'sort-asc');
+        }
+      });
+    },
     render() {
       const fs = this.state.fieldSize;
       document.getElementById('compare-field-summary').textContent =
@@ -2549,13 +2578,16 @@
         (fs.juniors || 0) + ' Juniors players.';
 
       const rows = this.state.rows.slice();
+      const dir = this.state.sortDir;
       const key = this.state.sortKey;
-      const sortFn = (a, b) => {
-        if (key === 'overall') return (b.overall.usage_share || 0) - (a.overall.usage_share || 0);
-        if (key === 'spread')  return (b.spread || 0) - (a.spread || 0);
-        return (b.divisions[key].usage_share || 0) - (a.divisions[key].usage_share || 0);
-      };
-      rows.sort(sortFn);
+      const isAlpha = key === 'archetype';
+      rows.sort((a, b) => {
+        const av = this._sortValue(a, key);
+        const bv = this._sortValue(b, key);
+        if (isAlpha) return dir * bv.localeCompare(av);
+        return dir * ((bv === -Infinity ? -1e9 : (bv || 0)) - (av === -Infinity ? -1e9 : (av || 0)));
+      });
+      this.updateSortIndicators();
 
       const tbody = document.getElementById('compare-tbody');
       if (!rows.length) {

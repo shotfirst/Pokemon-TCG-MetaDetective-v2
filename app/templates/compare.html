@@ -25,15 +25,6 @@
         </select>
         archetypes
       </label>
-      <label class="muted">Sort by
-        <select id="compare-sort" class="select">
-          <option value="overall">Overall usage</option>
-          <option value="masters">Masters usage</option>
-          <option value="seniors">Seniors usage</option>
-          <option value="juniors">Juniors usage</option>
-          <option value="spread">Biggest spread</option>
-        </select>
-      </label>
     </div>
   </div>
 
@@ -41,25 +32,25 @@
     <table class="data-table compare-table" id="compare-table">
       <thead>
         <tr>
-          <th rowspan="2" class="archetype-col">Archetype</th>
+          <th rowspan="2" class="archetype-col sortable-th" data-sort="archetype">Archetype</th>
           <th colspan="2" class="div-group div-overall">Overall</th>
           <th colspan="3" class="div-group div-masters">Masters</th>
           <th colspan="3" class="div-group div-seniors">Seniors</th>
           <th colspan="3" class="div-group div-juniors">Juniors</th>
-          <th rowspan="2" class="num">Spread</th>
+          <th rowspan="2" class="num sortable-th" data-sort="spread">Spread</th>
         </tr>
         <tr>
-          <th class="num">Use %</th>
-          <th class="num">Win %</th>
-          <th class="num">Use %</th>
-          <th class="num">Win %</th>
-          <th class="num">Lift</th>
-          <th class="num">Use %</th>
-          <th class="num">Win %</th>
-          <th class="num">Lift</th>
-          <th class="num">Use %</th>
-          <th class="num">Win %</th>
-          <th class="num">Lift</th>
+          <th class="num sortable-th" data-sort="overall">Use %</th>
+          <th class="num sortable-th" data-sort="overall_wr">Win %</th>
+          <th class="num sortable-th" data-sort="masters">Use %</th>
+          <th class="num sortable-th" data-sort="masters_wr">Win %</th>
+          <th class="num sortable-th" data-sort="masters_lift">Lift</th>
+          <th class="num sortable-th" data-sort="seniors">Use %</th>
+          <th class="num sortable-th" data-sort="seniors_wr">Win %</th>
+          <th class="num sortable-th" data-sort="seniors_lift">Lift</th>
+          <th class="num sortable-th" data-sort="juniors">Use %</th>
+          <th class="num sortable-th" data-sort="juniors_wr">Win %</th>
+          <th class="num sortable-th" data-sort="juniors_lift">Lift</th>
         </tr>
       </thead>
       <tbody id="compare-tbody">
