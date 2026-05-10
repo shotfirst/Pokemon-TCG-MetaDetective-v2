@@ -1421,9 +1421,9 @@
         return '<div class="arch-thumb arch-thumb-ph" style="display:inline-block;vertical-align:middle;margin-right:6px"></div>';
       }
       title.innerHTML =
-        thumbHtml(a1) + '<span class="mm-arch-name">' + escapeHtml(a1) + '</span>' +
+        thumbHtml(a1) + '<span class="mm-arch-name" title="' + escapeHtml(a1) + '">' + escapeHtml(a1) + '</span>' +
         '<span class="mm-vs-sep">vs</span>' +
-        thumbHtml(a2) + '<span class="mm-arch-name">' + escapeHtml(a2) + '</span>';
+        thumbHtml(a2) + '<span class="mm-arch-name" title="' + escapeHtml(a2) + '">' + escapeHtml(a2) + '</span>';
       body.innerHTML = '<div class="muted">Loading matches…</div>';
       modal.classList.remove('hidden');
       modal.querySelectorAll('[data-close]').forEach(el => {
