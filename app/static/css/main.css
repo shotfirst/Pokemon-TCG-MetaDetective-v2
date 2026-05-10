@@ -412,6 +412,27 @@ a:hover { text-decoration: underline; }
 .toast.success { border-left-color: var(--success); }
 .toast.error { border-left-color: var(--danger); }
 .toast.warn { border-left-color: var(--warning); }
+.toast-msg { margin-bottom: 8px; }
+.toast-confirm-btns { display: flex; gap: 6px; }
+.toast-btn {
+  flex: 1;
+  padding: 4px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface-2, var(--surface));
+  color: var(--text);
+  font-size: 12px;
+  cursor: pointer;
+  transition: background 120ms;
+}
+.toast-btn:hover { background: var(--border); }
+.toast-btn-confirm {
+  background: var(--warning);
+  border-color: var(--warning);
+  color: #000;
+  font-weight: 600;
+}
+.toast-btn-confirm:hover { opacity: 0.85; background: var(--warning); }
 @keyframes slideIn {
   from { transform: translateX(20px); opacity: 0; }
   to { transform: translateX(0); opacity: 1; }

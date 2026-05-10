@@ -67,6 +67,38 @@
     setTimeout(() => { el.remove(); }, 4000);
   }
 
+  // Show a persistent toast with Confirm / Cancel buttons.
+  // onConfirm is called when the user clicks "Yes, refresh"; onCancel when they dismiss.
+  function confirmToast(message, onConfirm, onCancel) {
+    const host = document.getElementById('toast-host');
+    if (!host) { onConfirm(); return; }
+    const el = document.createElement('div');
+    el.className = 'toast warn';
+    el.innerHTML =
+      '<div class="toast-msg">' + message + '</div>' +
+      '<div class="toast-confirm-btns">' +
+        '<button class="toast-btn toast-btn-confirm">Yes, refresh</button>' +
+        '<button class="toast-btn toast-btn-cancel">Cancel</button>' +
+      '</div>';
+    host.appendChild(el);
+    el.querySelector('.toast-btn-confirm').addEventListener('click', () => { el.remove(); onConfirm(); });
+    el.querySelector('.toast-btn-cancel').addEventListener('click', () => { el.remove(); if (onCancel) onCancel(); });
+  }
+
+  // Show a persistent progress toast that can be updated or dismissed.
+  function progressToast(message) {
+    const host = document.getElementById('toast-host');
+    if (!host) return { update() {}, dismiss() {} };
+    const el = document.createElement('div');
+    el.className = 'toast';
+    el.textContent = message;
+    host.appendChild(el);
+    return {
+      update(msg) { el.textContent = msg; },
+      dismiss() { el.style.opacity = '0'; el.style.transition = 'opacity 200ms'; setTimeout(() => { el.remove(); }, 300); }
+    };
+  }
+
   // ---------- Division state ----------
   function getDivision() {
     const url = new URL(window.location.href);
@@ -294,53 +326,63 @@
       if (refreshAllBtn) {
         e.stopPropagation();
         if (refreshAllBtn.disabled) return;
-        // Disable & spin all refresh buttons.
-        function setAllSpinning(spinning) {
-          optsHost.querySelectorAll('.tm-opt-refresh-btn').forEach(btn => {
-            btn.disabled = spinning;
-            if (spinning) btn.classList.add('spinning');
-            else btn.classList.remove('spinning');
-          });
-        }
-        setAllSpinning(true);
-        fetch('/api/scrape/now', { method: 'POST' })
-          .then(r => r.ok ? r.json() : Promise.reject(r.status))
-          .then(() => {
-            const TERMINAL = new Set(['ok', 'success', 'error', 'failed', 'rejected_pre_rotation']);
-            let attempts = 0;
-            const maxAttempts = 30;
-            const poll = setInterval(() => {
-              attempts++;
-              fetch('/api/settings/tournaments')
-                .then(r => r.json())
-                .then(json => {
-                  const rows = json.data || [];
-                  const allDone = rows.every(x => TERMINAL.has(x.scrape_status)) || attempts >= maxAttempts;
-                  if (allDone) {
-                    clearInterval(poll);
-                    // Update local list with fresh data.
-                    rows.forEach(updated => {
-                      const idx = list.findIndex(x => x.id === updated.id);
-                      if (idx !== -1) list[idx] = updated;
-                    });
-                    renderOptions();
-                    setAllSpinning(false);
-                    // Reload dashboard charts so stale data is replaced immediately.
-                    // Only fire when on the dashboard page and at least one tournament
-                    // actually succeeded (not just timed out or errored).
-                    const SUCCESS = new Set(['ok', 'success']);
-                    const anySuccess = rows.some(x => SUCCESS.has(x.scrape_status));
-                    if (anySuccess && document.getElementById('matchup-matrix') &&
-                        MetaScope.dashboard && MetaScope.dashboard.load) {
-                      toast('Data updated', 'success');
-                      MetaScope.dashboard.load();
-                    }
-                  }
-                })
-                .catch(() => { if (attempts >= maxAttempts) { clearInterval(poll); renderOptions(); setAllSpinning(false); } });
-            }, 2000);
-          })
-          .catch(() => { renderOptions(); setAllSpinning(false); });
+        const count = list.length;
+        confirmToast(
+          'Scrape ' + count + ' tournament' + (count !== 1 ? 's' : '') + '? This may take several minutes.',
+          () => {
+            // Disable & spin all refresh buttons.
+            function setAllSpinning(spinning) {
+              optsHost.querySelectorAll('.tm-opt-refresh-btn').forEach(btn => {
+                btn.disabled = spinning;
+                if (spinning) btn.classList.add('spinning');
+                else btn.classList.remove('spinning');
+              });
+            }
+            setAllSpinning(true);
+            fetch('/api/scrape/now', { method: 'POST' })
+              .then(r => r.ok ? r.json() : Promise.reject(r.status))
+              .then(() => {
+                const TERMINAL = new Set(['ok', 'success', 'error', 'failed', 'rejected_pre_rotation']);
+                let attempts = 0;
+                const maxAttempts = 30;
+                const prog = progressToast('Scraping: 0 of ' + count + ' done\u2026');
+                const poll = setInterval(() => {
+                  attempts++;
+                  fetch('/api/settings/tournaments')
+                    .then(r => r.json())
+                    .then(json => {
+                      const rows = json.data || [];
+                      const doneCount = rows.filter(x => TERMINAL.has(x.scrape_status)).length;
+                      prog.update('Scraping: ' + doneCount + ' of ' + rows.length + ' done\u2026');
+                      const allDone = rows.every(x => TERMINAL.has(x.scrape_status)) || attempts >= maxAttempts;
+                      if (allDone) {
+                        clearInterval(poll);
+                        prog.dismiss();
+                        // Update local list with fresh data.
+                        rows.forEach(updated => {
+                          const idx = list.findIndex(x => x.id === updated.id);
+                          if (idx !== -1) list[idx] = updated;
+                        });
+                        renderOptions();
+                        setAllSpinning(false);
+                        // Reload dashboard charts so stale data is replaced immediately.
+                        // Only fire when on the dashboard page and at least one tournament
+                        // actually succeeded (not just timed out or errored).
+                        const SUCCESS = new Set(['ok', 'success']);
+                        const anySuccess = rows.some(x => SUCCESS.has(x.scrape_status));
+                        if (anySuccess && document.getElementById('matchup-matrix') &&
+                            MetaScope.dashboard && MetaScope.dashboard.load) {
+                          toast('Data updated', 'success');
+                          MetaScope.dashboard.load();
+                        }
+                      }
+                    })
+                    .catch(() => { if (attempts >= maxAttempts) { clearInterval(poll); prog.dismiss(); renderOptions(); setAllSpinning(false); } });
+                }, 2000);
+              })
+              .catch(() => { renderOptions(); setAllSpinning(false); });
+          }
+        );
         return;
       }
 
@@ -2538,28 +2580,39 @@
     },
     async refreshAll() {
       const btn = document.getElementById('refresh-all');
-      btn.disabled = true;
-      btn.classList.add('loading');
+      let count = 0;
       try {
-        await api('/api/scrape/now', { method: 'POST' });
-        toast('Refresh started for all tournaments', 'success');
-        // Update the timestamp after the request completes, then poll a few
-        // more times so the display catches up as the scrape finishes.
-        _loadLastUpdated();
-        [5000, 15000, 30000].forEach(ms => setTimeout(_loadLastUpdated, ms));
-      } catch (e) { toast('Failed: ' + e.message, 'error'); }
-      finally { setTimeout(() => { btn.disabled = false; btn.classList.remove('loading'); }, 1500); }
+        const list = await api('/api/settings/tournaments');
+        count = Array.isArray(list) ? list.length : 0;
+      } catch (e) { /* fall back to showing confirmation without count */ }
+      const label = count > 0
+        ? 'Scrape ' + count + ' tournament' + (count !== 1 ? 's' : '') + '? This may take several minutes.'
+        : 'Scrape all tournaments? This may take several minutes.';
+      const { confirmToast: ct } = window.MetaScope.utils;
+      ct(label, async () => {
+        btn.disabled = true;
+        btn.classList.add('loading');
+        try {
+          await api('/api/scrape/now', { method: 'POST' });
+          toast('Refresh started for all tournaments', 'success');
+          // Update the timestamp after the request completes, then poll a few
+          // more times so the display catches up as the scrape finishes.
+          _loadLastUpdated();
+          [5000, 15000, 30000].forEach(ms => setTimeout(_loadLastUpdated, ms));
+        } catch (e) { toast('Failed: ' + e.message, 'error'); }
+        finally { setTimeout(() => { btn.disabled = false; btn.classList.remove('loading'); }, 1500); }
+      });
     }
   };
 
-  MetaScope.utils = { api, toast, escapeHtml, getDivision, archetypeLink };
+  MetaScope.utils = { api, toast, confirmToast, progressToast, escapeHtml, getDivision, archetypeLink };
 })();
 
 // ============================================================
 // Deck Quiz module
 // ============================================================
 (function () {
-  const { api, toast, escapeHtml } = window.MetaScope.utils;
+  const { api, toast, confirmToast, escapeHtml } = window.MetaScope.utils;
   const MS = window.MetaScope;
 
   // ---------- Quiz (question flow) ----------
