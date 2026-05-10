@@ -53,7 +53,7 @@ def invalidate_analytics_cache() -> None:
     _invalidate_archetype_label_cache()
 
 
-def warmup_cache() -> None:
+def warmup_cache(logger=None) -> None:
     """Pre-compute analytics for every division × merge-mode × tournament scope
     so page loads always hit a warm cache.
 
@@ -63,9 +63,14 @@ def warmup_cache() -> None:
 
     Called at startup (15 s delay) and after every successful scrape.
     Safe to call from any thread; all functions are individually cached.
+
+    Args:
+        logger: optional logger instance (e.g. scraper.log) so warmup
+                messages appear in the same sink as the rest of the app.
+                Falls back to this module's stdlib logger if None.
     """
     import logging as _logging
-    _log = _logging.getLogger(__name__)
+    _log = logger or _logging.getLogger(__name__)
     try:
         # Build tournament scope list: None (all) + one entry per tournament
         tid_combos: list = [None]

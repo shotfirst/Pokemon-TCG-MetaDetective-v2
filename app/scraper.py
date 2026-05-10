@@ -743,7 +743,7 @@ def _start_warmup_thread() -> None:
 
     def _analytics_warmup() -> None:
         from . import analytics as _analytics  # local import avoids circular dep at module load
-        _analytics.warmup_cache()
+        _analytics.warmup_cache(logger=log)
 
     threading.Thread(target=_analytics_warmup, name="analytics-warmup", daemon=True).start()
     log.info("Analytics cache warm-up thread started")

@@ -805,7 +805,7 @@ def _warn_unmapped_set_codes() -> None:
 
 def _warmup_analytics_cache() -> None:
     """Delegate to analytics.warmup_cache() which covers every tournament scope."""
-    analytics.warmup_cache()
+    analytics.warmup_cache(logger=scraper.log)
 
 
 def create_app() -> Flask:
