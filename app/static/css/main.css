@@ -1634,10 +1634,10 @@ body.modal-open { overflow: hidden; }
   background-position: center top;
   background-repeat: no-repeat;
   transform: scale(1.04);
-  transition: transform 400ms ease, opacity 400ms ease;
+  transition: transform 400ms ease, opacity 0.35s ease;
   opacity: 0;
 }
-.insight-slide-bg.loaded { opacity: 1; }
+.insight-slide-bg.loaded { opacity: 1; transform: scale(1.04); }
 .insight-slide-overlay {
   position: absolute; inset: 0;
   background: linear-gradient(
