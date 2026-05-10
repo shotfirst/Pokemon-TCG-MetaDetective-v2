@@ -1777,7 +1777,7 @@
       const bgReset = document.getElementById('dvh-bg');
       const imgReset = document.getElementById('dvh-card-img');
       const leftReset = document.querySelector('.dvh-left');
-      if (bgReset) { bgReset.classList.remove('fallback-hero'); bgReset.style.backgroundImage = ''; }
+      if (bgReset) { bgReset.classList.remove('fallback-hero', 'loaded'); bgReset.style.backgroundImage = ''; }
       if (imgReset) { imgReset.style.display = ''; imgReset.classList.remove('loaded'); imgReset.src = ''; }
       if (leftReset) leftReset.querySelectorAll('.art-placeholder').forEach(el => el.remove());
 
@@ -1793,7 +1793,7 @@
           if (bg) bg.style.backgroundImage = 'url(' + url + ')';
           if (img) {
             img.src = url;
-            img.onload = () => img.classList.add('loaded');
+            img.onload = () => { img.classList.add('loaded'); if (bg) bg.classList.add('loaded'); };
             img.onerror = () => {
               img.style.display = 'none';
               if (bg) bg.classList.add('fallback-hero');

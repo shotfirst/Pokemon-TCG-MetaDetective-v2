@@ -1908,7 +1908,10 @@ body.modal-open { overflow: hidden; }
   filter: blur(32px) brightness(0.18);
   transform: scale(1.15);
   pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.35s ease;
 }
+.dvh-bg.loaded { opacity: 1; }
 /* Vignette overlay keeps all columns readable */
 .dvh-overlay {
   position: absolute;
@@ -1940,7 +1943,7 @@ body.modal-open { overflow: hidden; }
   border-radius: 10px;
   filter: drop-shadow(0 10px 32px rgba(0,0,0,0.75));
   opacity: 0;
-  transition: opacity 0.45s ease;
+  transition: opacity 0.35s ease;
   display: block;
 }
 .dvh-card-img.loaded { opacity: 1; }
