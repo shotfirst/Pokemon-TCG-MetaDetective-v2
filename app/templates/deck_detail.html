@@ -3,26 +3,39 @@
 <section class="deck-vitals-hero" id="deck-vitals-hero">
   <div class="dvh-bg" id="dvh-bg"></div>
   <div class="dvh-overlay"></div>
-  <div class="dvh-content">
-    <div class="dvh-toprow">
-      <a class="back-link dvh-back" href="/decks">← All decks</a>
-      <div class="deck-nav-group" id="deck-nav-group">
-        <button class="deck-nav-btn" id="deck-prev-btn" type="button" aria-label="Previous deck" disabled>
-          <span class="dna-arrow">‹</span>
-          <span class="dna-label" id="deck-prev-label"></span>
-        </button>
-        <span class="dna-sep"></span>
-        <button class="deck-nav-btn" id="deck-next-btn" type="button" aria-label="Next deck" disabled>
-          <span class="dna-label" id="deck-next-label"></span>
-          <span class="dna-arrow">›</span>
-        </button>
-      </div>
-    </div>
+
+  <!-- Left: large card art -->
+  <div class="dvh-left">
+    <img class="dvh-card-img" id="dvh-card-img" src="" alt="" aria-hidden="true" />
+  </div>
+
+  <!-- Centre: title + vitals -->
+  <div class="dvh-center">
+    <a class="back-link dvh-back" href="/decks">← All decks</a>
     <h1 class="dvh-archetype" id="deck-title">{{ archetype }}</h1>
     <p class="dvh-sub" id="deck-summary"></p>
     <div class="dvh-stats" id="deck-stat-grid"></div>
   </div>
-  <img class="dvh-card-img" id="dvh-card-img" src="" alt="" aria-hidden="true" />
+
+  <!-- Right: prev / next navigator -->
+  <div class="dvh-right">
+    <button class="deck-nav-card deck-nav-card--prev" id="deck-prev-btn" type="button" aria-label="Previous deck" disabled>
+      <span class="dnc-arrow">‹</span>
+      <div class="dnc-body">
+        <span class="dnc-hint">Previous</span>
+        <span class="dnc-name" id="deck-prev-label"></span>
+      </div>
+      <img class="dnc-thumb" id="deck-prev-thumb" src="" alt="" aria-hidden="true" />
+    </button>
+    <button class="deck-nav-card deck-nav-card--next" id="deck-next-btn" type="button" aria-label="Next deck" disabled>
+      <img class="dnc-thumb" id="deck-next-thumb" src="" alt="" aria-hidden="true" />
+      <div class="dnc-body">
+        <span class="dnc-hint">Next</span>
+        <span class="dnc-name" id="deck-next-label"></span>
+      </div>
+      <span class="dnc-arrow">›</span>
+    </button>
+  </div>
 </section>
 
 <section class="card" id="counters-card">

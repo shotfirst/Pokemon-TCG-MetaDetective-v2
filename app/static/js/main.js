@@ -1346,19 +1346,43 @@
       const nextBtn = document.getElementById('deck-next-btn');
       const prevLabel = document.getElementById('deck-prev-label');
       const nextLabel = document.getElementById('deck-next-label');
+      const prevThumb = document.getElementById('deck-prev-thumb');
+      const nextThumb = document.getElementById('deck-next-thumb');
+
       if (!n) {
         if (prevBtn) prevBtn.disabled = true;
         if (nextBtn) nextBtn.disabled = true;
         return;
       }
+
+      // Wire prev button
       if (prevBtn) {
         prevBtn.disabled = !n.prev;
         if (prevLabel) prevLabel.textContent = n.prev || '';
+        if (n.prev && prevThumb) {
+          this._fetchCardImage(n.prev, 'nav', null).then(url => {
+            if (url) {
+              prevThumb.src = url;
+              prevThumb.onload = () => prevThumb.classList.add('loaded');
+            }
+          });
+        }
       }
+
+      // Wire next button
       if (nextBtn) {
         nextBtn.disabled = !n.next;
         if (nextLabel) nextLabel.textContent = n.next || '';
+        if (n.next && nextThumb) {
+          this._fetchCardImage(n.next, 'nav', null).then(url => {
+            if (url) {
+              nextThumb.src = url;
+              nextThumb.onload = () => nextThumb.classList.add('loaded');
+            }
+          });
+        }
       }
+
       // Append position info to summary line
       if (n.position && n.total) {
         const sub = document.getElementById('deck-summary');
