@@ -1435,10 +1435,12 @@
             filt.map(m => {
               const fromP1View = m.deck1 === a1;
               const result = fromP1View ? m.result : (m.result === 'win' ? 'loss' : m.result === 'loss' ? 'win' : m.result);
+              const p1Deck = fromP1View ? a1 : a2;
+              const p2Deck = fromP1View ? a2 : a1;
               return '<tr><td>' + escapeHtml(m.tournament_name || '—') + '</td>' +
                 '<td>R' + (m.round_number || '?') + '</td>' +
-                '<td>' + escapeHtml(m.player1_name || '—') + '</td>' +
-                '<td>' + escapeHtml(m.player2_name || '—') + '</td>' +
+                '<td>' + thumbHtml(p1Deck) + escapeHtml(m.player1_name || '—') + '</td>' +
+                '<td>' + thumbHtml(p2Deck) + escapeHtml(m.player2_name || '—') + '</td>' +
                 '<td><span class="result-pill ' + (result || 'tie') + '">' + (result || 'tie') + '</span></td></tr>';
             }).join('') + '</tbody></table>';
         })
