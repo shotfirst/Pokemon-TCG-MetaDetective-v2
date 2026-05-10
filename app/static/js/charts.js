@@ -290,6 +290,12 @@
         img.src = url;
         img.alt = '';
         img.loading = 'lazy';
+        if (img.complete && img.naturalWidth) {
+          img.classList.add('loaded');
+        } else {
+          img.onload  = () => img.classList.add('loaded');
+          img.onerror = () => img.classList.add('loaded');
+        }
         wrap.appendChild(img);
       } else {
         const ph = document.createElement('div');
@@ -315,6 +321,12 @@
         img.src = rowUrl;
         img.alt = '';
         img.loading = 'lazy';
+        if (img.complete && img.naturalWidth) {
+          img.classList.add('loaded');
+        } else {
+          img.onload  = () => img.classList.add('loaded');
+          img.onerror = () => img.classList.add('loaded');
+        }
         lab.appendChild(img);
       } else {
         const ph = document.createElement('div');
