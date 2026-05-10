@@ -4,6 +4,7 @@ from __future__ import annotations
 from collections import defaultdict
 from typing import Optional
 
+from . import card_image as _card_image
 from . import db
 
 
@@ -928,5 +929,24 @@ def insights(division: Optional[str] = None, merge_families: bool = False,
         "archetype": None,
         "card_hint": None,
     })
+
+    # Resolve card image URLs in parallel (DB cache hit is fast; misses fetch from TCG API).
+    # De-duplicate hints by cache key to avoid redundant cold-cache API calls for the same card.
+    hints = [c.get("card_hint") for c in cards]
+    seen: dict[str | None, Optional[str]] = {}
+    unique_hints: list[Optional[dict]] = []
+    for h in hints:
+        key = _card_image._cache_key(h) if h else None
+        if key not in seen:
+            seen[key] = None
+            unique_hints.append(h)
+    resolved_unique = _card_image.resolve_hints_parallel(unique_hints)
+    key_to_url: dict[str | None, Optional[str]] = {
+        (_card_image._cache_key(h) if h else None): url
+        for h, url in zip(unique_hints, resolved_unique)
+    }
+    for c in cards:
+        h = c.get("card_hint")
+        c["card_image_url"] = key_to_url.get(_card_image._cache_key(h) if h else None)
 
     return cards

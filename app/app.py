@@ -14,7 +14,7 @@ except ImportError:
 
 from flask import Flask, jsonify, render_template, request, abort
 
-from . import analytics, config, db, quiz, scraper, scheduler
+from . import analytics, card_image, config, db, quiz, scraper, scheduler
 
 
 app = Flask(__name__, template_folder="templates", static_folder="static")
@@ -305,9 +305,11 @@ def api_deck_detail(archetype: str):
         var_stats = analytics.archetype_stats(
             division=div, merge_families=False, tournament_ids=tids)
         summary = next((s for s in var_stats if s["archetype"] == archetype), None)
+    hint = analytics._headline_card_for_archetype(archetype, division=div, tournament_ids=tids)
     return api_response({
         "summary": summary,
-        "card_hint": analytics._headline_card_for_archetype(archetype, division=div, tournament_ids=tids),
+        "card_hint": hint,
+        "card_image_url": card_image.resolve_hint(hint),
         "matchups": analytics.deck_matchups(archetype, division=div, tournament_ids=tids),
         "counters": analytics.top_counters(archetype, division=div, n=3, tournament_ids=tids),
         "consensus": analytics.consensus_decklist(archetype, division=div, tournament_ids=tids),
@@ -537,7 +539,7 @@ def api_tournaments_add():
     if parsed.scheme not in ("http", "https") or "limitlesstcg.com" not in (parsed.netloc or ""):
         return api_response(error="URL must be a limitlesstcg.com tournament URL", status=400)
     tid = db.add_tournament(url)
-    # Fire scrape in background
+    db.clear_card_image_cache()
     threading.Thread(target=scraper.scrape_tournament, args=(tid,), daemon=True).start()
     return api_response({"id": tid, "url": url, "status": "scrape_started"})
 
@@ -564,6 +566,7 @@ def api_scrape_tournament(tid: int):
         row = cur.execute("SELECT id FROM tournaments WHERE id = ?", (tid,)).fetchone()
     if not row:
         return api_response(error="Tournament not found", status=404)
+    db.clear_card_image_cache()
     threading.Thread(target=scraper.scrape_tournament, args=(tid,), daemon=True).start()
     return api_response({"id": tid, "status": "scrape_started"})
 
@@ -576,6 +579,7 @@ def api_scrape_now():
     # list (adding/removing URLs) requires the admin password. If this app
     # is ever exposed publicly, add `if not _settings_unlocked(): return ...`
     # here as well.
+    db.clear_card_image_cache()
     threading.Thread(target=scraper.scrape_all, daemon=True).start()
     return api_response({"status": "started"})
 

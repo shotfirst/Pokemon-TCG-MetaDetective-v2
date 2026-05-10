@@ -1,0 +1,142 @@
+"""Server-side resolution and caching of Pokémon TCG card image URLs.
+
+Mirrors the client-side _fetchCardImage logic (pinned query → fuzzy fallback)
+so the resolved URL can be stored in the DB and served with API responses,
+eliminating per-page-load TCG API calls from the browser.
+"""
+from __future__ import annotations
+
+import logging
+import re
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta, timezone
+from typing import Optional
+
+import requests
+
+from . import config, db
+
+logger = logging.getLogger(__name__)
+
+# Mirrors the JS _SET_CODE_MAP exactly.
+_SET_CODE_MAP: dict[str, str] = {
+    "MEG": "me1",
+    "SVI": "sv1",
+    "PFL": "paf",
+}
+
+_TCG_API_BASE = "https://api.pokemontcg.io/v2/cards"
+_SELECT = "id,name,images,supertype"
+_REQUEST_TIMEOUT = 8
+
+CACHE_TTL_DAYS: int = int(getattr(config, "CARD_IMAGE_CACHE_TTL_DAYS", 7))
+
+_EX_PATTERN = re.compile(r"\s(ex|EX|V|VMAX|VSTAR|GX)\b")
+
+
+def _normalise_set_code(code: str) -> str:
+    key = code.strip().upper()
+    return _SET_CODE_MAP.get(key, key.lower())
+
+
+def _cache_key(hint: dict) -> str:
+    return "{}|{}|{}".format(
+        hint.get("card_name", ""),
+        hint.get("card_set", ""),
+        hint.get("card_number", ""),
+    )
+
+
+def _name_ok(card_name: str, expected: str) -> bool:
+    return expected.lower() in card_name.lower()
+
+
+def _pick_valid(cards: list[dict], expected: str, fuzzy: bool) -> Optional[str]:
+    if not cards:
+        return None
+    if fuzzy:
+        for c in cards:
+            if _EX_PATTERN.search(c.get("name", "")) and _name_ok(c.get("name", ""), expected):
+                imgs = c.get("images", {})
+                return imgs.get("large") or imgs.get("small")
+    for c in cards:
+        if _name_ok(c.get("name", ""), expected):
+            imgs = c.get("images", {})
+            return imgs.get("large") or imgs.get("small")
+    return None
+
+
+def _fetch_from_api(hint: dict) -> Optional[str]:
+    """Make up to 2 TCG API requests (pinned → fuzzy) to resolve the image URL."""
+    card_name = hint.get("card_name", "")
+    card_set = hint.get("card_set")
+    card_number = hint.get("card_number")
+
+    session = requests.Session()
+    session.headers["User-Agent"] = config.USER_AGENT
+
+    if card_set and card_number:
+        set_id = _normalise_set_code(card_set)
+        q = 'name:"{}" number:{} set.id:{}'.format(card_name, card_number, set_id)
+        try:
+            r = session.get(
+                _TCG_API_BASE,
+                params={"q": q, "pageSize": "5", "select": _SELECT},
+                timeout=_REQUEST_TIMEOUT,
+            )
+            r.raise_for_status()
+            pokemon = [c for c in r.json().get("data", []) if c.get("supertype") == "Pokémon"]
+            if pokemon:
+                url = _pick_valid(pokemon, card_name, False)
+                if url:
+                    return url
+        except Exception as exc:
+            logger.debug("Pinned TCG API call failed for %s: %s", card_name, exc)
+
+    q = 'name:"{}"'.format(card_name)
+    try:
+        r = session.get(
+            _TCG_API_BASE,
+            params={"q": q, "orderBy": "-set.releaseDate", "pageSize": "20", "select": _SELECT},
+            timeout=_REQUEST_TIMEOUT,
+        )
+        r.raise_for_status()
+        pokemon = [c for c in r.json().get("data", []) if c.get("supertype") == "Pokémon"]
+        return _pick_valid(pokemon, card_name, True)
+    except Exception as exc:
+        logger.debug("Fuzzy TCG API call failed for %s: %s", card_name, exc)
+        return None
+
+
+def resolve_hint(hint: Optional[dict]) -> Optional[str]:
+    """Return a card image URL for a card_hint dict, using the DB cache.
+
+    On a cache hit that is still within TTL, returns the stored URL immediately
+    (which may be None if no image was ever found).  On a miss or expired entry,
+    fetches from the TCG API, stores the result, and returns it.
+    """
+    if not hint:
+        return None
+
+    key = _cache_key(hint)
+    ttl = timedelta(days=CACHE_TTL_DAYS)
+
+    row = db.get_cached_card_image(key)
+    if row is not None:
+        cached_at_str, image_url = row
+        try:
+            cached_at = datetime.fromisoformat(cached_at_str)
+            if datetime.now(timezone.utc) - cached_at < ttl:
+                return image_url
+        except (ValueError, TypeError):
+            pass
+
+    image_url = _fetch_from_api(hint)
+    db.set_cached_card_image(key, image_url)
+    return image_url
+
+
+def resolve_hints_parallel(hints: list[Optional[dict]], max_workers: int = 6) -> list[Optional[str]]:
+    """Resolve a list of hints concurrently and return URLs in the same order."""
+    with ThreadPoolExecutor(max_workers=max_workers) as pool:
+        return list(pool.map(resolve_hint, hints))

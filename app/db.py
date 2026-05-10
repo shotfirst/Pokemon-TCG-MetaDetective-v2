@@ -2,6 +2,7 @@
 import sqlite3
 import threading
 from contextlib import contextmanager
+from datetime import datetime, timezone
 from typing import Iterator, Optional
 
 from . import config
@@ -99,6 +100,12 @@ CREATE TABLE IF NOT EXISTS settings (
     key TEXT PRIMARY KEY,
     value TEXT
 );
+
+CREATE TABLE IF NOT EXISTS card_image_cache (
+    cache_key TEXT PRIMARY KEY,
+    image_url TEXT,
+    cached_at TEXT NOT NULL
+);
 """
 
 
@@ -154,6 +161,37 @@ def init_db() -> None:
             conn.commit()
         finally:
             conn.close()
+
+
+def get_cached_card_image(cache_key: str) -> Optional[tuple[str, Optional[str]]]:
+    """Return (cached_at, image_url) for the given cache key, or None if not found."""
+    with db_cursor() as cur:
+        cur.execute(
+            "SELECT cached_at, image_url FROM card_image_cache WHERE cache_key = ?",
+            (cache_key,),
+        )
+        row = cur.fetchone()
+        if row:
+            return (row["cached_at"], row["image_url"])
+        return None
+
+
+def set_cached_card_image(cache_key: str, image_url: Optional[str]) -> None:
+    """Upsert a resolved card image URL with the current UTC timestamp."""
+    now = datetime.now(timezone.utc).isoformat()
+    with db_cursor(commit=True) as cur:
+        cur.execute(
+            "INSERT INTO card_image_cache(cache_key, image_url, cached_at) VALUES(?, ?, ?) "
+            "ON CONFLICT(cache_key) DO UPDATE SET image_url = excluded.image_url, "
+            "cached_at = excluded.cached_at",
+            (cache_key, image_url, now),
+        )
+
+
+def clear_card_image_cache() -> None:
+    """Delete all cached card image URLs (called after a scraper refresh)."""
+    with db_cursor(commit=True) as cur:
+        cur.execute("DELETE FROM card_image_cache")
 
 
 def get_setting(key: str, default: Optional[str] = None) -> Optional[str]:

@@ -16,6 +16,8 @@ ROTATION_CUTOFF_DATE = os.environ.get("ROTATION_CUTOFF_DATE", "2026-04-20")
 PORT = int(os.environ.get("PORT", "5000"))
 HOST = os.environ.get("HOST", "0.0.0.0")
 
+CARD_IMAGE_CACHE_TTL_DAYS = int(os.environ.get("CARD_IMAGE_CACHE_TTL_DAYS", "7"))
+
 REQUEST_DELAY_SECONDS = float(os.environ.get("REQUEST_DELAY_SECONDS", "1.5"))
 REQUEST_MAX_RETRIES = int(os.environ.get("REQUEST_MAX_RETRIES", "3"))
 REQUEST_TIMEOUT_SECONDS = int(os.environ.get("REQUEST_TIMEOUT_SECONDS", "20"))

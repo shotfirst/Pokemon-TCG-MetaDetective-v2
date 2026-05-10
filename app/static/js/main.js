@@ -1147,7 +1147,11 @@
           bgEl.innerHTML = artPlaceholderHtml(null);
           return;
         }
-        this._fetchCardImage(item.archetype, item.type, item.card_hint || null).then(url => {
+        // Use the server-pre-resolved URL when available; fall back to client-side fetch.
+        const resolveUrl = item.card_image_url
+          ? Promise.resolve(item.card_image_url)
+          : this._fetchCardImage(item.archetype, item.type, item.card_hint || null);
+        resolveUrl.then(url => {
           if (url) {
             bgEl.style.backgroundImage = 'url(' + url + ')';
             // Fade in once loaded.
@@ -1795,7 +1799,11 @@
       if (imgReset) { imgReset.style.display = ''; imgReset.classList.remove('loaded'); imgReset.src = ''; }
       if (leftReset) leftReset.querySelectorAll('.art-placeholder').forEach(el => el.remove());
 
-      this._fetchCardImage(this.state.archetype, 'hero', hint).then(url => {
+      // Use the server-pre-resolved URL when available; fall back to client-side fetch.
+      const resolveUrl = d.card_image_url
+        ? Promise.resolve(d.card_image_url)
+        : this._fetchCardImage(this.state.archetype, 'hero', hint);
+      resolveUrl.then(url => {
         const bg = document.getElementById('dvh-bg');
         const img = document.getElementById('dvh-card-img');
         const left = document.querySelector('.dvh-left');
