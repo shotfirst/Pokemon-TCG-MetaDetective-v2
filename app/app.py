@@ -775,12 +775,18 @@ def _warn_unmapped_set_codes() -> None:
 def create_app() -> Flask:
     db.init_db()
     scheduler.start_scheduler()
-    # Kick off initial scrape + backfills in background so the server
-    # can start serving immediately.
-    threading.Thread(target=initial_scrape_if_pending, daemon=True).start()
-    threading.Thread(target=_backfill_country_if_needed, daemon=True).start()
-    threading.Thread(target=_backfill_set_codes_if_needed, daemon=True).start()
-    threading.Thread(target=_warn_unmapped_set_codes, daemon=True).start()
+    # Kick off background work with staggered delays so the server finishes
+    # binding and can serve API requests before any DB-heavy operations begin.
+    # Each thread sleeps briefly before touching SQLite to avoid write-lock
+    # contention that would cause "Loading…" on first page load.
+    def _delayed(fn, delay):
+        import time as _time
+        _time.sleep(delay)
+        fn()
+    threading.Thread(target=_delayed, args=(initial_scrape_if_pending, 4), daemon=True).start()
+    threading.Thread(target=_delayed, args=(_backfill_country_if_needed, 6), daemon=True).start()
+    threading.Thread(target=_delayed, args=(_backfill_set_codes_if_needed, 8), daemon=True).start()
+    threading.Thread(target=_delayed, args=(_warn_unmapped_set_codes, 10), daemon=True).start()
     return app
 
 

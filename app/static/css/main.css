@@ -2542,31 +2542,41 @@ td.match-player-winner .match-player-name {
   /* ----- Body: compensate for fixed bottom nav ----- */
   body { padding-bottom: calc(56px + env(safe-area-inset-bottom)); }
 
-  /* ----- Topbar: tighten on mobile, show brand name, hide desktop nav ----- */
-  .topbar { grid-template-columns: auto 1fr auto; padding: 8px 14px; }
+  /* ----- Topbar: centered brand on mobile, hide desktop nav ----- */
+  .topbar {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 8px 14px;
+  }
+  .brand { justify-self: unset; }
   .topnav { display: none; }
   .topbar-actions { display: none; }
   /* Re-show brand wordmark on mobile (overrides the max-700px rule above) */
   .brand-name { display: block; }
-  /* Hide tournament title span — not needed now that brand name is visible */
   .mobile-topbar-title { display: none; }
 
-  /* ----- Filters bar: 2-row layout ----- */
+  /* ----- Filters bar: stacked, centered ----- */
   .filters-bar {
-    grid-template-columns: 1fr auto;
-    grid-template-rows: auto auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
     padding: 8px 12px;
-    gap: 6px 8px;
+    gap: 8px;
+    position: relative;
   }
-  .filters-bar .tournament-multi { grid-column: 1; grid-row: 1; justify-self: start; }
-  .filters-bar .filters-bar-end  { grid-column: 2; grid-row: 1; justify-self: end; align-self: center; }
+  .filters-bar .tournament-multi { width: 100%; display: flex; justify-content: center; }
+  .filters-bar .filters-bar-end  {
+    position: absolute;
+    right: 12px; top: 50%;
+    transform: translateY(-50%);
+  }
   .filters-bar .division-bar {
-    grid-column: 1 / -1; grid-row: 2;
-    justify-self: stretch;
+    width: 100%;
     padding: 0; position: static; background: transparent; box-shadow: none;
   }
   /* Show the 4 tab buttons on mobile; keep dropdown hidden */
-  .filters-bar .division-tabs { display: flex; }
+  .filters-bar .division-tabs { display: flex; width: 100%; }
   .div-select { display: none; }
 
   /* ----- Page padding ----- */

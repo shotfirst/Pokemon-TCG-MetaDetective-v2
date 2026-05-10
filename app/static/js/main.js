@@ -664,7 +664,8 @@
       else if (isCompact && y < EXPAND_AT) bar.classList.remove('compact');
 
       // Auto-hide / restore the topbar based on scroll direction.
-      if (topbar) {
+      // Disabled on mobile — the bottom nav handles navigation there.
+      if (topbar && !window.matchMedia('(max-width: 640px)').matches) {
         const isHidden = topbar.classList.contains('topbar-hidden');
         if (!isHidden && dy > 0 && y > HIDE_AT) {
           // Scrolling down past the threshold — slide topbar off-screen.
