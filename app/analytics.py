@@ -310,6 +310,24 @@ def compare_divisions(top_n: int = 25, min_players: int = 2,
             "spread": round(max(usage_values) - min(usage_values), 2),
         })
 
+    # Resolve card image URLs for each row in parallel (same pattern as insights()).
+    # Pass tournament_ids so card selection is consistent with the stats filter.
+    hints = [_headline_card_for_archetype(r["archetype"], tournament_ids=tournament_ids) for r in rows]
+    seen: dict[str | None, None] = {}
+    unique_hints: list[Optional[dict]] = []
+    for h in hints:
+        key = _card_image._cache_key(h) if h else None
+        if key not in seen:
+            seen[key] = None
+            unique_hints.append(h)
+    resolved_unique = _card_image.resolve_hints_parallel(unique_hints)
+    key_to_url: dict[str | None, Optional[str]] = {
+        (_card_image._cache_key(h) if h else None): url
+        for h, url in zip(unique_hints, resolved_unique)
+    }
+    for r, h in zip(rows, hints):
+        r["card_image_url"] = key_to_url.get(_card_image._cache_key(h) if h else None)
+
     return {
         "rows": rows,
         "field_size": {

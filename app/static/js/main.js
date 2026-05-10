@@ -2535,8 +2535,11 @@
 
       const overallD2 = (overall.day2_conversion != null)
         ? overall.day2_conversion.toFixed(0) + '%' : '—';
+      const thumbHtml = r.card_image_url
+        ? '<img class="arch-thumb" src="' + escapeHtml(r.card_image_url) + '" alt="" loading="lazy">'
+        : '<div class="arch-thumb arch-thumb-ph"></div>';
       return '<tr>' +
-        '<td class="archetype-col">' + archetypeLink(r.archetype) + '</td>' +
+        '<td class="archetype-col"><div class="arch-name-cell">' + thumbHtml + '<span>' + archetypeLink(r.archetype) + '</span></div></td>' +
         '<td class="num strong">' + (overall.usage_share != null ? overall.usage_share.toFixed(2) + '%' : '—') + '</td>' +
         '<td class="num">' + this.colorWinRate(overall.win_rate) +
           (overall.win_rate != null ? overall.win_rate.toFixed(1) + '%' : '—') + '</span>' +
