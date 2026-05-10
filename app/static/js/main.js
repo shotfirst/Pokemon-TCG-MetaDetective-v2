@@ -468,7 +468,6 @@
               '<span class="tm-opt-name-row">' +
                 '<span class="tm-opt-name">' + escapeHtml(t.name) + '</span>' +
                 staleTag +
-                (isOk ? '<span class="tm-opt-status-ok" aria-label="Scrape OK" title="Scrape completed successfully">✔</span>' : '') +
                 '<button class="tm-opt-refresh-btn" data-refresh-tid="' + t.id + '" title="Refresh this tournament" aria-label="Refresh ' + escapeHtml(t.name) + '">' + refreshSvg + '</button>' +
               '</span>' +
               (t.date ? '<span class="tm-opt-date">' + escapeHtml(t.date) + '</span>' : '') +

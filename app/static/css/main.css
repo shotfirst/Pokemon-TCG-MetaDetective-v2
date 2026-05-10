@@ -1645,11 +1645,6 @@ body.modal-open { overflow: hidden; }
 .tm-opt-name-row .tm-opt-name {
   flex: 1 1 auto;
 }
-.tm-opt-status-ok {
-  flex: 0 0 auto;
-  font-size: 11px; color: #22c55e;
-  line-height: 1;
-}
 .tm-opt-refreshed {
   font-size: 10px; color: var(--text-muted); font-weight: 400;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
