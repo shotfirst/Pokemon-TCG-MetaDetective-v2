@@ -29,9 +29,16 @@
 </section>
 
 <section class="card" id="decklist-card" hidden>
-  <div class="card-head">
+  <div class="card-head between">
     <h2>Decklist</h2>
-    <button class="btn btn-sm btn-ghost" id="copy-decklist-btn" type="button">📋 Copy Decklist</button>
+    <div class="decklist-head-controls">
+      <div class="seg-toggle" id="decklist-view-toggle">
+        <button class="seg-btn is-active" data-mode="list">☰ List</button>
+        <button class="seg-btn" data-mode="gallery">⊞ Gallery</button>
+      </div>
+      <button class="btn btn-sm btn-ghost" id="copy-decklist-btn" type="button">📋 Copy</button>
+      <button class="btn btn-sm btn-ghost" id="download-gallery-btn" type="button" hidden>⬇ Save Image</button>
+    </div>
   </div>
   <div id="player-decklist"></div>
 </section>

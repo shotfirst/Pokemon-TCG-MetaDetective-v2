@@ -2387,6 +2387,7 @@
   // ---------- Player detail ----------
   MetaScope.playerDetail = {
     _cards: [],
+    _view: 'list',
 
     // Build PTCG Live import text from a cards array.
     // Format: "Pokémon: N\nQty Name Set Num\n\nTrainer: N\n..."
@@ -2422,6 +2423,239 @@
       return parts.join('\n\n');
     },
 
+    // Render text list view (default).
+    _renderList(host) {
+      const groups = { 'Pokemon': [], 'Trainer': [], 'Energy': [], 'Other': [] };
+      (this._cards || []).forEach(c => { (groups[c.card_type] || groups['Other']).push(c); });
+      host.innerHTML =
+        ['Pokemon', 'Trainer', 'Energy', 'Other'].map(type => {
+          if (!groups[type] || !groups[type].length) return '';
+          const label = type === 'Pokemon' ? 'Pokémon' : type;
+          const total = groups[type].reduce((s, c) => s + (c.quantity || 0), 0);
+          return '<div class="deck-section"><h3>' + label +
+            ' <span class="count">(' + total + ')</span></h3>' +
+            groups[type].map(c => {
+              const setTag = (c.set_code && c.card_number)
+                ? '<span class="card-set-badge">' + escapeHtml(c.set_code) + ' ' + escapeHtml(c.card_number) + '</span>'
+                : (c.set_code ? '<span class="card-set-badge">' + escapeHtml(c.set_code) + '</span>' : '');
+              const hoverAttrs = c.card_name
+                ? ' data-card-name="' + escapeHtml(c.card_name) + '"' +
+                  (c.card_number ? ' data-card-number="' + escapeHtml(c.card_number) + '"' : '') +
+                  (c.set_code    ? ' data-card-set="'    + escapeHtml(c.set_code)    + '"' : '')
+                : '';
+              return '<div class="card-row card-hoverable"' + hoverAttrs + '>' +
+                '<span class="qty">' + c.quantity + '</span>' +
+                '<span class="name">' + escapeHtml(c.card_name) + setTag + '</span>' +
+                '<span></span><span></span></div>';
+            }).join('') + '</div>';
+        }).join('');
+      if (MetaScope.deckDetail && MetaScope.deckDetail._cardHover) {
+        MetaScope.deckDetail._cardHover.attach(host);
+      }
+    },
+
+    // Render image gallery view.
+    _renderGallery(host) {
+      const groups = { 'Pokemon': [], 'Trainer': [], 'Energy': [], 'Other': [] };
+      (this._cards || []).forEach(c => { (groups[c.card_type] || groups['Other']).push(c); });
+
+      host.innerHTML =
+        [['Pokémon','Pokemon'], ['Trainer','Trainer'], ['Energy','Energy'], ['Other','Other']].map(([label, key]) => {
+          const cards = groups[key];
+          if (!cards || !cards.length) return '';
+          const total = cards.reduce((s, c) => s + (c.quantity || 0), 0);
+          return '<div class="gallery-section">' +
+            '<h3>' + label + ' <span class="count">(' + total + ')</span></h3>' +
+            '<div class="gallery-grid">' +
+            cards.map(c => {
+              const hoverAttrs = c.card_name
+                ? ' data-card-name="'  + escapeHtml(c.card_name)   + '"' +
+                  (c.card_number ? ' data-card-number="' + escapeHtml(c.card_number) + '"' : '') +
+                  (c.set_code    ? ' data-card-set="'    + escapeHtml(c.set_code)    + '"' : '')
+                : '';
+              return '<div class="gallery-thumb card-hoverable"' + hoverAttrs + '>' +
+                '<img class="gallery-thumb-img" src="" alt="' + escapeHtml(c.card_name || '') + '" />' +
+                '<span class="qty-badge">\xd7' + c.quantity + '</span>' +
+                '</div>';
+            }).join('') +
+            '</div></div>';
+        }).join('');
+
+      if (MetaScope.deckDetail && MetaScope.deckDetail._cardHover) {
+        MetaScope.deckDetail._cardHover.attach(host);
+      }
+
+      // Populate thumbnail images asynchronously.
+      host.querySelectorAll('.gallery-thumb[data-card-name]').forEach(async thumb => {
+        const img = thumb.querySelector('.gallery-thumb-img');
+        if (!img) return;
+        const url = await this._fetchThumbUrl(thumb.dataset.cardName, thumb.dataset.cardNumber || '');
+        if (url) {
+          img.onload = () => img.classList.add('loaded');
+          img.onerror = () => {};
+          img.src = url;
+        }
+      });
+    },
+
+    // Fetch a card image URL, sharing the _cardHover cache to avoid duplicate requests.
+    async _fetchThumbUrl(name, number) {
+      if (!name) return null;
+      const hover = MetaScope.deckDetail && MetaScope.deckDetail._cardHover;
+      const cacheKey = name + '|' + number;
+      if (hover && cacheKey in hover._cache) return hover._cache[cacheKey];
+
+      let apiUrl;
+      if (number) {
+        const q = encodeURIComponent('name:"' + name + '" number:' + number);
+        apiUrl = 'https://api.pokemontcg.io/v2/cards?q=' + q +
+                 '&orderBy=-set.releaseDate&pageSize=5&select=id,name,images,supertype';
+      } else {
+        const q = encodeURIComponent('name:"' + name + '"');
+        apiUrl = 'https://api.pokemontcg.io/v2/cards?q=' + q +
+                 '&orderBy=-set.releaseDate&pageSize=20&select=id,name,images,supertype';
+      }
+      try {
+        const res  = await fetch(apiUrl, { signal: AbortSignal.timeout(7000) });
+        const json = await res.json();
+        const cards = (json.data || []).filter(c => c.supertype === 'Pokémon' || !c.supertype);
+        const chosen = cards[0] || (json.data || [])[0];
+        const url = chosen ? (chosen.images.large || chosen.images.small || null) : null;
+        if (hover) hover._cache[cacheKey] = url;
+        return url;
+      } catch (_) {
+        if (hover) hover._cache[cacheKey] = null;
+        return null;
+      }
+    },
+
+    // Download the gallery as a JPEG using the Canvas API at 2× resolution.
+    async _downloadGallery() {
+      const btn = document.getElementById('download-gallery-btn');
+      if (btn) { btn.textContent = '⏳ Rendering…'; btn.disabled = true; }
+
+      const SCALE  = 2;
+      const COLS   = 10;
+      const TW     = 80  * SCALE;                          // thumb width
+      const TH     = Math.round(TW * 88.5 / 63.5);        // thumb height (card ratio)
+      const GAP    = 6   * SCALE;
+      const PAD    = 14  * SCALE;
+      const HDR_H  = 24  * SCALE;
+      const HDR_GAP= 8   * SCALE;
+      const FONT   = (10 * SCALE) + 'px sans-serif';
+      const BFONT  = 'bold ' + FONT;
+
+      const groups = { 'Pokemon': [], 'Trainer': [], 'Energy': [], 'Other': [] };
+      (this._cards || []).forEach(c => { (groups[c.card_type] || groups['Other']).push(c); });
+      const sections = [['Pokémon','Pokemon'],['Trainer','Trainer'],['Energy','Energy'],['Other','Other']]
+        .filter(([,k]) => groups[k] && groups[k].length)
+        .map(([label, key]) => ({ label, cards: groups[key] }));
+
+      // Pre-load all card images as HTMLImageElement (crossOrigin for canvas).
+      const imageMap = {};
+      const loadImg = url => new Promise(res => {
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.onload  = () => res(img);
+        img.onerror = () => res(null);
+        setTimeout(() => res(null), 9000);
+        img.src = url;
+      });
+
+      await Promise.all(sections.flatMap(sec => sec.cards.map(async c => {
+        const key = (c.card_name || '') + '|' + (c.card_number || '');
+        if (key in imageMap) return;
+        imageMap[key] = null;
+        const url = await this._fetchThumbUrl(c.card_name || '', c.card_number || '');
+        if (url) imageMap[key] = await loadImg(url);
+      })));
+
+      // Calculate canvas dimensions.
+      let totalH = PAD;
+      for (const sec of sections) {
+        totalH += HDR_H + HDR_GAP;
+        const rows = Math.ceil(sec.cards.length / COLS);
+        totalH += rows * TH + Math.max(rows - 1, 0) * GAP + GAP;
+      }
+      totalH += PAD;
+      const totalW = PAD * 2 + COLS * TW + (COLS - 1) * GAP;
+
+      const canvas = document.createElement('canvas');
+      canvas.width  = totalW;
+      canvas.height = totalH;
+      const ctx = canvas.getContext('2d');
+
+      ctx.fillStyle = '#F8F9FB';
+      ctx.fillRect(0, 0, totalW, totalH);
+
+      let y = PAD;
+      for (const sec of sections) {
+        const secTotal = sec.cards.reduce((s, c) => s + (c.quantity || 0), 0);
+        // Section header text
+        ctx.fillStyle = '#111827';
+        ctx.font = BFONT;
+        ctx.fillText(sec.label + ' (' + secTotal + ')', PAD, y + HDR_H - 5 * SCALE);
+        // Underline
+        ctx.fillStyle = '#E5E7EB';
+        ctx.fillRect(PAD, y + HDR_H, totalW - PAD * 2, SCALE);
+        y += HDR_H + HDR_GAP;
+
+        sec.cards.forEach((c, i) => {
+          const col = i % COLS;
+          const row = Math.floor(i / COLS);
+          const x  = PAD + col * (TW + GAP);
+          const cy = y + row * (TH + GAP);
+          const key = (c.card_name || '') + '|' + (c.card_number || '');
+          const img = imageMap[key];
+
+          if (img) {
+            ctx.save();
+            const r = 4 * SCALE;
+            ctx.beginPath();
+            ctx.roundRect(x, cy, TW, TH, r);
+            ctx.clip();
+            ctx.drawImage(img, x, cy, TW, TH);
+            ctx.restore();
+          } else {
+            ctx.fillStyle = '#D1D5DB';
+            ctx.beginPath();
+            ctx.roundRect(x, cy, TW, TH, 4 * SCALE);
+            ctx.fill();
+            ctx.fillStyle = '#6B7280';
+            ctx.font = (7 * SCALE) + 'px sans-serif';
+            ctx.textAlign = 'center';
+            const label = (c.card_name || '?').substring(0, 16);
+            ctx.fillText(label, x + TW / 2, cy + TH / 2 + 4 * SCALE);
+            ctx.textAlign = 'left';
+          }
+
+          // Quantity badge
+          const badge = '\xd7' + c.quantity;
+          ctx.font = 'bold ' + (8 * SCALE) + 'px monospace';
+          const bw = ctx.measureText(badge).width + 8 * SCALE;
+          const bh = 13 * SCALE;
+          const bx = x + 4 * SCALE;
+          const by = cy + TH - bh - 4 * SCALE;
+          ctx.fillStyle = 'rgba(0,0,0,0.74)';
+          ctx.beginPath();
+          ctx.roundRect(bx, by, bw, bh, 3 * SCALE);
+          ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.fillText(badge, bx + 4 * SCALE, by + bh - 4 * SCALE);
+        });
+
+        const rows = Math.ceil(sec.cards.length / COLS);
+        y += rows * (TH + GAP);
+      }
+
+      const link = document.createElement('a');
+      link.href     = canvas.toDataURL('image/jpeg', 0.93);
+      link.download = 'decklist-gallery.jpg';
+      link.click();
+
+      if (btn) { btn.textContent = '⬇ Save Image'; btn.disabled = false; }
+    },
+
     async init() {
       initDivisionTabs();
       await this.load();
@@ -2438,6 +2672,26 @@
             setTimeout(() => { copyBtn.textContent = orig; }, 2000);
           } catch (_) {
             toast('Could not copy — try selecting text manually.', 'error');
+          }
+        });
+      }
+
+      const downloadBtn = document.getElementById('download-gallery-btn');
+      if (downloadBtn) {
+        downloadBtn.addEventListener('click', () => this._downloadGallery());
+      }
+
+      const toggle = document.getElementById('decklist-view-toggle');
+      if (toggle) {
+        initSegToggle(toggle, 'list', mode => {
+          this._view = mode;
+          const host = document.getElementById('player-decklist');
+          if (mode === 'list') {
+            this._renderList(host);
+            if (downloadBtn) downloadBtn.hidden = true;
+          } else {
+            this._renderGallery(host);
+            if (downloadBtn) downloadBtn.hidden = false;
           }
         });
       }
@@ -2481,34 +2735,8 @@
         this._cards = data.decklist || [];
         if (this._cards.length) {
           document.getElementById('decklist-card').hidden = false;
-          const groups = { 'Pokemon': [], 'Trainer': [], 'Energy': [], 'Other': [] };
-          this._cards.forEach(c => { (groups[c.card_type] || groups['Other']).push(c); });
           const host = document.getElementById('player-decklist');
-          host.innerHTML =
-            ['Pokemon', 'Trainer', 'Energy', 'Other'].map(type => {
-              if (!groups[type] || !groups[type].length) return '';
-              const total = groups[type].reduce((s, c) => s + (c.quantity || 0), 0);
-              return '<div class="deck-section"><h3>' + type +
-                ' <span class="count">(' + total + ')</span></h3>' +
-                groups[type].map(c => {
-                  const setTag = (c.set_code && c.card_number)
-                    ? '<span class="card-set-badge">' + escapeHtml(c.set_code) + ' ' + escapeHtml(c.card_number) + '</span>'
-                    : (c.set_code ? '<span class="card-set-badge">' + escapeHtml(c.set_code) + '</span>' : '');
-                  const hoverAttrs = c.card_name
-                    ? ' data-card-name="' + escapeHtml(c.card_name) + '"' +
-                      (c.card_number ? ' data-card-number="' + escapeHtml(c.card_number) + '"' : '') +
-                      (c.set_code    ? ' data-card-set="'    + escapeHtml(c.set_code)    + '"' : '')
-                    : '';
-                  return '<div class="card-row card-hoverable"' + hoverAttrs + '>' +
-                    '<span class="qty">' + c.quantity + '</span>' +
-                    '<span class="name">' + escapeHtml(c.card_name) + setTag + '</span>' +
-                    '<span></span><span></span></div>';
-                }).join('') + '</div>';
-            }).join('');
-          // Wire up card image hover previews (reuse deckDetail's shared hover system).
-          if (MetaScope.deckDetail && MetaScope.deckDetail._cardHover) {
-            MetaScope.deckDetail._cardHover.attach(host);
-          }
+          this._renderList(host);
         }
       } catch (e) {
         toast('Could not load player: ' + e.message, 'error');

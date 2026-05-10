@@ -395,6 +395,11 @@ a:hover { text-decoration: underline; }
   flex-shrink: 0;
 }
 
+/* ---------- Decklist head controls ---------- */
+.decklist-head-controls {
+  display: flex; align-items: center; gap: 8px; flex-shrink: 0;
+}
+
 /* ---------- Decklist sections ---------- */
 .deck-section { margin-top: 14px; }
 .deck-section h3 {
@@ -428,6 +433,45 @@ a:hover { text-decoration: underline; }
   border-radius: 4px;
   padding: 1px 5px;
   vertical-align: middle;
+}
+
+/* ---------- Decklist gallery view ---------- */
+.gallery-section { margin-top: 14px; }
+.gallery-section h3 {
+  margin: 16px 0 8px; font-size: 14px; font-weight: 700;
+  color: var(--text); border-bottom: 1px solid var(--border); padding-bottom: 4px;
+  display: flex; align-items: center; gap: 8px;
+}
+.gallery-section h3 .count { color: var(--text-muted); font-weight: 500; font-size: 12px; }
+.gallery-grid {
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  gap: 6px;
+}
+.gallery-thumb {
+  position: relative;
+  border-radius: 5px;
+  overflow: hidden;
+  background: var(--border);
+  cursor: pointer;
+  aspect-ratio: 63.5 / 88.5;
+  transition: transform 100ms, box-shadow 100ms;
+}
+.gallery-thumb:hover { transform: scale(1.06); box-shadow: 0 4px 18px rgba(0,0,0,0.20); z-index: 1; }
+.gallery-thumb img {
+  width: 100%; height: 100%; object-fit: cover; display: block;
+  border-radius: 5px;
+  opacity: 0; transition: opacity 200ms;
+}
+.gallery-thumb img.loaded { opacity: 1; }
+.gallery-thumb .qty-badge {
+  position: absolute; bottom: 4px; left: 4px;
+  background: rgba(0,0,0,0.76); color: #fff;
+  font-size: 10px; font-weight: 800; line-height: 1;
+  border-radius: 4px; padding: 2px 5px;
+  font-family: var(--mono);
+  pointer-events: none;
+  letter-spacing: 0.02em;
 }
 
 /* ---------- Toast ---------- */
