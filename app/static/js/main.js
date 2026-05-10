@@ -433,48 +433,25 @@
     });
   }
 
-  // ---------- Refresh button ----------
-  function _formatRefreshTime(iso) {
-    if (!iso) return 'never';
+  // ---------- Last-updated timestamp (Settings page) ----------
+  function _formatLastUpdated(iso) {
+    if (!iso) return 'Last updated: never';
     try {
       const d = new Date(iso.endsWith('Z') || /[+-]\d\d:?\d\d$/.test(iso) ? iso : iso + 'Z');
-      if (isNaN(d.getTime())) return iso;
-      const now = new Date();
-      const sec = Math.round((now - d) / 1000);
-      if (sec < 60) return sec + 's ago';
-      if (sec < 3600) return Math.round(sec / 60) + 'm ago';
-      if (sec < 86400) return Math.round(sec / 3600) + 'h ago';
-      return d.toLocaleString();
-    } catch (e) { return iso; }
+      if (isNaN(d.getTime())) return 'Last updated: never';
+      return 'Last updated: ' + d.toLocaleString(undefined, {
+        month: 'short', day: 'numeric', year: 'numeric',
+        hour: 'numeric', minute: '2-digit'
+      });
+    } catch (e) { return 'Last updated: never'; }
   }
-  async function _refreshTooltip(btn) {
-    if (!btn) return;
+  async function _loadLastUpdated() {
+    const el = document.getElementById('refresh-last-updated');
+    if (!el) return;
     try {
       const h = await api('/api/health');
-      btn.title = 'Last refreshed: ' + _formatRefreshTime(h && h.last_scraped_at);
-    } catch (e) { /* keep static title */ }
-  }
-  function initRefreshButton() {
-    const btn = document.getElementById('refresh-now');
-    if (!btn) return;
-    if (!btn.dataset.bound) {
-      btn.dataset.bound = '1';
-      btn.addEventListener('click', async () => {
-        btn.classList.add('loading');
-        btn.disabled = true;
-        try {
-          await api('/api/scrape/now', { method: 'POST' });
-          toast('Refresh started — data will update as it completes', 'success');
-          // Poll the tooltip a few times so it updates after the scrape finishes.
-          [3000, 8000, 18000].forEach(ms => setTimeout(() => _refreshTooltip(btn), ms));
-        } catch (e) {
-          toast('Refresh failed: ' + e.message, 'error');
-        } finally {
-          setTimeout(() => { btn.classList.remove('loading'); btn.disabled = false; }, 1200);
-        }
-      });
-    }
-    _refreshTooltip(btn);
+      el.textContent = _formatLastUpdated(h && h.last_scraped_at);
+    } catch (e) { /* silent */ }
   }
 
   function escapeHtml(s) {
@@ -639,7 +616,6 @@
       chartHighlight: '',
     },
     async init() {
-      initRefreshButton();
       initDivisionTabs(() => this.load());
       await this.load();
       const table = document.getElementById('archetype-table');
@@ -1118,7 +1094,6 @@
       mode: 'family', search: '',
     },
     async init() {
-      initRefreshButton();
       initDivisionTabs(() => this.load());
       const search = document.getElementById('decks-search');
       if (search) search.addEventListener('input', () => {
@@ -1228,7 +1203,6 @@
     state: { archetype: '', detail: null, sortKey: 'games', sortDir: 'desc',
              matchupView: 'table', neighbors: null },
     async init() {
-      initRefreshButton();
       this.state.archetype = decodeURIComponent(document.getElementById('archetype-data').value);
       initDivisionTabs(() => this.load());
       await this.load();
@@ -1821,7 +1795,6 @@
   MetaScope.players = {
     state: { rows: [], sortKey: 'final_standing', sortDir: 'asc' },
     async init() {
-      initRefreshButton();
       initDivisionTabs(() => { this.populateFilters(); this.load(); });
       await Promise.all([this.populateFilters(), this.load()]);
       ['filter-name', 'filter-archetype', 'filter-country', 'filter-tournament'].forEach(id => {
@@ -1940,7 +1913,6 @@
   // ---------- Player detail ----------
   MetaScope.playerDetail = {
     async init() {
-      initRefreshButton();
       const id = document.getElementById('player-id-data').value;
       try {
         const data = await api('/api/players/' + id);
@@ -2004,7 +1976,6 @@
   // ---------- Matches ----------
   MetaScope.matches = {
     async init() {
-      initRefreshButton();
       initDivisionTabs(() => this.load());
       await Promise.all([this.populateFilters(), this.load()]);
       ['filter-archetype', 'filter-round', 'filter-result'].forEach(id => {
@@ -2081,7 +2052,6 @@
   MetaScope.compare = {
     state: { rows: [], fieldSize: {}, sortKey: 'overall', topN: 25 },
     async init() {
-      initRefreshButton();
       const topSel = document.getElementById('compare-top-n');
       const sortSel = document.getElementById('compare-sort');
       topSel.addEventListener('change', () => {
@@ -2190,8 +2160,7 @@
   // ---------- Settings ----------
   MetaScope.settings = {
     async init() {
-      initRefreshButton();
-      await Promise.all([this.loadSummary(), this.loadTournaments(), this.loadLog()]);
+      await Promise.all([this.loadSummary(), this.loadTournaments(), this.loadLog(), _loadLastUpdated()]);
       document.getElementById('add-tournament').addEventListener('click', () => this.addTournament());
       document.getElementById('refresh-all').addEventListener('click', () => this.refreshAll());
       document.getElementById('refresh-log').addEventListener('click', () => this.loadLog());
@@ -2334,11 +2303,16 @@
     async refreshAll() {
       const btn = document.getElementById('refresh-all');
       btn.disabled = true;
+      btn.classList.add('loading');
       try {
         await api('/api/scrape/now', { method: 'POST' });
         toast('Refresh started for all tournaments', 'success');
+        // Update the timestamp after the request completes, then poll a few
+        // more times so the display catches up as the scrape finishes.
+        _loadLastUpdated();
+        [5000, 15000, 30000].forEach(ms => setTimeout(_loadLastUpdated, ms));
       } catch (e) { toast('Failed: ' + e.message, 'error'); }
-      finally { setTimeout(() => { btn.disabled = false; }, 1500); }
+      finally { setTimeout(() => { btn.disabled = false; btn.classList.remove('loading'); }, 1500); }
     }
   };
 

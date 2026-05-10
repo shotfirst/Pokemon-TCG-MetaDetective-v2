@@ -6,8 +6,15 @@
 </section>
 
 <section class="card">
-  <div class="card-head">
+  <div class="card-head between">
     <h2>Data Summary</h2>
+    <div class="row gap" style="align-items:center">
+      <span class="muted" id="refresh-last-updated" style="font-size:0.85em"></span>
+      <button id="refresh-all" class="btn btn-primary" type="button">
+        <span class="btn-spinner" aria-hidden="true"></span>
+        Refresh All Now
+      </button>
+    </div>
   </div>
   <div class="grid-4 stat-grid" id="data-summary"></div>
 </section>
@@ -20,7 +27,6 @@
     </div>
     <div class="row gap">
       <button id="settings-unlock-btn" class="btn btn-secondary" type="button">🔒 Unlock Edit</button>
-      <button id="refresh-all" class="btn btn-primary" type="button">Refresh All Now</button>
     </div>
   </div>
   <div class="settings-locked-banner" id="settings-locked-banner">

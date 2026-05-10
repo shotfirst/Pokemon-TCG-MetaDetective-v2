@@ -1080,7 +1080,7 @@ body.modal-open { overflow: hidden; }
    Round-2 redesign additions (MetaDetective rebrand + UX improvements)
    ===================================================================== */
 
-/* ---------- Topnav: action-styled refresh-now button ---------- */
+/* ---------- Topnav: action-styled nav button ---------- */
 .navlink.navlink-action {
   font: inherit;
   border: 1px solid var(--primary);
@@ -1329,40 +1329,6 @@ body.modal-open { overflow: hidden; }
   .brand-mark, .brand-glass { transition: none; }
 }
 
-/* ---------- Topbar refresh icon button ---------- */
-.iconbtn-refresh {
-  position: relative;
-  width: 36px; height: 36px;
-  display: inline-flex; align-items: center; justify-content: center;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--text);
-  cursor: pointer;
-  transition: background 120ms, color 120ms, border-color 120ms;
-}
-.iconbtn-refresh:hover {
-  background: var(--primary);
-  color: #fff;
-  border-color: var(--primary);
-}
-.iconbtn-refresh .iconbtn-glyph {
-  font-size: 18px; line-height: 1; font-weight: 700;
-  transition: transform 220ms;
-}
-.iconbtn-refresh:hover .iconbtn-glyph { transform: rotate(90deg); }
-.iconbtn-refresh .btn-spinner {
-  display: none;
-  position: absolute; inset: 0; margin: auto;
-  width: 16px; height: 16px;
-  border: 2px solid rgba(59,130,246,0.25);
-  border-top-color: var(--primary);
-  border-radius: 50%;
-  animation: spin 700ms linear infinite;
-}
-.iconbtn-refresh.loading .iconbtn-glyph { visibility: hidden; }
-.iconbtn-refresh.loading .btn-spinner   { display: block; }
-@keyframes spin { to { transform: rotate(360deg); } }
 
 .settings-link.iconbtn {
   width: 36px; height: 36px;
