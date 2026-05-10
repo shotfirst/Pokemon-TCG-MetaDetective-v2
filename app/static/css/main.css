@@ -35,7 +35,7 @@ a:hover { text-decoration: underline; }
 /* ---------- Topbar ---------- */
 .topbar {
   display: grid;
-  grid-template-columns: auto 1fr auto;
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
   gap: 8px;
   padding: 10px 20px;
@@ -82,7 +82,8 @@ a:hover { text-decoration: underline; }
 }
 .navlink:hover { background: rgba(59,130,246,0.06); color: var(--primary); text-decoration: none; }
 .navlink.active { background: var(--primary); color: #fff; }
-.topbar-actions { display: flex; align-items: center; gap: 6px; }
+.brand { justify-self: start; }
+.topbar-actions { display: flex; align-items: center; gap: 6px; justify-self: end; }
 
 /* Hide brand wordmark on very narrow screens to give nav more room */
 @media (max-width: 700px) {
@@ -722,16 +723,17 @@ a:hover { text-decoration: underline; }
 
 /* Nav: little sparkle on the Quiz link */
 .navlink-fun {
-  background: linear-gradient(90deg, rgba(139,92,246,0.10), rgba(249,115,22,0.10));
-  border: 1px solid rgba(139,92,246,0.18);
+  background: linear-gradient(90deg, rgba(139,92,246,0.18), rgba(249,115,22,0.14));
+  border: 1px solid rgba(139,92,246,0.38);
+  color: #7C3AED;
   display: inline-flex; align-items: center; gap: 6px;
 }
-.navlink-fun:hover { background: linear-gradient(90deg, rgba(139,92,246,0.18), rgba(249,115,22,0.18)); color: var(--text); }
+.navlink-fun:hover { background: linear-gradient(90deg, rgba(139,92,246,0.28), rgba(249,115,22,0.22)); color: #6D28D9; border-color: rgba(139,92,246,0.55); }
 .navlink-fun.active {
   background: linear-gradient(90deg, #8B5CF6, #F97316);
   color: #fff; border-color: transparent;
 }
-.navlink-fun-emoji { font-size: 14px; line-height: 1; }
+.navlink-fun-emoji { font-size: 15px; line-height: 1; }
 @keyframes sparkleSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 .navlink-fun:hover .navlink-fun-emoji { animation: sparkleSpin 800ms ease; }
 
