@@ -60,7 +60,7 @@
     // Auto-attach the settings edit password (cached in sessionStorage) on
     // mutating settings/scrape calls so the user only types it once per tab.
     const isMutate = opts.method && opts.method.toUpperCase() !== 'GET';
-    const isSettingsPath = /^\/api\/(settings|scrape)\b/.test(path);
+    const isSettingsPath = /^\/api\/(settings|scrape|card-image-cache)\b/.test(path);
     if (isMutate && isSettingsPath) {
       const pwd = sessionStorage.getItem('mdSettingsPwd');
       if (pwd) headers['X-Settings-Password'] = pwd;
@@ -2557,7 +2557,7 @@
   // ---------- Settings ----------
   MetaScope.settings = {
     async init() {
-      await Promise.all([this.loadSummary(), this.loadTournaments(), this.loadLog(), this.loadSetCodeGaps(), _loadLastUpdated()]);
+      await Promise.all([this.loadSummary(), this.loadTournaments(), this.loadLog(), this.loadSetCodeGaps(), this.loadCacheStats(), _loadLastUpdated()]);
       document.getElementById('add-tournament').addEventListener('click', () => this.addTournament());
       document.getElementById('refresh-all').addEventListener('click', () => this.refreshAll());
       document.getElementById('refresh-log').addEventListener('click', () => this.loadLog());
@@ -2568,6 +2568,8 @@
       if (unlockBtn) unlockBtn.addEventListener('click', () => this.toggleLock());
       const recheckBtn = document.getElementById('refresh-set-codes');
       if (recheckBtn) recheckBtn.addEventListener('click', () => this.loadSetCodeGaps());
+      const clearCacheBtn = document.getElementById('clear-image-cache-btn');
+      if (clearCacheBtn) clearCacheBtn.addEventListener('click', () => this.clearImageCache());
       // Reflect any cached unlock state from this tab.
       this.applyLockState();
     },
@@ -2614,6 +2616,9 @@
       document.querySelectorAll('#tournaments-table button[data-remove]').forEach(b => {
         b.disabled = !unlocked;
       });
+      // Enable/disable the cache clear button based on lock state.
+      const clearBtn = document.getElementById('clear-image-cache-btn');
+      if (clearBtn) clearBtn.disabled = !unlocked;
     },
     async loadSummary() {
       try {
@@ -2725,6 +2730,34 @@
         input.value = '';
         this.loadTournaments();
       } catch (e) { toast('Could not add: ' + e.message, 'error'); }
+      finally { btn.disabled = false; }
+    },
+    async loadCacheStats() {
+      try {
+        const data = await api('/api/card-image-cache');
+        const count = (data && data.count != null) ? data.count : '—';
+        const fmt = (ts) => ts ? ts.replace('T', ' ').replace(/\.\d+Z$/, ' UTC') : '—';
+        const elCount = document.getElementById('cache-stat-count');
+        const elOldest = document.getElementById('cache-stat-oldest');
+        const elNewest = document.getElementById('cache-stat-newest');
+        if (elCount) elCount.textContent = count;
+        if (elOldest) elOldest.textContent = fmt(data && data.oldest_cached_at);
+        if (elNewest) elNewest.textContent = fmt(data && data.newest_cached_at);
+      } catch (e) {/* */}
+    },
+    async clearImageCache() {
+      if (!this.isUnlocked()) {
+        toast('Unlock edit mode to clear the cache', 'warn');
+        return;
+      }
+      if (!confirm('Clear all ' + (document.getElementById('cache-stat-count').textContent || '') + ' cached card image entries? They will be re-fetched on next load.')) return;
+      const btn = document.getElementById('clear-image-cache-btn');
+      btn.disabled = true;
+      try {
+        await api('/api/card-image-cache', { method: 'DELETE' });
+        toast('Card image cache cleared', 'success');
+        this.loadCacheStats();
+      } catch (e) { toast('Clear failed: ' + e.message, 'error'); }
       finally { btn.disabled = false; }
     },
     async refreshAll() {

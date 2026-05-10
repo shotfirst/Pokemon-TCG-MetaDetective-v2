@@ -194,6 +194,21 @@ def clear_card_image_cache() -> None:
         cur.execute("DELETE FROM card_image_cache")
 
 
+def get_card_image_cache_stats() -> dict:
+    """Return stats about the card image cache: entry count and oldest/newest timestamps."""
+    with db_cursor() as cur:
+        cur.execute(
+            "SELECT COUNT(*) as count, MIN(cached_at) as oldest, MAX(cached_at) as newest "
+            "FROM card_image_cache"
+        )
+        row = cur.fetchone()
+        return {
+            "count": row["count"] if row else 0,
+            "oldest_cached_at": row["oldest"] if row else None,
+            "newest_cached_at": row["newest"] if row else None,
+        }
+
+
 def get_setting(key: str, default: Optional[str] = None) -> Optional[str]:
     with db_cursor() as cur:
         cur.execute("SELECT value FROM settings WHERE key = ?", (key,))

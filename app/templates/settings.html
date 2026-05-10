@@ -54,6 +54,21 @@
   </div>
 </section>
 
+<section class="card" id="card-image-cache-card">
+  <div class="card-head between">
+    <div>
+      <h2>Card Image Cache</h2>
+      <p class="muted">Resolved card image URLs are cached locally to reduce API calls. Clear the cache to force a full re-fetch on next load.</p>
+    </div>
+    <button id="clear-image-cache-btn" class="btn btn-danger" type="button" disabled>Clear Image Cache</button>
+  </div>
+  <div class="grid-4 stat-grid" id="cache-stats-grid">
+    <div class="stat-card"><div class="stat-label">Cached Entries</div><div class="stat-value" id="cache-stat-count">—</div></div>
+    <div class="stat-card"><div class="stat-label">Oldest Entry</div><div class="stat-value stat-value--sm" id="cache-stat-oldest">—</div></div>
+    <div class="stat-card"><div class="stat-label">Newest Entry</div><div class="stat-value stat-value--sm" id="cache-stat-newest">—</div></div>
+  </div>
+</section>
+
 <section class="card" id="set-code-gap-card" style="display:none">
   <div class="card-head between">
     <div>

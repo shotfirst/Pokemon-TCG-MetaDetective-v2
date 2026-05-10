@@ -595,6 +595,21 @@ def api_scrape_tournament(tid: int):
     return api_response({"id": tid, "status": "scrape_started"})
 
 
+@app.route("/api/card-image-cache", methods=["GET"])
+def api_card_image_cache_stats():
+    """Return stats about the card image cache (entry count, oldest/newest timestamps)."""
+    return api_response(db.get_card_image_cache_stats())
+
+
+@app.route("/api/card-image-cache", methods=["DELETE"])
+def api_card_image_cache_clear():
+    """Clear all cached card image URLs. Password-gated."""
+    if not _settings_unlocked():
+        return api_response(error="Settings locked. Enter edit password.", status=403)
+    db.clear_card_image_cache()
+    return api_response({"cleared": True})
+
+
 @app.route("/api/scrape/now", methods=["POST"])
 def api_scrape_now():
     # NOTE: deliberately NOT password-gated. The "Refresh Now" action lives
