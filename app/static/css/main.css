@@ -1947,6 +1947,13 @@ body.modal-open { overflow: hidden; }
   font-size: 13px; line-height: 1.2;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
+td.match-player-winner {
+  background: rgba(59, 130, 246, 0.08);
+  border-radius: 4px;
+}
+td.match-player-winner .match-player-name {
+  font-weight: 600;
+}
 .match-deck-label {
   font-size: 11px; color: var(--text-muted); line-height: 1.2;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;

@@ -1456,12 +1456,14 @@
               const result = fromP1View ? m.result : (m.result === 'win' ? 'loss' : m.result === 'loss' ? 'win' : m.result);
               const p1Deck = fromP1View ? a1 : a2;
               const p2Deck = fromP1View ? a2 : a1;
+              const p1Winner = m.result === 'win';
+              const p2Winner = m.result === 'loss';
               return '<tr><td>' + escapeHtml(m.tournament_name || '—') + '</td>' +
                 '<td>R' + (m.round_number || '?') + '</td>' +
-                '<td><div class="match-player-cell">' + thumbHtml(p1Deck) +
+                '<td class="' + (p1Winner ? 'match-player-winner' : '') + '"><div class="match-player-cell">' + thumbHtml(p1Deck) +
                   '<span class="match-player-info"><span class="match-player-name" title="' + escapeHtml(m.player1_name || '—') + '">' + escapeHtml(m.player1_name || '—') + '</span>' +
                   '<span class="match-deck-label" title="' + escapeHtml(p1Deck) + '">' + escapeHtml(p1Deck) + '</span></span></div></td>' +
-                '<td><div class="match-player-cell">' + thumbHtml(p2Deck) +
+                '<td class="' + (p2Winner ? 'match-player-winner' : '') + '"><div class="match-player-cell">' + thumbHtml(p2Deck) +
                   '<span class="match-player-info"><span class="match-player-name" title="' + escapeHtml(m.player2_name || '—') + '">' + escapeHtml(m.player2_name || '—') + '</span>' +
                   '<span class="match-deck-label" title="' + escapeHtml(p2Deck) + '">' + escapeHtml(p2Deck) + '</span></span></div></td>' +
                 '<td><span class="result-pill ' + (result || 'tie') + '">' + (result || 'tie') + '</span></td></tr>';
