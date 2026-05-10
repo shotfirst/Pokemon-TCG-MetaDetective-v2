@@ -2099,11 +2099,11 @@ body.modal-open { overflow: hidden; }
 .card-preview-popup {
   position: fixed;
   z-index: 9999;
-  width: 240px;
+  width: 300px;
   pointer-events: none;
   border-radius: 14px;
   overflow: hidden;
-  box-shadow: 0 16px 48px rgba(0,0,0,0.55), 0 4px 12px rgba(0,0,0,0.3);
+  box-shadow: 0 20px 56px rgba(0,0,0,0.6), 0 4px 16px rgba(0,0,0,0.35);
   opacity: 0;
   transform: translateY(8px) scale(0.97);
   transition: opacity 150ms ease-out, transform 150ms ease-out;
@@ -2118,9 +2118,12 @@ body.modal-open { overflow: hidden; }
   height: auto;
   border-radius: 14px;
 }
-/* Cursor hint on hoverable rows */
-.card-hoverable { cursor: default; }
-.card-hoverable:hover { background: var(--bg); }
+/* Hoverable row highlight — left accent border + background tint */
+.card-hoverable { cursor: default; transition: background 80ms ease, box-shadow 80ms ease; }
+.card-hoverable:hover {
+  background: rgba(59,130,246,0.08);
+  box-shadow: inset 3px 0 0 var(--primary);
+}
 
 /* ================================================================
    MATCHUP TABLE — show-more for low sample rows

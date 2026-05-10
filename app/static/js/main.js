@@ -2026,19 +2026,20 @@
 
       _position(anchor) {
         const rect   = anchor.getBoundingClientRect();
-        const popW   = 240;
-        const popH   = 336; // approx for 240px wide card
-        const margin = 12;
+        const popW   = 300;
+        const popH   = 420; // approx for 300px wide card
+        const margin = 16;
         const vw     = window.innerWidth;
         const vh     = window.innerHeight;
 
-        // Horizontal: prefer right of the row, flip left if near edge.
-        let left = rect.right + margin;
-        if (left + popW > vw - margin) left = rect.left - popW - margin;
-        left = Math.max(margin, left);
+        // Horizontal: float in the centre of the viewport so the popup
+        // appears in the neutral whitespace between/beside the deck panels
+        // rather than snapping onto the name column at the row edge.
+        let left = Math.round((vw - popW) / 2);
+        left = Math.max(margin, Math.min(left, vw - popW - margin));
 
-        // Vertical: align top with row, clamp to viewport.
-        let top = rect.top;
+        // Vertical: centre popup on the hovered row, clamp to viewport.
+        let top = rect.top + (rect.height / 2) - (popH / 2);
         if (top + popH > vh - margin) top = vh - popH - margin;
         top = Math.max(margin, top);
 
