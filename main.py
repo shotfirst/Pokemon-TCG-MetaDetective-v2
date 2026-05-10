@@ -14,9 +14,22 @@ if __name__ == "__main__":
         sys.argv = [
             "gunicorn", "wsgi:app",
             "--worker-class=gthread",
+            # workers=1 is intentional: in-process state (analytics cache,
+            # APScheduler, scrape single-flight lock) would double if we
+            # ran multiple workers. The bounded threads=8 pool gives us
+            # the concurrency we need.
             "--workers=1",
             "--threads=8",
             "--timeout=120",
+            "--graceful-timeout=30",
+            # Proactive worker recycling: after ~5000 requests the worker
+            # is replaced (with up to 500 jitter so multiple workers, if
+            # added later, don't recycle simultaneously). Cheap insurance
+            # against gradual memory or fd leaks. With workers=1 the new
+            # worker fully boots before the old is killed (default), so
+            # there is no downtime window.
+            "--max-requests=5000",
+            "--max-requests-jitter=500",
             f"--bind=0.0.0.0:{port}",
             "--log-level=info",
             "--access-logfile=-",

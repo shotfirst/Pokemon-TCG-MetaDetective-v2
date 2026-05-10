@@ -9,8 +9,12 @@ localPort = 5000
 name = "MetaDetective"
 paths = ["/"]
 
+# Development is handled by the top-level "Start application" workflow
+# defined in .replit (the runButton entry point). This artifact-managed
+# workflow stays alive as a passive placeholder so the workspace doesn't
+# show a red "failed" indicator, but it doesn't bind any port.
 [services.development]
-run = "python main.py"
+run = "echo 'Dev served by Start application workflow'; tail -f /dev/null"
 
 [services.production]
 

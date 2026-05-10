@@ -586,17 +586,28 @@ def _insert_rounds(
     return inserted
 
 
-def _insert_decklist(player_id: int, cards: list[dict]) -> None:
+def _insert_decklist(player_id: int, cards: list[dict], cur=None) -> None:
+    """Insert one player's decklist. If `cur` is provided, reuse that cursor
+    (caller is responsible for the transaction). Otherwise open a private
+    transaction. The caller-provided-cursor path lets the per-tournament
+    scrape loop insert all decklists in a single transaction instead of
+    opening ~96 SQLite connections (32 top-finishers × 3 divisions)."""
     if not cards:
         return
-    with db.db_cursor(commit=True) as cur:
-        for c in cards:
-            cur.execute(
-                "INSERT INTO decklists (player_id, card_name, quantity, card_type, card_subtype, set_code, card_number) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?)",
-                (player_id, c["card_name"], c["quantity"], c.get("card_type"),
-                 c.get("card_subtype"), c.get("set_code"), c.get("card_number")),
-            )
+    rows = [
+        (player_id, c["card_name"], c["quantity"], c.get("card_type"),
+         c.get("card_subtype"), c.get("set_code"), c.get("card_number"))
+        for c in cards
+    ]
+    sql = (
+        "INSERT INTO decklists (player_id, card_name, quantity, card_type, "
+        "card_subtype, set_code, card_number) VALUES (?, ?, ?, ?, ?, ?, ?)"
+    )
+    if cur is not None:
+        cur.executemany(sql, rows)
+        return
+    with db.db_cursor(commit=True) as own:
+        own.executemany(sql, rows)
 
 
 def backfill_set_codes() -> dict:
@@ -856,26 +867,29 @@ def scrape_tournament(tournament_id: int, force: bool = False, _warmup: bool = T
 
         # ---------- Decklists ----------
         # Top finishers per division (by placement) up to MAX_DECKLISTS_PER_DIVISION.
+        # All inserts share one transaction (Fix #7: avoids opening ~96 SQLite
+        # connections per scrape — one per top-finisher × division).
         decklists_inserted = 0
-        for div_name, _ in config.LABS_DIVISIONS:
-            div_players = [p for p in all_players if p.get("division") == div_name]
-            div_players.sort(key=lambda p: p.get("final_standing") or 9999)
-            for p in div_players[:config.MAX_DECKLISTS_PER_DIVISION]:
-                if not p.get("decklist_url"):
-                    continue
-                pid = _resolve_player_id(
-                    keyed, div_name,
-                    p.get("external_player_id"), p["name"],
-                )
-                if not pid:
-                    continue
-                d_html = fetch(p["decklist_url"], force=force)
-                if not d_html:
-                    continue
-                cards = parse_decklist(d_html)
-                if cards:
-                    _insert_decklist(pid, cards)
-                    decklists_inserted += 1
+        with db.db_cursor(commit=True) as deck_cur:
+            for div_name, _ in config.LABS_DIVISIONS:
+                div_players = [p for p in all_players if p.get("division") == div_name]
+                div_players.sort(key=lambda p: p.get("final_standing") or 9999)
+                for p in div_players[:config.MAX_DECKLISTS_PER_DIVISION]:
+                    if not p.get("decklist_url"):
+                        continue
+                    pid = _resolve_player_id(
+                        keyed, div_name,
+                        p.get("external_player_id"), p["name"],
+                    )
+                    if not pid:
+                        continue
+                    d_html = fetch(p["decklist_url"], force=force)
+                    if not d_html:
+                        continue
+                    cards = parse_decklist(d_html)
+                    if cards:
+                        _insert_decklist(pid, cards, cur=deck_cur)
+                        decklists_inserted += 1
         log.info("Stored %d decklists", decklists_inserted)
 
         _mark_status(tournament_id, "ok")

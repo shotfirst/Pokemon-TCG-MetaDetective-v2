@@ -4,9 +4,16 @@ from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.cron import CronTrigger
 from apscheduler.triggers.interval import IntervalTrigger
 
-from . import analytics, config, scraper
+from . import analytics, config, scrape_state, scraper
 
 log = logging.getLogger("metascope.scheduler")
+
+
+def _guarded_daily_scrape() -> None:
+    """Cron entrypoint: respects the process-wide single-flight lock so a
+    daily auto-refresh can never overlap with a user-triggered scrape."""
+    if not scrape_state.spawn_guarded("daily", scraper.scrape_all):
+        log.info("Daily scrape skipped — another scrape is already running")
 
 _scheduler: BackgroundScheduler | None = None
 
@@ -24,7 +31,7 @@ def start_scheduler() -> None:
         return
     # Daily at midnight UTC — full scrape of all tournaments.
     sched.add_job(
-        scraper.scrape_all,
+        _guarded_daily_scrape,
         trigger=CronTrigger(hour=0, minute=0),
         id="daily_scrape",
         replace_existing=True,

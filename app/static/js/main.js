@@ -126,9 +126,11 @@
         try { body = await res.json(); } catch (e) { body = null; }
         if (!res.ok) {
           const msg = (body && body.error) || ('HTTP ' + res.status);
+          const err = new Error(msg);
+          err.httpStatus = res.status;
           // Do not retry 4xx (client errors) — only network failures and 5xx.
-          if (res.status >= 400 && res.status < 500) throw new Error(msg);
-          lastErr = new Error(msg);
+          if (res.status >= 400 && res.status < 500) throw err;
+          lastErr = err;
           if (attempt < maxAttempts) await _sleep(900 * attempt);
           continue;
         }
@@ -138,20 +140,137 @@
         if (callerSignal && callerListener) callerSignal.removeEventListener('abort', callerListener);
         // Caller-initiated abort: propagate immediately without retry.
         if (callerSignal && callerSignal.aborted) throw e;
+        // 4xx errors raised inside the try-block: don't retry, propagate.
+        if (e && e.httpStatus && e.httpStatus >= 400 && e.httpStatus < 500) throw e;
         if (e.name === 'AbortError') {
           lastErr = new Error('Request timed out — server may be busy. Retrying…');
+          lastErr.isTimeout = true;
         } else {
           lastErr = e;
+          // Mark as a network-class failure (no httpStatus) for the reconnect classifier.
+          if (lastErr && lastErr.httpStatus == null) lastErr.isNetwork = true;
         }
         if (attempt < maxAttempts) await _sleep(900 * attempt);
       }
     }
     // Change the final timeout message to be friendlier.
-    if (lastErr && lastErr.message.includes('Retrying')) {
+    if (lastErr && lastErr.message && lastErr.message.includes('Retrying')) {
       lastErr.message = 'Request timed out — server may be busy, please try again.';
+    }
+    // Trigger the module-level reconnect banner when the failure looks like
+    // the server is unreachable. Classify by structured fields (httpStatus,
+    // isTimeout, isNetwork) instead of message regex so we don't miss real
+    // 5xx errors that return human-readable bodies. 4xx are valid responses;
+    // the healthz endpoint is excluded to avoid recursion.
+    if (lastErr && !/^\/api\/(health|healthz)\b/.test(path)) {
+      const status = lastErr.httpStatus;
+      const isServerErr = typeof status === 'number' && status >= 500;
+      const isClientErr = typeof status === 'number' && status >= 400 && status < 500;
+      const looksDown = !isClientErr && (isServerErr || lastErr.isTimeout || lastErr.isNetwork);
+      if (looksDown && MetaScope.reconnect && !MetaScope.reconnect.isActive()) {
+        MetaScope.reconnect.start(_reloadCurrentPage);
+      }
     }
     throw lastErr;
   }
+
+  // ── Auto-reconnect service (module-level) ───────────────────────────────
+  // Used by api() and the dashboard watchdog. When the server stops
+  // responding we poll /api/healthz with exponential backoff (3 s → 15 s
+  // cap) and re-run the supplied retry callback the moment it recovers.
+  // A persistent banner keeps the user informed across pages.
+  const reconnect = {
+    _timer: null,
+    _active: false,
+    _retryFn: null,
+    isActive() { return !!this._active; },
+    start(retryFn) {
+      // Always update the retry callback so the most recent caller wins.
+      if (typeof retryFn === 'function') this._retryFn = retryFn;
+      if (this._active) return;
+      this._active = true;
+      this._showBanner();
+      let delay = 3000;
+      const maxDelay = 15000;
+      const self = this;
+      const poll = () => {
+        const ctrl = new AbortController();
+        const t = setTimeout(() => ctrl.abort(), 5000);
+        fetch('/api/healthz', { signal: ctrl.signal })
+          .then(r => {
+            clearTimeout(t);
+            if (!self._active) return;
+            if (r.ok) {
+              const fn = self._retryFn;
+              self.stop();
+              try { (typeof fn === 'function' ? fn : _reloadCurrentPage)(); } catch (_) {}
+            } else {
+              delay = Math.min(Math.round(delay * 1.5), maxDelay);
+              self._timer = setTimeout(poll, delay);
+            }
+          })
+          .catch(() => {
+            clearTimeout(t);
+            if (!self._active) return;
+            delay = Math.min(Math.round(delay * 1.5), maxDelay);
+            self._timer = setTimeout(poll, delay);
+          });
+      };
+      this._timer = setTimeout(poll, 3000);
+    },
+    stop() {
+      this._active = false;
+      clearTimeout(this._timer);
+      this._timer = null;
+      this._retryFn = null;
+      this._hideBanner();
+    },
+    _showBanner() {
+      if (document.getElementById('md-reconnect-banner')) return;
+      if (!document.getElementById('md-reconnect-style')) {
+        const s = document.createElement('style');
+        s.id = 'md-reconnect-style';
+        s.textContent = '@keyframes md-spin{to{transform:rotate(360deg)}}';
+        document.head.appendChild(s);
+      }
+      const el = document.createElement('div');
+      el.id = 'md-reconnect-banner';
+      el.style.cssText = [
+        'position:fixed', 'bottom:0', 'left:0', 'right:0', 'z-index:9999',
+        'background:linear-gradient(90deg,#1a1a2e,#16213e)',
+        'color:#e2e8f0', 'padding:12px 20px',
+        'display:flex', 'align-items:center', 'gap:12px',
+        'box-shadow:0 -4px 20px rgba(0,0,0,0.4)',
+        'font-size:14px', 'border-top:2px solid #e53e3e'
+      ].join(';');
+      const spinner = document.createElement('span');
+      spinner.style.cssText = 'display:inline-block;width:16px;height:16px;border:2px solid rgba(255,255,255,0.25);border-top-color:#fff;border-radius:50%;animation:md-spin 0.8s linear infinite;flex-shrink:0';
+      const msg = document.createElement('span');
+      msg.textContent = 'Server not responding — reconnecting automatically…';
+      const btn = document.createElement('button');
+      btn.textContent = 'Retry now';
+      btn.style.cssText = 'margin-left:auto;padding:5px 14px;background:#3182ce;border:none;border-radius:6px;color:#fff;cursor:pointer;font-size:13px;font-weight:600;white-space:nowrap';
+      const self = this;
+      btn.addEventListener('click', () => {
+        const fn = self._retryFn;
+        self.stop();
+        try { (typeof fn === 'function' ? fn : _reloadCurrentPage)(); } catch (_) {}
+      });
+      el.appendChild(spinner); el.appendChild(msg); el.appendChild(btn);
+      document.body.appendChild(el);
+      try { toast('Server not responding — reconnecting automatically…', 'warn'); } catch (_) {}
+    },
+    _hideBanner() {
+      const el = document.getElementById('md-reconnect-banner');
+      if (el) {
+        el.style.transition = 'opacity 0.3s,transform 0.3s';
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(100%)';
+        setTimeout(() => { if (el.parentNode) el.parentNode.removeChild(el); }, 350);
+      }
+    }
+  };
+  MetaScope.reconnect = reconnect;
 
   // Global safety net: log unhandled promise rejections that slip through
   // catch blocks, and suppress spurious AbortError console noise.
@@ -547,8 +666,7 @@
               });
             }
             setAllSpinning(true);
-            fetch('/api/scrape/now', { method: 'POST' })
-              .then(r => r.ok ? r.json() : Promise.reject(r.status))
+            api('/api/scrape/now', { method: 'POST' })
               .then(() => {
                 const TERMINAL = new Set(['ok', 'success', 'error', 'failed', 'rejected_pre_rotation']);
                 let attempts = 0;
@@ -582,7 +700,11 @@
                     .catch(() => { if (attempts >= maxAttempts) { clearInterval(poll); prog.dismiss(); renderOptions(); setAllSpinning(false); } });
                 }, 2000);
               })
-              .catch(() => { renderOptions(); setAllSpinning(false); });
+              .catch((err) => {
+                renderOptions();
+                setAllSpinning(false);
+                toast((err && err.message) || 'Failed to start scrape', 'error');
+              });
           }
         );
         return;
@@ -612,8 +734,7 @@
           }
         }
 
-        fetch('/api/scrape/' + tid, { method: 'POST' })
-          .then(r => r.ok ? r.json() : Promise.reject(r.status))
+        api('/api/scrape/' + tid, { method: 'POST' })
           .then(() => {
             // Poll /api/settings/tournaments (returns ALL rows regardless of status)
             // until the tournament reaches a terminal scrape_status.
@@ -632,7 +753,10 @@
                 .catch(() => { if (attempts >= maxAttempts) { clearInterval(poll); finishRefresh(null); } });
             }, 2000);
           })
-          .catch(() => finishRefresh(null));
+          .catch((err) => {
+            finishRefresh(null);
+            toast((err && err.message) || 'Failed to start scrape', 'error');
+          });
         return;
       }
 
@@ -1110,101 +1234,11 @@
       if (gen === self._loadGen) this._stopReconnect();
     },
 
-    // ── Auto-reconnect system ───────────────────────────────────────────────
-    // When the server is unresponsive, poll /api/healthz with exponential
-    // backoff (3 s → 15 s cap) and automatically re-trigger load() the moment
-    // the server recovers.  A persistent banner keeps the user informed.
-    _reconnectTimer: null,
-    _reconnecting: false,
-
-    _startReconnect(retryFn) {
-      if (this._reconnecting) return;
-      this._reconnecting = true;
-      this._showReconnectBanner(retryFn);
-      let delay = 3000;
-      const maxDelay = 15000;
-      const self = this;
-      const poll = () => {
-        const ctrl = new AbortController();
-        const t = setTimeout(() => ctrl.abort(), 5000);
-        fetch('/api/healthz', { signal: ctrl.signal })
-          .then(r => {
-            clearTimeout(t);
-            if (!self._reconnecting) return;
-            if (r.ok) {
-              self._stopReconnect();
-              retryFn();
-            } else {
-              delay = Math.min(Math.round(delay * 1.5), maxDelay);
-              self._reconnectTimer = setTimeout(poll, delay);
-            }
-          })
-          .catch(() => {
-            clearTimeout(t);
-            if (!self._reconnecting) return;
-            delay = Math.min(Math.round(delay * 1.5), maxDelay);
-            self._reconnectTimer = setTimeout(poll, delay);
-          });
-      };
-      this._reconnectTimer = setTimeout(poll, 3000);
-    },
-
-    _stopReconnect() {
-      this._reconnecting = false;
-      clearTimeout(this._reconnectTimer);
-      this._reconnectTimer = null;
-      this._hideReconnectBanner();
-    },
-
-    _showReconnectBanner(retryFn) {
-      if (document.getElementById('md-reconnect-banner')) return;
-      // Inject spinner keyframes once.
-      if (!document.getElementById('md-reconnect-style')) {
-        const s = document.createElement('style');
-        s.id = 'md-reconnect-style';
-        s.textContent = '@keyframes md-spin{to{transform:rotate(360deg)}}';
-        document.head.appendChild(s);
-      }
-      const el = document.createElement('div');
-      el.id = 'md-reconnect-banner';
-      el.style.cssText = [
-        'position:fixed', 'bottom:0', 'left:0', 'right:0', 'z-index:9999',
-        'background:linear-gradient(90deg,#1a1a2e,#16213e)',
-        'color:#e2e8f0', 'padding:12px 20px',
-        'display:flex', 'align-items:center', 'gap:12px',
-        'box-shadow:0 -4px 20px rgba(0,0,0,0.4)',
-        'font-size:14px', 'border-top:2px solid #e53e3e',
-      ].join(';');
-      const spinner = document.createElement('span');
-      spinner.style.cssText = 'display:inline-block;width:16px;height:16px;border:2px solid rgba(255,255,255,0.25);border-top-color:#fff;border-radius:50%;animation:md-spin 0.8s linear infinite;flex-shrink:0';
-      const msg = document.createElement('span');
-      msg.textContent = 'Server not responding \u2014 reconnecting automatically\u2026';
-      const btn = document.createElement('button');
-      btn.textContent = 'Retry now';
-      btn.style.cssText = 'margin-left:auto;padding:5px 14px;background:#3182ce;border:none;border-radius:6px;color:#fff;cursor:pointer;font-size:13px;font-weight:600;white-space:nowrap';
-      btn.addEventListener('click', () => { this._stopReconnect(); retryFn(); });
-      el.appendChild(spinner);
-      el.appendChild(msg);
-      el.appendChild(btn);
-      document.body.appendChild(el);
-      toast('Server not responding \u2014 reconnecting automatically\u2026', 'warn');
-    },
-
-    _hideReconnectBanner() {
-      const el = document.getElementById('md-reconnect-banner');
-      if (el) {
-        el.style.transition = 'opacity 0.3s,transform 0.3s';
-        el.style.opacity = '0';
-        el.style.transform = 'translateY(100%)';
-        setTimeout(() => { if (el.parentNode) el.parentNode.removeChild(el); }, 350);
-      }
-      // Also clear any legacy retry button that might be present.
-      const btn = document.getElementById('md-retry-btn');
-      if (btn) btn.remove();
-    },
-
-    // Keep these stubs for any other call-sites that may reference them.
-    _showRetryBtn(onClick) { this._startReconnect(onClick); },
+    // ── Auto-reconnect: thin delegates to the module-level MetaScope.reconnect
+    // service so all pages share one banner and one health-poll loop.
+    _startReconnect(retryFn) { MetaScope.reconnect.start(retryFn); },
+    _stopReconnect() { MetaScope.reconnect.stop(); },
+    _showRetryBtn(onClick) { MetaScope.reconnect.start(onClick); },
     _clearRetryBtn() {
       const btn = document.getElementById('md-retry-btn');
       if (btn) btn.remove();

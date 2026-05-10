@@ -22,6 +22,14 @@ app.config["JSON_SORT_KEYS"] = False
 app.config["TEMPLATES_AUTO_RELOAD"] = True
 
 
+# ---------- scrape single-flight guard ----------
+# Lock + thread spawning live in `app.scrape_state` so the scheduler and
+# startup paths can share the same single-flight protection as the HTTP
+# routes (otherwise a cron / startup scrape could overlap with a user-
+# triggered one). See app/scrape_state.py.
+from . import scrape_state  # noqa: E402
+
+
 # ---------- helpers ----------
 def api_response(data=None, error=None, status: int = 200):
     return (
@@ -567,7 +575,8 @@ def api_tournaments_add():
         return api_response(error="URL must be a limitlesstcg.com tournament URL", status=400)
     tid = db.add_tournament(url)
     db.clear_card_image_cache()
-    threading.Thread(target=scraper.scrape_tournament, args=(tid,), daemon=True).start()
+    if not scrape_state.spawn_guarded("add_tournament", scraper.scrape_tournament, tid, tid=tid):
+        return api_response({"id": tid, "url": url, "status": "queued"}, error="Another scrape is already running. The new tournament is added; refresh it from Settings once the current scrape finishes.", status=409)
     return api_response({"id": tid, "url": url, "status": "scrape_started"})
 
 
@@ -612,13 +621,16 @@ def api_unmapped_set_codes():
 
 @app.route("/api/scrape/<int:tid>", methods=["POST"])
 def api_scrape_tournament(tid: int):
-    """Scrape a single tournament by ID. Not password-gated (same policy as scrape/now)."""
+    """Scrape a single tournament by ID. Password-gated (the site is publicly deployed)."""
+    if not _settings_unlocked():
+        return api_response(error="Settings locked. Enter edit password.", status=403)
     with db.db_cursor() as cur:
         row = cur.execute("SELECT id FROM tournaments WHERE id = ?", (tid,)).fetchone()
     if not row:
         return api_response(error="Tournament not found", status=404)
     db.clear_card_image_cache()
-    threading.Thread(target=scraper.scrape_tournament, args=(tid,), daemon=True).start()
+    if not scrape_state.spawn_guarded("tournament", scraper.scrape_tournament, tid, tid=tid):
+        return api_response(error="Another scrape is already running. Try again in a moment.", status=409)
     return api_response({"id": tid, "status": "scrape_started"})
 
 
@@ -639,15 +651,22 @@ def api_card_image_cache_clear():
 
 @app.route("/api/scrape/now", methods=["POST"])
 def api_scrape_now():
-    # NOTE: deliberately NOT password-gated. The "Refresh Now" action lives
-    # in the top nav and is meant to be available to any viewer (this is a
-    # local dashboard, not a public service). Only *editing* the tournament
-    # list (adding/removing URLs) requires the admin password. If this app
-    # is ever exposed publicly, add `if not _settings_unlocked(): return ...`
-    # here as well.
+    """Trigger a scrape of all tournaments. Password-gated (the site is
+    publicly deployed for testers). Single-flight: returns 409 if a scrape
+    is already running."""
+    if not _settings_unlocked():
+        return api_response(error="Settings locked. Enter edit password.", status=403)
     db.clear_card_image_cache()
-    threading.Thread(target=scraper.scrape_all, daemon=True).start()
+    if not scrape_state.spawn_guarded("all", scraper.scrape_all):
+        return api_response(error="A scrape is already running.", status=409)
     return api_response({"status": "started"})
+
+
+@app.route("/api/scrape/status")
+def api_scrape_status():
+    """Return whether a scrape is currently running. Used by the frontend
+    to disable the Refresh button while work is in flight."""
+    return api_response(scrape_state.status())
 
 
 @app.route("/api/scrape/log")
@@ -772,9 +791,14 @@ def handle_unhandled_exception(e):
 
 # ---------- startup ----------
 def initial_scrape_if_pending() -> None:
-    """Run scrape for any tournaments that have never been scraped."""
+    """Run scrape for any tournaments that have never been scraped.
+
+    Goes through the shared single-flight guard so it cannot overlap with
+    a user-triggered scrape that arrived during the startup window.
+    """
     try:
-        scraper.scrape_pending()
+        if not scrape_state.spawn_guarded("startup", scraper.scrape_pending):
+            scraper.log.info("Initial scrape skipped — another scrape is already running")
     except Exception as e:  # noqa: BLE001
         scraper.log.exception("Initial scrape failed: %s", e)
 
