@@ -421,6 +421,10 @@
                               MetaScope.deckDetail && MetaScope.deckDetail.load) {
                             toast('Data updated', 'success');
                             MetaScope.deckDetail.load();
+                          } else if (document.getElementById('player-id-data') &&
+                              MetaScope.playerDetail && MetaScope.playerDetail.load) {
+                            toast('Data updated', 'success');
+                            MetaScope.playerDetail.load();
                           }
                         }
                       }
@@ -477,6 +481,10 @@
                 MetaScope.deckDetail && MetaScope.deckDetail.load) {
               toast('Data updated', 'success');
               MetaScope.deckDetail.load();
+            } else if (document.getElementById('player-id-data') &&
+                MetaScope.playerDetail && MetaScope.playerDetail.load) {
+              toast('Data updated', 'success');
+              MetaScope.playerDetail.load();
             }
           }
         }
@@ -2262,6 +2270,9 @@
   // ---------- Player detail ----------
   MetaScope.playerDetail = {
     async init() {
+      await this.load();
+    },
+    async load() {
       const id = document.getElementById('player-id-data').value;
       try {
         const data = await api('/api/players/' + id);
