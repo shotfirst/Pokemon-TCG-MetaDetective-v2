@@ -845,7 +845,8 @@ def scrape_all(force: bool = False) -> dict:
             else:
                 results["failed"] += 1
     log.info("Bulk scrape complete: %s", results)
-    _start_warmup_thread()
+    if results["ok"] > 0:
+        _start_warmup_thread()
     return results
 
 
@@ -859,7 +860,9 @@ def scrape_pending() -> dict:
         )
         ids = [r["id"] for r in cur.fetchall()]
     for tid in ids:
-        ok = scrape_tournament(tid)
+        # Suppress per-tournament warm-up; a single warm-up fires after all
+        # pending tournaments are done so it sees the complete dataset.
+        ok = scrape_tournament(tid, _warmup=False)
         if ok:
             results["ok"] += 1
         else:
@@ -871,6 +874,8 @@ def scrape_pending() -> dict:
                 results["rejected"] += 1
             else:
                 results["failed"] += 1
+    if results["ok"] > 0:
+        _start_warmup_thread()
     return results
 
 
