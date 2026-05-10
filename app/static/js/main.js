@@ -751,6 +751,24 @@
     };
   }
 
+  // Helper: generate a card-art-missing placeholder HTML string.
+  // Shows a Pokeball silhouette + up to 2 initials from the archetype name.
+  function artPlaceholderHtml(name) {
+    const initials = (name || '')
+      .split(/[\s\/\-]+/).filter(Boolean).slice(0, 2)
+      .map(function(w) { return w[0].toUpperCase(); }).join('');
+    return '<div class="art-placeholder">' +
+      '<svg class="art-placeholder-ball" viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' +
+        '<circle cx="16" cy="16" r="13.5" stroke="currentColor" stroke-width="1.5" fill="none"/>' +
+        '<path d="M2.5 16 A13.5 13.5 0 0 1 29.5 16Z" fill="currentColor" fill-opacity="0.2"/>' +
+        '<rect x="2.5" y="14.75" width="27" height="2.5" rx="1.25" fill="currentColor" fill-opacity="0.4"/>' +
+        '<circle cx="16" cy="16" r="4.5" stroke="currentColor" stroke-width="1.5" fill="currentColor" fill-opacity="0.1"/>' +
+        '<circle cx="16" cy="16" r="2" fill="currentColor"/>' +
+      '</svg>' +
+      (initials ? '<span class="art-placeholder-initials">' + initials + '</span>' : '') +
+      '</div>';
+  }
+
   MetaScope.dashboard = {
     state: {
       stats: [], sortKey: 'player_count', sortDir: 'desc', sortNumeric: true,
@@ -1088,6 +1106,7 @@
         if (!bgEl) return;
         if (!item.archetype) {
           bgEl.classList.add('fallback-' + item.type);
+          bgEl.innerHTML = artPlaceholderHtml(null);
           return;
         }
         this._fetchCardImage(item.archetype, item.type, item.card_hint || null).then(url => {
@@ -1096,10 +1115,14 @@
             // Fade in once loaded.
             const img = new Image();
             img.onload = () => bgEl.classList.add('loaded');
-            img.onerror = () => bgEl.classList.add('fallback-' + item.type);
+            img.onerror = () => {
+              bgEl.classList.add('fallback-' + item.type);
+              bgEl.innerHTML = artPlaceholderHtml(item.archetype);
+            };
             img.src = url;
           } else {
             bgEl.classList.add('fallback-' + item.type);
+            bgEl.innerHTML = artPlaceholderHtml(item.archetype);
           }
         });
       });
@@ -1725,15 +1748,40 @@
       }
 
       // Fetch card image and populate the hero background + foreground card art.
+      // Reset hero state first so re-renders on division change don't accumulate stale nodes.
       const hint = d.card_hint || null;
+      const bgReset = document.getElementById('dvh-bg');
+      const imgReset = document.getElementById('dvh-card-img');
+      const leftReset = document.querySelector('.dvh-left');
+      if (bgReset) { bgReset.classList.remove('fallback-hero'); bgReset.style.backgroundImage = ''; }
+      if (imgReset) { imgReset.style.display = ''; imgReset.classList.remove('loaded'); imgReset.src = ''; }
+      if (leftReset) leftReset.querySelectorAll('.art-placeholder').forEach(el => el.remove());
+
       this._fetchCardImage(this.state.archetype, 'hero', hint).then(url => {
         const bg = document.getElementById('dvh-bg');
         const img = document.getElementById('dvh-card-img');
-        if (url && bg) bg.style.backgroundImage = 'url(' + url + ')';
-        if (url && img) {
-          img.src = url;
-          img.onload = () => img.classList.add('loaded');
-          img.onerror = () => { img.style.display = 'none'; };
+        const left = document.querySelector('.dvh-left');
+        if (url) {
+          if (bg) bg.style.backgroundImage = 'url(' + url + ')';
+          if (img) {
+            img.src = url;
+            img.onload = () => img.classList.add('loaded');
+            img.onerror = () => {
+              img.style.display = 'none';
+              if (bg) bg.classList.add('fallback-hero');
+              if (left) {
+                left.querySelectorAll('.art-placeholder').forEach(el => el.remove());
+                left.insertAdjacentHTML('beforeend', artPlaceholderHtml(this.state.archetype));
+              }
+            };
+          }
+        } else {
+          if (bg) bg.classList.add('fallback-hero');
+          if (img) img.style.display = 'none';
+          if (left) {
+            left.querySelectorAll('.art-placeholder').forEach(el => el.remove());
+            left.insertAdjacentHTML('beforeend', artPlaceholderHtml(this.state.archetype));
+          }
         }
       });
     },

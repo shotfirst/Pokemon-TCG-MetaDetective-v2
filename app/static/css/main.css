@@ -1702,6 +1702,52 @@ body.modal-open { overflow: hidden; }
 .insight-slide-bg.fallback-most_played      { background: linear-gradient(135deg, #312e81 0%, #6366f1 100%); opacity: 1; }
 .insight-slide-bg.fallback-diversity        { background: linear-gradient(135deg, #4a1d96 0%, #8b5cf6 100%); opacity: 1; }
 
+/* ---- Art-missing placeholder (carousel + deck hero) ---- */
+.art-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: rgba(255,255,255,0.35);
+  pointer-events: none;
+  user-select: none;
+}
+.art-placeholder-ball {
+  width: 52px;
+  height: 52px;
+  flex-shrink: 0;
+}
+.art-placeholder-initials {
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: rgba(255,255,255,0.45);
+  line-height: 1;
+}
+/* Carousel: placeholder is absolutely centred inside the slide-bg div */
+.insight-slide-bg .art-placeholder {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+/* Deck hero: placeholder stands in for the card image in dvh-left */
+.dvh-left .art-placeholder {
+  width: 130px;
+  height: 180px;
+  border-radius: 10px;
+  background: rgba(255,255,255,0.06);
+  border: 1.5px dashed rgba(255,255,255,0.22);
+  gap: 10px;
+}
+.dvh-left .art-placeholder .art-placeholder-ball { width: 46px; height: 46px; }
+.dvh-left .art-placeholder .art-placeholder-initials { font-size: 13px; }
+/* Deck hero: fallback gradient when no card art is available */
+.dvh-bg.fallback-hero {
+  background: linear-gradient(135deg, #1e293b 0%, #334155 100%);
+  opacity: 1;
+}
+
 .carousel-dots { display: flex; gap: 6px; justify-content: center; padding: 10px 0 4px; }
 .carousel-dots .dot {
   width: 8px; height: 8px; border-radius: 50%;
