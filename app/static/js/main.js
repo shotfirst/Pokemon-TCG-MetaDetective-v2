@@ -42,6 +42,28 @@
         JSON.stringify(Array.from(MetaScope.state.tournamentIds)));
     } catch (e) {/* ignore */}
   }
+
+  // Read ?t=<id> from the URL. Returns the numeric ID, null for explicit "all", or
+  // undefined when the param is absent (caller should not override stored state).
+  function _getTournamentFromUrl() {
+    try {
+      const raw = new URL(window.location.href).searchParams.get('t');
+      if (raw === null) return undefined;
+      if (raw === 'all' || raw === '') return null;
+      const n = parseInt(raw, 10);
+      return (!isNaN(n) && n > 0) ? n : undefined;
+    } catch (e) { return undefined; }
+  }
+
+  // Write (or clear) the ?t= query param without reloading the page.
+  function _setTournamentUrl(id) {
+    try {
+      const url = new URL(window.location.href);
+      if (id === null || id === undefined) url.searchParams.delete('t');
+      else url.searchParams.set('t', String(id));
+      window.history.replaceState({}, '', url);
+    } catch (e) { /* ignore */ }
+  }
   // Flush the session's final selection to localStorage when the tab closes
   // so that the next browser session can restore it.
   window.addEventListener('beforeunload', function () {
@@ -190,6 +212,22 @@
     // when the user picks a different tournament filter.
     initTournamentMulti(() => { if (onChange) onChange(getDivision()); });
     populateDivisionCounts();
+
+    // Copy-link button — copies the current URL (with ?t= and ?division= baked in).
+    const copyLinkBtn = document.getElementById('copy-link-btn');
+    if (copyLinkBtn && !copyLinkBtn.dataset.bound) {
+      copyLinkBtn.dataset.bound = '1';
+      copyLinkBtn.addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(window.location.href);
+          copyLinkBtn.classList.add('copied');
+          toast('Link copied — share it to restore these exact filters.', 'success');
+          setTimeout(() => copyLinkBtn.classList.remove('copied'), 2000);
+        } catch (_) {
+          toast('Could not copy — try copying from the address bar.', 'error');
+        }
+      });
+    }
   }
 
   async function populateDivisionCounts() {
@@ -239,6 +277,22 @@
       MetaScope.state.tournamentIds.add(first);
     }
     _saveTournamentIds();
+
+    // URL param ?t= takes precedence over stored state (enables shareable links).
+    const urlTid = _getTournamentFromUrl();
+    if (urlTid !== undefined) {
+      MetaScope.state.tournamentIds.clear();
+      if (urlTid !== null && validIds.has(urlTid)) {
+        MetaScope.state.tournamentIds.add(urlTid);
+      }
+      _saveTournamentIds();
+    }
+    // Sync current state → URL so that navigating within the app keeps the param.
+    _setTournamentUrl(
+      MetaScope.state.tournamentIds.size === 1
+        ? Array.from(MetaScope.state.tournamentIds)[0]
+        : null
+    );
 
     wrap.hidden = false;
     const trigger = document.getElementById('tm-trigger');
@@ -530,6 +584,12 @@
       MetaScope.state.tournamentIds.clear();
       if (raw !== 'all') MetaScope.state.tournamentIds.add(parseInt(raw, 10));
       _saveTournamentIds();
+      // Keep ?t= in sync so the address bar always produces a shareable link.
+      _setTournamentUrl(
+        MetaScope.state.tournamentIds.size === 1
+          ? Array.from(MetaScope.state.tournamentIds)[0]
+          : null
+      );
       renderOptions();
       renderLabel();
       populateDivisionCounts();

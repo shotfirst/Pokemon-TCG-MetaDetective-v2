@@ -1715,8 +1715,23 @@ body.modal-open { overflow: hidden; }
   to   { transform: rotate(360deg); }
 }
 
+/* ---------- Filters bar right column (stale pill + copy-link) ---------- */
+.filters-bar-end {
+  justify-self: end; grid-column: 3;
+  display: flex; align-items: center; gap: 8px;
+}
+.copy-link-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 28px; height: 28px; flex-shrink: 0;
+  border: 1px solid var(--border); border-radius: var(--radius-sm);
+  background: var(--surface); color: var(--text-muted);
+  cursor: pointer; padding: 0;
+  transition: color 120ms, border-color 120ms, background 120ms;
+}
+.copy-link-btn:hover { color: var(--primary); border-color: var(--primary); background: rgba(59,130,246,0.06); }
+.copy-link-btn.copied { color: #059669; border-color: #10B981; background: rgba(16,185,129,0.06); }
+
 /* ---------- Stale data warning pill in the filters bar ---------- */
-.filters-bar .stale-warning-pill { justify-self: end; grid-column: 3; }
 .stale-warning-pill {
   display: inline-flex; align-items: center; gap: 5px;
   padding: 4px 10px;
