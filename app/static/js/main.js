@@ -432,7 +432,6 @@
       const refreshAllSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>';
       const rows = [
         '<div class="tm-opt tm-opt-all' + (isAll ? ' selected' : '') + '" data-tid="all">' +
-          '<span class="tm-opt-check" aria-hidden="true">' + (isAll ? '✓' : '') + '</span>' +
           '<span class="tm-opt-info">' +
             '<span class="tm-opt-name-row">' +
               '<span class="tm-opt-name">All Tournaments</span>' +
@@ -465,7 +464,6 @@
         const refreshSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>';
         rows.push(
           '<div class="tm-opt' + (isSel ? ' selected' : '') + '" data-tid="' + t.id + '">' +
-            '<span class="tm-opt-check" aria-hidden="true">' + (isSel ? '✓' : '') + '</span>' +
             '<span class="tm-opt-info">' +
               '<span class="tm-opt-name-row">' +
                 '<span class="tm-opt-name">' + escapeHtml(t.name) + '</span>' +
