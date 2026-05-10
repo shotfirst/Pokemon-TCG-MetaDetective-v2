@@ -76,6 +76,9 @@
   MetaScope.state.tournamentIds = _loadTournamentIds();
 
   // ---------- API helper ----------
+  // Tiny sleep helper used by the retry loop.
+  function _sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
   async function api(path, opts) {
     opts = opts || {};
     const headers = Object.assign({ 'Accept': 'application/json' }, opts.headers || {});
@@ -96,16 +99,66 @@
       const sep = path.includes('?') ? '&' : '?';
       path = path + sep + 'tournament_ids=' + encodeURIComponent(csv);
     }
-    const fetchOpts = Object.assign({}, opts, { headers });
-    const res = await fetch(path, fetchOpts);
-    let body = null;
-    try { body = await res.json(); } catch (e) { body = null; }
-    if (!res.ok) {
-      const msg = (body && body.error) || ('HTTP ' + res.status);
-      throw new Error(msg);
+
+    // Retry config: 2 attempts (1 automatic retry) on network errors or 5xx.
+    // Client errors (4xx) and caller-aborted requests are not retried.
+    // opts.retry = false skips the retry; opts.timeoutMs overrides the default.
+    const maxAttempts = (opts.retry === false) ? 1 : 2;
+    const timeoutMs   = (opts.timeoutMs != null) ? opts.timeoutMs : 14000;
+    const callerSignal = opts.signal || null;
+    let lastErr;
+
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      // If the caller also supplies a signal, honour it by forwarding aborts.
+      let callerListener;
+      if (callerSignal) {
+        callerListener = () => controller.abort();
+        callerSignal.addEventListener('abort', callerListener, { once: true });
+      }
+
+      const fetchOpts = Object.assign({}, opts, { headers, signal: controller.signal });
+      try {
+        const res = await fetch(path, fetchOpts);
+        clearTimeout(timer);
+        let body = null;
+        try { body = await res.json(); } catch (e) { body = null; }
+        if (!res.ok) {
+          const msg = (body && body.error) || ('HTTP ' + res.status);
+          // Do not retry 4xx (client errors) — only network failures and 5xx.
+          if (res.status >= 400 && res.status < 500) throw new Error(msg);
+          lastErr = new Error(msg);
+          if (attempt < maxAttempts) await _sleep(900 * attempt);
+          continue;
+        }
+        return body && body.data;
+      } catch (e) {
+        clearTimeout(timer);
+        if (callerSignal && callerListener) callerSignal.removeEventListener('abort', callerListener);
+        // Caller-initiated abort: propagate immediately without retry.
+        if (callerSignal && callerSignal.aborted) throw e;
+        if (e.name === 'AbortError') {
+          lastErr = new Error('Request timed out — server may be busy. Retrying…');
+        } else {
+          lastErr = e;
+        }
+        if (attempt < maxAttempts) await _sleep(900 * attempt);
+      }
     }
-    return body && body.data;
+    // Change the final timeout message to be friendlier.
+    if (lastErr && lastErr.message.includes('Retrying')) {
+      lastErr.message = 'Request timed out — server may be busy, please try again.';
+    }
+    throw lastErr;
   }
+
+  // Global safety net: log unhandled promise rejections that slip through
+  // catch blocks, and suppress spurious AbortError console noise.
+  window.addEventListener('unhandledrejection', function (e) {
+    if (e.reason && e.reason.name === 'AbortError') { e.preventDefault(); return; }
+    console.warn('[MetaDetective] Unhandled rejection:', e.reason);
+  });
 
   // ---------- Toast ----------
   function toast(message, type) {
@@ -995,27 +1048,45 @@
       const callouts = document.getElementById('callout-stack');
       if (callouts) callouts.innerHTML = '<div class="muted" style="padding:14px">Loading callouts…</div>';
 
-      try {
-        const merge = this.state.mode;
-        const [stats, insights, matrix] = await Promise.all([
-          api('/api/meta?division=' + div + '&merge=' + merge),
-          api('/api/insights?division=' + div + '&merge=' + merge),
-          api('/api/matchup-matrix?division=' + div + '&merge=' + merge),
-        ]);
-        this.state.stats = stats || [];
-        this.state.matrix = matrix || null;
-        this.renderTable();
-        this.renderInsightsCarousel(insights || []);
-        this.renderScatterAndCallouts();
-        this.renderMobileMatchupList();
-        if (window.MetaScopeCharts) {
-          MetaScopeCharts.matrix('matchup-matrix', matrix);
+      // Plan A→B→C fallback: use Promise.allSettled so a failure in one call
+      // does not discard successful results from the others.  Whatever data
+      // arrives is rendered; a toast explains any partial failure.
+      const merge = this.state.mode;
+      const [statsR, insightsR, matrixR] = await Promise.allSettled([
+        api('/api/meta?division='           + div + '&merge=' + merge),
+        api('/api/insights?division='       + div + '&merge=' + merge),
+        api('/api/matchup-matrix?division=' + div + '&merge=' + merge),
+      ]);
+
+      const stats   = statsR.status   === 'fulfilled' ? (statsR.value   || [])   : null;
+      const insights= insightsR.status === 'fulfilled' ? (insightsR.value|| [])   : null;
+      const matrix  = matrixR.status   === 'fulfilled' ? (matrixR.value  || null) : null;
+
+      // Show a toast for each failed call so the user knows which piece is missing.
+      [['stats', statsR], ['insights', insightsR], ['matrix', matrixR]].forEach(([label, r]) => {
+        if (r.status === 'rejected') {
+          toast('Could not load ' + label + ': ' + r.reason.message, 'error');
         }
-      } catch (e) {
+      });
+
+      if (stats === null && insights === null && matrix === null) {
+        // Total failure — show error state everywhere.
         tbody.innerHTML = '<tr><td colspan="8" class="muted">No data yet — try the Refresh button or check Settings.</td></tr>';
         if (carousel) carousel.innerHTML = '<div class="muted" style="padding:14px">No insights yet.</div>';
         if (callouts) callouts.innerHTML = '<div class="muted" style="padding:14px">No callouts yet — needs data.</div>';
-        toast('Could not load data: ' + e.message, 'error');
+        return;
+      }
+
+      // Partial success: keep existing state for any slot that failed so a
+      // division switch that only breaks one endpoint doesn't wipe the rest.
+      if (stats   !== null) this.state.stats  = stats;
+      if (matrix  !== null) this.state.matrix = matrix;
+      this.renderTable();
+      this.renderInsightsCarousel(insights !== null ? insights : []);
+      this.renderScatterAndCallouts();
+      this.renderMobileMatchupList();
+      if (window.MetaScopeCharts) {
+        MetaScopeCharts.matrix('matchup-matrix', this.state.matrix);
       }
     },
     renderScatterAndCallouts() {
@@ -1735,9 +1806,14 @@
     },
     renderMatchupChart() {
       const list = (this.state.detail && this.state.detail.matchups) || [];
-      if (!list.length || !window.Plotly) {
+      if (!list.length) {
         const el = document.getElementById('matchup-chart');
         if (el) el.innerHTML = '<div class="muted" style="padding:16px">No matchup data to chart.</div>';
+        return;
+      }
+      // Plotly loads async — retry up to ~3 s if it isn't ready yet.
+      if (!window.Plotly) {
+        setTimeout(() => this.renderMatchupChart(), 250);
         return;
       }
       // Sort by win rate desc so the most favorable matchups are at top.
@@ -2401,32 +2477,52 @@
       });
     },
     async populateFilters() {
-      try {
-        const decks = await api('/api/decks?division=all');
+      // Fetch all three filter data-sets in parallel; each populates independently
+      // so a failure in one (e.g. countries) does not prevent the others from loading.
+      const [decksR, toursR, countriesR] = await Promise.allSettled([
+        api('/api/decks?division=all'),
+        api('/api/settings/tournaments'),
+        api('/api/players/countries?division=' + encodeURIComponent(getDivision())),
+      ]);
+
+      if (decksR.status === 'fulfilled') {
+        const decks = decksR.value || [];
         const dsel = document.getElementById('filter-archetype');
-        const prevArch = dsel.value;
-        dsel.innerHTML = '<option value="">All archetypes</option>' +
-          (decks || []).map(d => '<option value="' + escapeHtml(d.archetype) + '">' + escapeHtml(d.archetype) + ' (' + d.player_count + ')</option>').join('');
-        if (prevArch) dsel.value = prevArch;
-        const tournaments = await api('/api/settings/tournaments');
+        if (dsel) {
+          const prevArch = dsel.value;
+          dsel.innerHTML = '<option value="">All archetypes</option>' +
+            decks.map(d => '<option value="' + escapeHtml(d.archetype) + '">' + escapeHtml(d.archetype) + ' (' + d.player_count + ')</option>').join('');
+          if (prevArch) dsel.value = prevArch;
+        }
+      }
+
+      if (toursR.status === 'fulfilled') {
+        const tournaments = toursR.value || [];
         const tsel = document.getElementById('filter-tournament');
-        const prevTour = tsel.value;
-        tsel.innerHTML = '<option value="">All tournaments</option>' +
-          (tournaments || []).filter(t => t.scrape_status === 'ok').map(t =>
-            '<option value="' + t.id + '">' + escapeHtml(t.name || t.url) + '</option>'
-          ).join('');
-        if (prevTour) tsel.value = prevTour;
-        const countries = await api('/api/players/countries?division=' + encodeURIComponent(getDivision()));
+        if (tsel) {
+          const prevTour = tsel.value;
+          tsel.innerHTML = '<option value="">All tournaments</option>' +
+            tournaments.filter(t => t.scrape_status === 'ok').map(t =>
+              '<option value="' + t.id + '">' + escapeHtml(t.name || t.url) + '</option>'
+            ).join('');
+          if (prevTour) tsel.value = prevTour;
+        }
+      }
+
+      if (countriesR.status === 'fulfilled') {
+        const countries = countriesR.value || [];
         const csel = document.getElementById('filter-country');
-        const prevCountry = csel.value;
-        csel.innerHTML = '<option value="">All countries</option>' +
-          (countries || []).map(c => {
-            const code = (c.country || '').toUpperCase();
-            return '<option value="' + escapeHtml(code) + '">' +
-              countryFlag(code) + ' ' + escapeHtml(code) + ' (' + c.player_count + ')</option>';
-          }).join('');
-        if (prevCountry) csel.value = prevCountry;
-      } catch (e) {/* ignore */}
+        if (csel) {
+          const prevCountry = csel.value;
+          csel.innerHTML = '<option value="">All countries</option>' +
+            countries.map(c => {
+              const code = (c.country || '').toUpperCase();
+              return '<option value="' + escapeHtml(code) + '">' +
+                countryFlag(code) + ' ' + escapeHtml(code) + ' (' + c.player_count + ')</option>';
+            }).join('');
+          if (prevCountry) csel.value = prevCountry;
+        }
+      }
     },
     async load() {
       const params = new URLSearchParams();

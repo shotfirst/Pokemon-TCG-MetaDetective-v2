@@ -27,6 +27,12 @@ def db_cursor(commit: bool = False) -> Iterator[sqlite3.Cursor]:
         yield cur
         if commit:
             conn.commit()
+    except Exception:
+        try:
+            conn.rollback()
+        except Exception:
+            pass
+        raise
     finally:
         conn.close()
 

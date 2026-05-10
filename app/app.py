@@ -752,7 +752,21 @@ def not_found(e):
 @app.errorhandler(500)
 def server_error(e):
     if request.path.startswith("/api/"):
-        return api_response(error="internal server error", status=500)
+        msg = str(getattr(e, "original_exception", e)).lower()
+        if "database is locked" in msg or "unable to open" in msg:
+            return api_response(error="Database busy — please retry in a moment.", status=503)
+        return api_response(error="Server error — please try again.", status=500)
+    return render_template("500.html"), 500
+
+
+@app.errorhandler(Exception)
+def handle_unhandled_exception(e):
+    """Catch any exception not already handled and return a JSON envelope on API paths."""
+    if request.path.startswith("/api/"):
+        msg = str(e).lower()
+        if "database is locked" in msg or "unable to open" in msg:
+            return api_response(error="Database busy — please retry in a moment.", status=503)
+        return api_response(error="Server error — please try again.", status=500)
     return render_template("500.html"), 500
 
 
