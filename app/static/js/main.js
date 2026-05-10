@@ -527,9 +527,6 @@
   }
 
   function renderArchetypeRow(r) {
-    const flag = r.underperforming
-      ? '<span class="badge warn" title="Overrepresented but underperforming">⚠ underperforming</span>'
-      : '';
     const variantBadge = (r.variant_count && r.variant_count > 1)
       ? '<span class="badge subtle" title="Merged from ' + r.variant_count + ' variants">×' + r.variant_count + '</span>'
       : '';
@@ -542,7 +539,6 @@
       '<td class="numeric">' + r.day2_conversion.toFixed(0) + '%</td>' +
       '<td class="numeric"><span class="badge ' + consistencyColor(r.consistency_score) + '">' +
         r.consistency_score.toFixed(0) + '</span></td>' +
-      '<td>' + flag + '</td>' +
       '</tr>';
   }
 
