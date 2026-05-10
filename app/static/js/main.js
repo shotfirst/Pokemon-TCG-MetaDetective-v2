@@ -696,6 +696,25 @@
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
 
+  function fadeInImages(container) {
+    container.querySelectorAll('img.arch-thumb').forEach(img => {
+      if (img.complete && img.naturalWidth) {
+        img.classList.add('loaded');
+      } else {
+        img.onload  = () => img.classList.add('loaded');
+        img.onerror = () => img.classList.add('loaded');
+      }
+    });
+    container.querySelectorAll('.callout-art').forEach(el => {
+      const m = el.style.backgroundImage && el.style.backgroundImage.match(/url\(['"]?([^'")\s]+)['"]?\)/);
+      if (!m) { el.classList.add('loaded'); return; }
+      const probe = new Image();
+      probe.onload  = () => el.classList.add('loaded');
+      probe.onerror = () => el.classList.add('loaded');
+      probe.src = m[1];
+    });
+  }
+
   function formatRecord(p) {
     return (p.record_wins || 0) + '-' + (p.record_losses || 0) +
       ((p.record_ties || 0) > 0 ? '-' + p.record_ties : '');
@@ -1000,6 +1019,7 @@
           '<div class="callout-tagline">' + escapeHtml(c.tagline) + '</div>' +
           '</a>';
       }).join('');
+      fadeInImages(host);
     },
     renderTable() {
       // Dashboard preview: top 10 only.
@@ -1011,6 +1031,7 @@
         return;
       }
       tbody.innerHTML = top.map(renderArchetypeRow).join('');
+      fadeInImages(tbody);
       tbody.querySelectorAll('tr').forEach(tr => {
         tr.addEventListener('click', (e) => {
           if (e.target.tagName === 'A') return;
@@ -1120,6 +1141,7 @@
         tbody.innerHTML = '<tr><td colspan="8" class="muted">No archetypes match.</td></tr>';
       } else {
         tbody.innerHTML = head.map(renderArchetypeRow).join('');
+        fadeInImages(tbody);
         tbody.querySelectorAll('tr').forEach(tr => {
           tr.addEventListener('click', (e) => {
             if (e.target.tagName === 'A') return;
@@ -1141,6 +1163,7 @@
           btn.textContent = (nowOpen ? 'Hide' : 'Show') + ' long tail ' + label;
         };
         tailTbody.innerHTML = tail.map(renderArchetypeRow).join('');
+        fadeInImages(tailTbody);
         tailTbody.querySelectorAll('tr').forEach(tr => {
           tr.addEventListener('click', (e) => {
             if (e.target.tagName === 'A') return;
@@ -1491,6 +1514,7 @@
             r.consistency_score.toFixed(0) + '</span></td>' +
           '</tr>';
         }).join('');
+        fadeInImages(tbody);
         tbody.querySelectorAll('tr').forEach(tr => {
           tr.addEventListener('click', (e) => {
             if (e.target.tagName === 'A') return;
@@ -1526,6 +1550,7 @@
             r.consistency_score.toFixed(0) + '</span></td>' +
           '</tr>';
         }).join('');
+        fadeInImages(tailTbody);
         tailTbody.querySelectorAll('tr').forEach(tr => {
           tr.addEventListener('click', (e) => {
             if (e.target.tagName === 'A') return;
@@ -2535,6 +2560,7 @@
         return;
       }
       tbody.innerHTML = rows.map(r => this.renderRow(r)).join('');
+      fadeInImages(tbody);
     },
     renderRow(r) {
       const overall = r.overall || {};

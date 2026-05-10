@@ -1807,6 +1807,11 @@ body.modal-open { overflow: hidden; }
   border-radius: 3px;
   border: 1px solid var(--border);
   background: var(--surface-alt);
+  opacity: 0;
+  transition: opacity 0.35s ease;
+}
+.arch-thumb.loaded {
+  opacity: 1;
 }
 .arch-thumb-ph {
   background: var(--surface-alt);
@@ -1844,6 +1849,11 @@ body.modal-open { overflow: hidden; }
   -webkit-mask-image: linear-gradient(to left, rgba(0,0,0,0.18) 0%, transparent 100%);
   mask-image: linear-gradient(to left, rgba(0,0,0,0.18) 0%, transparent 100%);
   pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.35s ease;
+}
+.callout-art.loaded {
+  opacity: 1;
 }
 .callout-tag {
   font-size: 11px; font-weight: 700; text-transform: uppercase;
