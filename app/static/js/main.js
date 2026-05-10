@@ -1474,8 +1474,8 @@
           '<td class="numeric">' + r.day2_conversion.toFixed(0) + '%</td>' +
           '<td class="numeric"><span class="badge ' + consistencyColor(r.consistency_score) + '">' +
             r.consistency_score.toFixed(0) + '</span></td>' +
-          '</tr>'
-        ).join('');
+          '</tr>';
+        }).join('');
         tbody.querySelectorAll('tr').forEach(tr => {
           tr.addEventListener('click', (e) => {
             if (e.target.tagName === 'A') return;
