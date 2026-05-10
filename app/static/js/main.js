@@ -845,12 +845,15 @@
   }
 
   // Helper: generate a card-art-missing placeholder HTML string.
-  // Shows a Pokeball silhouette + up to 2 initials from the archetype name.
+  // Shows a Pokeball silhouette + initials only when the name has >= 2 words.
+  // Single-word or blank names (energy/trainer archetypes) show just the Pokeball.
   function artPlaceholderHtml(name) {
-    const initials = (name || '')
-      .split(/[\s\/\-]+/).filter(Boolean).slice(0, 2)
-      .map(function(w) { return w[0].toUpperCase(); }).join('');
-    return '<div class="art-placeholder">' +
+    const words = (name || '').split(/[\s\/\-]+/).filter(Boolean);
+    const initials = words.length >= 2
+      ? words.slice(0, 2).map(function(w) { return w[0].toUpperCase(); }).join('')
+      : '';
+    const tooltip = escapeHtml(name ? 'No card art for \u201c' + name + '\u201d' : 'No card art');
+    return '<div class="art-placeholder" title="' + tooltip + '">' +
       '<svg class="art-placeholder-ball" viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' +
         '<circle cx="16" cy="16" r="13.5" stroke="currentColor" stroke-width="1.5" fill="none"/>' +
         '<path d="M2.5 16 A13.5 13.5 0 0 1 29.5 16Z" fill="currentColor" fill-opacity="0.2"/>' +
