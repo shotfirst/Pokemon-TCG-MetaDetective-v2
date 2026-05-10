@@ -194,13 +194,17 @@
     function renderOptions() {
       const sel = getSelectedId();
       const isAll = sel === null;
+      const refreshAllSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>';
       const rows = [
         '<div class="tm-opt tm-opt-all' + (isAll ? ' selected' : '') + '" data-tid="all">' +
           '<span class="tm-opt-check" aria-hidden="true">' + (isAll ? '✓' : '') + '</span>' +
           '<span class="tm-opt-info">' +
-            '<span class="tm-opt-name">All Tournaments</span>' +
-            '<span class="tm-opt-date">' + list.length + ' tournament' + (list.length !== 1 ? 's' : '') + ' combined</span>' +
+            '<span class="tm-opt-name-row">' +
+              '<span class="tm-opt-name">All Tournaments</span>' +
+              '<span class="tm-opt-date tm-opt-all-count">' + list.length + ' tournament' + (list.length !== 1 ? 's' : '') + ' combined</span>' +
+            '</span>' +
           '</span>' +
+          '<button class="tm-opt-refresh-btn tm-refresh-all-btn" title="Refresh all tournaments" aria-label="Refresh all tournaments">' + refreshAllSvg + ' <span class="tm-refresh-all-label">Refresh all</span></button>' +
         '</div>',
         '<div class="tm-opts-divider"></div>',
       ];
@@ -270,6 +274,51 @@
     }
 
     optsHost.onclick = (e) => {
+      // Refresh-all button click: scrape all tournaments at once.
+      const refreshAllBtn = e.target.closest('.tm-refresh-all-btn');
+      if (refreshAllBtn) {
+        e.stopPropagation();
+        if (refreshAllBtn.disabled) return;
+        // Disable & spin all refresh buttons.
+        function setAllSpinning(spinning) {
+          optsHost.querySelectorAll('.tm-opt-refresh-btn').forEach(btn => {
+            btn.disabled = spinning;
+            if (spinning) btn.classList.add('spinning');
+            else btn.classList.remove('spinning');
+          });
+        }
+        setAllSpinning(true);
+        fetch('/api/scrape/now', { method: 'POST' })
+          .then(r => r.ok ? r.json() : Promise.reject(r.status))
+          .then(() => {
+            const TERMINAL = new Set(['ok', 'success', 'error', 'failed', 'rejected_pre_rotation']);
+            let attempts = 0;
+            const maxAttempts = 30;
+            const poll = setInterval(() => {
+              attempts++;
+              fetch('/api/settings/tournaments')
+                .then(r => r.json())
+                .then(json => {
+                  const rows = json.data || [];
+                  const allDone = rows.every(x => TERMINAL.has(x.scrape_status)) || attempts >= maxAttempts;
+                  if (allDone) {
+                    clearInterval(poll);
+                    // Update local list with fresh data.
+                    rows.forEach(updated => {
+                      const idx = list.findIndex(x => x.id === updated.id);
+                      if (idx !== -1) list[idx] = updated;
+                    });
+                    renderOptions();
+                    setAllSpinning(false);
+                  }
+                })
+                .catch(() => { if (attempts >= maxAttempts) { clearInterval(poll); renderOptions(); setAllSpinning(false); } });
+            }, 2000);
+          })
+          .catch(() => { renderOptions(); setAllSpinning(false); });
+        return;
+      }
+
       // Refresh-button click: trigger per-tournament scrape, show spinner.
       const refreshBtn = e.target.closest('.tm-opt-refresh-btn');
       if (refreshBtn) {
