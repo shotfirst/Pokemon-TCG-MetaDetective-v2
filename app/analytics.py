@@ -53,6 +53,42 @@ def invalidate_analytics_cache() -> None:
     _invalidate_archetype_label_cache()
 
 
+def warmup_cache() -> None:
+    """Pre-compute analytics for every division × merge-mode × tournament scope
+    so page loads always hit a warm cache.
+
+    Covers:
+    - None (all tournaments combined, no filter)
+    - [id] for each individual tournament in the DB
+
+    Called at startup (15 s delay) and after every successful scrape.
+    Safe to call from any thread; all functions are individually cached.
+    """
+    import logging as _logging
+    _log = _logging.getLogger(__name__)
+    try:
+        # Build tournament scope list: None (all) + one entry per tournament
+        tid_combos: list = [None]
+        try:
+            tid_combos += [[t["id"]] for t in db.list_tournaments()]
+        except Exception:  # noqa: BLE001
+            pass  # fall back to "all tournaments" only
+
+        for tid_list in tid_combos:
+            for division in (None, "masters", "seniors", "juniors"):
+                for merge in (False, True):
+                    archetype_stats(division=division, merge_families=merge, tournament_ids=tid_list)
+                    matchup_matrix(division=division, merge_families=merge, tournament_ids=tid_list)
+                    insights(division=division, merge_families=merge, tournament_ids=tid_list)
+
+        _log.info(
+            "Analytics cache warmed up: %d tournament scope(s) × 4 divisions × 2 merge modes.",
+            len(tid_combos),
+        )
+    except Exception as e:  # noqa: BLE001
+        _log.warning("Analytics cache warmup failed (non-fatal): %s", e)
+
+
 # Multi-word lead Pokémon — when an archetype name STARTS with one of these
 # tokens, the family is the first two words rather than just the first.
 _TWO_WORD_LEADS = frozenset({

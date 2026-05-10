@@ -804,17 +804,8 @@ def _warn_unmapped_set_codes() -> None:
 
 
 def _warmup_analytics_cache() -> None:
-    """Pre-compute analytics for all division × merge-mode combinations so the
-    first page load hits a warm cache instead of doing 60+ DB queries live."""
-    try:
-        for division in (None, "masters", "seniors", "juniors"):
-            for merge in (False, True):
-                analytics.archetype_stats(division=division, merge_families=merge)
-                analytics.matchup_matrix(division=division, merge_families=merge)
-                analytics.insights(division=division, merge_families=merge)
-        scraper.log.info("Analytics cache warmed up successfully.")
-    except Exception as e:  # noqa: BLE001
-        scraper.log.warning("Analytics cache warmup failed (non-fatal): %s", e)
+    """Delegate to analytics.warmup_cache() which covers every tournament scope."""
+    analytics.warmup_cache()
 
 
 def create_app() -> Flask:

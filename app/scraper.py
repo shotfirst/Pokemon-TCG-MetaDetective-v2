@@ -737,10 +737,16 @@ def _warm_card_image_cache() -> None:
 
 
 def _start_warmup_thread() -> None:
-    """Fire _warm_card_image_cache() in a background daemon thread."""
-    t = threading.Thread(target=_warm_card_image_cache, name="card-image-warmup", daemon=True)
-    t.start()
+    """Fire card-image and analytics warmups in background daemon threads."""
+    threading.Thread(target=_warm_card_image_cache, name="card-image-warmup", daemon=True).start()
     log.info("Card image warm-up thread started")
+
+    def _analytics_warmup() -> None:
+        from . import analytics as _analytics  # local import avoids circular dep at module load
+        _analytics.warmup_cache()
+
+    threading.Thread(target=_analytics_warmup, name="analytics-warmup", daemon=True).start()
+    log.info("Analytics cache warm-up thread started")
 
 
 # ---------- orchestration ----------
