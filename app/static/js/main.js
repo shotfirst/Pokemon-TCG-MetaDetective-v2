@@ -1459,10 +1459,10 @@
               return '<tr><td>' + escapeHtml(m.tournament_name || '—') + '</td>' +
                 '<td>R' + (m.round_number || '?') + '</td>' +
                 '<td><div class="match-player-cell">' + thumbHtml(p1Deck) +
-                  '<span class="match-player-info"><span class="match-player-name">' + escapeHtml(m.player1_name || '—') + '</span>' +
+                  '<span class="match-player-info"><span class="match-player-name" title="' + escapeHtml(m.player1_name || '—') + '">' + escapeHtml(m.player1_name || '—') + '</span>' +
                   '<span class="match-deck-label" title="' + escapeHtml(p1Deck) + '">' + escapeHtml(p1Deck) + '</span></span></div></td>' +
                 '<td><div class="match-player-cell">' + thumbHtml(p2Deck) +
-                  '<span class="match-player-info"><span class="match-player-name">' + escapeHtml(m.player2_name || '—') + '</span>' +
+                  '<span class="match-player-info"><span class="match-player-name" title="' + escapeHtml(m.player2_name || '—') + '">' + escapeHtml(m.player2_name || '—') + '</span>' +
                   '<span class="match-deck-label" title="' + escapeHtml(p2Deck) + '">' + escapeHtml(p2Deck) + '</span></span></div></td>' +
                 '<td><span class="result-pill ' + (result || 'tie') + '">' + (result || 'tie') + '</span></td></tr>';
             }).join('') + '</tbody></table>';
