@@ -903,9 +903,11 @@
 
       let apiUrl;
       if (cardHint && cardHint.card_set && cardHint.card_number) {
-        // Precise lookup: card name + number — finds the exact printing every time.
+        // Precise lookup: name + number, ordered by newest set so when multiple sets share
+        // the same card number the current-rotation printing wins.
         const q = encodeURIComponent('name:"' + cardHint.card_name + '" number:' + cardHint.card_number);
-        apiUrl = 'https://api.pokemontcg.io/v2/cards?q=' + q + '&pageSize=5&select=id,name,images,supertype';
+        apiUrl = 'https://api.pokemontcg.io/v2/cards?q=' + q +
+                 '&orderBy=-set.releaseDate&pageSize=5&select=id,name,images,supertype';
       } else {
         // Fallback: fuzzy name search, prefer newer sets.
         const primaryName = archetype.split('/')[0].trim();

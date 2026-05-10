@@ -757,33 +757,57 @@ def _headline_card_for_archetype(
     division: Optional[str] = None,
     tournament_ids: Optional[list[int]] = None,
 ) -> dict | None:
-    """Return the most-used Pokemon card (name, set_code, card_number) for an archetype.
+    """Return the headline Pokemon card (name, set_code, card_number) for an archetype.
 
-    Used to attach a precise image hint to insight cards so the frontend can
-    query the Pokémon TCG API by card number rather than a fuzzy name search.
+    Strategy:
+      1. Extract the primary deck name (before any " / " split, e.g. "Hop's Trevenant").
+      2. Prefer a card whose name *starts with* that lead — this makes the image match
+         the deck's namesake (e.g. "Crustle" not "Fezandipiti ex").
+      3. Among name-matching candidates pick the one appearing in the most player lists
+         (frequency, not raw quantity, so a 1-of namesake beats a 4-of support Pokemon).
+      4. If nothing matches by name, fall back to the Pokemon appearing in the most lists.
     """
     names = _archetypes_for_label(archetype)
     if not names:
         return None
     placeholders = ",".join("?" * len(names))
     flt_sql, flt_args = _player_filter(division, tournament_ids)
+
+    # Primary name = everything before the first " / " so "Charizard ex / Pidgeot ex"
+    # becomes "Charizard ex".
+    lead = archetype.split(" / ")[0].strip()
+    lead_prefix = lead + "%"  # LIKE pattern — matches "Crustle", "Hop's Trevenant", "Dragapult ex" …
+
+    base_sql = f"""
+        SELECT d.card_name, d.set_code, d.card_number,
+               COUNT(DISTINCT d.player_id) AS list_count
+        FROM decklists d
+        JOIN players p ON d.player_id = p.id
+        WHERE p.deck_archetype IN ({placeholders})
+          AND d.card_type = 'Pokemon'
+          AND d.set_code IS NOT NULL
+          {{extra}}
+          {flt_sql}
+        GROUP BY d.card_name, d.set_code, d.card_number
+        ORDER BY list_count DESC
+        LIMIT 1
+    """
+
     with db.db_cursor() as cur:
+        # 1. Try name match first.
         cur.execute(
-            f"""
-            SELECT d.card_name, d.set_code, d.card_number, COUNT(*) AS cnt
-            FROM decklists d
-            JOIN players p ON d.player_id = p.id
-            WHERE p.deck_archetype IN ({placeholders})
-              AND d.card_type = 'Pokemon'
-              AND d.set_code IS NOT NULL
-              {flt_sql}
-            GROUP BY d.card_name, d.set_code, d.card_number
-            ORDER BY cnt DESC
-            LIMIT 1
-            """,
-            tuple(names) + tuple(flt_args),
+            base_sql.format(extra="AND (d.card_name = ? OR d.card_name LIKE ?)"),
+            tuple(names) + (lead, lead_prefix) + tuple(flt_args),
         )
         row = cur.fetchone()
+        if not row:
+            # 2. Fall back to most-used Pokemon in the deck.
+            cur.execute(
+                base_sql.format(extra=""),
+                tuple(names) + tuple(flt_args),
+            )
+            row = cur.fetchone()
+
     if row:
         return {
             "card_name": row["card_name"],
