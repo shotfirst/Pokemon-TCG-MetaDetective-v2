@@ -465,13 +465,30 @@ a:hover { text-decoration: underline; }
 }
 .gallery-thumb img.loaded { opacity: 1; }
 .gallery-thumb .qty-badge {
-  position: absolute; bottom: 4px; left: 4px;
+  position: absolute; bottom: 4px; right: 4px;
   background: rgba(0,0,0,0.76); color: #fff;
-  font-size: 10px; font-weight: 800; line-height: 1;
-  border-radius: 4px; padding: 2px 5px;
+  font-size: 20px; font-weight: 800; line-height: 1;
+  border-radius: 5px; padding: 3px 7px;
   font-family: var(--mono);
   pointer-events: none;
   letter-spacing: 0.02em;
+}
+
+/* ---------- Download button spinner ---------- */
+@keyframes btn-spin { to { transform: rotate(360deg); } }
+.btn-spinning {
+  position: relative; color: transparent !important;
+  pointer-events: none; min-width: 90px;
+}
+.btn-spinning::after {
+  content: '';
+  position: absolute; top: 50%; left: 50%;
+  width: 14px; height: 14px;
+  margin: -7px 0 0 -7px;
+  border: 2px solid var(--primary);
+  border-top-color: transparent;
+  border-radius: 50%;
+  animation: btn-spin 0.65s linear infinite;
 }
 
 /* ---------- Toast ---------- */
@@ -1204,7 +1221,7 @@ body.modal-open { overflow: hidden; }
 .card-head.between {
   display: flex;
   justify-content: space-between;
-  align-items: flex-start;
+  align-items: center;
   gap: 12px;
   flex-wrap: wrap;
 }

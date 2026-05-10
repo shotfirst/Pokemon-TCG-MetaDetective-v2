@@ -2388,6 +2388,8 @@
   MetaScope.playerDetail = {
     _cards: [],
     _view: 'list',
+    _playerName: '',
+    _deckName: '',
 
     // Build PTCG Live import text from a cards array.
     // Format: "Pokémon: N\nQty Name Set Num\n\nTrainer: N\n..."
@@ -2532,7 +2534,7 @@
     // Download the gallery as a JPEG using the Canvas API at 2× resolution.
     async _downloadGallery() {
       const btn = document.getElementById('download-gallery-btn');
-      if (btn) { btn.textContent = '⏳ Rendering…'; btn.disabled = true; }
+      if (btn) btn.classList.add('btn-spinning');
 
       const SCALE  = 2;
       const COLS   = 10;
@@ -2542,8 +2544,9 @@
       const PAD    = 14  * SCALE;
       const HDR_H  = 24  * SCALE;
       const HDR_GAP= 8   * SCALE;
-      const FONT   = (10 * SCALE) + 'px sans-serif';
-      const BFONT  = 'bold ' + FONT;
+      const BFONT  = 'bold ' + (10 * SCALE) + 'px sans-serif';
+      // Badge font — same 2× as the CSS qty-badge (20px on screen = 40px at 2×)
+      const BADGE_FONT_SIZE = 20 * SCALE;
 
       const groups = { 'Pokemon': [], 'Trainer': [], 'Energy': [], 'Other': [] };
       (this._cards || []).forEach(c => { (groups[c.card_type] || groups['Other']).push(c); });
@@ -2551,14 +2554,14 @@
         .filter(([,k]) => groups[k] && groups[k].length)
         .map(([label, key]) => ({ label, cards: groups[key] }));
 
-      // Pre-load all card images as HTMLImageElement (crossOrigin for canvas).
+      // Force-fetch ALL card images (do not rely on hover cache alone).
       const imageMap = {};
       const loadImg = url => new Promise(res => {
         const img = new Image();
         img.crossOrigin = 'anonymous';
         img.onload  = () => res(img);
         img.onerror = () => res(null);
-        setTimeout(() => res(null), 9000);
+        setTimeout(() => res(null), 12000);
         img.src = url;
       });
 
@@ -2591,11 +2594,9 @@
       let y = PAD;
       for (const sec of sections) {
         const secTotal = sec.cards.reduce((s, c) => s + (c.quantity || 0), 0);
-        // Section header text
         ctx.fillStyle = '#111827';
         ctx.font = BFONT;
         ctx.fillText(sec.label + ' (' + secTotal + ')', PAD, y + HDR_H - 5 * SCALE);
-        // Underline
         ctx.fillStyle = '#E5E7EB';
         ctx.fillRect(PAD, y + HDR_H, totalW - PAD * 2, SCALE);
         y += HDR_H + HDR_GAP;
@@ -2610,9 +2611,8 @@
 
           if (img) {
             ctx.save();
-            const r = 4 * SCALE;
             ctx.beginPath();
-            ctx.roundRect(x, cy, TW, TH, r);
+            ctx.roundRect(x, cy, TW, TH, 4 * SCALE);
             ctx.clip();
             ctx.drawImage(img, x, cy, TW, TH);
             ctx.restore();
@@ -2624,36 +2624,40 @@
             ctx.fillStyle = '#6B7280';
             ctx.font = (7 * SCALE) + 'px sans-serif';
             ctx.textAlign = 'center';
-            const label = (c.card_name || '?').substring(0, 16);
-            ctx.fillText(label, x + TW / 2, cy + TH / 2 + 4 * SCALE);
+            ctx.fillText((c.card_name || '?').substring(0, 16), x + TW / 2, cy + TH / 2 + 4 * SCALE);
             ctx.textAlign = 'left';
           }
 
-          // Quantity badge
+          // Quantity badge — bottom-right, 2× font
           const badge = '\xd7' + c.quantity;
-          ctx.font = 'bold ' + (8 * SCALE) + 'px monospace';
-          const bw = ctx.measureText(badge).width + 8 * SCALE;
-          const bh = 13 * SCALE;
-          const bx = x + 4 * SCALE;
+          ctx.font = 'bold ' + BADGE_FONT_SIZE + 'px monospace';
+          const bw = ctx.measureText(badge).width + 10 * SCALE;
+          const bh = BADGE_FONT_SIZE + 8 * SCALE;
+          const bx = x + TW - bw - 4 * SCALE;       // right-aligned
           const by = cy + TH - bh - 4 * SCALE;
           ctx.fillStyle = 'rgba(0,0,0,0.74)';
           ctx.beginPath();
-          ctx.roundRect(bx, by, bw, bh, 3 * SCALE);
+          ctx.roundRect(bx, by, bw, bh, 4 * SCALE);
           ctx.fill();
           ctx.fillStyle = '#ffffff';
-          ctx.fillText(badge, bx + 4 * SCALE, by + bh - 4 * SCALE);
+          ctx.fillText(badge, bx + 5 * SCALE, by + bh - 6 * SCALE);
         });
 
         const rows = Math.ceil(sec.cards.length / COLS);
         y += rows * (TH + GAP);
       }
 
+      // Filename: "DeckName decklist by Player Name.jpg"
+      const deck   = (this._deckName   || 'decklist').replace(/[/\\?%*:|"<>]/g, '-');
+      const player = (this._playerName || '').replace(/[/\\?%*:|"<>]/g, '-');
+      const filename = (deck + ' decklist' + (player ? ' by ' + player : '') + '.jpg').trim();
+
       const link = document.createElement('a');
       link.href     = canvas.toDataURL('image/jpeg', 0.93);
-      link.download = 'decklist-gallery.jpg';
+      link.download = filename;
       link.click();
 
-      if (btn) { btn.textContent = '⬇ Save Image'; btn.disabled = false; }
+      if (btn) btn.classList.remove('btn-spinning');
     },
 
     async init() {
@@ -2732,6 +2736,8 @@
           ).join('');
         }
 
+        this._playerName = p.name || '';
+        this._deckName   = p.deck_archetype || '';
         this._cards = data.decklist || [];
         if (this._cards.length) {
           document.getElementById('decklist-card').hidden = false;
