@@ -24,12 +24,17 @@
   <div class="carousel-dots" id="insights-dots" aria-hidden="true"></div>
 </section>
 
-<!-- Row 2: Head-to-Head Matchup Matrix — full width -->
-<section class="card">
+<!-- Row 2: Head-to-Head Matchup Matrix — full width (desktop) / ranked list (mobile) -->
+<section class="card" id="matchup-matrix-section">
   <div class="card-head">
     <h2>Head-to-Head Matchup Matrix</h2>
     <p class="muted">Top archetypes only · ≥5 matches required per cell. Click a cell for matches.</p>
   </div>
+  <!-- Mobile: ranked archetype list (replaces matrix on small screens) -->
+  <div id="mobile-matchup-list" class="mobile-matchup-list">
+    <div class="muted" style="padding:14px">Loading…</div>
+  </div>
+  <!-- Desktop: full matrix grid -->
   <div id="matchup-matrix" class="matrix-wrap"></div>
 </section>
 
@@ -53,8 +58,8 @@
   </div>
 </section>
 
-<!-- Archetype summary: top-10 preview + view-all button -->
-<section class="card">
+<!-- Archetype summary: top-10 preview + view-all button (hidden on mobile) -->
+<section class="card" id="archetype-summary-card">
   <div class="card-head between">
     <div>
       <h2>Archetype Summary</h2>
@@ -162,6 +167,7 @@
 {% endblock %}
 
 {% block scripts %}
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js" charset="utf-8" defer></script>
 <script>
   window.addEventListener('load', () => MetaScope.dashboard.init());
 </script>

@@ -2462,3 +2462,229 @@ td.match-player-winner .match-player-name {
   font-family: inherit;
 }
 .matchup-showmore-btn:hover { text-decoration: underline; }
+
+/* ================================================================
+   MOBILE OPTIMISATION — ≤640px
+   Additive only — desktop styles are never modified here.
+   ================================================================ */
+
+/* ---------- Mobile matchup list: desktop hidden, mobile shown ---------- */
+.mobile-matchup-list { display: none; }
+
+.mml-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 4px;
+  border-bottom: 1px solid var(--border);
+  text-decoration: none;
+  color: var(--text);
+  transition: background 80ms;
+}
+.mml-row:last-child { border-bottom: none; }
+.mml-row:active { background: rgba(59,130,246,0.06); }
+.mml-rank {
+  font-size: 13px; font-weight: 700;
+  color: var(--text-muted);
+  min-width: 22px; text-align: center; flex-shrink: 0;
+}
+.mml-name {
+  flex: 1; font-size: 14px; font-weight: 600;
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.mml-usage { font-size: 12px; color: var(--text-muted); white-space: nowrap; flex-shrink: 0; }
+
+/* ---------- Bottom navigation bar: desktop hidden ---------- */
+.mobile-nav { display: none; }
+.footer-settings-link { display: none; }
+
+@media (max-width: 640px) {
+
+  /* ----- Bottom navigation ----- */
+  .mobile-nav {
+    display: flex;
+    position: fixed;
+    bottom: 0; left: 0; right: 0;
+    z-index: 200;
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    padding-bottom: env(safe-area-inset-bottom);
+    box-shadow: 0 -2px 12px rgba(0,0,0,0.08);
+    align-items: stretch;
+  }
+  .mobile-nav-item {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    padding: 6px 4px;
+    color: var(--text-muted);
+    text-decoration: none;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    min-height: 56px;
+    transition: color 100ms;
+  }
+  .mobile-nav-item.active { color: var(--primary); }
+  .mobile-nav-item svg { flex-shrink: 0; }
+  .mobile-nav-item:hover { text-decoration: none; color: var(--text-muted); }
+  .mobile-nav-item.active:hover { color: var(--primary); }
+
+  /* ----- Body: compensate for fixed bottom nav ----- */
+  body { padding-bottom: calc(56px + env(safe-area-inset-bottom)); }
+
+  /* ----- Topbar: tighten on mobile ----- */
+  .topbar { grid-template-columns: auto 1fr auto; padding: 8px 14px; }
+
+  /* ----- Filters bar: 2-row layout ----- */
+  .filters-bar {
+    grid-template-columns: 1fr auto;
+    grid-template-rows: auto auto;
+    padding: 8px 12px;
+    gap: 6px 8px;
+  }
+  .filters-bar .tournament-multi { grid-column: 1; grid-row: 1; justify-self: start; }
+  .filters-bar .filters-bar-end  { grid-column: 2; grid-row: 1; justify-self: end; align-self: center; }
+  .filters-bar .division-bar {
+    grid-column: 1 / -1; grid-row: 2;
+    justify-self: stretch;
+    padding: 0; position: static; background: transparent; box-shadow: none;
+  }
+  .filters-bar .division-tabs { width: 100%; justify-content: space-around; }
+  .filters-bar .div-tab { flex: 1; text-align: center; padding: 7px 4px; min-height: 36px; }
+
+  /* ----- Page padding ----- */
+  .page { padding: 12px 12px calc(56px + env(safe-area-inset-bottom) + 24px); gap: 14px; }
+
+  /* ----- iOS zoom prevention — inputs must be ≥16px ----- */
+  .input, .select { font-size: 16px; min-width: 0; }
+
+  /* ----- Touch targets ----- */
+  .btn { min-height: 40px; }
+  .btn-sm { min-height: 36px; padding: 8px 14px; font-size: 13px; }
+  .tm-trigger { min-height: 36px; }
+  .iconbtn {
+    min-width: 36px; min-height: 36px;
+    display: inline-flex; align-items: center; justify-content: center;
+  }
+
+  /* ----- Active / tap feedback ----- */
+  .btn:active, .div-tab:active, .tm-trigger:active,
+  .tm-opt:active, .callout-card:active,
+  .insight-slide.clickable:active { opacity: 0.72; }
+
+  /* ----- Toast ----- */
+  .toast-host { top: 60px; left: 8px; right: 8px; }
+  .toast { min-width: 0; max-width: 100%; }
+
+  /* ----- Footer: show Settings link ----- */
+  .footer {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 14px 16px calc(14px + env(safe-area-inset-bottom));
+  }
+  .footer-settings-link { display: inline; font-size: 13px; color: var(--text-muted); }
+
+  /* ----- Momentum scrolling on scrollable containers ----- */
+  .table-wrap, .matrix-wrap, .modal-body { -webkit-overflow-scrolling: touch; }
+
+  /* ========== DASHBOARD ========== */
+
+  /* Carousel nav buttons: larger tap target */
+  #insights-prev, #insights-next { font-size: 28px; min-width: 40px; min-height: 40px; }
+
+  /* Scatter: hidden on mobile; callouts take full width */
+  .dash-row-3 #meta-scatter { display: none; }
+  #open-meta-chart-btn { display: none; }
+
+  /* Archetype summary card: hidden — use Decks tab */
+  #archetype-summary-card { display: none; }
+
+  /* Mobile matchup list: show */
+  .mobile-matchup-list { display: block; }
+
+  /* Desktop matrix: hidden */
+  #matchup-matrix { display: none; }
+
+  /* Card head: allow wrapping */
+  .card-head.between { flex-wrap: wrap; gap: 10px; }
+  .modal-toolbar { flex-wrap: wrap; gap: 8px; }
+  .modal-toolbar .input { min-width: 0; flex: 1 1 140px; }
+
+  /* ========== DECKS LIST ========== */
+  /* Keep: Archetype(1), Usage%(3), Win Rate(4); hide: Players(2), Avg Placing(5), Day2%(6), Consistency(7) */
+  #decks-table th:nth-child(2), #decks-table td:nth-child(2),
+  #decks-table th:nth-child(5), #decks-table td:nth-child(5),
+  #decks-table th:nth-child(6), #decks-table td:nth-child(6),
+  #decks-table th:nth-child(7), #decks-table td:nth-child(7) { display: none; }
+
+  /* ========== PLAYERS ========== */
+  /* Keep: Place(1), Division(3), Player(4), Archetype(6); hide: Record(2), Country(5), Tournament(7) */
+  .players-table th:nth-child(2), .players-table td:nth-child(2),
+  .players-table th:nth-child(5), .players-table td:nth-child(5),
+  .players-table th:nth-child(7), .players-table td:nth-child(7) { display: none; }
+  /* Archetype cell: truncate */
+  .players-table td:nth-child(6) {
+    max-width: 100px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  #filter-country { display: none; }
+  .filters.row.gap { flex-direction: column; align-items: stretch; gap: 8px; }
+  .filters.row.gap .input, .filters.row.gap .select { width: 100%; min-width: 0; }
+
+  /* ========== PLAYER DETAIL ========== */
+  /* Hide Table Number column (2) */
+  #rounds-table th:nth-child(2), #rounds-table td:nth-child(2) { display: none; }
+
+  /* ========== DECK DETAIL ========== */
+
+  /* Vitals hero */
+  .dvh-right { display: none; }
+  .dvh-left { width: 80px; flex-shrink: 0; }
+  .dvh-card-img { width: 80px; max-height: 130px; }
+  .deck-vitals-hero { min-height: 180px; }
+  .dvh-archetype { font-size: 18px; }
+  .dvh-stat { min-width: 52px; padding: 5px 8px; }
+  .dvh-stat-val { font-size: 15px; }
+
+  /* Matchup breakdown: hide chart toggle, force table view */
+  #matchup-view-toggle { display: none; }
+  #matchup-chart-view  { display: none !important; }
+
+  /* Matchup table: hide Sample column (3) */
+  #matchup-table th:nth-child(3), #matchup-table td:nth-child(3) { display: none; }
+
+  /* Anatomy tiles: hide standings + donut, keep flex-slot only */
+  #viz-standings-tile { display: none; }
+  #viz-cardtype-tile  { display: none; }
+  #viz-flex-tile { grid-column: 1 !important; }
+
+  /* Card gallery: fewer columns */
+  .gallery-grid { grid-template-columns: repeat(6, 1fr); gap: 4px; }
+  .gallery-thumb .qty-badge { font-size: 13px; padding: 2px 4px; }
+
+  /* Consensus decklist: 2-col grid (qty + name), hide freq + core-badge */
+  .card-row { grid-template-columns: 44px 1fr; }
+  .card-row .freq { display: none; }
+  .card-row .core-badge { display: none; }
+
+  /* ========== MODALS ========== */
+  .modal-panel { width: calc(100vw - 16px); max-height: 88vh; }
+  .modal-body { padding: 12px 14px; }
+
+  /* ========== QUIZ ========== */
+  .quiz-option { min-height: 44px; }
+  .qr-modal-head, .qr-modal-body { padding: 14px 16px; }
+}
+
+/* ----- Hover neutralization on touch-primary devices ----- */
+@media (hover: none) {
+  .insight-slide:hover { transform: none !important; box-shadow: none !important; }
+  .matrix-cell:hover   { transform: none !important; box-shadow: none !important; }
+  .callout-card:hover  { transform: none !important; box-shadow: none !important; text-decoration: none; }
+  .counter-card:hover  { transform: none !important; box-shadow: var(--shadow) !important; }
+  .gallery-thumb:hover { transform: none !important; box-shadow: none !important; }
+  .data-table tbody tr:hover { background: transparent !important; cursor: default; }
+  .qr-alt-card:hover   { transform: none !important; box-shadow: var(--shadow) !important; }
+}

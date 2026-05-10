@@ -16,6 +16,7 @@
   const PLOTLY_CONFIG = {
     displaylogo: false,
     responsive: true,
+    scrollZoom: false,
     modeBarButtonsToRemove: [
       'zoom2d','pan2d','select2d','lasso2d','zoomIn2d','zoomOut2d','autoScale2d','resetScale2d',
       'hoverClosestCartesian','hoverCompareCartesian','toggleSpikelines',
