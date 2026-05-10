@@ -1849,6 +1849,23 @@ body.modal-open { overflow: hidden; }
   border: 1px dashed var(--border);
 }
 
+/* ---------- Match history P1/P2 cells ---------- */
+.match-player-cell {
+  display: flex; align-items: center; gap: 6px;
+}
+.match-player-info {
+  display: flex; flex-direction: column; min-width: 0;
+}
+.match-player-name {
+  font-size: 13px; line-height: 1.2;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.match-deck-label {
+  font-size: 11px; color: var(--text-muted); line-height: 1.2;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  max-width: 130px;
+}
+
 .callout-card {
   display: block;
   position: relative; overflow: hidden;
