@@ -2386,10 +2386,63 @@
 
   // ---------- Player detail ----------
   MetaScope.playerDetail = {
+    _cards: [],
+
+    // Build PTCG Live import text from a cards array.
+    // Format: "Pokémon: N\nQty Name Set Num\n\nTrainer: N\n..."
+    _toPtcgLiveText(cards) {
+      const ORDER = [
+        ['Pokémon', 'Pokemon'],
+        ['Trainer', 'Trainer'],
+        ['Energy',  'Energy'],
+      ];
+      const groups = { 'Pokemon': [], 'Trainer': [], 'Energy': [], 'Other': [] };
+      (cards || []).forEach(c => { (groups[c.card_type] || groups['Other']).push(c); });
+
+      const section = (label, items) => {
+        items = items.slice().sort((a, b) => (b.quantity - a.quantity) || (a.card_name || '').localeCompare(b.card_name || ''));
+        const total = items.reduce((s, c) => s + (c.quantity || 0), 0);
+        const lines = [label + ': ' + total];
+        items.forEach(c => {
+          const qty  = c.quantity || 0;
+          const name = (c.card_name || '').trim();
+          if (!qty || !name) return;
+          const sc = (c.set_code    || '').trim();
+          const cn = (c.card_number || '').trim();
+          lines.push(qty + ' ' + name + (sc ? ' ' + sc : '') + (cn ? ' ' + cn : ''));
+        });
+        return lines.join('\n');
+      };
+
+      const parts = [];
+      ORDER.forEach(([label, key]) => {
+        if (groups[key] && groups[key].length) parts.push(section(label, groups[key]));
+      });
+      if (groups['Other'] && groups['Other'].length) parts.push(section('Other', groups['Other']));
+      return parts.join('\n\n');
+    },
+
     async init() {
       initDivisionTabs();
       await this.load();
+
+      const copyBtn = document.getElementById('copy-decklist-btn');
+      if (copyBtn) {
+        copyBtn.addEventListener('click', async () => {
+          if (!this._cards.length) return;
+          const text = this._toPtcgLiveText(this._cards);
+          try {
+            await navigator.clipboard.writeText(text);
+            const orig = copyBtn.textContent;
+            copyBtn.textContent = '✓ Copied!';
+            setTimeout(() => { copyBtn.textContent = orig; }, 2000);
+          } catch (_) {
+            toast('Could not copy — try selecting text manually.', 'error');
+          }
+        });
+      }
     },
+
     async load() {
       const id = document.getElementById('player-id-data').value;
       try {
@@ -2425,25 +2478,37 @@
           ).join('');
         }
 
-        const cards = data.decklist || [];
-        if (cards.length) {
+        this._cards = data.decklist || [];
+        if (this._cards.length) {
           document.getElementById('decklist-card').hidden = false;
           const groups = { 'Pokemon': [], 'Trainer': [], 'Energy': [], 'Other': [] };
-          cards.forEach(c => { (groups[c.card_type] || groups['Other']).push(c); });
-          document.getElementById('player-decklist').innerHTML =
+          this._cards.forEach(c => { (groups[c.card_type] || groups['Other']).push(c); });
+          const host = document.getElementById('player-decklist');
+          host.innerHTML =
             ['Pokemon', 'Trainer', 'Energy', 'Other'].map(type => {
               if (!groups[type] || !groups[type].length) return '';
-              return '<div class="deck-section"><h3>' + type + '</h3>' +
+              const total = groups[type].reduce((s, c) => s + (c.quantity || 0), 0);
+              return '<div class="deck-section"><h3>' + type +
+                ' <span class="count">(' + total + ')</span></h3>' +
                 groups[type].map(c => {
                   const setTag = (c.set_code && c.card_number)
                     ? '<span class="card-set-badge">' + escapeHtml(c.set_code) + ' ' + escapeHtml(c.card_number) + '</span>'
                     : (c.set_code ? '<span class="card-set-badge">' + escapeHtml(c.set_code) + '</span>' : '');
-                  return '<div class="card-row">' +
+                  const hoverAttrs = c.card_name
+                    ? ' data-card-name="' + escapeHtml(c.card_name) + '"' +
+                      (c.card_number ? ' data-card-number="' + escapeHtml(c.card_number) + '"' : '') +
+                      (c.set_code    ? ' data-card-set="'    + escapeHtml(c.set_code)    + '"' : '')
+                    : '';
+                  return '<div class="card-row card-hoverable"' + hoverAttrs + '>' +
                     '<span class="qty">' + c.quantity + '</span>' +
                     '<span class="name">' + escapeHtml(c.card_name) + setTag + '</span>' +
                     '<span></span><span></span></div>';
                 }).join('') + '</div>';
             }).join('');
+          // Wire up card image hover previews (reuse deckDetail's shared hover system).
+          if (MetaScope.deckDetail && MetaScope.deckDetail._cardHover) {
+            MetaScope.deckDetail._cardHover.attach(host);
+          }
         }
       } catch (e) {
         toast('Could not load player: ' + e.message, 'error');
