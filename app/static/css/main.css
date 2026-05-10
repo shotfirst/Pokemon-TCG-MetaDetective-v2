@@ -2592,6 +2592,8 @@ td.match-player-winner .match-player-name {
     flex: 1;
     justify-content: center;
   }
+  /* Player counts add too much noise on small screens */
+  .div-tab .div-count { display: none; }
   .div-select { display: none; }
 
   /* ----- Page padding ----- */
