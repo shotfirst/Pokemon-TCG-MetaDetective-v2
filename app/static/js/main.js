@@ -1152,9 +1152,17 @@
       const select = 'id,name,images,supertype';
       const baseApi = 'https://api.pokemontcg.io/v2/cards';
 
-      // Name validation: the card's name must contain the expected Pokémon name.
-      const nameOk = (card, expectedName) =>
-        card.name.toLowerCase().includes(expectedName.toLowerCase());
+      // Name validation: the card name must contain the expected name AND must not
+      // introduce a form suffix (ex / V / VMAX / VSTAR / GX) that the expected
+      // name doesn't already carry. This prevents "Slowking" matching "Slowking ex".
+      const FORM_RE = /\s+(ex|v|vmax|vstar|gx)$/i;
+      const nameOk = (card, expectedName) => {
+        const cn = card.name.toLowerCase();
+        const en = expectedName.toLowerCase();
+        if (!cn.includes(en)) return false;
+        if (!FORM_RE.test(expectedName) && FORM_RE.test(card.name)) return false;
+        return true;
+      };
 
       // Pick the first card from a list that passes the name guard.
       // On the fuzzy path, try the ex/V/VMAX/VSTAR variant first for visual impact,
@@ -1775,9 +1783,17 @@
       const select = 'id,name,images,supertype';
       const baseApi = 'https://api.pokemontcg.io/v2/cards';
 
-      // Name validation: the card's name must contain the expected Pokémon name.
-      const nameOk = (card, expectedName) =>
-        card.name.toLowerCase().includes(expectedName.toLowerCase());
+      // Name validation: the card name must contain the expected name AND must not
+      // introduce a form suffix (ex / V / VMAX / VSTAR / GX) that the expected
+      // name doesn't already carry. This prevents "Slowking" matching "Slowking ex".
+      const FORM_RE = /\s+(ex|v|vmax|vstar|gx)$/i;
+      const nameOk = (card, expectedName) => {
+        const cn = card.name.toLowerCase();
+        const en = expectedName.toLowerCase();
+        if (!cn.includes(en)) return false;
+        if (!FORM_RE.test(expectedName) && FORM_RE.test(card.name)) return false;
+        return true;
+      };
 
       // Pick the first card from a list that passes the name guard.
       // On the fuzzy path, try the ex/V/VMAX/VSTAR variant first for visual impact,

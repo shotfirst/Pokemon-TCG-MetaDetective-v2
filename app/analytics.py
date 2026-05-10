@@ -776,7 +776,12 @@ def _headline_card_for_archetype(
     # Primary name = everything before the first " / " so "Charizard ex / Pidgeot ex"
     # becomes "Charizard ex".
     lead = archetype.split(" / ")[0].strip()
-    lead_prefix = lead + "%"  # LIKE pattern — matches "Crustle", "Hop's Trevenant", "Dragapult ex" …
+    # Match the archetype lead anywhere in the card name so that e.g.
+    # "Mega Lucario ex" and "Lucario V" are both found for the "Lucario"
+    # archetype, not just cards whose name starts with "Lucario".
+    lead_exact    = lead
+    lead_prefix   = lead + "%"
+    lead_contains = "%" + lead + "%"
 
     base_sql = f"""
         SELECT d.card_name, d.set_code, d.card_number,
@@ -794,14 +799,22 @@ def _headline_card_for_archetype(
     """
 
     with db.db_cursor() as cur:
-        # 1. Try name match first.
+        # 1. Try exact or starts-with match first (highest confidence).
         cur.execute(
             base_sql.format(extra="AND (d.card_name = ? OR d.card_name LIKE ?)"),
-            tuple(names) + (lead, lead_prefix) + tuple(flt_args),
+            tuple(names) + (lead_exact, lead_prefix) + tuple(flt_args),
         )
         row = cur.fetchone()
         if not row:
-            # 2. Fall back to most-used Pokemon in the deck.
+            # 2. Widen to contains-match so "Mega Lucario ex" is found for
+            #    the "Lucario" archetype even though it doesn't start with "Lucario".
+            cur.execute(
+                base_sql.format(extra="AND d.card_name LIKE ?"),
+                tuple(names) + (lead_contains,) + tuple(flt_args),
+            )
+            row = cur.fetchone()
+        if not row:
+            # 3. Fall back to the most-used Pokémon in the deck (last resort).
             cur.execute(
                 base_sql.format(extra=""),
                 tuple(names) + tuple(flt_args),
