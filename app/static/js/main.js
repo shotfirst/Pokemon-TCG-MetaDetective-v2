@@ -2322,6 +2322,7 @@
   // ---------- Player detail ----------
   MetaScope.playerDetail = {
     async init() {
+      initDivisionTabs();
       await this.load();
     },
     async load() {
@@ -2464,6 +2465,7 @@
   MetaScope.compare = {
     state: { rows: [], fieldSize: {}, sortKey: 'overall', topN: 25 },
     async init() {
+      initDivisionTabs();
       const topSel = document.getElementById('compare-top-n');
       const sortSel = document.getElementById('compare-sort');
       topSel.addEventListener('change', () => {
@@ -2572,6 +2574,7 @@
   // ---------- Settings ----------
   MetaScope.settings = {
     async init() {
+      initDivisionTabs();
       await Promise.all([this.loadSummary(), this.loadTournaments(), this.loadLog(), this.loadSetCodeGaps(), this.loadCacheStats(), _loadLastUpdated()]);
       document.getElementById('add-tournament').addEventListener('click', () => this.addTournament());
       document.getElementById('refresh-all').addEventListener('click', () => this.refreshAll());
@@ -2804,7 +2807,7 @@
     }
   };
 
-  MetaScope.utils = { api, toast, confirmToast, progressToast, escapeHtml, getDivision, archetypeLink };
+  MetaScope.utils = { api, toast, confirmToast, progressToast, escapeHtml, getDivision, archetypeLink, initDivisionTabs };
 
   // ---------- Shared set-code map ----------
   // Single source of truth lives in app/set_codes.py and is served by
@@ -2841,13 +2844,14 @@
 // Deck Quiz module
 // ============================================================
 (function () {
-  const { api, toast, confirmToast, escapeHtml } = window.MetaScope.utils;
+  const { api, toast, confirmToast, escapeHtml, initDivisionTabs } = window.MetaScope.utils;
   const MS = window.MetaScope;
 
   // ---------- Quiz (question flow) ----------
   MS.quiz = {
     state: { questions: [], answers: [], index: 0 },
     async init() {
+      initDivisionTabs();
       const startBtn = document.getElementById('quiz-start-btn');
       if (!startBtn) return; // not on quiz page
       try {
@@ -2987,6 +2991,7 @@
   MS.quizResult = {
     state: { result: null },
     async init() {
+      initDivisionTabs();
       const stage = document.getElementById('quiz-result-stage');
       if (!stage) return;
       const token = stage.dataset.token || '';
