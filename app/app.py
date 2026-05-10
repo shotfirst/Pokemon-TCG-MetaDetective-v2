@@ -673,13 +673,21 @@ def _backfill_country_if_needed() -> None:
         scraper.log.exception("Country backfill failed: %s", e)
 
 
+def _backfill_set_codes_if_needed() -> None:
+    try:
+        scraper.backfill_set_codes()
+    except Exception as e:  # noqa: BLE001
+        scraper.log.exception("Set-code backfill failed: %s", e)
+
+
 def create_app() -> Flask:
     db.init_db()
     scheduler.start_scheduler()
-    # Kick off initial scrape + country backfill in background so the server
+    # Kick off initial scrape + backfills in background so the server
     # can start serving immediately.
     threading.Thread(target=initial_scrape_if_pending, daemon=True).start()
     threading.Thread(target=_backfill_country_if_needed, daemon=True).start()
+    threading.Thread(target=_backfill_set_codes_if_needed, daemon=True).start()
     return app
 
 

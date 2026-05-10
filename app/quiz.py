@@ -371,7 +371,14 @@ def to_ptcg_live_text(cards: list[dict]) -> str:
             name = (c.get("card_name") or "").strip()
             if qty < 1 or not name:
                 continue
-            lines.append(f"{qty} {name}")
+            sc = (c.get("set_code") or "").strip()
+            cn = (c.get("card_number") or "").strip()
+            if sc and cn:
+                lines.append(f"{qty} {name} {sc} {cn}")
+            elif sc:
+                lines.append(f"{qty} {name} {sc}")
+            else:
+                lines.append(f"{qty} {name}")
         return "\n".join(lines)
 
     parts = []

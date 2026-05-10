@@ -544,7 +544,8 @@ def consensus_decklist(archetype: str,
     with db.db_cursor() as cur:
         cur.execute(
             f"""
-            SELECT d.card_name, d.card_type, d.quantity, d.player_id
+            SELECT d.card_name, d.card_type, d.quantity, d.player_id,
+                   d.set_code, d.card_number
             FROM decklists d
             JOIN players p ON d.player_id = p.id
             WHERE p.deck_archetype IN ({placeholders}) {flt_sql}
@@ -564,31 +565,56 @@ def consensus_decklist(archetype: str,
                 "card_type": r["card_type"] or "Other",
                 "total_copies": 0,
                 "lists": set(),
+                "set_votes": {},   # {(set_code, card_number): vote_count}
             }
         by_card[key]["total_copies"] += r["quantity"]
         by_card[key]["lists"].add(r["player_id"])
+        sc, cn = r["set_code"], r["card_number"]
+        if sc:
+            sk = (sc, cn or "")
+            by_card[key]["set_votes"][sk] = by_card[key]["set_votes"].get(sk, 0) + 1
 
     total_lists = max(len(list_count_by_player), 1)
     out = []
     for c in by_card.values():
         list_count = len(c["lists"])
+        # Pick the most commonly used printing (set_code + card_number).
+        set_votes = c.get("set_votes", {})
+        if set_votes:
+            best = max(set_votes, key=set_votes.get)
+            set_code, card_number = best[0], best[1] or None
+        else:
+            set_code, card_number = None, None
         out.append({
             "card_name": c["card_name"],
             "card_type": c["card_type"],
             "avg_copies": round(c["total_copies"] / list_count, 2) if list_count else 0,
             "frequency": round(list_count / total_lists * 100, 1),
             "list_count": list_count,
+            "set_code": set_code,
+            "card_number": card_number,
         })
 
     type_order = {"Pokemon": 0, "Trainer": 1, "Energy": 2, "Other": 3}
     out.sort(key=lambda r: (type_order.get(r["card_type"], 9), -r["frequency"]))
+
+    # QA: log cards missing set info so gaps are visible in the scrape log.
+    missing = [c["card_name"] for c in out if not c.get("set_code")]
+    if missing:
+        import logging
+        logging.getLogger("metascope.scraper").warning(
+            "consensus_decklist(%s): %d card(s) missing set_code: %s",
+            archetype, len(missing), missing[:10]
+        )
+
     return out
 
 
 def player_decklist(player_id: int) -> list[dict]:
     with db.db_cursor() as cur:
         cur.execute(
-            "SELECT card_name, card_type, quantity FROM decklists "
+            "SELECT card_name, card_type, quantity, set_code, card_number "
+            "FROM decklists "
             "WHERE player_id = ? ORDER BY card_type, card_name",
             (player_id,),
         )

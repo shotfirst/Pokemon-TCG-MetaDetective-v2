@@ -398,6 +398,8 @@ def parse_decklist(html: str) -> list[dict]:
                     "card_name": name,
                     "quantity": qty,
                     "card_type": ctype,
+                    "set_code": (c.get("set") or "").strip() or None,
+                    "card_number": (c.get("number") or "").strip() or None,
                 })
             except (TypeError, ValueError):
                 continue
@@ -529,10 +531,76 @@ def _insert_decklist(player_id: int, cards: list[dict]) -> None:
     with db.db_cursor(commit=True) as cur:
         for c in cards:
             cur.execute(
-                "INSERT INTO decklists (player_id, card_name, quantity, card_type) "
-                "VALUES (?, ?, ?, ?)",
-                (player_id, c["card_name"], c["quantity"], c.get("card_type")),
+                "INSERT INTO decklists (player_id, card_name, quantity, card_type, set_code, card_number) "
+                "VALUES (?, ?, ?, ?, ?, ?)",
+                (player_id, c["card_name"], c["quantity"], c.get("card_type"),
+                 c.get("set_code"), c.get("card_number")),
             )
+
+
+def backfill_set_codes() -> dict:
+    """Re-parse cached decklist HTML to populate set_code/card_number on existing rows.
+
+    Only processes players whose decklists have NULL set_code — safe to call
+    repeatedly. Returns a summary dict for logging/QA.
+    """
+    with db.db_cursor() as cur:
+        cur.execute(
+            """SELECT DISTINCT p.id AS player_id, p.decklist_url
+               FROM players p
+               JOIN decklists d ON d.player_id = p.id
+               WHERE p.decklist_url IS NOT NULL AND d.set_code IS NULL"""
+        )
+        rows = cur.fetchall()
+
+    updated_players = 0
+    updated_cards = 0
+    missing_cache = 0
+    qa_missing = 0
+
+    for row in rows:
+        pid = row["player_id"]
+        url = row["decklist_url"]
+        html = fetch_cache_only(url)
+        if not html:
+            missing_cache += 1
+            continue
+        cards = parse_decklist(html)
+        if not cards:
+            continue
+        # Build lookup: (card_name_lower, card_type) → (set_code, card_number)
+        lookup = {}
+        for c in cards:
+            key = (c["card_name"].lower(), (c.get("card_type") or "").lower())
+            lookup[key] = (c.get("set_code"), c.get("card_number"))
+
+        with db.db_cursor(commit=True) as cur:
+            cur.execute(
+                "SELECT id, card_name, card_type FROM decklists WHERE player_id = ?",
+                (pid,)
+            )
+            dl_rows = cur.fetchall()
+            for dr in dl_rows:
+                key = (dr["card_name"].lower(), (dr["card_type"] or "").lower())
+                sc, cn = lookup.get(key, (None, None))
+                if sc or cn:
+                    cur.execute(
+                        "UPDATE decklists SET set_code = ?, card_number = ? WHERE id = ?",
+                        (sc, cn, dr["id"])
+                    )
+                    updated_cards += 1
+                else:
+                    qa_missing += 1
+        updated_players += 1
+
+    result = {
+        "players_processed": updated_players,
+        "cards_updated": updated_cards,
+        "players_no_cache": missing_cache,
+        "cards_still_missing_set": qa_missing,
+    }
+    log.info("backfill_set_codes: %s", result)
+    return result
 
 
 # ---------- URL helpers ----------

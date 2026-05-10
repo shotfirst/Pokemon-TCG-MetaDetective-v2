@@ -1409,15 +1409,18 @@
         if (!groups[type] || !groups[type].length) return '';
         return '<div class="deck-section"><h3>' + type +
           ' <span class="count">(' + groups[type].length + ' cards)</span></h3>' +
-          groups[type].map(c =>
-            '<div class="card-row">' +
+          groups[type].map(c => {
+            const setTag = (c.set_code && c.card_number)
+              ? '<span class="card-set-badge">' + escapeHtml(c.set_code) + ' ' + escapeHtml(c.card_number) + '</span>'
+              : (c.set_code ? '<span class="card-set-badge">' + escapeHtml(c.set_code) + '</span>' : '');
+            return '<div class="card-row">' +
               '<span class="qty">' + c.avg_copies.toFixed(1) + '</span>' +
-              '<span class="name">' + escapeHtml(c.card_name) + '</span>' +
+              '<span class="name">' + escapeHtml(c.card_name) + setTag + '</span>' +
               '<span class="freq">' + c.frequency.toFixed(0) + '%</span>' +
               '<span class="core-badge">' + (c.frequency >= 80
                 ? '<span class="badge core">core</span>' : '') + '</span>' +
-            '</div>'
-          ).join('') + '</div>';
+            '</div>';
+          }).join('') + '</div>';
       }).join('');
     },
     renderPlayerSelect() {
@@ -1448,12 +1451,15 @@
           host.innerHTML = ['Pokemon', 'Trainer', 'Energy', 'Other'].map(type => {
             if (!groups[type] || !groups[type].length) return '';
             return '<div class="deck-section"><h3>' + type + '</h3>' +
-              groups[type].map(c =>
-                '<div class="card-row">' +
+              groups[type].map(c => {
+                const setTag = (c.set_code && c.card_number)
+                  ? '<span class="card-set-badge">' + escapeHtml(c.set_code) + ' ' + escapeHtml(c.card_number) + '</span>'
+                  : (c.set_code ? '<span class="card-set-badge">' + escapeHtml(c.set_code) + '</span>' : '');
+                return '<div class="card-row">' +
                   '<span class="qty">' + c.quantity + '</span>' +
-                  '<span class="name">' + escapeHtml(c.card_name) + '</span>' +
-                  '<span></span><span></span></div>'
-              ).join('') + '</div>';
+                  '<span class="name">' + escapeHtml(c.card_name) + setTag + '</span>' +
+                  '<span></span><span></span></div>';
+              }).join('') + '</div>';
           }).join('');
         } catch (e) {
           host.innerHTML = '<div class="muted">Could not load: ' + escapeHtml(e.message) + '</div>';
@@ -1629,12 +1635,15 @@
             ['Pokemon', 'Trainer', 'Energy', 'Other'].map(type => {
               if (!groups[type] || !groups[type].length) return '';
               return '<div class="deck-section"><h3>' + type + '</h3>' +
-                groups[type].map(c =>
-                  '<div class="card-row">' +
+                groups[type].map(c => {
+                  const setTag = (c.set_code && c.card_number)
+                    ? '<span class="card-set-badge">' + escapeHtml(c.set_code) + ' ' + escapeHtml(c.card_number) + '</span>'
+                    : (c.set_code ? '<span class="card-set-badge">' + escapeHtml(c.set_code) + '</span>' : '');
+                  return '<div class="card-row">' +
                     '<span class="qty">' + c.quantity + '</span>' +
-                    '<span class="name">' + escapeHtml(c.card_name) + '</span>' +
-                    '<span></span><span></span></div>'
-                ).join('') + '</div>';
+                    '<span class="name">' + escapeHtml(c.card_name) + setTag + '</span>' +
+                    '<span></span><span></span></div>';
+                }).join('') + '</div>';
             }).join('');
         }
       } catch (e) {

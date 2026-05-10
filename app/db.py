@@ -120,6 +120,14 @@ def init_db() -> None:
                 "ON players(country)"
             )
             conn.commit()
+            # Migration: add set_code and card_number to decklists.
+            cur.execute("PRAGMA table_info(decklists)")
+            dl_cols = {r["name"] for r in cur.fetchall()}
+            if "set_code" not in dl_cols:
+                cur.execute("ALTER TABLE decklists ADD COLUMN set_code TEXT")
+            if "card_number" not in dl_cols:
+                cur.execute("ALTER TABLE decklists ADD COLUMN card_number TEXT")
+            conn.commit()
             # Migration: drop legacy non-labs URLs that can no longer be scraped.
             cur.execute(
                 "SELECT id, url FROM tournaments "
