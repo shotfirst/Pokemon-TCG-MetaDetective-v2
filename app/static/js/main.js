@@ -2542,9 +2542,28 @@
             this.state.sortKey = key;
             this.state.sortDir = -1;
           }
+          try {
+            sessionStorage.setItem('compare_sort', JSON.stringify({
+              sortKey: this.state.sortKey,
+              sortDir: this.state.sortDir
+            }));
+          } catch (e) {/* */}
           this.render();
         });
       });
+      try {
+        const VALID_SORT_KEYS = new Set([
+          'archetype', 'spread', 'overall', 'overall_wr',
+          'masters', 'masters_wr', 'masters_lift',
+          'seniors', 'seniors_wr', 'seniors_lift',
+          'juniors', 'juniors_wr', 'juniors_lift'
+        ]);
+        const saved = JSON.parse(sessionStorage.getItem('compare_sort') || 'null');
+        if (saved && VALID_SORT_KEYS.has(saved.sortKey)) {
+          this.state.sortKey = saved.sortKey;
+          this.state.sortDir = saved.sortDir === 1 ? 1 : -1;
+        }
+      } catch (e) {/* */}
       await this.load();
     },
     async load() {
