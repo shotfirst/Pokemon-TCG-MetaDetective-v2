@@ -265,6 +265,10 @@
   function matrix(divId, data) {
     const host = document.getElementById(divId);
     if (!host) return;
+    if (!window.Plotly) {
+      setTimeout(() => matrix(divId, data), 200);
+      return;
+    }
     if (!data || !data.archetypes || !data.archetypes.length) {
       host.innerHTML = '<div class="muted" style="padding:14px">Not enough match data yet for a matchup matrix.</div>';
       return;
