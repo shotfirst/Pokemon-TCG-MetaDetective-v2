@@ -157,11 +157,38 @@
         : null;
     }
 
+    const STALE_THRESHOLD_HOURS = 48;
+    const STALE_THRESHOLD_MS = STALE_THRESHOLD_HOURS * 3600 * 1000;
+
     function renderLabel() {
       const id = getSelectedId();
       if (id === null) { labelEl.textContent = 'All Tournaments'; return; }
       const t = list.find(x => x.id === id);
       labelEl.textContent = t ? t.name : 'Tournament';
+    }
+
+    function updateStaleBanner() {
+      const banner = document.getElementById('stale-warning');
+      if (!banner) return;
+      const sel = getSelectedId();
+      let isStale = false;
+
+      function checkStale(t) {
+        if (!t || !t.last_scraped_at) return false;
+        try {
+          const d = new Date(t.last_scraped_at);
+          return !Number.isNaN(d.getTime()) && (Date.now() - d.getTime()) > STALE_THRESHOLD_MS;
+        } catch (e) { return false; }
+      }
+
+      if (sel === null) {
+        // "All Tournaments" — warn only when every tournament in the list is stale.
+        isStale = list.length > 0 && list.every(checkStale);
+      } else {
+        isStale = checkStale(list.find(x => x.id === sel));
+      }
+
+      banner.hidden = !isStale;
     }
 
     function renderOptions() {
@@ -177,9 +204,6 @@
         '</div>',
         '<div class="tm-opts-divider"></div>',
       ];
-      // Tournaments not refreshed within this many hours are flagged as stale.
-      const STALE_THRESHOLD_HOURS = 48;
-
       list.forEach(t => {
         const isSel = t.id === sel;
         const isOk = t.scrape_status === 'ok' || t.scrape_status === 'success';
@@ -192,7 +216,7 @@
               const formatted = d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) +
                 ' · ' + d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
               refreshLine = '<span class="tm-opt-refreshed">Refreshed ' + formatted + '</span>';
-              isStale = (Date.now() - d.getTime()) > STALE_THRESHOLD_HOURS * 3600 * 1000;
+              isStale = (Date.now() - d.getTime()) > STALE_THRESHOLD_MS;
             }
           } catch (e) { /* ignore bad dates */ }
         }
@@ -217,6 +241,7 @@
         );
       });
       optsHost.innerHTML = rows.join('');
+      updateStaleBanner();
     }
 
     renderOptions();

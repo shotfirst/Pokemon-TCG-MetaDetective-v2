@@ -1531,6 +1531,25 @@ body.modal-open { overflow: hidden; }
   to   { transform: rotate(360deg); }
 }
 
+/* ---------- Stale data warning pill in the filters bar ---------- */
+.filters-bar .stale-warning-pill { justify-self: end; grid-column: 3; }
+.stale-warning-pill {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(234, 179, 8, 0.12);
+  border: 1px solid rgba(234, 179, 8, 0.40);
+  color: #92400E;
+  font-size: 12px; font-weight: 600;
+  white-space: nowrap;
+  user-select: none;
+}
+.stale-warning-icon {
+  font-size: 11px;
+  color: #d97706;
+}
+.stale-warning-pill[hidden] { display: none; }
+
 /* ---------- Insights carousel — 3 visible, looping ---------- */
 .insights-carousel-card .card-head { padding-bottom: 8px; }
 /* Pin the carousel arrows flush-right inside the card-head, even though
