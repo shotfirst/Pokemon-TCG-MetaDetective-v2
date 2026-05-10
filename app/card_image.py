@@ -79,8 +79,36 @@ def _pick_valid(cards: list[dict], expected: str, fuzzy: bool) -> Optional[str]:
     return None
 
 
+_SCRYDEX_BASE = "https://images.scrydex.com/pokemon"
+
+
+def _try_scrydex(card_set: str, card_number: str) -> Optional[str]:
+    """Fallback: probe scrydex.com with the normalised set-id and card number.
+
+    Scrydex hosts images for Japanese sets (me1, me2pt5, pfl, etc.) that are
+    absent from pokemontcg.io.  A HEAD request confirms the image exists before
+    we return the URL — if it gets a non-200 we silently return None.
+    """
+    set_id = _normalise_set_code(card_set)
+    url = "{}/{}-{}/large".format(_SCRYDEX_BASE, set_id, card_number)
+    try:
+        resp = _session.head(url, timeout=6, allow_redirects=True)
+        if resp.status_code == 200:
+            return url
+    except Exception as exc:
+        logger.debug("Scrydex HEAD failed for %s-%s: %s", set_id, card_number, exc)
+    return None
+
+
 def _fetch_from_api(hint: dict) -> Optional[str]:
-    """Make up to 2 TCG API requests (pinned → fuzzy) to resolve the image URL."""
+    """Resolve a card image URL.
+
+    Resolution order:
+      1. pokemontcg.io — pinned (set + number exact match)
+      2. pokemontcg.io — fuzzy (name-only, most recent set)
+      3. scrydex.com   — fallback for Japanese / non-English sets absent from
+                         the TCG API (me1, me2pt5, pfl, …)
+    """
     card_name = hint.get("card_name", "")
     card_set = hint.get("card_set")
     card_number = hint.get("card_number")
@@ -112,10 +140,20 @@ def _fetch_from_api(hint: dict) -> Optional[str]:
         )
         r.raise_for_status()
         pokemon = [c for c in r.json().get("data", []) if c.get("supertype") == "Pokémon"]
-        return _pick_valid(pokemon, card_name, True)
+        url = _pick_valid(pokemon, card_name, True)
+        if url:
+            return url
     except Exception as exc:
         logger.debug("Fuzzy TCG API call failed for %s: %s", card_name, exc)
-        return None
+
+    # pokemontcg.io had nothing — try scrydex as a last resort.
+    if card_set and card_number:
+        url = _try_scrydex(card_set, card_number)
+        if url:
+            logger.debug("Scrydex fallback resolved %s (%s %s)", card_name, card_set, card_number)
+            return url
+
+    return None
 
 
 def resolve_hint(hint: Optional[dict], cache_only: bool = False) -> Optional[str]:

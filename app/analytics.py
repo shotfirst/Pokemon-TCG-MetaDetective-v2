@@ -952,6 +952,13 @@ def _headline_card_for_archetype(
             "card_set": row["set_code"],
             "card_number": row["card_number"],
         }
+
+    # No decklist data at all — fall back to a name-only hint so the fuzzy
+    # TCG API search can still find a representative card image.  Skip the
+    # generic sentinel values that have no meaningful card to show.
+    if lead and archetype not in ("Unknown", "Other"):
+        return {"card_name": lead, "card_set": None, "card_number": None}
+
     return None
 
 

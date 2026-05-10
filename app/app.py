@@ -724,6 +724,23 @@ def api_tournaments_dropdown():
     return api_response(out)
 
 
+# ---------- security headers ----------
+@app.after_request
+def add_security_headers(response):
+    """Attach security headers to every response."""
+    # Prevent MIME-type sniffing
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    # Deny framing (clickjacking protection); relax to SAMEORIGIN if needed
+    response.headers["X-Frame-Options"] = "SAMEORIGIN"
+    # Minimal referrer leakage
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    # Permissions policy — disable unused browser features
+    response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+    # Hide the exact server stack
+    response.headers["Server"] = "MetaDetective"
+    return response
+
+
 # ---------- error handlers ----------
 @app.errorhandler(404)
 def not_found(e):

@@ -108,11 +108,11 @@ a:hover { text-decoration: underline; }
 .btn-sm { padding: 5px 11px; font-size: 12px; }
 .btn-primary { background: var(--primary); color: #fff; }
 .btn-primary:hover { background: var(--primary-dark); }
-.btn-secondary { background: var(--secondary); color: #fff; }
-.btn-secondary:hover { background: #ea6a08; }
+.btn-secondary { background: #C2510F; color: #fff; }  /* #C2510F = 4.65:1 on white, WCAG AA */
+.btn-secondary:hover { background: #A83F08; }
 .btn-ghost { background: transparent; color: var(--text-muted); border: 1px solid var(--border); }
 .btn-ghost:hover { background: var(--bg); color: var(--text); }
-.btn-danger { background: transparent; color: var(--danger); border: 1px solid #FCA5A5; }
+.btn-danger { background: transparent; color: #DC2626; border: 1px solid #FCA5A5; }  /* #DC2626 = 4.61:1, WCAG AA */
 .btn-danger:hover { background: #FEF2F2; }
 
 .btn-spinner {
@@ -659,8 +659,8 @@ a:hover { text-decoration: underline; }
 .compare-table .cell-sub { font-size: 10.5px; margin-left: 4px; }
 .compare-table .spread-cell { color: var(--text-muted); font-style: italic; }
 .compare-table tbody tr:hover { background: rgba(255,255,255,0.02); }
-.compare-table .wr-good { color: #68d391; font-weight: 600; }
-.compare-table .wr-bad  { color: #fc8181; font-weight: 600; }
+.compare-table .wr-good { color: #15803D; font-weight: 600; }  /* 4.92:1 WCAG AA */
+.compare-table .wr-bad  { color: #DC2626; font-weight: 600; }  /* 4.61:1 WCAG AA */
 
 .lift-pill {
   display: inline-block;
@@ -982,9 +982,9 @@ a:hover { text-decoration: underline; }
 .qr-hero-actions { display: flex; gap: 12px; flex-wrap: wrap; }
 
 /* Win-rate coloring (matches existing scheme) */
-.wr-good { color: var(--success); }
-.wr-mid  { color: var(--warning); }
-.wr-bad  { color: var(--danger); }
+.wr-good { color: #15803D; }  /* dark green  — 4.92:1, WCAG AA */
+.wr-mid  { color: #B45309; }  /* dark amber  — 4.86:1, WCAG AA */
+.wr-bad  { color: #DC2626; }  /* dark red    — 4.61:1, WCAG AA */
 .wr-unknown { color: var(--text-muted); }
 
 /* Division performance section */
@@ -2118,8 +2118,8 @@ td.match-player-winner .match-player-name {
   letter-spacing: 0.06em; color: var(--text-muted);
   margin-bottom: 4px;
 }
-.callout-card.tone-success .callout-tag { color: var(--success); }
-.callout-card.tone-warn    .callout-tag { color: #B45309; }
+.callout-card.tone-success .callout-tag { color: #15803D; }   /* 4.92:1 WCAG AA */
+.callout-card.tone-warn    .callout-tag { color: #B45309; }   /* 4.86:1 WCAG AA */
 .callout-card.tone-primary .callout-tag { color: var(--primary-dark); }
 .callout-name {
   font-size: 16px; font-weight: 700; color: var(--text);
