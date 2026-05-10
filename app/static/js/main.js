@@ -1412,7 +1412,7 @@
       });
       function thumbHtml(name) {
         const url = urlMap[name];
-        if (url) return '<img class="arch-thumb" src="' + escapeHtml(url) + '" alt="" style="vertical-align:middle;margin-right:6px">';
+        if (url) return '<img class="arch-thumb" src="' + escapeHtml(url) + '" alt="" onload="this.classList.add(\'loaded\')" onerror="this.classList.add(\'loaded\')" style="vertical-align:middle;margin-right:6px">';
         return '<div class="arch-thumb arch-thumb-ph" style="display:inline-block;vertical-align:middle;margin-right:6px"></div>';
       }
       title.innerHTML =
