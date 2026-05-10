@@ -700,9 +700,11 @@
     container.querySelectorAll('img.arch-thumb').forEach(img => {
       if (img.complete && img.naturalWidth) {
         img.classList.add('loaded');
+      } else if (img.complete) {
+        img.classList.add('loaded', 'arch-thumb-ph');
       } else {
         img.onload  = () => img.classList.add('loaded');
-        img.onerror = () => img.classList.add('loaded');
+        img.onerror = () => img.classList.add('loaded', 'arch-thumb-ph');
       }
     });
     container.querySelectorAll('.callout-art').forEach(el => {
@@ -1417,7 +1419,7 @@
       });
       function thumbHtml(name) {
         const url = urlMap[name];
-        if (url) return '<img class="arch-thumb" src="' + escapeHtml(url) + '" alt="" onload="this.classList.add(\'loaded\')" onerror="this.classList.add(\'loaded\')" style="vertical-align:middle;margin-right:6px">';
+        if (url) return '<img class="arch-thumb" src="' + escapeHtml(url) + '" alt="" onload="this.classList.add(\'loaded\')" onerror="this.classList.add(\'loaded\',\'arch-thumb-ph\')" style="vertical-align:middle;margin-right:6px">';
         return '<div class="arch-thumb arch-thumb-ph" style="display:inline-block;vertical-align:middle;margin-right:6px"></div>';
       }
       title.innerHTML =
