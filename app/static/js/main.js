@@ -961,6 +961,19 @@
 
     // Pokémon TCG API image cache — avoids re-fetching on division/tournament switches.
     _cardImageCache: {},
+
+    // Normalise a Limitless set code to a Pokémon TCG API set.id.
+    // Most codes are identical when lowercased; known mismatches have explicit entries.
+    _SET_CODE_MAP: {
+      MEG: 'me1',   // XY: Mega Evolution (ptcgoCode=MEG, api id=me1)
+      SVI: 'sv1',   // Scarlet & Violet base
+      PFL: 'paf',   // Paldean Fates
+    },
+    _normaliseSetCode(code) {
+      const key = String(code).trim().toUpperCase();
+      return this._SET_CODE_MAP[key] || key.toLowerCase();
+    },
+
     async _fetchCardImage(archetype, type, cardHint) {
       // Build a cache key: if we have a precise hint, key by card+set+num; else by archetype name.
       const cacheKey = (cardHint && cardHint.card_set && cardHint.card_number)
@@ -968,37 +981,76 @@
         : archetype;
       if (cacheKey in this._cardImageCache) return this._cardImageCache[cacheKey];
 
-      let apiUrl;
-      if (cardHint && cardHint.card_set && cardHint.card_number) {
-        // Precise lookup: name + number, ordered by newest set so when multiple sets share
-        // the same card number the current-rotation printing wins.
-        const q = encodeURIComponent('name:"' + cardHint.card_name + '" number:' + cardHint.card_number);
-        apiUrl = 'https://api.pokemontcg.io/v2/cards?q=' + q +
-                 '&orderBy=-set.releaseDate&pageSize=5&select=id,name,images,supertype';
-      } else {
-        // Fallback: fuzzy name search, prefer newer sets.
-        const primaryName = archetype.split('/')[0].trim();
-        const q = encodeURIComponent('name:"' + primaryName + '"');
-        apiUrl = 'https://api.pokemontcg.io/v2/cards?q=' + q +
-                 '&orderBy=-set.releaseDate&pageSize=20&select=id,name,images,supertype';
-      }
+      const select = 'id,name,images,supertype';
+      const baseApi = 'https://api.pokemontcg.io/v2/cards';
+
+      // Name validation: the card's name must contain the expected Pokémon name.
+      const nameOk = (card, expectedName) =>
+        card.name.toLowerCase().includes(expectedName.toLowerCase());
+
+      // Pick the first card from a list that passes the name guard.
+      // On the fuzzy path, try the ex/V/VMAX/VSTAR variant first for visual impact,
+      // then fall back to iterating the full list.
+      const pickValidCard = (cards, expectedName, fuzzy) => {
+        if (!cards.length) return null;
+        if (fuzzy) {
+          const exCard = cards.find(c =>
+            /\s(ex|EX|V|VMAX|VSTAR|GX)\b/.test(c.name) && nameOk(c, expectedName)
+          );
+          if (exCard) return exCard;
+        }
+        return cards.find(c => nameOk(c, expectedName)) || null;
+      };
+
+      let imgUrl = null;
 
       try {
-        const res  = await fetch(apiUrl, { signal: AbortSignal.timeout(6000) });
-        if (!res.ok) throw new Error('HTTP ' + res.status);
-        const json = await res.json();
-        const cards = (json.data || []).filter(c => c.supertype === 'Pokémon');
+        if (cardHint && cardHint.card_set && cardHint.card_number) {
+          const setId = this._normaliseSetCode(cardHint.card_set);
+          const pinnedQ = encodeURIComponent(
+            'name:"' + cardHint.card_name + '" number:' + cardHint.card_number +
+            ' set.id:' + setId
+          );
+          const pinnedUrl = baseApi + '?q=' + pinnedQ + '&pageSize=5&select=' + select;
 
-        // Prefer ex / V / VMAX / VSTAR variants for visual impact.
-        const exCard = cards.find(c => /\s(ex|EX|V|VMAX|VSTAR|GX)\b/.test(c.name));
-        const chosen = exCard || cards[0];
-        const imgUrl = chosen ? (chosen.images.large || chosen.images.small || null) : null;
-        this._cardImageCache[cacheKey] = imgUrl;
-        return imgUrl;
+          const res = await fetch(pinnedUrl, { signal: AbortSignal.timeout(6000) });
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          const json = await res.json();
+          const cards = (json.data || []).filter(c => c.supertype === 'Pokémon');
+
+          if (cards.length) {
+            // Set-pinned path: iterate candidates, validate name on each.
+            const chosen = pickValidCard(cards, cardHint.card_name, false);
+            if (chosen) imgUrl = chosen.images.large || chosen.images.small || null;
+            // If no candidate passes, imgUrl stays null → CSS fallback colour.
+            this._cardImageCache[cacheKey] = imgUrl;
+            return imgUrl;
+          }
+          // Zero results from set-pinned query (set code format mismatch etc.) —
+          // fall through to the fuzzy name search below.
+        }
+
+        // Fuzzy fallback: name-only search, prefer newer sets.
+        const primaryName = cardHint ? cardHint.card_name : archetype.split('/')[0].trim();
+        const fuzzyQ = encodeURIComponent('name:"' + primaryName + '"');
+        const fuzzyUrl = baseApi + '?q=' + fuzzyQ +
+          '&orderBy=-set.releaseDate&pageSize=20&select=' + select;
+
+        const fRes = await fetch(fuzzyUrl, { signal: AbortSignal.timeout(6000) });
+        if (!fRes.ok) throw new Error('HTTP ' + fRes.status);
+        const fJson = await fRes.json();
+        const fCards = (fJson.data || []).filter(c => c.supertype === 'Pokémon');
+
+        // Iterate candidates, validate name to avoid showing a wrong Pokémon.
+        const expectedName = cardHint ? cardHint.card_name : archetype.split('/')[0].trim();
+        const fChosen = pickValidCard(fCards, expectedName, true);
+        if (fChosen) imgUrl = fChosen.images.large || fChosen.images.small || null;
       } catch (_) {
-        this._cardImageCache[cacheKey] = null;
-        return null;
+        imgUrl = null;
       }
+
+      this._cardImageCache[cacheKey] = imgUrl;
+      return imgUrl;
     },
     _wireCarouselControls(host, total) {
       // Three-visible looping carousel. The leftmost-visible slide index is
@@ -1512,37 +1564,93 @@
 
     // Card image cache + fetcher — same logic as dashboard, local to deckDetail.
     _cardImageCache: {},
+
+    // Normalise a Limitless set code to a Pokémon TCG API set.id.
+    _SET_CODE_MAP: {
+      MEG: 'me1',   // XY: Mega Evolution (ptcgoCode=MEG, api id=me1)
+      SVI: 'sv1',   // Scarlet & Violet base
+      PFL: 'paf',   // Paldean Fates
+    },
+    _normaliseSetCode(code) {
+      const key = String(code).trim().toUpperCase();
+      return this._SET_CODE_MAP[key] || key.toLowerCase();
+    },
+
     async _fetchCardImage(archetype, type, cardHint) {
       const cacheKey = (cardHint && cardHint.card_set && cardHint.card_number)
         ? (cardHint.card_name + '|' + cardHint.card_set + '|' + cardHint.card_number)
         : archetype;
       if (cacheKey in this._cardImageCache) return this._cardImageCache[cacheKey];
 
-      let apiUrl;
-      if (cardHint && cardHint.card_set && cardHint.card_number) {
-        const q = encodeURIComponent('name:"' + cardHint.card_name + '" number:' + cardHint.card_number);
-        apiUrl = 'https://api.pokemontcg.io/v2/cards?q=' + q +
-                 '&orderBy=-set.releaseDate&pageSize=5&select=id,name,images,supertype';
-      } else {
-        const primaryName = archetype.split('/')[0].trim();
-        const q = encodeURIComponent('name:"' + primaryName + '"');
-        apiUrl = 'https://api.pokemontcg.io/v2/cards?q=' + q +
-                 '&orderBy=-set.releaseDate&pageSize=20&select=id,name,images,supertype';
-      }
+      const select = 'id,name,images,supertype';
+      const baseApi = 'https://api.pokemontcg.io/v2/cards';
+
+      // Name validation: the card's name must contain the expected Pokémon name.
+      const nameOk = (card, expectedName) =>
+        card.name.toLowerCase().includes(expectedName.toLowerCase());
+
+      // Pick the first card from a list that passes the name guard.
+      // On the fuzzy path, try the ex/V/VMAX/VSTAR variant first for visual impact,
+      // then fall back to iterating the full list.
+      const pickValidCard = (cards, expectedName, fuzzy) => {
+        if (!cards.length) return null;
+        if (fuzzy) {
+          const exCard = cards.find(c =>
+            /\s(ex|EX|V|VMAX|VSTAR|GX)\b/.test(c.name) && nameOk(c, expectedName)
+          );
+          if (exCard) return exCard;
+        }
+        return cards.find(c => nameOk(c, expectedName)) || null;
+      };
+
+      let imgUrl = null;
+
       try {
-        const res = await fetch(apiUrl, { signal: AbortSignal.timeout(6000) });
-        if (!res.ok) throw new Error('HTTP ' + res.status);
-        const json = await res.json();
-        const cards = (json.data || []).filter(c => c.supertype === 'Pokémon');
-        const exCard = cards.find(c => /\s(ex|EX|V|VMAX|VSTAR|GX)\b/.test(c.name));
-        const chosen = exCard || cards[0];
-        const imgUrl = chosen ? (chosen.images.large || chosen.images.small || null) : null;
-        this._cardImageCache[cacheKey] = imgUrl;
-        return imgUrl;
+        if (cardHint && cardHint.card_set && cardHint.card_number) {
+          const setId = this._normaliseSetCode(cardHint.card_set);
+          const pinnedQ = encodeURIComponent(
+            'name:"' + cardHint.card_name + '" number:' + cardHint.card_number +
+            ' set.id:' + setId
+          );
+          const pinnedUrl = baseApi + '?q=' + pinnedQ + '&pageSize=5&select=' + select;
+
+          const res = await fetch(pinnedUrl, { signal: AbortSignal.timeout(6000) });
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          const json = await res.json();
+          const cards = (json.data || []).filter(c => c.supertype === 'Pokémon');
+
+          if (cards.length) {
+            // Set-pinned path: iterate candidates, validate name on each.
+            const chosen = pickValidCard(cards, cardHint.card_name, false);
+            if (chosen) imgUrl = chosen.images.large || chosen.images.small || null;
+            // If no candidate passes, imgUrl stays null → CSS fallback colour.
+            this._cardImageCache[cacheKey] = imgUrl;
+            return imgUrl;
+          }
+          // Zero results — fall through to fuzzy fallback.
+        }
+
+        // Fuzzy fallback: name-only search, prefer newer sets.
+        const primaryName = cardHint ? cardHint.card_name : archetype.split('/')[0].trim();
+        const fuzzyQ = encodeURIComponent('name:"' + primaryName + '"');
+        const fuzzyUrl = baseApi + '?q=' + fuzzyQ +
+          '&orderBy=-set.releaseDate&pageSize=20&select=' + select;
+
+        const fRes = await fetch(fuzzyUrl, { signal: AbortSignal.timeout(6000) });
+        if (!fRes.ok) throw new Error('HTTP ' + fRes.status);
+        const fJson = await fRes.json();
+        const fCards = (fJson.data || []).filter(c => c.supertype === 'Pokémon');
+
+        // Iterate candidates, validate name to avoid showing a wrong Pokémon.
+        const expectedName = cardHint ? cardHint.card_name : archetype.split('/')[0].trim();
+        const fChosen = pickValidCard(fCards, expectedName, true);
+        if (fChosen) imgUrl = fChosen.images.large || fChosen.images.small || null;
       } catch (_) {
-        this._cardImageCache[cacheKey] = null;
-        return null;
+        imgUrl = null;
       }
+
+      this._cardImageCache[cacheKey] = imgUrl;
+      return imgUrl;
     },
 
     // ---- Card hover preview popup ----
