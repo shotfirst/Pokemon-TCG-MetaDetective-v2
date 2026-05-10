@@ -803,6 +803,20 @@ def _warn_unmapped_set_codes() -> None:
         scraper.log.exception("Set-code gap check failed: %s", e)
 
 
+def _warmup_analytics_cache() -> None:
+    """Pre-compute analytics for all division × merge-mode combinations so the
+    first page load hits a warm cache instead of doing 60+ DB queries live."""
+    try:
+        for division in (None, "masters", "seniors", "juniors"):
+            for merge in (False, True):
+                analytics.archetype_stats(division=division, merge_families=merge)
+                analytics.matchup_matrix(division=division, merge_families=merge)
+                analytics.insights(division=division, merge_families=merge)
+        scraper.log.info("Analytics cache warmed up successfully.")
+    except Exception as e:  # noqa: BLE001
+        scraper.log.warning("Analytics cache warmup failed (non-fatal): %s", e)
+
+
 def create_app() -> Flask:
     db.init_db()
     scheduler.start_scheduler()
@@ -818,6 +832,9 @@ def create_app() -> Flask:
     threading.Thread(target=_delayed, args=(_backfill_country_if_needed, 6), daemon=True).start()
     threading.Thread(target=_delayed, args=(_backfill_set_codes_if_needed, 8), daemon=True).start()
     threading.Thread(target=_delayed, args=(_warn_unmapped_set_codes, 10), daemon=True).start()
+    # Warm up the analytics cache 15 s after startup — after initial scrape and
+    # backfill threads have had a chance to finish — so the first page load is instant.
+    threading.Thread(target=_delayed, args=(_warmup_analytics_cache, 15), daemon=True).start()
     return app
 
 

@@ -1064,7 +1064,7 @@
 
       // ── Progressive rendering: fire all three in parallel but render each
       //    section the moment ITS promise settles, rather than waiting for all.
-      const statsP = api('/api/meta?division=' + div + '&merge=' + merge)
+      const statsP = api('/api/meta?division=' + div + '&merge=' + merge, { timeoutMs: 45000 })
         .then(stats => {
           if (gen !== self._loadGen) return;
           resolved.stats = true;
@@ -1079,7 +1079,7 @@
           toast('Could not load archetype stats: ' + (e.message || 'unknown error'), 'error');
         });
 
-      const insightsP = api('/api/insights?division=' + div + '&merge=' + merge)
+      const insightsP = api('/api/insights?division=' + div + '&merge=' + merge, { timeoutMs: 45000 })
         .then(insights => {
           if (gen !== self._loadGen) return;
           resolved.insights = true;
@@ -1092,7 +1092,7 @@
           toast('Could not load insights: ' + (e.message || 'unknown error'), 'error');
         });
 
-      const matrixP = api('/api/matchup-matrix?division=' + div + '&merge=' + merge)
+      const matrixP = api('/api/matchup-matrix?division=' + div + '&merge=' + merge, { timeoutMs: 45000 })
         .then(matrix => {
           if (gen !== self._loadGen) return;
           resolved.matrix = true;

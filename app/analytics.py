@@ -17,7 +17,7 @@ from . import db
 # ---------------------------------------------------------------------------
 _cache_lock = _threading.Lock()
 _cache_store: dict[str, tuple[float, object]] = {}  # key → (monotonic_ts, value)
-_CACHE_TTL = 90.0  # seconds
+_CACHE_TTL = 600.0  # seconds (10 minutes)
 
 
 def _ck(*parts) -> str:
