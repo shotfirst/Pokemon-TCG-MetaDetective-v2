@@ -1048,10 +1048,32 @@
 
     // Normalise a Limitless set code to a Pokémon TCG API set.id.
     // Most codes are identical when lowercased; known mismatches have explicit entries.
+    //
+    // To look up the correct set.id for a new code:
+    //   https://api.pokemontcg.io/v2/sets?q=ptcgoCode:XXX&select=id,name,ptcgoCode
+    // The right-hand value must be the TCG API set.id (used in card queries as set.id:VALUE).
     _SET_CODE_MAP: {
-      MEG: 'me1',   // XY: Mega Evolution (ptcgoCode=MEG, api id=me1)
-      SVI: 'sv1',   // Scarlet & Violet base
-      PFL: 'paf',   // Paldean Fates
+      // XY / Mega-Evolution era
+      MEG: 'me1',      // XY: Mega Evolution
+      ASC: 'me2pt5',   // Ascended Heroes
+      POR: 'me3',      // Perfect Order
+
+      // Scarlet & Violet series
+      SVI: 'sv1',      // Scarlet & Violet base set
+      PFL: 'paf',      // Paldean Fates (sv4.5)
+      TEF: 'sv5',      // Temporal Forces
+      TWM: 'sv6',      // Twilight Masquerade
+      SFA: 'sv6pt5',   // Shrouded Fable
+      SCR: 'sv7',      // Stellar Crown
+      SSP: 'sv8',      // Surging Sparks
+      PRE: 'sv8pt5',   // Prismatic Evolutions
+      JTG: 'sv9',      // Journey Together
+      DRI: 'sv10',     // Destined Rivals
+
+      // Special / tournament sets
+      BLK: 'zsv10pt5', // Black Bolt
+      WHT: 'rsv10pt5', // White Flare
+      // MEE: basic-energy promo set — not present in TCG API, falls back to lowercase
     },
     _normaliseSetCode(code) {
       const key = String(code).trim().toUpperCase();
@@ -1650,10 +1672,32 @@
     _cardImageCache: {},
 
     // Normalise a Limitless set code to a Pokémon TCG API set.id.
+    //
+    // To look up the correct set.id for a new code:
+    //   https://api.pokemontcg.io/v2/sets?q=ptcgoCode:XXX&select=id,name,ptcgoCode
+    // The right-hand value must be the TCG API set.id (used in card queries as set.id:VALUE).
     _SET_CODE_MAP: {
-      MEG: 'me1',   // XY: Mega Evolution (ptcgoCode=MEG, api id=me1)
-      SVI: 'sv1',   // Scarlet & Violet base
-      PFL: 'paf',   // Paldean Fates
+      // XY / Mega-Evolution era
+      MEG: 'me1',      // XY: Mega Evolution
+      ASC: 'me2pt5',   // Ascended Heroes
+      POR: 'me3',      // Perfect Order
+
+      // Scarlet & Violet series
+      SVI: 'sv1',      // Scarlet & Violet base set
+      PFL: 'paf',      // Paldean Fates (sv4.5)
+      TEF: 'sv5',      // Temporal Forces
+      TWM: 'sv6',      // Twilight Masquerade
+      SFA: 'sv6pt5',   // Shrouded Fable
+      SCR: 'sv7',      // Stellar Crown
+      SSP: 'sv8',      // Surging Sparks
+      PRE: 'sv8pt5',   // Prismatic Evolutions
+      JTG: 'sv9',      // Journey Together
+      DRI: 'sv10',     // Destined Rivals
+
+      // Special / tournament sets
+      BLK: 'zsv10pt5', // Black Bolt
+      WHT: 'rsv10pt5', // White Flare
+      // MEE: basic-energy promo set — not present in TCG API, falls back to lowercase
     },
     _normaliseSetCode(code) {
       const key = String(code).trim().toUpperCase();
