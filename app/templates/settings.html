@@ -54,6 +54,19 @@
   </div>
 </section>
 
+<section class="card" id="set-code-gap-card" style="display:none">
+  <div class="card-head between">
+    <div>
+      <h2>⚠️ Unmapped Set Codes</h2>
+      <p class="muted">These set codes are in your data but are not mapped in the card image lookup table.
+        Card images may silently fail for decks using these sets.
+        Add the missing codes to <code>app/set_codes.py</code> to fix them.</p>
+    </div>
+    <button id="refresh-set-codes" class="btn btn-ghost" type="button">Recheck</button>
+  </div>
+  <div id="set-code-gap-body"></div>
+</section>
+
 <section class="card">
   <div class="card-head">
     <h2>Scrape Log</h2>

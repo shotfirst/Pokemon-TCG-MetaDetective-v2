@@ -1181,40 +1181,6 @@
     // Pokémon TCG API image cache — avoids re-fetching on division/tournament switches.
     _cardImageCache: {},
 
-    // Normalise a Limitless set code to a Pokémon TCG API set.id.
-    // Most codes are identical when lowercased; known mismatches have explicit entries.
-    //
-    // To look up the correct set.id for a new code:
-    //   https://api.pokemontcg.io/v2/sets?q=ptcgoCode:XXX&select=id,name,ptcgoCode
-    // The right-hand value must be the TCG API set.id (used in card queries as set.id:VALUE).
-    _SET_CODE_MAP: {
-      // XY / Mega-Evolution era
-      MEG: 'me1',      // XY: Mega Evolution
-      ASC: 'me2pt5',   // Ascended Heroes
-      POR: 'me3',      // Perfect Order
-
-      // Scarlet & Violet series
-      SVI: 'sv1',      // Scarlet & Violet base set
-      PFL: 'paf',      // Paldean Fates (sv4.5)
-      TEF: 'sv5',      // Temporal Forces
-      TWM: 'sv6',      // Twilight Masquerade
-      SFA: 'sv6pt5',   // Shrouded Fable
-      SCR: 'sv7',      // Stellar Crown
-      SSP: 'sv8',      // Surging Sparks
-      PRE: 'sv8pt5',   // Prismatic Evolutions
-      JTG: 'sv9',      // Journey Together
-      DRI: 'sv10',     // Destined Rivals
-
-      // Special / tournament sets
-      BLK: 'zsv10pt5', // Black Bolt
-      WHT: 'rsv10pt5', // White Flare
-      // MEE: basic-energy promo set — not present in TCG API, falls back to lowercase
-    },
-    _normaliseSetCode(code) {
-      const key = String(code).trim().toUpperCase();
-      return this._SET_CODE_MAP[key] || key.toLowerCase();
-    },
-
     async _fetchCardImage(archetype, type, cardHint) {
       // Build a cache key: if we have a precise hint, key by card+set+num; else by archetype name.
       const cacheKey = (cardHint && cardHint.card_set && cardHint.card_number)
@@ -1255,7 +1221,7 @@
 
       try {
         if (cardHint && cardHint.card_set && cardHint.card_number) {
-          const setId = this._normaliseSetCode(cardHint.card_set);
+          const setId = await MetaScope.normaliseSetCode(cardHint.card_set);
           const pinnedQ = encodeURIComponent(
             'name:"' + cardHint.card_name + '" number:' + cardHint.card_number +
             ' set.id:' + setId
@@ -1843,39 +1809,6 @@
     // Card image cache + fetcher — same logic as dashboard, local to deckDetail.
     _cardImageCache: {},
 
-    // Normalise a Limitless set code to a Pokémon TCG API set.id.
-    //
-    // To look up the correct set.id for a new code:
-    //   https://api.pokemontcg.io/v2/sets?q=ptcgoCode:XXX&select=id,name,ptcgoCode
-    // The right-hand value must be the TCG API set.id (used in card queries as set.id:VALUE).
-    _SET_CODE_MAP: {
-      // XY / Mega-Evolution era
-      MEG: 'me1',      // XY: Mega Evolution
-      ASC: 'me2pt5',   // Ascended Heroes
-      POR: 'me3',      // Perfect Order
-
-      // Scarlet & Violet series
-      SVI: 'sv1',      // Scarlet & Violet base set
-      PFL: 'paf',      // Paldean Fates (sv4.5)
-      TEF: 'sv5',      // Temporal Forces
-      TWM: 'sv6',      // Twilight Masquerade
-      SFA: 'sv6pt5',   // Shrouded Fable
-      SCR: 'sv7',      // Stellar Crown
-      SSP: 'sv8',      // Surging Sparks
-      PRE: 'sv8pt5',   // Prismatic Evolutions
-      JTG: 'sv9',      // Journey Together
-      DRI: 'sv10',     // Destined Rivals
-
-      // Special / tournament sets
-      BLK: 'zsv10pt5', // Black Bolt
-      WHT: 'rsv10pt5', // White Flare
-      // MEE: basic-energy promo set — not present in TCG API, falls back to lowercase
-    },
-    _normaliseSetCode(code) {
-      const key = String(code).trim().toUpperCase();
-      return this._SET_CODE_MAP[key] || key.toLowerCase();
-    },
-
     async _fetchCardImage(archetype, type, cardHint) {
       const cacheKey = (cardHint && cardHint.card_set && cardHint.card_number)
         ? (cardHint.card_name + '|' + cardHint.card_set + '|' + cardHint.card_number)
@@ -1915,7 +1848,7 @@
 
       try {
         if (cardHint && cardHint.card_set && cardHint.card_number) {
-          const setId = this._normaliseSetCode(cardHint.card_set);
+          const setId = await MetaScope.normaliseSetCode(cardHint.card_set);
           const pinnedQ = encodeURIComponent(
             'name:"' + cardHint.card_name + '" number:' + cardHint.card_number +
             ' set.id:' + setId
@@ -2576,7 +2509,7 @@
   // ---------- Settings ----------
   MetaScope.settings = {
     async init() {
-      await Promise.all([this.loadSummary(), this.loadTournaments(), this.loadLog(), _loadLastUpdated()]);
+      await Promise.all([this.loadSummary(), this.loadTournaments(), this.loadLog(), this.loadSetCodeGaps(), _loadLastUpdated()]);
       document.getElementById('add-tournament').addEventListener('click', () => this.addTournament());
       document.getElementById('refresh-all').addEventListener('click', () => this.refreshAll());
       document.getElementById('refresh-log').addEventListener('click', () => this.loadLog());
@@ -2585,6 +2518,8 @@
       });
       const unlockBtn = document.getElementById('settings-unlock-btn');
       if (unlockBtn) unlockBtn.addEventListener('click', () => this.toggleLock());
+      const recheckBtn = document.getElementById('refresh-set-codes');
+      if (recheckBtn) recheckBtn.addEventListener('click', () => this.loadSetCodeGaps());
       // Reflect any cached unlock state from this tab.
       this.applyLockState();
     },
@@ -2698,6 +2633,34 @@
         v.scrollTop = v.scrollHeight;
       } catch (e) {/* */}
     },
+    async loadSetCodeGaps() {
+      const card = document.getElementById('set-code-gap-card');
+      const body = document.getElementById('set-code-gap-body');
+      if (!card || !body) return;
+      try {
+        const data = await api('/api/settings/unmapped-set-codes');
+        const gaps = (data && data.unmapped) || [];
+        if (!gaps.length) {
+          card.style.display = 'none';
+          return;
+        }
+        card.style.display = '';
+        body.innerHTML =
+          '<p style="margin:0 0 0.75rem">Found <strong>' + gaps.length + '</strong> unmapped code' +
+          (gaps.length !== 1 ? 's' : '') + ':</p>' +
+          '<div class="row gap" style="flex-wrap:wrap">' +
+          gaps.map(c => '<code class="badge warn" style="font-size:1em;padding:0.25em 0.6em">' +
+            escapeHtml(c) + '</code>').join('') +
+          '</div>' +
+          '<p class="muted" style="margin:0.75rem 0 0;font-size:0.85em">Add each code to ' +
+          '<code>app/set_codes.py</code> in the <code>SET_CODE_MAP</code> dict. ' +
+          'Look up the TCG API set.id at ' +
+          '<a href="https://api.pokemontcg.io/v2/sets" target="_blank" rel="noopener">api.pokemontcg.io/v2/sets</a> ' +
+          'using <code>?q=ptcgoCode:XXX&amp;select=id,name,ptcgoCode</code>.</p>';
+      } catch (e) {
+        if (card) card.style.display = 'none';
+      }
+    },
     async addTournament() {
       const input = document.getElementById('new-url');
       const url = input.value.trim();
@@ -2744,6 +2707,36 @@
   };
 
   MetaScope.utils = { api, toast, confirmToast, progressToast, escapeHtml, getDivision, archetypeLink };
+
+  // ---------- Shared set-code map ----------
+  // Single source of truth lives in app/set_codes.py and is served by
+  // /api/settings/set-code-map.  All JS modules use this shared loader so
+  // there is no duplicate hardcoded map in the client code.
+  MetaScope._setCodeMap = null;
+  MetaScope._setCodeMapPromise = null;
+  MetaScope.loadSetCodeMap = async function () {
+    if (MetaScope._setCodeMap) return MetaScope._setCodeMap;
+    if (!MetaScope._setCodeMapPromise) {
+      MetaScope._setCodeMapPromise = (async () => {
+        try {
+          const data = await fetch('/api/settings/set-code-map')
+            .then(r => r.json())
+            .then(b => b && b.data);
+          MetaScope._setCodeMap = (data && data.map) || {};
+        } catch (e) {
+          // If the fetch fails, fall back to an empty map (codes lower-case).
+          MetaScope._setCodeMap = {};
+        }
+        return MetaScope._setCodeMap;
+      })();
+    }
+    return MetaScope._setCodeMapPromise;
+  };
+  MetaScope.normaliseSetCode = async function (code) {
+    const map = await MetaScope.loadSetCodeMap();
+    const key = String(code).trim().toUpperCase();
+    return map[key] || key.toLowerCase();
+  };
 })();
 
 // ============================================================

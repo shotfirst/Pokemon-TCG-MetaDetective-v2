@@ -14,7 +14,7 @@ except ImportError:
 
 from flask import Flask, jsonify, render_template, request, abort
 
-from . import analytics, card_image, config, db, quiz, scraper, scheduler
+from . import analytics, card_image, config, db, quiz, scraper, scheduler, set_codes
 
 
 app = Flask(__name__, template_folder="templates", static_folder="static")
@@ -559,6 +559,30 @@ def api_settings_check_password():
     return api_response({"ok": pwd == SETTINGS_EDIT_PASSWORD})
 
 
+@app.route("/api/settings/set-code-map")
+def api_set_code_map():
+    """Serve the authoritative Limitless→TCG API set code map as JSON.
+
+    The JS modules load this once on first use so there is a single
+    source of truth (app/set_codes.py) instead of two hardcoded copies.
+    """
+    return api_response({
+        "map": set_codes.SET_CODE_MAP,
+        "known_unmappable": sorted(set_codes.KNOWN_UNMAPPABLE),
+    })
+
+
+@app.route("/api/settings/unmapped-set-codes")
+def api_unmapped_set_codes():
+    """Return set codes present in the DB that are not in SET_CODE_MAP.
+
+    Used by the Settings page to surface gaps that may cause card images
+    to fail to load for new sets.
+    """
+    gaps = set_codes.unmapped_set_codes()
+    return api_response({"unmapped": gaps, "count": len(gaps)})
+
+
 @app.route("/api/scrape/<int:tid>", methods=["POST"])
 def api_scrape_tournament(tid: int):
     """Scrape a single tournament by ID. Not password-gated (same policy as scrape/now)."""
@@ -698,6 +722,14 @@ def _backfill_set_codes_if_needed() -> None:
         scraper.log.exception("Set-code backfill failed: %s", e)
 
 
+def _warn_unmapped_set_codes() -> None:
+    """Log a warning for any set codes in the DB not covered by SET_CODE_MAP."""
+    try:
+        set_codes.warn_unmapped()
+    except Exception as e:  # noqa: BLE001
+        scraper.log.exception("Set-code gap check failed: %s", e)
+
+
 def create_app() -> Flask:
     db.init_db()
     scheduler.start_scheduler()
@@ -706,6 +738,7 @@ def create_app() -> Flask:
     threading.Thread(target=initial_scrape_if_pending, daemon=True).start()
     threading.Thread(target=_backfill_country_if_needed, daemon=True).start()
     threading.Thread(target=_backfill_set_codes_if_needed, daemon=True).start()
+    threading.Thread(target=_warn_unmapped_set_codes, daemon=True).start()
     return app
 
 
