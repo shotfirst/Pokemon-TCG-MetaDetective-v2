@@ -192,7 +192,7 @@
     _saveDivisionSession(d);
   }
 
-  function initDivisionTabs(onChange) {
+  async function initDivisionTabs(onChange) {
     const current = getDivision();
     // Seed sessionStorage with the resolved division (covers the case where
     // only localStorage had the value and the user never clicks a tab before
@@ -207,10 +207,12 @@
         if (onChange) onChange(btn.dataset.division);
       });
     });
-    // Initialize the tournament multi-select alongside division tabs and
-    // wire its onChange to the same page-level handler so the page reloads
-    // when the user picks a different tournament filter.
-    initTournamentMulti(() => { if (onChange) onChange(getDivision()); });
+    // Await tournament multi-select so URL ?t= param is applied to state
+    // BEFORE callers invoke their first this.load() call.  Without this await,
+    // the first data fetch on a shared link (e.g. /?t=2) would still use the
+    // stale stored selection instead of the URL-specified tournament.
+    await initTournamentMulti(() => { if (onChange) onChange(getDivision()); });
+    // populateDivisionCounts runs here — after tournament state is final.
     populateDivisionCounts();
 
     // Copy-link button — copies the current URL (with ?t= and ?division= baked in).
@@ -948,7 +950,7 @@
       chartHighlight: '',
     },
     async init() {
-      initDivisionTabs(() => this.load());
+      await initDivisionTabs(() => this.load());
       await this.load();
       const table = document.getElementById('archetype-table');
       makeSortable(table, (key, dir, numeric) => {
@@ -1515,7 +1517,7 @@
       mode: 'family', search: '',
     },
     async init() {
-      initDivisionTabs(() => this.load());
+      await initDivisionTabs(() => this.load());
       const search = document.getElementById('decks-search');
       if (search) search.addEventListener('input', () => {
         this.state.search = search.value.trim().toLowerCase();
@@ -1632,7 +1634,7 @@
              matchupView: 'table', neighbors: null },
     async init() {
       this.state.archetype = decodeURIComponent(document.getElementById('archetype-data').value);
-      initDivisionTabs(() => this.load());
+      await initDivisionTabs(() => this.load());
       await this.load();
       makeSortable(document.getElementById('matchup-table'), (k, d, n) => {
         this.state.sortKey = k; this.state.sortDir = d; this.state.sortNumeric = n;
@@ -2329,7 +2331,7 @@
   MetaScope.players = {
     state: { rows: [], sortKey: 'final_standing', sortDir: 'asc' },
     async init() {
-      initDivisionTabs(() => { this.populateFilters(); this.load(); });
+      await initDivisionTabs(() => { this.populateFilters(); this.load(); });
       await Promise.all([this.populateFilters(), this.load()]);
       ['filter-name', 'filter-archetype', 'filter-country', 'filter-tournament'].forEach(id => {
         const el = document.getElementById(id);
@@ -2721,7 +2723,7 @@
     },
 
     async init() {
-      initDivisionTabs();
+      await initDivisionTabs();
       await this.load();
 
       const copyBtn = document.getElementById('copy-decklist-btn');
@@ -2813,7 +2815,7 @@
   // ---------- Matches ----------
   MetaScope.matches = {
     async init() {
-      initDivisionTabs(() => this.load());
+      await initDivisionTabs(() => this.load());
       await Promise.all([this.populateFilters(), this.load()]);
       ['filter-archetype', 'filter-round', 'filter-result'].forEach(id => {
         const el = document.getElementById(id);
@@ -2890,7 +2892,7 @@
     state: { rows: [], fieldSize: {}, sortKey: 'overall', sortDir: 1, topN: 25, hiddenDivs: new Set() },
     _SS_KEY: 'compare_hidden_divs',
     async init() {
-      initDivisionTabs();
+      await initDivisionTabs();
       // Restore hidden divisions from sessionStorage
       try {
         const saved = JSON.parse(sessionStorage.getItem(this._SS_KEY) || '[]');
@@ -3090,7 +3092,7 @@
   // ---------- Settings ----------
   MetaScope.settings = {
     async init() {
-      initDivisionTabs();
+      await initDivisionTabs();
       await Promise.all([this.loadSummary(), this.loadTournaments(), this.loadLog(), this.loadSetCodeGaps(), this.loadCacheStats(), _loadLastUpdated()]);
       document.getElementById('add-tournament').addEventListener('click', () => this.addTournament());
       document.getElementById('refresh-all').addEventListener('click', () => this.refreshAll());
@@ -3367,7 +3369,7 @@
   MS.quiz = {
     state: { questions: [], answers: [], index: 0 },
     async init() {
-      initDivisionTabs();
+      await initDivisionTabs();
       const startBtn = document.getElementById('quiz-start-btn');
       if (!startBtn) return; // not on quiz page
       try {

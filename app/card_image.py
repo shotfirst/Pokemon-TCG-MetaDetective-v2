@@ -3,6 +3,16 @@
 Mirrors the client-side _fetchCardImage logic (pinned query → fuzzy fallback)
 so the resolved URL can be stored in the DB and served with API responses,
 eliminating per-page-load TCG API calls from the browser.
+
+IMPORTANT — non-blocking design
+================================
+All *API-serving* call-sites pass ``cache_only=True`` so they never block a
+Flask request thread on an outbound network call.  When a cache miss occurs in
+that mode the hint is submitted to ``_BG_EXECUTOR``, a daemon
+``ThreadPoolExecutor`` that runs the actual fetch in the background.  The next
+request that hits the same hint will find the result in the DB cache.
+
+Only the post-scrape warm-up path uses ``cache_only=False`` (the default).
 """
 from __future__ import annotations
 
@@ -22,6 +32,10 @@ logger = logging.getLogger(__name__)
 _TCG_API_BASE = "https://api.pokemontcg.io/v2/cards"
 _SELECT = "id,name,images,supertype"
 _REQUEST_TIMEOUT = 8
+
+# Daemon pool used exclusively for background cache-miss fetches so that API
+# request threads are never blocked on outbound network I/O.
+_BG_EXECUTOR: ThreadPoolExecutor = ThreadPoolExecutor(max_workers=4, thread_name_prefix="card_img_bg")
 
 # Module-level session — reused across all card-image lookups instead of
 # creating a new Session per _fetch_from_api call.
@@ -104,12 +118,19 @@ def _fetch_from_api(hint: dict) -> Optional[str]:
         return None
 
 
-def resolve_hint(hint: Optional[dict]) -> Optional[str]:
+def resolve_hint(hint: Optional[dict], cache_only: bool = False) -> Optional[str]:
     """Return a card image URL for a card_hint dict, using the DB cache.
 
     On a cache hit that is still within TTL, returns the stored URL immediately
-    (which may be None if no image was ever found).  On a miss or expired entry,
-    fetches from the TCG API, stores the result, and returns it.
+    (which may be None if no image was ever found).
+
+    When ``cache_only=True`` (used by all API-serving paths):
+      - Cache hit  → returns the stored URL as normal.
+      - Cache miss → submits the fetch to the background executor and returns
+                     ``None`` immediately so the Flask request is never blocked.
+
+    When ``cache_only=False`` (scraper warm-up path):
+      - Cache miss → fetches from TCG API, stores, returns the URL (may block).
     """
     if not hint:
         return None
@@ -127,12 +148,55 @@ def resolve_hint(hint: Optional[dict]) -> Optional[str]:
         except (ValueError, TypeError):
             pass
 
+    if cache_only:
+        # Submit a background fetch so the next request gets a cache hit.
+        # Capture hint in a closure to avoid closure-over-loop-variable bugs.
+        _hint = dict(hint)
+        _BG_EXECUTOR.submit(_bg_fetch, _hint)
+        return None
+
     image_url = _fetch_from_api(hint)
     db.set_cached_card_image(key, image_url)
     return image_url
 
 
-def resolve_hints_parallel(hints: list[Optional[dict]], max_workers: int = 6) -> list[Optional[str]]:
-    """Resolve a list of hints concurrently and return URLs in the same order."""
+def _bg_fetch(hint: dict) -> None:
+    """Background worker: fetch from API and write to DB cache (best-effort)."""
+    try:
+        key = _cache_key(hint)
+        # Skip if another thread already populated the cache between scheduling
+        # and execution.
+        row = db.get_cached_card_image(key)
+        if row is not None:
+            cached_at_str, _ = row
+            try:
+                cached_at = datetime.fromisoformat(cached_at_str)
+                if datetime.now(timezone.utc) - cached_at < timedelta(days=CACHE_TTL_DAYS):
+                    return
+            except (ValueError, TypeError):
+                pass
+        image_url = _fetch_from_api(hint)
+        db.set_cached_card_image(key, image_url)
+    except Exception as exc:  # noqa: BLE001
+        logger.debug("Background card-image fetch failed for %s: %s", hint, exc)
+
+
+def resolve_hints_parallel(
+    hints: list[Optional[dict]],
+    max_workers: int = 6,
+    cache_only: bool = False,
+) -> list[Optional[str]]:
+    """Resolve a list of hints and return URLs in the same order.
+
+    When ``cache_only=True`` all hints are served from the DB cache.  Any miss
+    is queued to ``_BG_EXECUTOR`` and ``None`` is returned for that slot — the
+    call always returns immediately without blocking on network I/O.
+
+    When ``cache_only=False`` a temporary ``ThreadPoolExecutor`` is used to
+    fetch all misses concurrently (original blocking behaviour, used only by
+    the scraper warm-up path).
+    """
+    if cache_only:
+        return [resolve_hint(h, cache_only=True) for h in hints]
     with ThreadPoolExecutor(max_workers=max_workers) as pool:
         return list(pool.map(resolve_hint, hints))

@@ -231,7 +231,7 @@ def _attach_card_fields(stats: list[dict], div: str | None,
         analytics._headline_card_for_archetype(r["archetype"], div, tids)
         for r in stats
     ]
-    urls = card_image.resolve_hints_parallel(hints)
+    urls = card_image.resolve_hints_parallel(hints, cache_only=True)
     for row, hint, url in zip(stats, hints, urls):
         row["card_hint"] = hint
         row["card_image_url"] = url
@@ -335,7 +335,7 @@ def api_deck_detail(archetype: str):
         "archetype": archetype,
         "summary": summary,
         "card_hint": hint,
-        "card_image_url": card_image.resolve_hint(hint),
+        "card_image_url": card_image.resolve_hint(hint, cache_only=True),
         "card_category": card_cat,
         "matchups": analytics.deck_matchups(archetype, division=div, tournament_ids=tids),
         "counters": analytics.top_counters(archetype, division=div, n=3, tournament_ids=tids),

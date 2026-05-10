@@ -343,7 +343,7 @@ def compare_divisions(top_n: int = 25, min_players: int = 2,
         if key not in seen:
             seen[key] = None
             unique_hints.append(h)
-    resolved_unique = _card_image.resolve_hints_parallel(unique_hints)
+    resolved_unique = _card_image.resolve_hints_parallel(unique_hints, cache_only=True)
     key_to_url: dict[str | None, Optional[str]] = {
         (_card_image._cache_key(h) if h else None): url
         for h, url in zip(unique_hints, resolved_unique)
@@ -443,7 +443,7 @@ def matchup_matrix(division: Optional[str] = None, min_matches: int = 5,
         matrix.append(row)
 
     hints = [_headline_card_for_archetype(a, division=division, tournament_ids=tournament_ids) for a in top]
-    resolved = _card_image.resolve_hints_parallel(hints)
+    resolved = _card_image.resolve_hints_parallel(hints, cache_only=True)
     categories = [
         _card_category_for_archetype(a, tournament_ids=tournament_ids, division=division)
         for a in top
@@ -1064,7 +1064,7 @@ def insights(division: Optional[str] = None, merge_families: bool = False,
         if key not in seen:
             seen[key] = None
             unique_hints.append(h)
-    resolved_unique = _card_image.resolve_hints_parallel(unique_hints)
+    resolved_unique = _card_image.resolve_hints_parallel(unique_hints, cache_only=True)
     key_to_url: dict[str | None, Optional[str]] = {
         (_card_image._cache_key(h) if h else None): url
         for h, url in zip(unique_hints, resolved_unique)
