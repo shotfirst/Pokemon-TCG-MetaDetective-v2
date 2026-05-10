@@ -793,7 +793,7 @@
       ? '<img class="arch-thumb" src="' + escapeHtml(r.card_image_url) + '" alt="" loading="lazy">'
       : '<div class="arch-thumb arch-thumb-ph"></div>';
     return '<tr data-archetype="' + escapeHtml(r.archetype) + '">' +
-      '<td><div class="arch-name-cell">' + thumbHtml + '<span>' + archetypeLink(r.archetype) + ' ' + variantBadge + '</span></div></td>' +
+      '<td><div class="arch-name-cell">' + thumbHtml + '<span>' + archetypeLink(r.archetype) + ' ' + variantBadge + categoryBadgeHtml(r.card_category || null) + '</span></div></td>' +
       '<td class="numeric">' + r.player_count + '</td>' +
       '<td class="numeric">' + r.usage_share.toFixed(1) + '%</td>' +
       '<td class="numeric">' + r.win_rate.toFixed(1) + '%</td>' +
@@ -863,6 +863,17 @@
       archetype: top.archetype,
       tone: 'primary',
     };
+  }
+
+  // Helper: generate a small inline category pill for table rows and headers.
+  // Returns an empty string when category is null/undefined.
+  // The CSS class suffix is built from a fixed whitelist so unknown future
+  // values cannot inject unexpected class names.
+  function categoryBadgeHtml(category) {
+    if (!category) return '';
+    const KNOWN = { trainer: 'trainer', energy: 'energy', item: 'item' };
+    const slug = KNOWN[category.toLowerCase()] || 'other';
+    return '<span class="arch-cat-badge badge-cat-' + slug + '">' + escapeHtml(category) + '</span>';
   }
 
   // Helper: generate a card-art-missing placeholder HTML string.
@@ -1518,7 +1529,7 @@
             ? '<img class="arch-thumb" src="' + escapeHtml(r.card_image_url) + '" alt="" loading="lazy">'
             : '<div class="arch-thumb arch-thumb-ph"></div>';
           return '<tr data-archetype="' + escapeHtml(r.archetype) + '">' +
-          '<td><div class="arch-name-cell">' + thumbHtml + '<span>' + archetypeLink(r.archetype) + variantBadge + '</span></div></td>' +
+          '<td><div class="arch-name-cell">' + thumbHtml + '<span>' + archetypeLink(r.archetype) + variantBadge + categoryBadgeHtml(r.card_category || null) + '</span></div></td>' +
           '<td class="numeric">' + r.player_count + '</td>' +
           '<td class="numeric">' + r.usage_share.toFixed(1) + '%</td>' +
           '<td class="numeric">' + r.win_rate.toFixed(1) + '%</td>' +
@@ -1554,7 +1565,7 @@
             ? '<img class="arch-thumb" src="' + escapeHtml(r.card_image_url) + '" alt="" loading="lazy">'
             : '<div class="arch-thumb arch-thumb-ph"></div>';
           return '<tr data-archetype="' + escapeHtml(r.archetype) + '">' +
-          '<td><div class="arch-name-cell">' + thumbHtml + '<span>' + archetypeLink(r.archetype) + '</span></div></td>' +
+          '<td><div class="arch-name-cell">' + thumbHtml + '<span>' + archetypeLink(r.archetype) + categoryBadgeHtml(r.card_category || null) + '</span></div></td>' +
           '<td class="numeric">' + r.player_count + '</td>' +
           '<td class="numeric">' + r.usage_share.toFixed(1) + '%</td>' +
           '<td class="numeric">' + r.win_rate.toFixed(1) + '%</td>' +
@@ -1856,6 +1867,19 @@
       if (sub) sub.textContent = s.player_count
         ? (s.player_count + ' players · ' + s.usage_share.toFixed(1) + '% of field')
         : 'No data for this division';
+
+      // Inject / update the category badge inside the deck title h1.
+      const titleEl = document.getElementById('deck-title');
+      if (titleEl) {
+        titleEl.querySelectorAll('.arch-cat-badge').forEach(el => el.remove());
+        if (d.card_category) {
+          const CAT_KNOWN = { trainer: 'trainer', energy: 'energy', item: 'item' };
+          const catSlug = CAT_KNOWN[d.card_category.toLowerCase()] || 'other';
+          titleEl.insertAdjacentHTML('beforeend',
+            ' <span class="arch-cat-badge arch-cat-badge--title badge-cat-' +
+            catSlug + '">' + escapeHtml(d.card_category) + '</span>');
+        }
+      }
 
       const grid = document.getElementById('deck-stat-grid');
       if (!s.player_count) { if (grid) grid.innerHTML = ''; return; }
