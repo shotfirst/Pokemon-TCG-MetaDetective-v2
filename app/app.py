@@ -47,8 +47,10 @@ def api_response(data=None, error=None, status: int = 200):
 def _division() -> str | None:
     div = (request.args.get("division") or "all").lower()
     if div not in ("all", "masters", "seniors", "juniors"):
-        return "all"
-    return div
+        return None
+    # Normalise "all" → None so analytics cache keys match warmup_cache()
+    # which also passes None for the "every division" scope.
+    return None if div == "all" else div
 
 
 def _tournament_ids() -> list[int] | None:
