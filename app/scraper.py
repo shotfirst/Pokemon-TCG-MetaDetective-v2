@@ -24,6 +24,7 @@ import json
 import logging
 import os
 import re
+import threading
 import time
 from datetime import datetime
 from typing import Any, Iterable, Optional
@@ -629,8 +630,61 @@ def _div_url(base: str, div_segment: str, suffix: str) -> str:
     return f"{base}/{suffix.lstrip('/')}"
 
 
+# ---------- card image warm-up ----------
+def _warm_card_image_cache() -> None:
+    """Resolve card image hints for all active archetypes across every division.
+
+    Runs entirely from the DB cache where images are already resolved; only
+    archetypes whose hint has never been fetched (or has expired) will hit the
+    TCG API.  Safe to call repeatedly — all writes are idempotent.
+    """
+    from . import analytics, card_image  # local import to avoid circular deps at module load
+
+    _DIVISIONS = ("all", "masters", "seniors", "juniors")
+    total_resolved = 0
+    for div in _DIVISIONS:
+        try:
+            stats = analytics.archetype_stats(
+                division=None if div == "all" else div,
+                min_players=1,
+                merge_families=False,
+            )
+            archetypes = [s["archetype"] for s in stats if s.get("archetype")]
+            if not archetypes:
+                continue
+            div_arg = None if div == "all" else div
+            hints = [
+                analytics._headline_card_for_archetype(arch, division=div_arg)
+                for arch in archetypes
+            ]
+            # De-duplicate by cache key so we never fire duplicate API requests.
+            seen: dict[str, None] = {}
+            unique_hints = []
+            for h in hints:
+                key = card_image._cache_key(h) if h else "__none__"
+                if key not in seen:
+                    seen[key] = None
+                    unique_hints.append(h)
+            card_image.resolve_hints_parallel(unique_hints)
+            total_resolved += len(unique_hints)
+            log.info(
+                "Card image warm-up [%s]: resolved %d hints (%d archetypes)",
+                div, len(unique_hints), len(archetypes),
+            )
+        except Exception:  # noqa: BLE001
+            log.exception("Card image warm-up failed for division=%s", div)
+    log.info("Card image warm-up complete: %d total hints processed", total_resolved)
+
+
+def _start_warmup_thread() -> None:
+    """Fire _warm_card_image_cache() in a background daemon thread."""
+    t = threading.Thread(target=_warm_card_image_cache, name="card-image-warmup", daemon=True)
+    t.start()
+    log.info("Card image warm-up thread started")
+
+
 # ---------- orchestration ----------
-def scrape_tournament(tournament_id: int, force: bool = False) -> bool:
+def scrape_tournament(tournament_id: int, force: bool = False, _warmup: bool = True) -> bool:
     """Scrape one tournament across all three divisions. Returns True on success."""
     with db.db_cursor() as cur:
         cur.execute("SELECT url FROM tournaments WHERE id = ?", (tournament_id,))
@@ -761,6 +815,8 @@ def scrape_tournament(tournament_id: int, force: bool = False) -> bool:
         _mark_status(tournament_id, "ok")
         log.info("=== Done scraping tournament %s ===", tournament_id)
         set_codes.warn_unmapped(log)
+        if _warmup:
+            _start_warmup_thread()
         return True
 
     except Exception as e:  # noqa: BLE001
@@ -774,7 +830,9 @@ def scrape_all(force: bool = False) -> dict:
     results = {"ok": 0, "failed": 0, "rejected": 0}
     tournaments = db.list_tournaments()
     for t in tournaments:
-        ok = scrape_tournament(t["id"], force=force)
+        # Suppress per-tournament warm-up; a single warm-up fires after all
+        # tournaments are done so it sees the complete refreshed dataset.
+        ok = scrape_tournament(t["id"], force=force, _warmup=False)
         if ok:
             results["ok"] += 1
         else:
@@ -787,6 +845,7 @@ def scrape_all(force: bool = False) -> dict:
             else:
                 results["failed"] += 1
     log.info("Bulk scrape complete: %s", results)
+    _start_warmup_thread()
     return results
 
 
