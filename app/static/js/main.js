@@ -1449,15 +1449,19 @@
       const dotsEl = document.getElementById('insights-dots');
       const visible = Math.min(3, total);
       const lastIdx = Math.max(0, total - visible);
+      const isMobCarousel = () => window.matchMedia('(max-width: 640px)').matches;
       const slideTo = (idx) => {
         // Wrap both directions: from 0 ← lastIdx; from lastIdx → 0.
         if (idx < 0) idx = lastIdx;
         if (idx > lastIdx) idx = 0;
-        // Each slide is calc((100% - 2*gap)/3); shift by (idx * (slideW + gap)).
-        // Easiest: use the actual layout offsetLeft of the target slide.
         const slide = host.children[idx];
-        if (slide) {
-          host.style.transform = 'translateX(' + (-slide.offsetLeft) + 'px)';
+        if (isMobCarousel()) {
+          // Mobile: native scroll-snap handles layout; clear any desktop transform.
+          host.style.transform = '';
+          if (slide) host.scrollTo({ left: slide.offsetLeft, behavior: 'smooth' });
+        } else {
+          // Desktop: JS transform-based carousel.
+          if (slide) host.style.transform = 'translateX(' + (-slide.offsetLeft) + 'px)';
         }
         if (dotsEl) {
           dotsEl.querySelectorAll('.dot').forEach((d, i) => d.classList.toggle('active', i === idx));
@@ -1478,8 +1482,13 @@
         };
       }
       this.state.carouselIdx = 0;
-      // Reset transform on re-render so we land at index 0.
-      host.style.transform = 'translateX(0)';
+      // Reset position on re-render so we land at index 0.
+      if (window.matchMedia('(max-width: 640px)').matches) {
+        host.style.transform = '';
+        host.scrollLeft = 0;
+      } else {
+        host.style.transform = 'translateX(0)';
+      }
       if (prev) prev.onclick = () => slideTo((this.state.carouselIdx || 0) - 1);
       if (next) next.onclick = () => slideTo((this.state.carouselIdx || 0) + 1);
       // Stash the latest slideTo so the (single, module-level) resize handler
