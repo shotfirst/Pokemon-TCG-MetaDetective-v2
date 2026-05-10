@@ -365,15 +365,25 @@
                         });
                         renderOptions();
                         setAllSpinning(false);
-                        // Reload dashboard charts so stale data is replaced immediately.
-                        // Only fire when on the dashboard page and at least one tournament
-                        // actually succeeded (not just timed out or errored).
+                        // Reload page data so stale content is replaced immediately.
+                        // Only fire when at least one tournament actually succeeded
+                        // (not just timed out or errored).
                         const SUCCESS = new Set(['ok', 'success']);
                         const anySuccess = rows.some(x => SUCCESS.has(x.scrape_status));
-                        if (anySuccess && document.getElementById('matchup-matrix') &&
-                            MetaScope.dashboard && MetaScope.dashboard.load) {
-                          toast('Data updated', 'success');
-                          MetaScope.dashboard.load();
+                        if (anySuccess) {
+                          if (document.getElementById('matchup-matrix') &&
+                              MetaScope.dashboard && MetaScope.dashboard.load) {
+                            toast('Data updated', 'success');
+                            MetaScope.dashboard.load();
+                          } else if (document.getElementById('players-table') &&
+                              MetaScope.players && MetaScope.players.load) {
+                            toast('Data updated', 'success');
+                            MetaScope.players.load();
+                          } else if (document.getElementById('matches-table') &&
+                              MetaScope.matches && MetaScope.matches.load) {
+                            toast('Data updated', 'success');
+                            MetaScope.matches.load();
+                          }
                         }
                       }
                     })
@@ -403,15 +413,25 @@
           renderOptions();
           const btn = optsHost.querySelector('[data-refresh-tid="' + tid + '"]');
           if (btn) { btn.disabled = false; btn.classList.remove('spinning'); }
-          // Reload dashboard charts so stale data is replaced immediately.
-          // Only fire when on the dashboard page and the scrape actually succeeded
+          // Reload page data so stale content is replaced immediately.
+          // Only fire when the scrape actually succeeded
           // (not on error, timeout, or POST failure paths where updatedEntry is null).
           const didSucceed = updatedEntry &&
             (updatedEntry.scrape_status === 'ok' || updatedEntry.scrape_status === 'success');
-          if (didSucceed && document.getElementById('matchup-matrix') &&
-              MetaScope.dashboard && MetaScope.dashboard.load) {
-            toast('Data updated', 'success');
-            MetaScope.dashboard.load();
+          if (didSucceed) {
+            if (document.getElementById('matchup-matrix') &&
+                MetaScope.dashboard && MetaScope.dashboard.load) {
+              toast('Data updated', 'success');
+              MetaScope.dashboard.load();
+            } else if (document.getElementById('players-table') &&
+                MetaScope.players && MetaScope.players.load) {
+              toast('Data updated', 'success');
+              MetaScope.players.load();
+            } else if (document.getElementById('matches-table') &&
+                MetaScope.matches && MetaScope.matches.load) {
+              toast('Data updated', 'success');
+              MetaScope.matches.load();
+            }
           }
         }
 
