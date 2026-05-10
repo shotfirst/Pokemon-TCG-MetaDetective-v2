@@ -1499,6 +1499,16 @@ body.modal-open { overflow: hidden; }
   font-size: 10px; color: var(--text-muted); font-weight: 400;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
+.tm-opt-stale-badge {
+  flex: 0 0 auto;
+  font-size: 10px; font-weight: 600; line-height: 1;
+  padding: 2px 5px;
+  border-radius: 4px;
+  background: rgba(234, 179, 8, 0.15);
+  color: #eab308;
+  border: 1px solid rgba(234, 179, 8, 0.35);
+  white-space: nowrap;
+}
 
 /* ---------- Insights carousel — 3 visible, looping ---------- */
 .insights-carousel-card .card-head { padding-bottom: 8px; }
