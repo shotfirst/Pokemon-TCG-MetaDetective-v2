@@ -599,6 +599,44 @@ a:hover { text-decoration: underline; }
 .compare-legend .lift-pill { margin-right: 4px; }
 .compare-table td.empty { text-align: center; color: var(--text-muted); padding: 28px; }
 
+/* Division toggle pills */
+.compare-controls { flex-wrap: wrap; }
+.div-toggle-pill {
+  padding: 3px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  transition: background 0.15s, border-color 0.15s, color 0.15s, opacity 0.15s;
+  opacity: 0.45;
+}
+.div-toggle-pill.active { opacity: 1; }
+.div-toggle-pill.active[data-div="masters"] {
+  background: rgba(246,173,85,0.15);
+  border-color: rgba(246,173,85,0.55);
+  color: #f6ad55;
+}
+.div-toggle-pill.active[data-div="seniors"] {
+  background: rgba(99,179,237,0.15);
+  border-color: rgba(99,179,237,0.55);
+  color: #63b3ed;
+}
+.div-toggle-pill.active[data-div="juniors"] {
+  background: rgba(104,211,145,0.15);
+  border-color: rgba(104,211,145,0.55);
+  color: #68d391;
+}
+.div-toggle-pill:hover { opacity: 1; }
+
+/* Hide division columns via table-level class */
+.compare-table.hide-masters [data-div="masters"] { display: none; }
+.compare-table.hide-seniors [data-div="seniors"] { display: none; }
+.compare-table.hide-juniors [data-div="juniors"] { display: none; }
+
 /* ============================================================
    Deck Quiz — gamified intro/question/result UI
    ============================================================ */

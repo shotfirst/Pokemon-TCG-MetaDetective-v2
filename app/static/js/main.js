@@ -2527,9 +2527,32 @@
 
   // ---------- Compare divisions ----------
   MetaScope.compare = {
-    state: { rows: [], fieldSize: {}, sortKey: 'overall', sortDir: 1, topN: 25 },
+    state: { rows: [], fieldSize: {}, sortKey: 'overall', sortDir: 1, topN: 25, hiddenDivs: new Set() },
+    _SS_KEY: 'compare_hidden_divs',
     async init() {
       initDivisionTabs();
+      // Restore hidden divisions from sessionStorage
+      try {
+        const saved = JSON.parse(sessionStorage.getItem(this._SS_KEY) || '[]');
+        this.state.hiddenDivs = new Set(Array.isArray(saved) ? saved : []);
+      } catch (_) { this.state.hiddenDivs = new Set(); }
+
+      // Wire up division toggle pills
+      document.querySelectorAll('.div-toggle-pill').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const div = btn.dataset.div;
+          if (this.state.hiddenDivs.has(div)) {
+            this.state.hiddenDivs.delete(div);
+          } else {
+            this.state.hiddenDivs.add(div);
+          }
+          try { sessionStorage.setItem(this._SS_KEY, JSON.stringify([...this.state.hiddenDivs])); } catch (_) {}
+          this.applyDivVisibility();
+        });
+      });
+
+      this.applyDivVisibility();
+
       const topSel = document.getElementById('compare-top-n');
       topSel.addEventListener('change', () => {
         this.state.topN = parseInt(topSel.value, 10) || 25;
@@ -2568,16 +2591,30 @@
       } catch (e) {/* */}
       await this.load();
     },
+    applyDivVisibility() {
+      const table = document.getElementById('compare-table');
+      if (!table) return;
+      ['masters', 'seniors', 'juniors'].forEach(div => {
+        table.classList.toggle('hide-' + div, this.state.hiddenDivs.has(div));
+        const pill = document.querySelector('.div-toggle-pill[data-div="' + div + '"]');
+        if (pill) pill.classList.toggle('active', !this.state.hiddenDivs.has(div));
+      });
+    },
+    visibleColspan() {
+      // Always-visible: archetype(1) + overall(2) + spread(1) = 4; each visible division adds 3
+      const divCount = ['masters', 'seniors', 'juniors'].filter(d => !this.state.hiddenDivs.has(d)).length;
+      return 4 + divCount * 3;
+    },
     async load() {
       const tbody = document.getElementById('compare-tbody');
-      tbody.innerHTML = '<tr><td colspan="13" class="empty">Loading…</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="' + this.visibleColspan() + '" class="empty">Loading…</td></tr>';
       try {
         const data = await api('/api/compare-divisions?top_n=' + this.state.topN);
         this.state.rows = (data && data.rows) || [];
         this.state.fieldSize = (data && data.field_size) || {};
         this.render();
       } catch (e) {
-        tbody.innerHTML = '<tr><td colspan="13" class="empty">Could not load comparison data.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="' + this.visibleColspan() + '" class="empty">Could not load comparison data.</td></tr>';
       }
     },
     _sortValue(row, key) {
@@ -2623,7 +2660,7 @@
 
       const tbody = document.getElementById('compare-tbody');
       if (!rows.length) {
-        tbody.innerHTML = '<tr><td colspan="13" class="empty">No data yet — wait for the scrape to populate.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="' + this.visibleColspan() + '" class="empty">No data yet — wait for the scrape to populate.</td></tr>';
         return;
       }
       tbody.innerHTML = rows.map(r => this.renderRow(r)).join('');
@@ -2641,11 +2678,11 @@
         const liftCell = (lift == null) ? '<span class="muted">—</span>' : this.liftPill(lift);
         const heatStyle = this.heatStyle(dv.usage_share || 0, r);
         return (
-          '<td class="num cell-use" style="' + heatStyle + '">' + usage +
+          '<td class="num cell-use" data-div="' + d + '" style="' + heatStyle + '">' + usage +
             '<span class="cell-sub muted"> · ' + (dv.player_count || 0) + 'p</span></td>' +
-          '<td class="num">' + this.colorWinRate(dv.win_rate) + wr + '</span>' +
+          '<td class="num" data-div="' + d + '">' + this.colorWinRate(dv.win_rate) + wr + '</span>' +
             '<span class="cell-sub muted" title="Day-2 conversion"> · d2 ' + d2 + '</span></td>' +
-          '<td class="num">' + liftCell + '</td>'
+          '<td class="num" data-div="' + d + '">' + liftCell + '</td>'
         );
       }).join('');
 
