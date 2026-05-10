@@ -5,21 +5,51 @@
   const MetaScope = window.MetaScope = window.MetaScope || {};
 
   // ---------- Cross-page filter state ----------
-  // tournamentIds is a Set<number>; empty means "all tournaments". The
-  // selection persists across page navigation via sessionStorage.
+  // tournamentIds is a Set<number>; empty means "all tournaments".
+  //
+  // Two-tier persistence:
+  //   1. sessionStorage — in-session working copy (cleared when the tab/
+  //      browser closes). All picker changes write here so navigation within
+  //      a session stays consistent without touching the long-term preference.
+  //   2. localStorage — long-term preference (survives browser restarts).
+  //      Written once when the tab/window is about to close (beforeunload),
+  //      capturing the final selection from the session.
+  //
+  // Load order on page start:
+  //   • sessionStorage present (mid-session, same tab) → use it.
+  //   • sessionStorage absent (new session / fresh browser) → fall back to
+  //     localStorage, which holds the selection from the previous session.
+  //
+  // This lets users make per-session overrides (temporary, not persisted to
+  // localStorage until the tab closes) while still picking up where they
+  // left off in their next browser session.
+  //
+  // Stale IDs (tournaments removed from the DB) are pruned in
+  // initTournamentMulti() and then re-saved to sessionStorage only, so both
+  // stores stay clean once the tab closes.
+  const _STORAGE_KEY = 'mdTournamentIds';
   function _loadTournamentIds() {
     try {
-      const raw = sessionStorage.getItem('mdTournamentIds');
+      const raw = sessionStorage.getItem(_STORAGE_KEY) ||
+                  localStorage.getItem(_STORAGE_KEY);
       if (!raw) return new Set();
       return new Set(JSON.parse(raw).map(Number));
     } catch (e) { return new Set(); }
   }
   function _saveTournamentIds() {
     try {
-      sessionStorage.setItem('mdTournamentIds',
+      sessionStorage.setItem(_STORAGE_KEY,
         JSON.stringify(Array.from(MetaScope.state.tournamentIds)));
     } catch (e) {/* ignore */}
   }
+  // Flush the session's final selection to localStorage when the tab closes
+  // so that the next browser session can restore it.
+  window.addEventListener('beforeunload', function () {
+    try {
+      localStorage.setItem(_STORAGE_KEY,
+        JSON.stringify(Array.from(MetaScope.state.tournamentIds)));
+    } catch (e) {/* ignore */}
+  });
   MetaScope.state = MetaScope.state || {};
   MetaScope.state.tournamentIds = _loadTournamentIds();
 
