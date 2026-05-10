@@ -130,19 +130,52 @@
   }
 
   // ---------- Division state ----------
+  // Valid division values — anything else falls back to 'all'.
+  const _VALID_DIVISIONS = new Set(['all', 'masters', 'seniors', 'juniors']);
+  const _DIVISION_KEY = 'mdDivision';
+
+  function _loadDivision() {
+    try {
+      const raw = sessionStorage.getItem(_DIVISION_KEY) ||
+                  localStorage.getItem(_DIVISION_KEY);
+      if (raw && _VALID_DIVISIONS.has(raw)) return raw;
+    } catch (e) { /* ignore */ }
+    return 'all';
+  }
+  function _saveDivisionSession(d) {
+    try { sessionStorage.setItem(_DIVISION_KEY, d); } catch (e) { /* ignore */ }
+  }
+
+  // Flush the final division to localStorage when the tab closes so the next
+  // browser session can restore it.
+  window.addEventListener('beforeunload', function () {
+    try {
+      const d = sessionStorage.getItem(_DIVISION_KEY);
+      if (d && _VALID_DIVISIONS.has(d)) localStorage.setItem(_DIVISION_KEY, d);
+    } catch (e) { /* ignore */ }
+  });
+
   function getDivision() {
     const url = new URL(window.location.href);
-    return (url.searchParams.get('division') || 'all').toLowerCase();
+    const param = (url.searchParams.get('division') || '').toLowerCase();
+    if (param && _VALID_DIVISIONS.has(param)) return param;
+    // No URL param — restore from persisted preference.
+    return _loadDivision();
   }
   function setDivision(d) {
     const url = new URL(window.location.href);
     if (d === 'all') url.searchParams.delete('division');
     else url.searchParams.set('division', d);
     window.history.replaceState({}, '', url);
+    _saveDivisionSession(d);
   }
 
   function initDivisionTabs(onChange) {
     const current = getDivision();
+    // Seed sessionStorage with the resolved division (covers the case where
+    // only localStorage had the value and the user never clicks a tab before
+    // the tab closes — beforeunload will still flush the right value).
+    _saveDivisionSession(current);
     document.querySelectorAll('.div-tab').forEach(btn => {
       btn.classList.toggle('active', btn.dataset.division === current);
       btn.addEventListener('click', () => {
