@@ -1134,7 +1134,7 @@
 
   // ---------- Deck detail page ----------
   MetaScope.deckDetail = {
-    state: { archetype: '', detail: null, sortKey: 'win_rate', sortDir: 'desc',
+    state: { archetype: '', detail: null, sortKey: 'games', sortDir: 'desc',
              matchupView: 'table', neighbors: null },
     async init() {
       initRefreshButton();
@@ -1328,7 +1328,8 @@
       const n = this.state.neighbors;
       const prevBtn = document.getElementById('deck-prev-btn');
       const nextBtn = document.getElementById('deck-next-btn');
-      const posEl = document.getElementById('deck-nav-pos');
+      const prevLabel = document.getElementById('deck-prev-label');
+      const nextLabel = document.getElementById('deck-next-label');
       if (!n) {
         if (prevBtn) prevBtn.disabled = true;
         if (nextBtn) nextBtn.disabled = true;
@@ -1336,15 +1337,18 @@
       }
       if (prevBtn) {
         prevBtn.disabled = !n.prev;
-        prevBtn.title = n.prev ? ('Previous: ' + n.prev) : 'No previous deck';
+        if (prevLabel) prevLabel.textContent = n.prev || '';
       }
       if (nextBtn) {
         nextBtn.disabled = !n.next;
-        nextBtn.title = n.next ? ('Next: ' + n.next) : 'No next deck';
+        if (nextLabel) nextLabel.textContent = n.next || '';
       }
-      if (posEl && n.position && n.total) {
-        posEl.hidden = false;
-        posEl.textContent = '#' + n.position + ' of ' + n.total + ' archetypes by usage';
+      // Append position info to summary line
+      if (n.position && n.total) {
+        const sub = document.getElementById('deck-summary');
+        if (sub && sub.textContent) {
+          sub.textContent += ' · #' + n.position + ' of ' + n.total;
+        }
       }
     },
     renderCounters() {
@@ -1379,33 +1383,127 @@
     renderHeader() {
       const d = this.state.detail || {};
       const s = d.summary || {};
-      document.getElementById('deck-summary').textContent =
-        s.player_count ? (s.player_count + ' players · ' + s.usage_share.toFixed(1) + '% of field')
-                       : 'No data for this division';
+      const sub = document.getElementById('deck-summary');
+      if (sub) sub.textContent = s.player_count
+        ? (s.player_count + ' players · ' + s.usage_share.toFixed(1) + '% of field')
+        : 'No data for this division';
+
       const grid = document.getElementById('deck-stat-grid');
-      if (!s.player_count) { grid.innerHTML = ''; return; }
-      grid.innerHTML = [
-        ['Win Rate', s.win_rate.toFixed(1) + '%'],
-        ['Avg Placing', s.avg_placing != null ? s.avg_placing.toFixed(1) : '—'],
-        ['Day 2 Conversion', s.day2_conversion.toFixed(0) + '%'],
-        ['Consistency Score', s.consistency_score.toFixed(0)],
-        ['Sample (games)', s.games || 0],
-        ['Record', (s.wins||0) + 'W – ' + (s.losses||0) + 'L – ' + (s.ties||0) + 'T'],
-      ].map(([l, v]) =>
-        '<div class="stat-card"><div class="stat-label">' + l + '</div><div class="stat-value">' + v + '</div></div>'
-      ).join('');
+      if (!s.player_count) { if (grid) grid.innerHTML = ''; return; }
+
+      if (grid) {
+        grid.innerHTML = [
+          [s.win_rate.toFixed(1) + '%',                        'Win Rate'],
+          [s.usage_share.toFixed(1) + '%',                     'Field Share'],
+          [s.day2_conversion.toFixed(0) + '%',                 'Day 2 Conv.'],
+          [s.avg_placing != null ? '#' + s.avg_placing.toFixed(0) : '—', 'Avg Placing'],
+          [String(s.player_count),                             'Players'],
+          [(s.wins||0) + 'W–' + (s.losses||0) + 'L',         'Record'],
+        ].map(([v, l]) =>
+          '<div class="dvh-stat">' +
+            '<div class="dvh-stat-val">' + v + '</div>' +
+            '<div class="dvh-stat-label">' + l + '</div>' +
+          '</div>'
+        ).join('');
+      }
+
+      // Fetch card image and populate the hero background + foreground card art.
+      const hint = d.card_hint || null;
+      this._fetchCardImage(this.state.archetype, 'hero', hint).then(url => {
+        const bg = document.getElementById('dvh-bg');
+        const img = document.getElementById('dvh-card-img');
+        if (url && bg) bg.style.backgroundImage = 'url(' + url + ')';
+        if (url && img) {
+          img.src = url;
+          img.onload = () => img.classList.add('loaded');
+          img.onerror = () => { img.style.display = 'none'; };
+        }
+      });
+    },
+
+    // Card image cache + fetcher — same logic as dashboard, local to deckDetail.
+    _cardImageCache: {},
+    async _fetchCardImage(archetype, type, cardHint) {
+      const cacheKey = (cardHint && cardHint.card_set && cardHint.card_number)
+        ? (cardHint.card_name + '|' + cardHint.card_set + '|' + cardHint.card_number)
+        : archetype;
+      if (cacheKey in this._cardImageCache) return this._cardImageCache[cacheKey];
+
+      let apiUrl;
+      if (cardHint && cardHint.card_set && cardHint.card_number) {
+        const q = encodeURIComponent('name:"' + cardHint.card_name + '" number:' + cardHint.card_number);
+        apiUrl = 'https://api.pokemontcg.io/v2/cards?q=' + q +
+                 '&orderBy=-set.releaseDate&pageSize=5&select=id,name,images,supertype';
+      } else {
+        const primaryName = archetype.split('/')[0].trim();
+        const q = encodeURIComponent('name:"' + primaryName + '"');
+        apiUrl = 'https://api.pokemontcg.io/v2/cards?q=' + q +
+                 '&orderBy=-set.releaseDate&pageSize=20&select=id,name,images,supertype';
+      }
+      try {
+        const res = await fetch(apiUrl, { signal: AbortSignal.timeout(6000) });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const json = await res.json();
+        const cards = (json.data || []).filter(c => c.supertype === 'Pokémon');
+        const exCard = cards.find(c => /\s(ex|EX|V|VMAX|VSTAR|GX)\b/.test(c.name));
+        const chosen = exCard || cards[0];
+        const imgUrl = chosen ? (chosen.images.large || chosen.images.small || null) : null;
+        this._cardImageCache[cacheKey] = imgUrl;
+        return imgUrl;
+      } catch (_) {
+        this._cardImageCache[cacheKey] = null;
+        return null;
+      }
     },
     renderMatchups() {
       const tbody = document.querySelector('#matchup-table tbody');
       const list = (this.state.detail && this.state.detail.matchups) || [];
       if (!list.length) { tbody.innerHTML = '<tr><td colspan="4" class="muted">No matchups recorded yet.</td></tr>'; return; }
       const sorted = sortRows(list, this.state.sortKey, this.state.sortDir, this.state.sortKey !== 'opponent');
-      tbody.innerHTML = sorted.map(m =>
-        '<tr><td>' + archetypeLink(m.opponent) + '</td>' +
-        '<td class="numeric">' + m.win_rate.toFixed(1) + '%</td>' +
-        '<td class="numeric">' + m.games + '</td>' +
-        '<td>' + m.wins + 'W – ' + m.losses + 'L – ' + m.ties + 'T</td></tr>'
-      ).join('');
+
+      // Split: meaningful (≥3 games) vs small sample (≤2) — small sample rows collapse behind a toggle.
+      const meaningful = sorted.filter(m => m.games >= 3);
+      const small      = sorted.filter(m => m.games < 3);
+
+      const rowHtml = (m, extraClass) => {
+        const cls = extraClass ? ' class="' + extraClass + '"' : '';
+        return '<tr' + cls + '>' +
+          '<td>' + archetypeLink(m.opponent) + '</td>' +
+          '<td class="numeric">' + m.win_rate.toFixed(1) + '%</td>' +
+          '<td class="numeric">' + m.games + '</td>' +
+          '<td>' + m.wins + 'W\u2013' + m.losses + 'L' + (m.ties ? '\u2013' + m.ties + 'T' : '') + '</td></tr>';
+      };
+
+      let html = (meaningful.length ? meaningful : sorted).map(m => rowHtml(m, '')).join('');
+
+      if (small.length && meaningful.length) {
+        html += '<tr class="matchup-showmore-row" data-expanded="false">' +
+          '<td colspan="4">' +
+          '<button class="matchup-showmore-btn" type="button">' +
+          '▶ Show ' + small.length + ' more matchup' + (small.length > 1 ? 's' : '') +
+          ' (sample ≤ 2)</button></td></tr>';
+        html += small.map(m => rowHtml(m, 'matchup-small matchup-small-hidden')).join('');
+      }
+
+      tbody.innerHTML = html;
+
+      // Wire toggle for low-sample rows.
+      if (small.length && meaningful.length) {
+        const toggleRow = tbody.querySelector('.matchup-showmore-row');
+        if (toggleRow) {
+          toggleRow.addEventListener('click', () => {
+            const expanded = toggleRow.dataset.expanded === 'true';
+            tbody.querySelectorAll('.matchup-small').forEach(r =>
+              r.classList.toggle('matchup-small-hidden', expanded)
+            );
+            toggleRow.dataset.expanded = expanded ? 'false' : 'true';
+            const btn = toggleRow.querySelector('.matchup-showmore-btn');
+            if (btn) btn.textContent = expanded
+              ? '▶ Show ' + small.length + ' more matchup' + (small.length > 1 ? 's' : '') + ' (sample ≤ 2)'
+              : '▼ Hide small samples';
+          });
+        }
+      }
     },
     renderConsensus() {
       const list = (this.state.detail && this.state.detail.consensus) || [];

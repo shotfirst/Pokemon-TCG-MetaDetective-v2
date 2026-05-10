@@ -307,6 +307,7 @@ def api_deck_detail(archetype: str):
         summary = next((s for s in var_stats if s["archetype"] == archetype), None)
     return api_response({
         "summary": summary,
+        "card_hint": analytics._headline_card_for_archetype(archetype, division=div, tournament_ids=tids),
         "matchups": analytics.deck_matchups(archetype, division=div, tournament_ids=tids),
         "counters": analytics.top_counters(archetype, division=div, n=3, tournament_ids=tids),
         "consensus": analytics.consensus_decklist(archetype, division=div, tournament_ids=tids),

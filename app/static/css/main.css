@@ -1064,6 +1064,8 @@ body.modal-open { overflow: hidden; }
   flex-wrap: wrap;
 }
 .card-head.between > div { flex: 1 1 auto; min-width: 0; }
+/* Prevent the seg-toggle from stretching — it should be naturally-sized. */
+.card-head.between > .seg-toggle { flex: 0 0 auto; align-self: center; }
 
 /* Subtle badge for variant counts */
 .badge.subtle {
@@ -1709,3 +1711,191 @@ body.modal-open { overflow: hidden; }
   padding: 1px 6px; border-radius: 999px;
 }
 .viz-foot { font-size: 11px; margin: 0; line-height: 1.4; }
+
+/* ================================================================
+   DECK VITALS HERO
+   ================================================================ */
+.deck-vitals-hero {
+  position: relative;
+  background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+  border-radius: var(--radius-md);
+  padding: 22px 28px 24px;
+  margin-bottom: 24px;
+  overflow: hidden;
+  min-height: 210px;
+  display: flex;
+  align-items: stretch;
+  color: #fff;
+}
+/* Blurred card art fills entire background */
+.dvh-bg {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center top;
+  filter: blur(28px) brightness(0.22);
+  transform: scale(1.12);
+  pointer-events: none;
+}
+/* Left-side gradient keeps text readable; fades out before the card image */
+.dvh-overlay {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    rgba(15,23,42,0.96) 0%,
+    rgba(15,23,42,0.88) 40%,
+    rgba(15,23,42,0.45) 65%,
+    transparent 100%
+  );
+  pointer-events: none;
+}
+.dvh-content {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 62%;
+}
+.dvh-toprow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.dvh-back {
+  color: rgba(255,255,255,0.6);
+  font-size: 13px;
+  font-weight: 500;
+  text-decoration: none;
+  transition: color 120ms;
+}
+.dvh-back:hover { color: #fff; }
+.dvh-archetype {
+  font-size: 30px;
+  font-weight: 800;
+  color: #fff;
+  letter-spacing: -0.02em;
+  margin: 0 0 4px;
+  line-height: 1.1;
+}
+.dvh-sub {
+  color: rgba(255,255,255,0.55);
+  font-size: 13px;
+  margin: 0 0 16px;
+}
+.dvh-stats {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.dvh-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  background: rgba(255,255,255,0.08);
+  border: 1px solid rgba(255,255,255,0.13);
+  border-radius: 10px;
+  padding: 8px 13px;
+  min-width: 72px;
+}
+.dvh-stat-val {
+  font-size: 20px;
+  font-weight: 800;
+  color: #fff;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.dvh-stat-label {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: rgba(255,255,255,0.45);
+  margin-top: 4px;
+}
+/* The actual Pokémon card art — floated to the right, slightly tilted */
+.dvh-card-img {
+  position: absolute;
+  right: 28px;
+  top: 50%;
+  transform: translateY(-50%) rotate(3deg);
+  height: 90%;
+  max-height: 230px;
+  object-fit: contain;
+  filter: drop-shadow(0 8px 28px rgba(0,0,0,0.65));
+  border-radius: 8px;
+  opacity: 0;
+  transition: opacity 0.5s ease;
+  z-index: 3;
+  pointer-events: none;
+}
+.dvh-card-img.loaded { opacity: 1; }
+
+/* ================================================================
+   DECK NAV GROUP  (‹ Prev | Next ›)
+   ================================================================ */
+.deck-nav-group {
+  display: inline-flex;
+  align-items: center;
+  background: rgba(255,255,255,0.09);
+  border: 1px solid rgba(255,255,255,0.18);
+  border-radius: 999px;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+.deck-nav-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 11px;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  color: rgba(255,255,255,0.75);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  transition: background 120ms, color 120ms;
+  white-space: nowrap;
+}
+.deck-nav-btn:hover:not(:disabled) {
+  background: rgba(255,255,255,0.14);
+  color: #fff;
+}
+.deck-nav-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+.dna-arrow { font-size: 15px; font-weight: 700; }
+.dna-label {
+  max-width: 110px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+}
+.dna-sep {
+  width: 1px;
+  height: 20px;
+  background: rgba(255,255,255,0.2);
+  flex-shrink: 0;
+}
+
+/* ================================================================
+   MATCHUP TABLE — show-more for low sample rows
+   ================================================================ */
+.matchup-small-hidden { display: none; }
+.matchup-showmore-row { cursor: pointer; background: var(--bg); }
+.matchup-showmore-btn {
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: var(--primary);
+  font-weight: 600;
+  font-size: 13px;
+  padding: 6px 4px;
+  font-family: inherit;
+}
+.matchup-showmore-btn:hover { text-decoration: underline; }

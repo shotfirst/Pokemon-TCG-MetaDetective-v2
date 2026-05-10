@@ -1,19 +1,29 @@
 {% extends "base.html" %}
 {% block content %}
-<section class="hero deck-hero">
-  <a class="back-link" href="/decks">← All decks</a>
-  <div class="deck-title-row">
-    <button class="deck-nav-arrow" id="deck-prev-btn" type="button"
-            title="Previous deck (by usage)" aria-label="Previous deck">‹</button>
-    <h1 class="page-title" id="deck-title">{{ archetype }}</h1>
-    <button class="deck-nav-arrow" id="deck-next-btn" type="button"
-            title="Next deck (by usage)" aria-label="Next deck">›</button>
+<section class="deck-vitals-hero" id="deck-vitals-hero">
+  <div class="dvh-bg" id="dvh-bg"></div>
+  <div class="dvh-overlay"></div>
+  <div class="dvh-content">
+    <div class="dvh-toprow">
+      <a class="back-link dvh-back" href="/decks">← All decks</a>
+      <div class="deck-nav-group" id="deck-nav-group">
+        <button class="deck-nav-btn" id="deck-prev-btn" type="button" aria-label="Previous deck" disabled>
+          <span class="dna-arrow">‹</span>
+          <span class="dna-label" id="deck-prev-label"></span>
+        </button>
+        <span class="dna-sep"></span>
+        <button class="deck-nav-btn" id="deck-next-btn" type="button" aria-label="Next deck" disabled>
+          <span class="dna-label" id="deck-next-label"></span>
+          <span class="dna-arrow">›</span>
+        </button>
+      </div>
+    </div>
+    <h1 class="dvh-archetype" id="deck-title">{{ archetype }}</h1>
+    <p class="dvh-sub" id="deck-summary"></p>
+    <div class="dvh-stats" id="deck-stat-grid"></div>
   </div>
-  <p class="page-sub" id="deck-summary"></p>
-  <p class="muted deck-nav-pos" id="deck-nav-pos" hidden></p>
+  <img class="dvh-card-img" id="dvh-card-img" src="" alt="" aria-hidden="true" />
 </section>
-
-<section class="grid-3 stat-grid" id="deck-stat-grid"></section>
 
 <section class="card" id="counters-card">
   <div class="card-head">
