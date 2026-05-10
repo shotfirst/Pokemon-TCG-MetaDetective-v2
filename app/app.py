@@ -332,6 +332,7 @@ def api_deck_detail(archetype: str):
     hint = analytics._headline_card_for_archetype(archetype, division=div, tournament_ids=tids)
     card_cat = analytics._card_category_for_archetype(archetype, tids, div) if hint is None else None
     return api_response({
+        "archetype": archetype,
         "summary": summary,
         "card_hint": hint,
         "card_image_url": card_image.resolve_hint(hint),
