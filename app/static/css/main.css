@@ -1236,6 +1236,8 @@ body.modal-open { overflow: hidden; }
 .card-head.between > div { flex: 1 1 auto; min-width: 0; }
 /* Prevent the seg-toggle from stretching — it should be naturally-sized. */
 .card-head.between > .seg-toggle { flex: 0 0 auto; align-self: center; }
+/* Controls group (toggle + action buttons) should stay compact and centered. */
+.card-head.between > .decklist-head-controls { flex: 0 0 auto; align-self: center; }
 
 /* Subtle badge for variant counts */
 .badge.subtle {

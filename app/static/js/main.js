@@ -1911,6 +1911,10 @@
   MetaScope.deckDetail = {
     state: { archetype: '', detail: null, sortKey: 'games', sortDir: 'desc',
              matchupView: 'table', neighbors: null },
+    _consensusView: 'list',
+    _individualView: 'list',
+    _individualCards: [],
+    _individualPlayerName: '',
     async init() {
       this.state.archetype = decodeURIComponent(document.getElementById('archetype-data').value);
       await initDivisionTabs(() => this.load());
@@ -1942,6 +1946,77 @@
         });
         this._showStandingsView();
       });
+
+      // --- Consensus view controls ---
+      const consensusDownBtn = document.getElementById('download-consensus-btn');
+      const consensusCopyBtn = document.getElementById('copy-consensus-btn');
+      initSegToggle('#consensus-view-toggle', 'list', mode => {
+        this._consensusView = mode;
+        const host = document.getElementById('consensus-list');
+        const list = (this.state.detail && this.state.detail.consensus) || [];
+        if (mode === 'list') {
+          this.renderConsensus();
+          if (consensusDownBtn) consensusDownBtn.hidden = true;
+        } else {
+          const mapped = list.map(c => Object.assign({}, c, { quantity: Math.max(1, Math.round(c.avg_copies || 0)) }));
+          this._renderDeckGallery(host, mapped);
+          if (consensusDownBtn) consensusDownBtn.hidden = false;
+        }
+      });
+      if (consensusCopyBtn) {
+        consensusCopyBtn.addEventListener('click', async () => {
+          const list = (this.state.detail && this.state.detail.consensus) || [];
+          if (!list.length) return;
+          const mapped = list.map(c => Object.assign({}, c, { quantity: Math.max(1, Math.round(c.avg_copies || 0)) }));
+          const text = this._toPtcgLiveText(mapped);
+          try {
+            await navigator.clipboard.writeText(text);
+            const orig = consensusCopyBtn.textContent;
+            consensusCopyBtn.textContent = '✓ Copied!';
+            setTimeout(() => { consensusCopyBtn.textContent = orig; }, 2000);
+          } catch (_) { toast('Could not copy — try selecting text manually.', 'error'); }
+        });
+      }
+      if (consensusDownBtn) {
+        consensusDownBtn.addEventListener('click', () => {
+          const list = (this.state.detail && this.state.detail.consensus) || [];
+          const mapped = list.map(c => Object.assign({}, c, { quantity: Math.max(1, Math.round(c.avg_copies || 0)) }));
+          this._downloadDeckGallery(mapped, this.state.archetype, 'consensus', consensusDownBtn);
+        });
+      }
+
+      // --- Individual view controls ---
+      const indivDownBtn = document.getElementById('download-individual-btn');
+      const indivCopyBtn = document.getElementById('copy-individual-btn');
+      initSegToggle('#individual-view-toggle', 'list', mode => {
+        this._individualView = mode;
+        const host = document.getElementById('individual-list');
+        if (!this._individualCards.length) return;
+        if (mode === 'list') {
+          this._renderIndividualList(host, this._individualCards);
+          if (indivDownBtn) indivDownBtn.hidden = true;
+        } else {
+          this._renderDeckGallery(host, this._individualCards);
+          if (indivDownBtn) indivDownBtn.hidden = false;
+        }
+      });
+      if (indivCopyBtn) {
+        indivCopyBtn.addEventListener('click', async () => {
+          if (!this._individualCards.length) return;
+          const text = this._toPtcgLiveText(this._individualCards);
+          try {
+            await navigator.clipboard.writeText(text);
+            const orig = indivCopyBtn.textContent;
+            indivCopyBtn.textContent = '✓ Copied!';
+            setTimeout(() => { indivCopyBtn.textContent = orig; }, 2000);
+          } catch (_) { toast('Could not copy — try selecting text manually.', 'error'); }
+        });
+      }
+      if (indivDownBtn) {
+        indivDownBtn.addEventListener('click', () => {
+          this._downloadDeckGallery(this._individualCards, this.state.archetype, this._individualPlayerName, indivDownBtn);
+        });
+      }
     },
     _goNeighbor(dir) {
       const n = this.state.neighbors;
@@ -2481,6 +2556,219 @@
       },
     },
 
+    // Build PTCG Live import text from a normalized cards array (each entry must have .quantity).
+    _toPtcgLiveText(cards) {
+      const ORDER = [['Pokémon','Pokemon'],['Trainer','Trainer'],['Energy','Energy']];
+      const groups = { 'Pokemon': [], 'Trainer': [], 'Energy': [], 'Other': [] };
+      (cards || []).forEach(c => { (groups[c.card_type] || groups['Other']).push(c); });
+      const section = (label, items) => {
+        items = items.slice().sort((a, b) => (b.quantity - a.quantity) || (a.card_name || '').localeCompare(b.card_name || ''));
+        const total = items.reduce((s, c) => s + (c.quantity || 0), 0);
+        const lines = [label + ': ' + total];
+        items.forEach(c => {
+          const qty = c.quantity || 0; const name = (c.card_name || '').trim();
+          if (!qty || !name) return;
+          const sc = (c.set_code || '').trim(); const cn = (c.card_number || '').trim();
+          lines.push(qty + ' ' + name + (sc ? ' ' + sc : '') + (cn ? ' ' + cn : ''));
+        });
+        return lines.join('\n');
+      };
+      const parts = [];
+      ORDER.forEach(([label, key]) => { if (groups[key] && groups[key].length) parts.push(section(label, groups[key])); });
+      if (groups['Other'] && groups['Other'].length) parts.push(section('Other', groups['Other']));
+      return parts.join('\n\n');
+    },
+
+    // Render image gallery for a normalized cards array (each entry must have .quantity).
+    _renderDeckGallery(host, cards) {
+      const groups = { 'Pokemon': [], 'Trainer': [], 'Energy': [], 'Other': [] };
+      (cards || []).forEach(c => { (groups[c.card_type] || groups['Other']).push(c); });
+      host.innerHTML =
+        [['Pokémon','Pokemon'],['Trainer','Trainer'],['Energy','Energy'],['Other','Other']].map(([label, key]) => {
+          const grp = groups[key];
+          if (!grp || !grp.length) return '';
+          const total = grp.reduce((s, c) => s + (c.quantity || 0), 0);
+          return '<div class="gallery-section">' +
+            '<h3>' + label + ' <span class="count">(' + total + ')</span></h3>' +
+            '<div class="gallery-grid">' +
+            grp.map(c => {
+              const ha = c.card_name
+                ? ' data-card-name="'   + escapeHtml(c.card_name)   + '"' +
+                  (c.card_number ? ' data-card-number="' + escapeHtml(c.card_number) + '"' : '') +
+                  (c.set_code    ? ' data-card-set="'    + escapeHtml(c.set_code)    + '"' : '')
+                : '';
+              return '<div class="gallery-thumb card-hoverable"' + ha + '>' +
+                '<img class="gallery-thumb-img" src="" alt="' + escapeHtml(c.card_name || '') + '" />' +
+                '<span class="qty-badge">\xd7' + (c.quantity || 0) + '</span>' +
+                '</div>';
+            }).join('') + '</div></div>';
+        }).join('');
+      this._cardHover.attach(host);
+      host.querySelectorAll('.gallery-thumb[data-card-name]').forEach(async thumb => {
+        const img = thumb.querySelector('.gallery-thumb-img');
+        if (!img) return;
+        const url = await this._fetchThumbUrl(thumb.dataset.cardName, thumb.dataset.cardNumber || '');
+        if (url) {
+          img.crossOrigin = 'anonymous';
+          img.onload = () => img.classList.add('loaded');
+          img.src = url;
+        }
+      });
+    },
+
+    // Fetch a card image URL, reusing the _cardHover cache to avoid duplicate requests.
+    async _fetchThumbUrl(name, number) {
+      if (!name) return null;
+      const cacheKey = name + '|' + (number || '');
+      if (cacheKey in this._cardHover._cache) return this._cardHover._cache[cacheKey];
+      const q = number
+        ? 'name:"' + name + '" number:' + number
+        : 'name:"' + name + '"';
+      const ps = number ? '5' : '20';
+      const apiUrl = 'https://api.pokemontcg.io/v2/cards?q=' + encodeURIComponent(q) +
+                     '&orderBy=-set.releaseDate&pageSize=' + ps + '&select=id,name,images,supertype';
+      try {
+        const res  = await fetch(apiUrl, { signal: AbortSignal.timeout(7000) });
+        const json = await res.json();
+        const cards = (json.data || []).filter(c => c.supertype === 'Pokémon' || !c.supertype);
+        const chosen = cards[0] || (json.data || [])[0];
+        const url = chosen ? (chosen.images.large || chosen.images.small || null) : null;
+        this._cardHover._cache[cacheKey] = url;
+        return url;
+      } catch (_) {
+        this._cardHover._cache[cacheKey] = null;
+        return null;
+      }
+    },
+
+    // Download the current cards as a gallery JPEG via Canvas API.
+    async _downloadDeckGallery(cards, archetype, playerName, triggerBtn) {
+      if (triggerBtn) triggerBtn.classList.add('btn-spinning');
+      const SCALE = 2; const COLS = 10;
+      const TW = 80 * SCALE; const TH = Math.round(TW * 88.5 / 63.5);
+      const GAP = 6 * SCALE; const PAD = 14 * SCALE;
+      const HDR_H = 24 * SCALE; const HDR_GAP = 8 * SCALE;
+      const BFONT = 'bold ' + (10 * SCALE) + 'px sans-serif';
+      const BADGE_FS = 20 * SCALE;
+
+      const groups = { 'Pokemon': [], 'Trainer': [], 'Energy': [], 'Other': [] };
+      (cards || []).forEach(c => { (groups[c.card_type] || groups['Other']).push(c); });
+      const sections = [['Pokémon','Pokemon'],['Trainer','Trainer'],['Energy','Energy'],['Other','Other']]
+        .filter(([,k]) => groups[k] && groups[k].length)
+        .map(([label, key]) => ({ label, cards: groups[key] }));
+
+      const imageMap = {};
+      const cbToken = '?_cb=' + Date.now();
+      const loadImg = url => new Promise(res => {
+        const img = new Image(); img.crossOrigin = 'anonymous';
+        img.onload = () => res(img); img.onerror = () => res(null);
+        setTimeout(() => res(null), 14000);
+        img.src = url + cbToken;
+      });
+
+      await Promise.all(sections.flatMap(sec => sec.cards.map(async c => {
+        const key = (c.card_name || '') + '|' + (c.card_number || '');
+        if (key in imageMap) return;
+        imageMap[key] = null;
+        const url = await this._fetchThumbUrl(c.card_name || '', c.card_number || '');
+        if (url) imageMap[key] = await loadImg(url);
+      })));
+
+      let totalH = PAD;
+      for (const sec of sections) {
+        totalH += HDR_H + HDR_GAP;
+        const rows = Math.ceil(sec.cards.length / COLS);
+        totalH += rows * TH + Math.max(rows - 1, 0) * GAP + GAP;
+      }
+      totalH += PAD;
+      const totalW = PAD * 2 + COLS * TW + (COLS - 1) * GAP;
+
+      const canvas = document.createElement('canvas');
+      canvas.width = totalW; canvas.height = totalH;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#F8F9FB';
+      ctx.fillRect(0, 0, totalW, totalH);
+
+      let y = PAD;
+      for (const sec of sections) {
+        const secTotal = sec.cards.reduce((s, c) => s + (c.quantity || 0), 0);
+        ctx.fillStyle = '#111827'; ctx.font = BFONT;
+        ctx.fillText(sec.label + ' (' + secTotal + ')', PAD, y + HDR_H - 5 * SCALE);
+        ctx.fillStyle = '#E5E7EB';
+        ctx.fillRect(PAD, y + HDR_H, totalW - PAD * 2, SCALE);
+        y += HDR_H + HDR_GAP;
+        sec.cards.forEach((c, i) => {
+          const col = i % COLS; const row = Math.floor(i / COLS);
+          const x = PAD + col * (TW + GAP); const cy = y + row * (TH + GAP);
+          const key = (c.card_name || '') + '|' + (c.card_number || '');
+          const img = imageMap[key];
+          if (img) {
+            ctx.save(); ctx.beginPath();
+            ctx.roundRect(x, cy, TW, TH, 4 * SCALE); ctx.clip();
+            ctx.drawImage(img, x, cy, TW, TH); ctx.restore();
+          } else {
+            ctx.fillStyle = '#D1D5DB'; ctx.beginPath();
+            ctx.roundRect(x, cy, TW, TH, 4 * SCALE); ctx.fill();
+            ctx.fillStyle = '#6B7280'; ctx.font = (7 * SCALE) + 'px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText((c.card_name || '?').substring(0, 16), x + TW / 2, cy + TH / 2 + 4 * SCALE);
+            ctx.textAlign = 'left';
+          }
+          const badge = '\xd7' + (c.quantity || 0);
+          ctx.font = 'bold ' + BADGE_FS + 'px monospace';
+          const bw = ctx.measureText(badge).width + 10 * SCALE; const bh = BADGE_FS + 8 * SCALE;
+          const bx = x + TW - bw - 4 * SCALE; const by = cy + TH - bh - 4 * SCALE;
+          ctx.fillStyle = 'rgba(0,0,0,0.74)'; ctx.beginPath();
+          ctx.roundRect(bx, by, bw, bh, 4 * SCALE); ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.fillText(badge, bx + 5 * SCALE, by + bh - 6 * SCALE);
+        });
+        const rows = Math.ceil(sec.cards.length / COLS);
+        y += rows * (TH + GAP);
+      }
+
+      const dk = (archetype || 'decklist').replace(/[/\\?%*:|"<>]/g, '-');
+      const pl = (playerName || '').replace(/[/\\?%*:|"<>]/g, '-');
+      const filename = (dk + ' decklist' + (pl ? ' by ' + pl : '') + '.jpg').trim();
+      let dataUrl;
+      try { dataUrl = canvas.toDataURL('image/jpeg', 0.93); }
+      catch (_) {
+        if (triggerBtn) triggerBtn.classList.remove('btn-spinning');
+        toast('Could not export image — a card image blocked cross-origin access. Try again.', 'error');
+        return;
+      }
+      const link = document.createElement('a');
+      link.href = dataUrl; link.download = filename; link.click();
+      if (triggerBtn) triggerBtn.classList.remove('btn-spinning');
+    },
+
+    // Render individual player list (extracted so it can be called from both list-mode and on toggle).
+    _renderIndividualList(host, cards) {
+      const groups = { 'Pokemon': [], 'Trainer': [], 'Energy': [], 'Other': [] };
+      (cards || []).forEach(c => { (groups[c.card_type] || groups['Other']).push(c); });
+      host.innerHTML = ['Pokemon', 'Trainer', 'Energy', 'Other'].map(type => {
+        if (!groups[type] || !groups[type].length) return '';
+        const label = type === 'Pokemon' ? 'Pokémon' : type;
+        const total = groups[type].reduce((s, c) => s + (c.quantity || 0), 0);
+        return '<div class="deck-section"><h3>' + label + ' <span class="count">(' + total + ')</span></h3>' +
+          groups[type].map(c => {
+            const setTag = (c.set_code && c.card_number)
+              ? '<span class="card-set-badge">' + escapeHtml(c.set_code) + ' ' + escapeHtml(c.card_number) + '</span>'
+              : (c.set_code ? '<span class="card-set-badge">' + escapeHtml(c.set_code) + '</span>' : '');
+            const ha = c.card_name
+              ? ' data-card-name="'   + escapeHtml(c.card_name)   + '"' +
+                (c.card_number ? ' data-card-number="' + escapeHtml(c.card_number) + '"' : '') +
+                (c.set_code    ? ' data-card-set="'    + escapeHtml(c.set_code)    + '"' : '')
+              : '';
+            return '<div class="card-row card-hoverable"' + ha + '>' +
+              '<span class="qty">' + c.quantity + '</span>' +
+              '<span class="name">' + escapeHtml(c.card_name) + setTag + '</span>' +
+              '<span></span><span></span></div>';
+          }).join('') + '</div>';
+      }).join('');
+      this._cardHover.attach(host);
+    },
+
     renderMatchups() {
       const tbody = document.querySelector('#matchup-table tbody');
       const list = (this.state.detail && this.state.detail.matchups) || [];
@@ -2538,6 +2826,12 @@
         host.innerHTML = '<div class="muted">No decklist data submitted yet for this archetype.</div>';
         return;
       }
+      // If gallery mode is active, delegate to gallery renderer.
+      if (this._consensusView === 'gallery') {
+        const mapped = list.map(c => Object.assign({}, c, { quantity: Math.max(1, Math.round(c.avg_copies || 0)) }));
+        this._renderDeckGallery(host, mapped);
+        return;
+      }
       const groups = { 'Pokemon': [], 'Trainer': [], 'Energy': [], 'Other': [] };
       list.forEach(c => { (groups[c.card_type] || groups['Other']).push(c); });
       host.innerHTML = ['Pokemon', 'Trainer', 'Energy'].map(type => {
@@ -2578,36 +2872,40 @@
           (p.final_standing ? (' · #' + p.final_standing) : '') +
           ' · ' + escapeHtml(p.tournament_name || '') + '</option>'
         ).join('');
+      const actionsEl  = document.getElementById('individual-list-actions');
+      const indivDownBtn = document.getElementById('download-individual-btn');
       sel.onchange = async () => {
         const id = sel.value;
         const host = document.getElementById('individual-list');
-        if (!id) { host.innerHTML = ''; return; }
+        if (!id) {
+          host.innerHTML = '';
+          this._individualCards = [];
+          this._individualPlayerName = '';
+          if (actionsEl) actionsEl.hidden = true;
+          return;
+        }
         host.innerHTML = '<div class="muted">Loading…</div>';
         try {
           const detail = await api('/api/players/' + id);
           const cards = detail.decklist || [];
-          if (!cards.length) { host.innerHTML = '<div class="muted">No decklist for this player.</div>'; return; }
-          const groups = { 'Pokemon': [], 'Trainer': [], 'Energy': [], 'Other': [] };
-          cards.forEach(c => { (groups[c.card_type] || groups['Other']).push(c); });
-          host.innerHTML = ['Pokemon', 'Trainer', 'Energy', 'Other'].map(type => {
-            if (!groups[type] || !groups[type].length) return '';
-            return '<div class="deck-section"><h3>' + type + '</h3>' +
-              groups[type].map(c => {
-                const setTag = (c.set_code && c.card_number)
-                  ? '<span class="card-set-badge">' + escapeHtml(c.set_code) + ' ' + escapeHtml(c.card_number) + '</span>'
-                  : (c.set_code ? '<span class="card-set-badge">' + escapeHtml(c.set_code) + '</span>' : '');
-                const hoverAttrs = c.card_name
-                  ? ' data-card-name="' + escapeHtml(c.card_name) + '"' +
-                    (c.card_number ? ' data-card-number="' + escapeHtml(c.card_number) + '"' : '') +
-                    (c.set_code   ? ' data-card-set="'    + escapeHtml(c.set_code)    + '"' : '')
-                  : '';
-                return '<div class="card-row card-hoverable"' + hoverAttrs + '>' +
-                  '<span class="qty">' + c.quantity + '</span>' +
-                  '<span class="name">' + escapeHtml(c.card_name) + setTag + '</span>' +
-                  '<span></span><span></span></div>';
-              }).join('') + '</div>';
-          }).join('');
-          this._cardHover.attach(host);
+          if (!cards.length) {
+            host.innerHTML = '<div class="muted">No decklist for this player.</div>';
+            this._individualCards = [];
+            if (actionsEl) actionsEl.hidden = true;
+            return;
+          }
+          // Store for copy/download/toggle use.
+          this._individualCards = cards;
+          this._individualPlayerName = (detail.player && detail.player.name) || '';
+          if (actionsEl) actionsEl.hidden = false;
+          // Sync download button visibility to current view mode.
+          if (indivDownBtn) indivDownBtn.hidden = (this._individualView !== 'gallery');
+          // Render in whichever view mode is currently active.
+          if (this._individualView === 'gallery') {
+            this._renderDeckGallery(host, cards);
+          } else {
+            this._renderIndividualList(host, cards);
+          }
         } catch (e) {
           host.innerHTML = '<div class="muted">Could not load: ' + escapeHtml(e.message) + '</div>';
         }
