@@ -1458,13 +1458,15 @@
       if (!head.length) {
         tbody.innerHTML = '<tr><td colspan="7" class="muted">No archetypes match.</td></tr>';
       } else {
-        tbody.innerHTML = head.map(r =>
-          '<tr data-archetype="' + escapeHtml(r.archetype) + '">' +
-          '<td>' + archetypeLink(r.archetype) +
-            ((r.variant_count && r.variant_count > 1)
-              ? ' <span class="badge subtle" title="Merged from ' + r.variant_count + ' variants">×' + r.variant_count + '</span>'
-              : '') +
-          '</td>' +
+        tbody.innerHTML = head.map(r => {
+          const variantBadge = (r.variant_count && r.variant_count > 1)
+            ? ' <span class="badge subtle" title="Merged from ' + r.variant_count + ' variants">×' + r.variant_count + '</span>'
+            : '';
+          const thumbHtml = r.card_image_url
+            ? '<img class="arch-thumb" src="' + escapeHtml(r.card_image_url) + '" alt="" loading="lazy">'
+            : '<div class="arch-thumb arch-thumb-ph"></div>';
+          return '<tr data-archetype="' + escapeHtml(r.archetype) + '">' +
+          '<td><div class="arch-name-cell">' + thumbHtml + '<span>' + archetypeLink(r.archetype) + variantBadge + '</span></div></td>' +
           '<td class="numeric">' + r.player_count + '</td>' +
           '<td class="numeric">' + r.usage_share.toFixed(1) + '%</td>' +
           '<td class="numeric">' + r.win_rate.toFixed(1) + '%</td>' +
@@ -1494,9 +1496,12 @@
           tailTbody.hidden = !nowOpen;
           btn.textContent = (nowOpen ? 'Hide' : 'Show') + ' long tail ' + label;
         };
-        tailTbody.innerHTML = tail.map(r =>
-          '<tr data-archetype="' + escapeHtml(r.archetype) + '">' +
-          '<td>' + archetypeLink(r.archetype) + '</td>' +
+        tailTbody.innerHTML = tail.map(r => {
+          const thumbHtml = r.card_image_url
+            ? '<img class="arch-thumb" src="' + escapeHtml(r.card_image_url) + '" alt="" loading="lazy">'
+            : '<div class="arch-thumb arch-thumb-ph"></div>';
+          return '<tr data-archetype="' + escapeHtml(r.archetype) + '">' +
+          '<td><div class="arch-name-cell">' + thumbHtml + '<span>' + archetypeLink(r.archetype) + '</span></div></td>' +
           '<td class="numeric">' + r.player_count + '</td>' +
           '<td class="numeric">' + r.usage_share.toFixed(1) + '%</td>' +
           '<td class="numeric">' + r.win_rate.toFixed(1) + '%</td>' +
@@ -1504,8 +1509,8 @@
           '<td class="numeric">' + r.day2_conversion.toFixed(0) + '%</td>' +
           '<td class="numeric"><span class="badge ' + consistencyColor(r.consistency_score) + '">' +
             r.consistency_score.toFixed(0) + '</span></td>' +
-          '</tr>'
-        ).join('');
+          '</tr>';
+        }).join('');
         tailTbody.querySelectorAll('tr').forEach(tr => {
           tr.addEventListener('click', (e) => {
             if (e.target.tagName === 'A') return;

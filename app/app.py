@@ -271,9 +271,19 @@ def api_compare_divisions():
 @app.route("/api/decks")
 def api_decks():
     div = _division()
-    return api_response(analytics.archetype_stats(
+    tids = _tournament_ids()
+    stats = analytics.archetype_stats(
         division=div, merge_families=_merge_families(),
-        tournament_ids=_tournament_ids()))
+        tournament_ids=tids)
+    hints = [
+        analytics._headline_card_for_archetype(r["archetype"], div, tids)
+        for r in stats
+    ]
+    urls = card_image.resolve_hints_parallel(hints)
+    for row, hint, url in zip(stats, hints, urls):
+        row["card_hint"] = hint
+        row["card_image_url"] = url
+    return api_response(stats)
 
 
 @app.route("/api/decks/<path:archetype>/neighbors")
