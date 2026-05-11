@@ -500,8 +500,9 @@
       const id = getSelectedId();
       const mobileTitle = document.getElementById('mobile-topbar-title');
       if (id === null) {
-        labelEl.textContent = 'All Tournaments';
-        if (mobileTitle) mobileTitle.textContent = 'All Tournaments';
+        const countTag = list.length > 1 ? ' (' + list.length + ')' : '';
+        labelEl.textContent = 'All Tournaments' + countTag;
+        if (mobileTitle) mobileTitle.textContent = 'All Tournaments' + countTag;
         trigger.classList.remove('tm-trigger--active');
       } else {
         const t = list.find(x => x.id === id);

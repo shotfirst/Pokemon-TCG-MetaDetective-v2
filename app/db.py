@@ -249,6 +249,31 @@ def set_setting(key: str, value: str) -> None:
         )
 
 
+def reset_stale_in_progress() -> int:
+    """Reset any tournament stuck in 'in_progress' to 'failed'.
+
+    Called once at startup. If the previous process died mid-scrape the
+    status is permanently 'in_progress' in the DB (the in-memory lock is
+    gone). Resetting to 'failed' makes it visible in Settings so the user
+    can re-scrape, and prevents it from being silently excluded from the
+    tournaments dropdown.
+    """
+    with db_cursor(commit=True) as cur:
+        cur.execute(
+            "UPDATE tournaments SET scrape_status = 'failed', "
+            "error_message = 'Interrupted by process restart — re-scrape from Settings' "
+            "WHERE scrape_status = 'in_progress'"
+        )
+        count = cur.rowcount
+    if count:
+        import logging
+        logging.getLogger("metascope.db").warning(
+            "reset_stale_in_progress: reset %d orphaned in_progress tournament(s) to 'failed'",
+            count,
+        )
+    return count
+
+
 def list_tournaments() -> list[dict]:
     with db_cursor() as cur:
         cur.execute(

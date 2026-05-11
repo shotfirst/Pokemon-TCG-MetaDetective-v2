@@ -843,6 +843,9 @@ def _warmup_analytics_cache() -> None:
 
 def create_app() -> Flask:
     db.init_db()
+    # Reset any tournament that was left in 'in_progress' by a previous process
+    # crash/restart. Must happen before the scheduler or startup scrape runs.
+    db.reset_stale_in_progress()
     scheduler.start_scheduler()
     # Kick off background work with staggered delays so the server finishes
     # binding and can serve API requests before any DB-heavy operations begin.
