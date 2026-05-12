@@ -24,7 +24,24 @@
   <div class="carousel-dots" id="insights-dots" aria-hidden="true"></div>
 </section>
 
-<!-- Row 2: Head-to-Head Matchup Matrix — full width (desktop) / ranked list (mobile) -->
+<!-- Row 2: Day 1 → Day 2 Conversion Rate module -->
+<section class="card" id="conversion-card">
+  <div class="card-head between">
+    <div>
+      <h2>Day 1 → Day 2 Conversion</h2>
+      <p class="muted">How well each archetype converts from Day 1 to Day 2, and win-rate shift between days. Tap a card to reveal details.</p>
+    </div>
+    <button class="btn btn-secondary" id="open-conversion-modal-btn" type="button">
+      Full table
+      <span class="btn-arrow" aria-hidden="true">→</span>
+    </button>
+  </div>
+  <div id="conversion-grid" class="conversion-grid">
+    <div class="muted" style="padding:14px">Loading conversion data…</div>
+  </div>
+</section>
+
+<!-- Row 3: Head-to-Head Matchup Matrix — full width (desktop) / ranked list (mobile) -->
 <section class="card" id="matchup-matrix-section">
   <div class="card-head">
     <h2>Head-to-Head Matchup Matrix</h2>
@@ -38,7 +55,7 @@
   <div id="matchup-matrix" class="matrix-wrap"></div>
 </section>
 
-<!-- Row 3: Usage vs Win Rate scatter (left) + 3 callout cards (right) -->
+<!-- Row 4: Usage vs Win Rate scatter (left) + 3 callout cards (right) -->
 <section class="card dash-row-3">
   <div class="card-head between">
     <div>
@@ -58,7 +75,7 @@
   </div>
 </section>
 
-<!-- Archetype summary: top-10 preview + view-all button (hidden on mobile) -->
+<!-- Row 5: Archetype summary — top-10 preview + view-all button (hidden on mobile) -->
 <section class="card" id="archetype-summary-card">
   <div class="card-head between">
     <div>
@@ -88,23 +105,6 @@
         <tr><td colspan="7" class="muted">Loading…</td></tr>
       </tbody>
     </table>
-  </div>
-</section>
-
-<!-- Row 4: Day 1 → Day 2 Conversion Rate module -->
-<section class="card" id="conversion-card">
-  <div class="card-head between">
-    <div>
-      <h2>Day 1 → Day 2 Conversion</h2>
-      <p class="muted">How well each archetype converts from Day 1 to Day 2, and win-rate shift between days.</p>
-    </div>
-    <button class="btn btn-secondary" id="open-conversion-modal-btn" type="button">
-      Full table
-      <span class="btn-arrow" aria-hidden="true">→</span>
-    </button>
-  </div>
-  <div id="conversion-grid" class="conversion-grid">
-    <div class="muted" style="padding:14px">Loading conversion data…</div>
   </div>
 </section>
 

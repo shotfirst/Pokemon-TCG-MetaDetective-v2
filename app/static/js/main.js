@@ -1216,6 +1216,7 @@
     // Aborted on every new load() so stale requests are cancelled immediately
     // rather than queuing in Gunicorn's thread pool.
     _loadCtrl: null,
+    _loadDebounce: null,
 
     async load() {
       // Cancel any requests still in flight from the previous load() call.
@@ -1240,6 +1241,12 @@
 
       // Remove any leftover retry button from a previous stalled load.
       this._clearRetryBtn();
+
+      // Debounce: wait 150 ms before sending requests.
+      // Rapid filter clicks no longer flood the server with concurrent batches.
+      clearTimeout(this._loadDebounce);
+      await new Promise(resolve => { this._loadDebounce = setTimeout(resolve, 150); });
+      if (signal.aborted) return;
 
       // Track which sections have resolved so the watchdog knows what's done.
       const resolved = { stats: false, insights: false, matrix: false };
@@ -1499,31 +1506,105 @@
         return;
       }
       if (card) card.hidden = false;
-      // Show top 12 by players_d1
+
       const top = rows.slice(0, 12);
-      grid.innerHTML = top.map(r => {
-        const conv = r.conv_pct != null ? r.conv_pct.toFixed(1) + '%' : '—';
-        const d1wr = r.d1_wr != null ? r.d1_wr.toFixed(1) + '%' : '—';
-        const d2wr = r.d2_wr != null ? r.d2_wr.toFixed(1) + '%' : '—';
-        let deltaHtml = '';
-        if (r.delta_wr != null) {
-          const sign = r.delta_wr >= 0 ? '+' : '';
-          const cls = r.delta_wr > 0 ? 'success' : r.delta_wr < 0 ? 'warn' : '';
-          deltaHtml = '<span class="conv-delta badge ' + cls + '">' + sign + r.delta_wr.toFixed(1) + '%</span>';
-        }
-        return '<div class="conv-card" data-archetype="' + escapeHtml(r.archetype) + '">' +
-          '<div class="conv-arch">' + escapeHtml(r.archetype) + '</div>' +
-          '<div class="conv-stats">' +
-            '<div class="conv-stat"><span class="conv-stat-val">' + conv + '</span><span class="conv-stat-lbl">Conv.</span></div>' +
-            '<div class="conv-stat"><span class="conv-stat-val">' + d1wr + '</span><span class="conv-stat-lbl">D1 WR</span></div>' +
-            '<div class="conv-stat"><span class="conv-stat-val">' + d2wr + '</span><span class="conv-stat-lbl">D2 WR</span></div>' +
+
+      // Compute conversion % tier thresholds for colour-coding front face
+      const sortedConv = [...top].sort((a, b) => (b.conv_pct || 0) - (a.conv_pct || 0));
+      const tierHigh = sortedConv.length > 2 ? (sortedConv[Math.floor(sortedConv.length / 3)].conv_pct || 0) : 0;
+      const tierMid  = sortedConv.length > 2 ? (sortedConv[Math.floor(2 * sortedConv.length / 3)].conv_pct || 0) : 0;
+
+      grid.innerHTML = top.map((r, idx) => {
+        const conv   = r.conv_pct  != null ? r.conv_pct.toFixed(1)  + '%' : '—';
+        const d1wr   = r.d1_wr     != null ? r.d1_wr.toFixed(1)     + '%' : '—';
+        const d2wr   = r.d2_wr     != null ? r.d2_wr.toFixed(1)     + '%' : '—';
+        const tier   = (r.conv_pct || 0) >= tierHigh ? 'tier-high'
+                     : (r.conv_pct || 0) >= tierMid  ? 'tier-mid' : 'tier-low';
+        const deltaHtml = r.delta_wr != null
+          ? '<span class="badge conv-delta ' + (r.delta_wr > 0 ? 'success' : r.delta_wr < 0 ? 'warn' : '') + '">'
+            + (r.delta_wr >= 0 ? '+' : '') + r.delta_wr.toFixed(1) + '%</span>'
+          : '';
+        const playersHtml = r.players_d1 ? (r.day2s + '/' + r.players_d1 + ' made Day 2') : '';
+        return (
+          '<div class="conv-card" data-archetype="' + escapeHtml(r.archetype) + '">' +
+          '<div class="conv-flip-wrap">' +
+          // FRONT
+          '<div class="conv-face conv-face-front">' +
+          '<div class="conv-front-bg" data-conv-idx="' + idx + '"></div>' +
+          '<div class="conv-front-overlay"></div>' +
+          '<div class="conv-front-content">' +
+          '<div class="conv-front-arch">' + escapeHtml(r.archetype) + '</div>' +
+          '<div class="conv-front-pct ' + tier + '">' + conv + '</div>' +
+          '<div class="conv-front-sublabel">Day 2 Conversion</div>' +
+          (playersHtml ? '<div class="conv-front-players">' + escapeHtml(playersHtml) + '</div>' : '') +
           '</div>' +
-          (deltaHtml ? '<div class="conv-footer">' + deltaHtml + '<span class="conv-d1d2 muted">' + r.day2s + '/' + r.players_d1 + ' made Day 2</span></div>' : '') +
-          '</div>';
+          '</div>' +
+          // BACK
+          '<div class="conv-face conv-face-back">' +
+          '<div class="conv-back-body">' +
+          '<div class="conv-back-arch">' + escapeHtml(r.archetype) + '</div>' +
+          '<div class="conv-wr-row">' +
+          '<span class="conv-wr-label">D1</span>' +
+          '<span class="conv-wr-val">' + d1wr + '</span>' +
+          '<span class="conv-wr-arrow">→</span>' +
+          '<span class="conv-wr-val">' + d2wr + '</span>' +
+          '<span class="conv-wr-label">D2</span>' +
+          '</div>' +
+          deltaHtml +
+          (playersHtml ? '<div class="conv-d2-count">' + escapeHtml(playersHtml) + '</div>' : '') +
+          '<button class="btn btn-primary conv-view-btn">View deck →</button>' +
+          '<div class="conv-flip-back">↩ tap to flip back</div>' +
+          '</div>' +
+          '</div>' +
+          '</div>' +
+          '</div>'
+        );
       }).join('');
+
+      // Flip interactions
       grid.querySelectorAll('.conv-card').forEach(el => {
-        el.addEventListener('click', () => {
-          window.location.href = '/decks/' + encodeURIComponent(el.dataset.archetype);
+        const front = el.querySelector('.conv-face-front');
+        const back  = el.querySelector('.conv-face-back');
+        if (front) {
+          front.addEventListener('click', () => el.classList.add('is-flipped'));
+        }
+        if (back) {
+          const viewBtn     = back.querySelector('.conv-view-btn');
+          const flipBackBtn = back.querySelector('.conv-flip-back');
+          if (viewBtn) {
+            viewBtn.addEventListener('click', e => {
+              e.stopPropagation();
+              window.location.href = '/decks/' + encodeURIComponent(el.dataset.archetype);
+            });
+          }
+          if (flipBackBtn) {
+            flipBackBtn.addEventListener('click', e => {
+              e.stopPropagation();
+              el.classList.remove('is-flipped');
+            });
+          }
+          back.addEventListener('click', e => {
+            if (!e.target.closest('.conv-view-btn') && !e.target.closest('.conv-flip-back')) {
+              el.classList.remove('is-flipped');
+            }
+          });
+        }
+      });
+
+      // Fetch card art for each front face asynchronously
+      top.forEach((r, idx) => {
+        const bgEl = grid.querySelector('.conv-front-bg[data-conv-idx="' + idx + '"]');
+        if (!bgEl) return;
+        this._fetchCardImage(r.archetype, 'day2', null).then(url => {
+          if (url) {
+            bgEl.style.backgroundImage = 'url(' + url + ')';
+            const img = new Image();
+            img.onload = () => bgEl.classList.add('loaded');
+            img.onerror = () => bgEl.classList.add('fallback');
+            img.src = url;
+          } else {
+            bgEl.classList.add('fallback');
+          }
         });
       });
     },
@@ -1694,39 +1775,75 @@
         highest_winrate:  '🏆 Best Win Rate',
         sleeper:          '⚡ Sleeper Pick',
         day2:             '📊 Day 2 Rate',
+        d2_climber:       '📈 Day 2 Climber',
         diversity:        '🎯 Field Diversity',
       };
 
       host.innerHTML = items.map((i, idx) => {
-        const click = i.archetype ? ' clickable' : '';
-        const tag   = i.archetype ? ('data-archetype="' + escapeHtml(i.archetype) + '"') : '';
-        const badge = TYPE_LABELS[i.type] || i.icon;
-        const cta   = i.archetype ? '<div class="ic-cta">View deck →</div>' : '';
+        const badge    = TYPE_LABELS[i.type] || i.icon;
+        const archName = i.archetype || '';
+        const tag      = archName ? ' data-archetype="' + escapeHtml(archName) + '"' : '';
+        const archHtml = archName
+          ? '<div class="ic-arch">' + escapeHtml(archName) + '</div>'
+          : '';
+        const viewBtn  = archName
+          ? '<button class="btn btn-primary ic-view-btn">View deck →</button>'
+          : '';
         return (
-          '<div class="insight-slide t-' + i.type + click + '" ' + tag +
-          ' data-slide-idx="' + idx + '">' +
+          '<div class="insight-slide t-' + i.type + '" data-slide-idx="' + idx + '"' + tag + '>' +
+          '<div class="insight-slide-inner">' +
+          // FRONT face — art + badge + stat + arch name
+          '<div class="insight-face insight-face-front">' +
           '<div class="insight-slide-bg" data-bg-idx="' + idx + '"></div>' +
           '<div class="insight-slide-overlay"></div>' +
           '<div class="insight-slide-content">' +
           '<div class="ic-badge">' + badge + '</div>' +
           '<div class="ic-stat">' + escapeHtml(i.stat) + '</div>' +
-          '<div class="ic-label">' + escapeHtml(i.label) + '</div>' +
-          cta +
+          archHtml +
+          '<div class="ic-flip-hint">tap for details ›</div>' +
           '</div>' +
-          '</div>'
+          '</div>' +
+          // BACK face — full label + optional view-deck CTA
+          '<div class="insight-face insight-face-back">' +
+          '<div class="insight-back-content">' +
+          '<div class="ic-badge ic-badge-back">' + badge + '</div>' +
+          '<div class="ic-label-back">' + escapeHtml(i.label) + '</div>' +
+          viewBtn +
+          '<div class="ic-back-hint">↩ tap to flip back</div>' +
+          '</div>' +
+          '</div>' +
+          '</div>' +  // .insight-slide-inner
+          '</div>'    // .insight-slide
         );
       }).join('');
 
-      // Clicks on slides → drill into deck.
-      host.querySelectorAll('.insight-slide.clickable').forEach(c => {
-        c.addEventListener('click', () => {
-          window.location.href = '/decks/' + encodeURIComponent(c.dataset.archetype);
-        });
+      // Flip interactions: front → flip to back; back → flip to front or navigate
+      host.querySelectorAll('.insight-slide').forEach(slide => {
+        const front = slide.querySelector('.insight-face-front');
+        const back  = slide.querySelector('.insight-face-back');
+        if (front) {
+          front.addEventListener('click', () => slide.classList.add('is-flipped'));
+        }
+        if (back) {
+          const viewBtn = back.querySelector('.ic-view-btn');
+          if (viewBtn) {
+            viewBtn.addEventListener('click', e => {
+              e.stopPropagation();
+              const arch = slide.dataset.archetype;
+              if (arch) window.location.href = '/decks/' + encodeURIComponent(arch);
+            });
+          }
+          back.addEventListener('click', e => {
+            if (!e.target.closest('.ic-view-btn')) {
+              slide.classList.remove('is-flipped');
+            }
+          });
+        }
       });
 
       this._wireCarouselControls(host, items.length);
 
-      // Fetch card art for each slide asynchronously.
+      // Fetch card art for each slide's front face asynchronously.
       items.forEach((item, idx) => {
         const bgEl = host.querySelector('.insight-slide-bg[data-bg-idx="' + idx + '"]');
         if (!bgEl) return;
@@ -1742,7 +1859,6 @@
         resolveUrl.then(url => {
           if (url) {
             bgEl.style.backgroundImage = 'url(' + url + ')';
-            // Fade in once loaded.
             const img = new Image();
             img.onload = () => bgEl.classList.add('loaded');
             img.onerror = () => {

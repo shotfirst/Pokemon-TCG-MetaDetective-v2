@@ -1193,6 +1193,7 @@ def insights(division: Optional[str] = None, merge_families: bool = False,
         _cput(_key, [])
         return []
     cards: list[dict] = []
+    seen_archetypes: set[str] = set()
     div_label = (division or "all").capitalize()
     if division and division.lower() != "all":
         div_prefix = f"In {div_label}, "
@@ -1206,8 +1207,18 @@ def insights(division: Optional[str] = None, merge_families: bool = False,
             d["card_hint"] = _headline_card_for_archetype(arch, division, tournament_ids)
         return d
 
+    def _add(card: dict) -> None:
+        """Append card only if its archetype hasn't already been used in another insight."""
+        arch = card.get("archetype")
+        if arch:
+            if arch in seen_archetypes:
+                return
+            seen_archetypes.add(arch)
+        cards.append(card)
+
     # 1. Most played
     most = max(stats, key=lambda r: r["player_count"])
+    seen_archetypes.add(most["archetype"])
     cards.append(_with_hint({
         "type": "most_played",
         "icon": "🃏",
@@ -1216,11 +1227,12 @@ def insights(division: Optional[str] = None, merge_families: bool = False,
         "archetype": most["archetype"],
     }))
 
-    # 2. Overrepresented but underperforming
-    under = [s for s in stats if s["underperforming"] and s["player_count"] >= 3]
+    # 2. Overrepresented but underperforming (deduped)
+    under = [s for s in stats if s["underperforming"] and s["player_count"] >= 3
+             and s["archetype"] not in seen_archetypes]
     if under:
         u = max(under, key=lambda r: r["usage_share"])
-        cards.append(_with_hint({
+        _add(_with_hint({
             "type": "overrepresented",
             "icon": "⚠️",
             "stat": f"{u['win_rate']:.0f}%",
@@ -1228,11 +1240,12 @@ def insights(division: Optional[str] = None, merge_families: bool = False,
             "archetype": u["archetype"],
         }))
 
-    # 3. Highest win rate (with sample size)
-    eligible_wr = [s for s in stats if s["games"] >= 10]
+    # 3. Highest win rate (with sample size, deduped)
+    eligible_wr = [s for s in stats if s["games"] >= 10
+                   and s["archetype"] not in seen_archetypes]
     if eligible_wr:
         best = max(eligible_wr, key=lambda r: r["win_rate"])
-        cards.append(_with_hint({
+        _add(_with_hint({
             "type": "highest_winrate",
             "icon": "🏆",
             "stat": f"{best['win_rate']:.0f}%",
@@ -1240,16 +1253,21 @@ def insights(division: Optional[str] = None, merge_families: bool = False,
             "archetype": best["archetype"],
         }))
 
-    # 4. Sleeper pick (low usage, high win rate)
-    avg_usage = sum(s["usage_share"] for s in stats) / len(stats)
+    # 4. Sleeper pick — raised thresholds, median-based usage gate, deduped.
     avg_wr = sum(s["win_rate"] for s in stats) / len(stats)
+    sorted_by_usage = sorted(stats, key=lambda r: r["usage_share"])
+    median_usage = sorted_by_usage[len(sorted_by_usage) // 2]["usage_share"]
     sleepers = [
         s for s in stats
-        if s["usage_share"] < avg_usage and s["win_rate"] > avg_wr and s["games"] >= 5
+        if s["usage_share"] < median_usage
+        and s["win_rate"] > avg_wr
+        and s["player_count"] >= 7
+        and s["games"] >= 15
+        and s["archetype"] not in seen_archetypes
     ]
     if sleepers:
         sleeper = max(sleepers, key=lambda r: r["win_rate"])
-        cards.append(_with_hint({
+        _add(_with_hint({
             "type": "sleeper",
             "icon": "⚡",
             "stat": f"{sleeper['win_rate']:.0f}%",
@@ -1257,19 +1275,65 @@ def insights(division: Optional[str] = None, merge_families: bool = False,
             "archetype": sleeper["archetype"],
         }))
 
-    # 5. Best Day 2 converter
-    eligible_d2 = [s for s in stats if s["player_count"] >= 3 and s["day2_conversion"] > 0]
+    # 5. Day 2 Climber — deck whose win rate improves most from Day 1 to Day 2.
+    #    Only relevant when viewing all-days data; skip when already filtered by day.
+    if day is None:
+        stats_d1 = archetype_stats(division, merge_families=merge_families,
+                                   tournament_ids=tournament_ids, day=1) or []
+        stats_d2 = archetype_stats(division, merge_families=merge_families,
+                                   tournament_ids=tournament_ids, day=2) or []
+        d1_wr_map: dict[str, float] = {s["archetype"]: s["win_rate"] for s in stats_d1}
+        d2_map: dict[str, dict] = {s["archetype"]: s for s in stats_d2}
+        climber_cands = []
+        for arch, s2 in d2_map.items():
+            if arch in seen_archetypes:
+                continue
+            if (arch or "").lower().strip() in _PLACEHOLDER_ARCHETYPES:
+                continue
+            if s2["player_count"] < 5:
+                continue
+            d1_wr = d1_wr_map.get(arch)
+            if d1_wr is None:
+                continue
+            delta = s2["win_rate"] - d1_wr
+            if delta > 0:
+                climber_cands.append({
+                    "archetype": arch,
+                    "d1_wr": d1_wr,
+                    "d2_wr": s2["win_rate"],
+                    "delta": delta,
+                })
+        if climber_cands:
+            c = max(climber_cands, key=lambda r: r["delta"])
+            _add(_with_hint({
+                "type": "d2_climber",
+                "icon": "📈",
+                "stat": f"+{c['delta']:.0f}%",
+                "label": (
+                    f"{c['archetype']} players step up in Day 2 "
+                    f"(D1 WR {c['d1_wr']:.1f}% → D2 WR {c['d2_wr']:.1f}%, "
+                    f"+{c['delta']:.1f}pp) — rewards experience and deck mastery."
+                ),
+                "archetype": c["archetype"],
+            }))
+
+    # 6. Best Day 2 converter (deduped)
+    eligible_d2 = [
+        s for s in stats
+        if s["player_count"] >= 3 and s["day2_conversion"] > 0
+        and s["archetype"] not in seen_archetypes
+    ]
     if eligible_d2:
-        d2 = max(eligible_d2, key=lambda r: r["day2_conversion"])
-        cards.append(_with_hint({
+        d2best = max(eligible_d2, key=lambda r: r["day2_conversion"])
+        _add(_with_hint({
             "type": "day2",
             "icon": "📊",
-            "stat": f"{d2['day2_conversion']:.0f}%",
-            "label": f"{d2['archetype']} converts to Day 2 more than any other archetype ({d2['day2_conversion']:.0f}% conversion).",
-            "archetype": d2["archetype"],
+            "stat": f"{d2best['day2_conversion']:.0f}%",
+            "label": f"{d2best['archetype']} converts to Day 2 more than any other archetype ({d2best['day2_conversion']:.0f}% conversion).",
+            "archetype": d2best["archetype"],
         }))
 
-    # 6. Diversity — no archetype/card hint needed.
+    # 7. Diversity — no archetype/card hint needed.
     diversity = len(stats)
     cards.append({
         "type": "diversity",
@@ -1307,4 +1371,5 @@ def insights(division: Optional[str] = None, merge_families: bool = False,
             c["card_category"] = None
 
     _cput(_key, cards)
+    return cards
     return cards
