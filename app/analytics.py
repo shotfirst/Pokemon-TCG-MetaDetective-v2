@@ -88,7 +88,8 @@ def warmup_cache(logger=None) -> None:
         except Exception:  # noqa: BLE001
             pass  # fall back to "all tournaments" only
 
-        day_filters = (None, 1, 2)
+        day_filters = (1, 2, None)  # day=1/2 warmed first so insights(day=None)'s
+        #                              enrichment always finds them in cache
 
         for tid_list in tid_combos:
             for division in (None, "masters", "seniors", "juniors"):
@@ -1508,28 +1509,36 @@ def insights(division: Optional[str] = None, merge_families: bool = False,
     })
 
     # ── Enrich each card with per-archetype stats for the card-back display ───
-    # All calls below are cached (free); we only compute fresh on first miss.
+    # IMPORTANT: All lookups below are CACHE-ONLY (via _cget directly).
+    # We never call the analytics functions here because insights() itself runs
+    # on HTTP worker threads. Triggering sub-computations would let 8 concurrent
+    # insight requests exhaust the gthread pool and hang the matrix chart.
+    # warmup_cache() now warms day=1/2 before day=None, so by the time
+    # insights(day=None) is served the splits are always present in cache.
     _stats_map: dict[str, dict] = {s["archetype"]: s for s in stats}
 
-    # Day-split win rates — only available / meaningful on the "all days" view.
+    # Day-split win rates — cache-only, only useful on the all-days view.
     _d1_wr_map: dict[str, float] = {}
     _d2_wr_map: dict[str, float] = {}
     if day is None:
-        for _s in (archetype_stats(division, merge_families=merge_families,
-                                   tournament_ids=tournament_ids, day=1) or []):
+        # Cache key mirrors archetype_stats() internal key (default min_players=1).
+        _d1_cached, _d1_hit = _cget(
+            _ck("archetype_stats", division, 1, merge_families, tournament_ids, 1))
+        _d2_cached, _d2_hit = _cget(
+            _ck("archetype_stats", division, 1, merge_families, tournament_ids, 2))
+        for _s in (_d1_cached if _d1_hit and _d1_cached else []):
             _d1_wr_map[_s["archetype"]] = _s["win_rate"]
-        for _s in (archetype_stats(division, merge_families=merge_families,
-                                   tournament_ids=tournament_ids, day=2) or []):
+        for _s in (_d2_cached if _d2_hit and _d2_cached else []):
             _d2_wr_map[_s["archetype"]] = _s["win_rate"]
 
-    # Matchup matrix for top-counter lookup.
-    _mx = matchup_matrix(division, merge_families=merge_families,
-                         tournament_ids=tournament_ids, day=day)
+    # Matchup matrix — cache-only (default min_matches=5, top_n=30).
     _mx_names: list[str] = []
     _mx_rows:  list[list[dict]] = []
-    if _mx:
-        _mx_names = [a["name"] for a in _mx.get("archetypes", [])]
-        _mx_rows  = _mx.get("matrix", [])
+    _mx_cached, _mx_hit = _cget(
+        _ck("matchup_matrix", division, 5, 30, merge_families, tournament_ids, day))
+    if _mx_hit and _mx_cached:
+        _mx_names = [a["name"] for a in _mx_cached.get("archetypes", [])]
+        _mx_rows  = _mx_cached.get("matrix", [])
 
     for card in cards:
         arch = card.get("archetype")
@@ -1596,5 +1605,4 @@ def insights(division: Optional[str] = None, merge_families: bool = False,
             c["card_category"] = None
 
     _cput(_key, cards)
-    return cards
     return cards
