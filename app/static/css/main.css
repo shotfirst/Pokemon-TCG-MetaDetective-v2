@@ -3047,7 +3047,9 @@ td.match-player-winner .match-player-name {
 /* d2_climber type colours */
 .insight-slide.t-d2_climber { border-left-color: #10b981; }
 .insights-carousel-track > .insight-slide.t-d2_climber .ic-badge { background: rgba(16,185,129,0.35); }
-.insight-slide-bg.fallback-d2_climber { background: linear-gradient(135deg, #064e3b 0%, #10b981 100%); animation: art-placeholder-fadein 0.35s ease forwards; }
+.insight-slide-bg.fallback-d2_climber    { background: linear-gradient(135deg, #064e3b 0%, #10b981 100%); animation: art-placeholder-fadein 0.35s ease forwards; }
+.insight-slide-bg.fallback-overperformer { background: linear-gradient(135deg, #7f1d1d 0%, #dc2626 100%); animation: art-placeholder-fadein 0.35s ease forwards; }
+.insight-slide-bg.fallback-consistent    { background: linear-gradient(135deg, #0c4a6e 0%, #0284c7 100%); animation: art-placeholder-fadein 0.35s ease forwards; }
 
 /* ---- Conversion grid: flip card faces ---- */
 .conv-flip-wrap {

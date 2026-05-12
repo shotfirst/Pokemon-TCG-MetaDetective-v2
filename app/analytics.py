@@ -1252,7 +1252,17 @@ def _headline_card_for_archetype(
     # Final fallback: name-only hint so the fuzzy TCG API search can still
     # find a representative card image.  Skip generic sentinel values.
     if lead and archetype not in ("Unknown", "Other"):
-        return {"card_name": lead, "card_set": None, "card_number": None}
+        # If the lead name carries no form suffix (ex / V / VMAX / VSTAR / GX),
+        # prefer the "X ex" variant — nearly all competitive archetypes are ex-based
+        # and the ex card is more visually impactful.  The JS fuzzy search will
+        # validate whether "X ex" actually exists; it gracefully falls back to the
+        # bare name or the category badge if not.
+        _FORM_SUFFIXES = (" ex", " V", " VMAX", " VSTAR", " GX", " EX",
+                          " v", " vmax", " vstar", " gx")
+        has_suffix = any(lead.endswith(s) or (" " + s.strip().lower()) in lead.lower()
+                         for s in _FORM_SUFFIXES)
+        hint_name = lead if has_suffix else lead + " ex"
+        return {"card_name": hint_name, "card_set": None, "card_number": None}
 
     return None
 
@@ -1335,26 +1345,54 @@ def insights(division: Optional[str] = None, merge_families: bool = False,
             "archetype": best["archetype"],
         }))
 
-    # 4. Sleeper pick — raised thresholds, median-based usage gate, deduped.
+    # 4. Sleeper pick — median-based usage gate, deduped.
+    #    Thresholds are relaxed when viewing a day-filtered subset (day=1 or
+    #    day=2) because those views have sparser samples per archetype.
     avg_wr = sum(s["win_rate"] for s in stats) / len(stats)
     sorted_by_usage = sorted(stats, key=lambda r: r["usage_share"])
     median_usage = sorted_by_usage[len(sorted_by_usage) // 2]["usage_share"]
+    _pc_min   = 4  if day is not None else 7
+    _game_min = 10 if day is not None else 15
     sleepers = [
         s for s in stats
         if s["usage_share"] < median_usage
         and s["win_rate"] > avg_wr
-        and s["player_count"] >= 7
-        and s["games"] >= 15
+        and s["player_count"] >= _pc_min
+        and s["games"] >= _game_min
         and s["archetype"] not in seen_archetypes
     ]
     if sleepers:
         sleeper = max(sleepers, key=lambda r: r["win_rate"])
+        sample_note = f" (small sample: {sleeper['player_count']} players)" if sleeper["player_count"] < 7 else ""
         _add(_with_hint({
             "type": "sleeper",
             "icon": "⚡",
             "stat": f"{sleeper['win_rate']:.0f}%",
-            "label": f"{sleeper['archetype']} is underplayed ({sleeper['usage_share']:.1f}%) but winning above average ({sleeper['win_rate']:.1f}%) — potential sleeper pick.",
+            "label": f"{sleeper['archetype']} is underplayed ({sleeper['usage_share']:.1f}%) but winning above average ({sleeper['win_rate']:.1f}%){sample_note} — potential sleeper pick.",
             "archetype": sleeper["archetype"],
+        }))
+
+    # 4b. Overperformer — a mainstream deck (above median usage, not the #1 deck)
+    #     posting a win rate well above the field average.  Surfaces solid
+    #     established picks that don't show up as sleepers due to their size.
+    most_arch = most["archetype"]
+    overperf_cands = [
+        s for s in stats
+        if s["usage_share"] > median_usage
+        and s["win_rate"] > avg_wr + 2.0
+        and s["player_count"] >= 5
+        and s["games"] >= 20
+        and s["archetype"] not in seen_archetypes
+        and s["archetype"] != most_arch
+    ]
+    if overperf_cands:
+        op = max(overperf_cands, key=lambda r: r["win_rate"])
+        _add(_with_hint({
+            "type": "overperformer",
+            "icon": "💪",
+            "stat": f"{op['win_rate']:.0f}%",
+            "label": f"{op['archetype']} punches above its weight — {op['win_rate']:.1f}% win rate with {op['player_count']} players ({op['usage_share']:.1f}% of field). A solid pick.",
+            "archetype": op["archetype"],
         }))
 
     # 5. Day 2 Climber — deck whose win rate improves most from Day 1 to Day 2.
@@ -1398,6 +1436,25 @@ def insights(division: Optional[str] = None, merge_families: bool = False,
                 ),
                 "archetype": c["archetype"],
             }))
+
+    # 5b. Most consistent — highest consistency_score among well-represented
+    #     archetypes not already highlighted.  Surfaces decks that reliably
+    #     convert favourable games even if their raw win rate isn't #1.
+    consistent_cands = [
+        s for s in stats
+        if s["player_count"] >= 5
+        and s.get("consistency_score", 0) > 0
+        and s["archetype"] not in seen_archetypes
+    ]
+    if consistent_cands:
+        cons = max(consistent_cands, key=lambda r: r.get("consistency_score", 0))
+        _add(_with_hint({
+            "type": "consistent",
+            "icon": "🛡️",
+            "stat": f"{cons.get('consistency_score', 0):.0f}",
+            "label": f"{cons['archetype']} is one of the most consistent decks in the field ({cons['win_rate']:.1f}% win rate, {cons['player_count']} players) — reliable round-to-round.",
+            "archetype": cons["archetype"],
+        }))
 
     # 6. Best Day 2 converter (deduped)
     eligible_d2 = [

@@ -1947,10 +1947,12 @@
     _cardImageCache: {},
 
     async _fetchCardImage(archetype, type, cardHint) {
-      // Build a cache key: if we have a precise hint, key by card+set+num; else by archetype name.
+      // Build a cache key: precise hint → card+set+num; name-only hint → card_name
+      // (not archetype) so a hint like "Hydrapple ex" doesn't collide with a stale
+      // "Hydrapple" entry; no hint → archetype name.
       const cacheKey = (cardHint && cardHint.card_set && cardHint.card_number)
         ? (cardHint.card_name + '|' + cardHint.card_set + '|' + cardHint.card_number)
-        : archetype;
+        : (cardHint && cardHint.card_name ? cardHint.card_name : archetype);
       // Check in-memory cache first, then the session-persisted shared cache.
       if (cacheKey in this._cardImageCache) return this._cardImageCache[cacheKey];
       const persisted = _getPersistedImg(cacheKey);
@@ -2754,9 +2756,11 @@
     _cardImageCache: {},
 
     async _fetchCardImage(archetype, type, cardHint) {
+      // Same cache-key logic as dashboard: precise hint → card+set+num;
+      // name-only hint → card_name; no hint → archetype name.
       const cacheKey = (cardHint && cardHint.card_set && cardHint.card_number)
         ? (cardHint.card_name + '|' + cardHint.card_set + '|' + cardHint.card_number)
-        : archetype;
+        : (cardHint && cardHint.card_name ? cardHint.card_name : archetype);
       if (cacheKey in this._cardImageCache) return this._cardImageCache[cacheKey];
       const persisted = _getPersistedImg(cacheKey);
       if (persisted !== undefined) { this._cardImageCache[cacheKey] = persisted; return persisted; }
