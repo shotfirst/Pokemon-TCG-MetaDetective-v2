@@ -1092,6 +1092,14 @@ def anti_meta_stats(
     _key = _ck("anti_meta_stats", division, tournament_ids, day)
     _val, _hit = _cget(_key)
     if _hit:
+        # Card images may have been unresolved at warmup time — fill lazily now.
+        # Mutates the cached dict so subsequent calls skip this work.
+        for _t in _val.get("targets", []):  # type: ignore[union-attr]
+            if not _t.get("card_image_url"):
+                _h = _headline_card_for_archetype(
+                    _t["family"], division=division, tournament_ids=tournament_ids
+                )
+                _t["card_image_url"] = _card_image.resolve_hint(_h, cache_only=True)
         return _val  # type: ignore[return-value]
 
     flt_sql, flt_args = _player_filter(division, tournament_ids, day=day)
@@ -1182,6 +1190,13 @@ def anti_meta_stats(
             "topcut_count": g["topcut_count"],
             "topcut_pct": round(topcut_pct, 1),
         })
+
+    # Resolve card images for each target family (cache_only — no network calls).
+    for t in targets:
+        hint = _headline_card_for_archetype(
+            t["family"], division=division, tournament_ids=tournament_ids
+        )
+        t["card_image_url"] = _card_image.resolve_hint(hint, cache_only=True)
 
     # Combined: any player on a target deck
     combined_count = sum(g["player_count"] for g in family_counts.values())

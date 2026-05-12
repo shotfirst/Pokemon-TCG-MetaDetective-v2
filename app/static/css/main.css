@@ -3531,9 +3531,24 @@ td.match-player-winner .match-player-name {
   border-left: 4px solid #a855f7;
 }
 
+/* Section header — matches card-head style but with its own padding since .amm-card has padding:0 */
+.amm-section-head {
+  padding: 16px 20px 14px;
+  border-bottom: 1px solid var(--border);
+}
+.amm-section-head h2 {
+  margin: 0 0 3px;
+  font-size: 17px;
+  font-weight: 700;
+}
+.amm-section-head .muted {
+  font-size: 13px;
+  margin: 0;
+}
+
 .amm-layout {
   display: grid;
-  grid-template-columns: 240px 1fr;
+  grid-template-columns: 220px 1fr;
   gap: 0;
   min-height: 220px;
 }
@@ -3639,14 +3654,14 @@ td.match-player-winner .match-player-name {
 .amm-skel--w60 { width: 60%; }
 .amm-skel--w70 { width: 70%; }
 
-/* Column headers row */
+/* Column headers row — grid set inline by JS to match data rows */
 .amm-col-headers {
   display: grid;
-  grid-template-columns: 96px repeat(3, 1fr);
-  gap: 6px;
-  margin-bottom: 2px;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+  padding: 0 4px;
 }
-.amm-col-label-spacer { /* blank first cell */ }
 .amm-col-hdr {
   font-size: 9px;
   font-weight: 700;
@@ -3654,21 +3669,44 @@ td.match-player-winner .match-player-name {
   text-transform: uppercase;
   color: var(--text-muted);
   text-align: right;
-  padding-right: 2px;
 }
 
-/* Target rows */
-.amm-targets { display: flex; flex-direction: column; gap: 6px; }
+/* Target rows — grid set inline by JS */
+.amm-targets { display: flex; flex-direction: column; }
 
 .amm-target-row {
   display: grid;
-  grid-template-columns: 96px repeat(3, 1fr);
   align-items: center;
-  gap: 6px;
+  gap: 8px;
+  padding: 7px 4px;
+  border-radius: 6px;
+  transition: background 0.15s;
+}
+.amm-row-even { background: rgba(0,0,0,0.024); }
+.amm-target-row:hover { background: rgba(168,85,247,0.05); }
+
+/* Card thumbnail inside target rows */
+.amm-target-thumb {
+  width: 36px;
+  height: 50px;
+  object-fit: cover;
+  object-position: center 10%;
+  border-radius: 4px;
+  display: block;
+  opacity: 0;
+  transition: opacity 0.25s;
+  background: var(--border);
+}
+.amm-target-thumb.loaded { opacity: 1; }
+.amm-target-thumb.err,
+.amm-thumb-ph {
+  opacity: 1;
+  background: linear-gradient(135deg, rgba(168,85,247,0.12), rgba(168,85,247,0.04));
 }
 
-.amm-target-label {
-  font-size: 12px;
+/* Deck name — larger, prominent */
+.amm-target-name {
+  font-size: 14px;
   font-weight: 700;
   color: var(--text);
   white-space: nowrap;
@@ -3676,7 +3714,7 @@ td.match-player-winner .match-player-name {
   text-overflow: ellipsis;
 }
 
-/* Each data cell: just numbers, no bars */
+/* Each stat cell */
 .amm-col-cell {
   display: flex;
   flex-direction: column;
@@ -3685,7 +3723,7 @@ td.match-player-winner .match-player-name {
 }
 
 .amm-pct-main {
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   color: var(--text);
@@ -3703,38 +3741,86 @@ td.match-player-winner .match-player-name {
 .amm-divider {
   border: none;
   border-top: 1px solid var(--border);
-  margin: 2px 0;
+  margin: 6px 0;
 }
 
-/* Combined totals row */
+/* Combined totals row — grid set inline by JS */
 .amm-combined-row {
   display: grid;
-  grid-template-columns: 96px repeat(3, 1fr);
   align-items: center;
-  gap: 6px;
-  padding: 7px 10px;
+  gap: 8px;
+  padding: 8px 10px;
   background: rgba(168,85,247,0.06);
   border: 1px solid rgba(168,85,247,0.18);
   border-radius: 8px;
   margin-top: 2px;
 }
-
 .amm-combined-label-cell {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   color: #a855f7;
   white-space: nowrap;
 }
+.amm-combined-cell { display: flex; flex-direction: column; align-items: flex-end; }
+.amm-combined-cell .amm-pct-main { font-size: 14px; color: #a855f7; }
 
-.amm-combined-cell {
+/* ── Prize-out probability section ──────────────────────────── */
+.amm-prize {
+  margin-top: 10px;
+  padding: 12px 14px;
+  background: rgba(168,85,247,0.04);
+  border: 1px solid rgba(168,85,247,0.14);
+  border-radius: 10px;
+}
+.amm-prize-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--text-muted);
+  margin-bottom: 10px;
+  line-height: 1.4;
+}
+.amm-prize-em {
+  font-style: italic;
+  color: #c084fc;
+  font-weight: 700;
+}
+.amm-prize-cols {
+  display: grid;
+  grid-template-columns: 1fr 1px 1fr;
+  gap: 0;
+}
+.amm-prize-sep {
+  background: rgba(168,85,247,0.2);
+  margin: 4px 0;
+}
+.amm-prize-col {
   display: flex;
   flex-direction: column;
-  align-items: flex-end;
+  align-items: center;
+  gap: 3px;
+  padding: 0 12px;
 }
-
-.amm-combined-cell .amm-pct-main {
-  font-size: 13px;
-  color: #a855f7;
+.amm-prize-copies {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.amm-prize-pct {
+  font-size: 26px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+.amm-prize-pct--warn { color: #f59e0b; }
+.amm-prize-pct--safe { color: #22c55e; }
+.amm-prize-note {
+  font-size: 10px;
+  color: var(--text-muted);
+  text-align: center;
+  line-height: 1.35;
 }
 
 /* Recommendation pill */
@@ -3745,8 +3831,8 @@ td.match-player-winner .match-player-name {
   padding: 9px 12px;
   border-radius: 10px;
   border: 1px solid;
+  margin-top: 10px;
 }
-
 .amm-rec--skip   { background: rgba(107,114,128,0.06); border-color: rgba(107,114,128,0.2); }
 .amm-rec--1copy  { background: rgba(234,179,8,0.07);   border-color: rgba(234,179,8,0.25); }
 .amm-rec--2copy  { background: rgba(34,197,94,0.07);   border-color: rgba(34,197,94,0.25); }
@@ -3760,7 +3846,6 @@ td.match-player-winner .match-player-name {
   border-radius: 999px;
   white-space: nowrap;
 }
-
 .amm-rec--skip  .amm-rec-badge { background: #e5e7eb; color: #374151; }
 .amm-rec--1copy .amm-rec-badge { background: #fef9c3; color: #854d0e; }
 .amm-rec--2copy .amm-rec-badge { background: #dcfce7; color: #166534; }
@@ -3780,20 +3865,15 @@ td.match-player-winner .match-player-name {
 
 /* Mobile: stack layout */
 @media (max-width: 768px) {
-  .amm-layout {
-    grid-template-columns: 1fr;
-  }
+  .amm-layout { grid-template-columns: 1fr; }
   .amm-hero {
     min-height: 160px;
     border-right: none;
     border-bottom: 1px solid var(--border);
   }
   .amm-stats { padding: 14px 16px; }
-  .amm-col-headers,
-  .amm-target-row,
-  .amm-combined-row { grid-template-columns: 80px repeat(3, 1fr); gap: 5px; }
-  .amm-pct-main { font-size: 11px; }
+  .amm-target-name { font-size: 13px; }
+  .amm-pct-main { font-size: 13px; }
   .amm-col-hdr  { font-size: 8px; }
-  .amm-pct-sub  { font-size: 9px; }
-  .amm-target-label { font-size: 11px; }
+  .amm-prize-pct { font-size: 22px; }
 }

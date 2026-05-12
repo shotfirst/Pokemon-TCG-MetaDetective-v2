@@ -1554,21 +1554,31 @@
         return;
       }
 
-      const targets = data.targets || [];
-      const hasDay2 = data.has_topcut_data;          // day2_total > 0
-      const hasBracket = data.has_bracket_data;      // topcut_total > 0
+      const targets   = data.targets || [];
+      const hasDay2   = data.has_topcut_data;
+      const hasBracket = data.has_bracket_data;
       const threshold = data.topcut_threshold || 0;
 
-      // Column headers
+      // Dynamic grid: [thumb 36px] [name 1fr] [stat cols 68px each]
+      const nStats  = 1 + (hasDay2 ? 1 : 0) + (hasBracket ? 1 : 0);
+      const gridCols = '36px 1fr ' + Array(nStats).fill('68px').join(' ');
+
+      // Column headers row
       const headerHtml =
-        '<div class="amm-col-headers">' +
-          '<div class="amm-col-label-spacer"></div>' +
+        '<div class="amm-col-headers" style="grid-template-columns:' + gridCols + '">' +
+          '<div></div>' +
+          '<div></div>' +
           '<div class="amm-col-hdr">Day 1</div>' +
-          (hasDay2   ? '<div class="amm-col-hdr">Day 2</div>' : '') +
+          (hasDay2    ? '<div class="amm-col-hdr">Day 2</div>' : '') +
           (hasBracket ? '<div class="amm-col-hdr">Top ' + threshold + '</div>' : '') +
         '</div>';
 
-      const targetRows = targets.map(t => {
+      // Target deck rows
+      const targetRows = targets.map((t, i) => {
+        const thumbHtml = t.card_image_url
+          ? '<img class="amm-target-thumb" src="' + escapeHtml(t.card_image_url) + '" alt="" loading="lazy" onload="this.classList.add(\'loaded\')" onerror="this.classList.add(\'err\')">'
+          : '<div class="amm-target-thumb amm-thumb-ph"></div>';
+
         const d1Cell =
           '<div class="amm-col-cell">' +
             '<span class="amm-pct-main">' + t.pct.toFixed(1) + '%</span>' +
@@ -1578,44 +1588,64 @@
         const d2Cell = hasDay2
           ? '<div class="amm-col-cell">' +
               '<span class="amm-pct-main">' + t.day2_pct.toFixed(1) + '%</span>' +
-              '<span class="amm-pct-sub">' + t.day2_count + ' players</span>' +
+              '<span class="amm-pct-sub">' + t.day2_count + '</span>' +
             '</div>'
           : '';
 
         const tcCell = hasBracket
           ? '<div class="amm-col-cell">' +
               '<span class="amm-pct-main">' + t.topcut_pct.toFixed(1) + '%</span>' +
-              '<span class="amm-pct-sub">' + t.topcut_count + ' players</span>' +
+              '<span class="amm-pct-sub">' + t.topcut_count + '</span>' +
             '</div>'
           : '';
 
         return (
-          '<div class="amm-target-row">' +
-            '<div class="amm-target-label">' + escapeHtml(t.family) + '</div>' +
+          '<div class="amm-target-row' + (i % 2 === 0 ? ' amm-row-even' : '') + '" style="grid-template-columns:' + gridCols + '">' +
+            thumbHtml +
+            '<div class="amm-target-name">' + escapeHtml(t.family) + '</div>' +
             d1Cell + d2Cell + tcCell +
           '</div>'
         );
       }).join('');
 
       // Combined totals row
-      const d2CombinedCell = hasDay2
-        ? '<div class="amm-col-cell amm-combined-cell">' +
-            '<span class="amm-pct-main">' + (data.combined_day2_pct || 0).toFixed(1) + '%</span>' +
-          '</div>'
+      const d2CombCell = hasDay2
+        ? '<div class="amm-col-cell amm-combined-cell"><span class="amm-pct-main">' + (data.combined_day2_pct || 0).toFixed(1) + '%</span></div>'
         : '';
-      const tcCombinedCell = hasBracket
-        ? '<div class="amm-col-cell amm-combined-cell">' +
-            '<span class="amm-pct-main">' + data.combined_topcut_pct.toFixed(1) + '%</span>' +
-          '</div>'
+      const tcCombCell = hasBracket
+        ? '<div class="amm-col-cell amm-combined-cell"><span class="amm-pct-main">' + data.combined_topcut_pct.toFixed(1) + '%</span></div>'
         : '';
 
       const combinedRow =
-        '<div class="amm-target-row amm-combined-row">' +
-          '<div class="amm-target-label amm-combined-label-cell">Combined</div>' +
-          '<div class="amm-col-cell amm-combined-cell">' +
-            '<span class="amm-pct-main">' + data.combined_pct.toFixed(1) + '%</span>' +
+        '<div class="amm-combined-row" style="grid-template-columns:' + gridCols + '">' +
+          '<div></div>' +
+          '<div class="amm-combined-label-cell">All targets</div>' +
+          '<div class="amm-col-cell amm-combined-cell"><span class="amm-pct-main">' + data.combined_pct.toFixed(1) + '%</span></div>' +
+          d2CombCell + tcCombCell +
+        '</div>';
+
+      // Prize-out probability (Pokemon TCG: 60-card deck, 6 prizes set aside)
+      // P(1 copy prized)      = 6/60          = 10.0%
+      // P(both 2 copies prized) = (6×5)/(60×59) ≈ 0.85%
+      const prize1Pct = (6 / 60 * 100).toFixed(1);
+      const prize2Pct = (6 * 5 / (60 * 59) * 100).toFixed(2);
+
+      const prizeSection =
+        '<div class="amm-prize">' +
+          '<div class="amm-prize-label">Chance to prize your <em class="amm-prize-em">pink ice cream swirl</em></div>' +
+          '<div class="amm-prize-cols">' +
+            '<div class="amm-prize-col">' +
+              '<div class="amm-prize-copies">1 copy</div>' +
+              '<div class="amm-prize-pct amm-prize-pct--warn">' + prize1Pct + '%</div>' +
+              '<div class="amm-prize-note">locked out 1 in 10 games</div>' +
+            '</div>' +
+            '<div class="amm-prize-sep"></div>' +
+            '<div class="amm-prize-col">' +
+              '<div class="amm-prize-copies">2 copies</div>' +
+              '<div class="amm-prize-pct amm-prize-pct--safe">' + prize2Pct + '%</div>' +
+              '<div class="amm-prize-note">both prized &lt;1 in 100 games</div>' +
+            '</div>' +
           '</div>' +
-          d2CombinedCell + tcCombinedCell +
         '</div>';
 
       const recClass = {
@@ -1635,6 +1665,7 @@
         '<div class="amm-targets">' + targetRows + '</div>' +
         '<hr class="amm-divider">' +
         combinedRow +
+        prizeSection +
         '<div class="amm-rec ' + recClass + '">' +
           '<span class="amm-rec-badge">' + escapeHtml(recLabel) + '</span>' +
           '<span class="amm-rec-reason">' + escapeHtml(data.recommendation_reason) + '</span>' +
