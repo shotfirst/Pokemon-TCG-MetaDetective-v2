@@ -63,11 +63,12 @@ def invalidate_analytics_cache() -> None:
 
 def warmup_cache(logger=None) -> None:
     """Pre-compute analytics for every division × merge-mode × tournament scope
-    so page loads always hit a warm cache.
+    × day-filter so every toggle combination hits a warm cache instantly.
 
     Covers:
     - None (all tournaments combined, no filter)
     - [id] for each individual tournament in the DB
+    - day filters: None (all days), 1 (Day 1 only), 2 (Day 2 only)
 
     Called at startup (15 s delay) and after every successful scrape.
     Safe to call from any thread; all functions are individually cached.
@@ -87,15 +88,32 @@ def warmup_cache(logger=None) -> None:
         except Exception:  # noqa: BLE001
             pass  # fall back to "all tournaments" only
 
+        day_filters = (None, 1, 2)
+
         for tid_list in tid_combos:
             for division in (None, "masters", "seniors", "juniors"):
                 for merge in (False, True):
-                    archetype_stats(division=division, merge_families=merge, tournament_ids=tid_list)
-                    matchup_matrix(division=division, merge_families=merge, tournament_ids=tid_list)
-                    insights(division=division, merge_families=merge, tournament_ids=tid_list)
+                    # conversion has no day param — warm once per div/merge
+                    archetype_conversion_stats(
+                        division=division, merge_families=merge, tournament_ids=tid_list
+                    )
+                    for day in day_filters:
+                        archetype_stats(
+                            division=division, merge_families=merge,
+                            tournament_ids=tid_list, day=day,
+                        )
+                        matchup_matrix(
+                            division=division, merge_families=merge,
+                            tournament_ids=tid_list, day=day,
+                        )
+                        insights(
+                            division=division, merge_families=merge,
+                            tournament_ids=tid_list, day=day,
+                        )
 
         _log.info(
-            "Analytics cache warmed up: %d tournament scope(s) × 4 divisions × 2 merge modes.",
+            "Analytics cache warmed up: %d tournament scope(s) × 4 divisions"
+            " × 2 merge modes × 3 day filters.",
             len(tid_combos),
         )
     except Exception as e:  # noqa: BLE001

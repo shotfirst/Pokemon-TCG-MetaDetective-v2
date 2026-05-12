@@ -79,6 +79,32 @@
   // Tiny sleep helper used by the retry loop.
   function _sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
 
+  // ---------- Client-side response cache -----------------------------------
+  // Stores successful GET responses keyed by their fully-resolved URL
+  // (including auto-injected tournament_ids and day params).  Each entry is
+  // { data, ts }.  Entries expire after _API_CACHE_TTL ms.  Mutations and
+  // non-analytics paths are never cached.  opts.noCache = true bypasses it.
+  const _apiCache    = new Map();
+  const _API_CACHE_TTL = 5 * 60 * 1000; // 5 minutes
+
+  function _apiCacheGet(key) {
+    const entry = _apiCache.get(key);
+    if (!entry) return undefined;
+    if (Date.now() - entry.ts > _API_CACHE_TTL) { _apiCache.delete(key); return undefined; }
+    return entry.data;
+  }
+  function _apiCacheSet(key, data) {
+    // Evict entries beyond 200 to bound memory usage.
+    if (_apiCache.size >= 200) {
+      const oldest = _apiCache.keys().next().value;
+      _apiCache.delete(oldest);
+    }
+    _apiCache.set(key, { data, ts: Date.now() });
+  }
+  // Called whenever the user changes their tournament selection so stale
+  // results from the old scope are not served for the new scope.
+  function clearApiCache() { _apiCache.clear(); }
+
   async function api(path, opts) {
     opts = opts || {};
     const headers = Object.assign({ 'Accept': 'application/json' }, opts.headers || {});
@@ -106,6 +132,14 @@
         const sep = path.includes('?') ? '&' : '?';
         path = path + sep + 'day=' + encodeURIComponent(day);
       }
+    }
+
+    // Client-side cache: serve GET analytics responses from memory when fresh.
+    // Mutations, settings paths, healthz, and explicit opts.noCache bypass it.
+    const isCacheable = !isMutate && !skipFilter && !opts.noCache;
+    if (isCacheable) {
+      const cached = _apiCacheGet(path);
+      if (cached !== undefined) return cached;
     }
 
     // Retry config: 2 attempts (1 automatic retry) on network errors or 5xx.
@@ -142,7 +176,10 @@
           if (attempt < maxAttempts) await _sleep(900 * attempt);
           continue;
         }
-        return body && body.data;
+        const data = body && body.data;
+        // Populate the client cache on success.
+        if (isCacheable && data !== undefined) _apiCacheSet(path, data);
+        return data;
       } catch (e) {
         clearTimeout(timer);
         if (callerSignal && callerListener) callerSignal.removeEventListener('abort', callerListener);
@@ -703,6 +740,9 @@
     // Reload whichever page is currently active after a successful scrape.
     // Shows a "Data updated" toast and calls the page module's .load() method.
     function _reloadCurrentPage() {
+      // New data on the server — flush the client cache so every section
+      // re-fetches fresh results instead of serving stale pre-scrape values.
+      clearApiCache();
       if (document.getElementById('matchup-matrix') &&
           MetaScope.dashboard && MetaScope.dashboard.load) {
         toast('Data updated', 'success');
@@ -858,6 +898,9 @@
           ? Array.from(MetaScope.state.tournamentIds)[0]
           : null
       );
+      // New tournament scope — flush the client cache so stale results from
+      // the previous scope are never served for the new one.
+      clearApiCache();
       renderOptions();
       renderLabel();
       populateDivisionCounts();
@@ -1288,7 +1331,7 @@
       // forever if a newer load() call fires and cancels this one mid-wait.
       clearTimeout(this._loadDebounce);
       await new Promise(resolve => {
-        this._loadDebounce = setTimeout(resolve, 150);
+        this._loadDebounce = setTimeout(resolve, 300);
         signal.addEventListener('abort', resolve, { once: true });
       });
       if (signal.aborted) return;
