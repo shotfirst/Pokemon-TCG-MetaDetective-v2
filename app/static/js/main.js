@@ -1559,21 +1559,18 @@
       const hasBracket = data.has_bracket_data;
       const threshold = data.topcut_threshold || 0;
 
-      // Dynamic grid: [thumb 36px] [name 1fr] [stat cols 68px each]
-      const nStats  = 1 + (hasDay2 ? 1 : 0) + (hasBracket ? 1 : 0);
-      const gridCols = '36px 1fr ' + Array(nStats).fill('68px').join(' ');
-
-      // Column headers row
+      // Column headers — spacer on left pushes stat headers to the right edge
       const headerHtml =
-        '<div class="amm-col-headers" style="grid-template-columns:' + gridCols + '">' +
-          '<div></div>' +
-          '<div></div>' +
-          '<div class="amm-col-hdr">Day 1</div>' +
-          (hasDay2    ? '<div class="amm-col-hdr">Day 2</div>' : '') +
-          (hasBracket ? '<div class="amm-col-hdr">Top ' + threshold + '</div>' : '') +
+        '<div class="amm-col-headers">' +
+          '<div class="amm-hdr-spacer"></div>' +
+          '<div class="amm-hdr-stats">' +
+            '<div class="amm-col-hdr">Day 1</div>' +
+            (hasDay2    ? '<div class="amm-col-hdr">Day 2</div>' : '') +
+            (hasBracket ? '<div class="amm-col-hdr">Top ' + threshold + '</div>' : '') +
+          '</div>' +
         '</div>';
 
-      // Target deck rows
+      // Target deck rows — flex: name auto-sizes left, stats pushed right
       const targetRows = targets.map((t, i) => {
         const thumbHtml = t.card_image_url
           ? '<img class="amm-target-thumb" src="' + escapeHtml(t.card_image_url) + '" alt="" loading="lazy" onload="this.classList.add(\'loaded\')" onerror="this.classList.add(\'err\')">'
@@ -1600,10 +1597,12 @@
           : '';
 
         return (
-          '<div class="amm-target-row' + (i % 2 === 0 ? ' amm-row-even' : '') + '" style="grid-template-columns:' + gridCols + '">' +
-            thumbHtml +
-            '<div class="amm-target-name">' + escapeHtml(t.family) + '</div>' +
-            d1Cell + d2Cell + tcCell +
+          '<div class="amm-target-row' + (i % 2 === 0 ? ' amm-row-even' : '') + '">' +
+            '<div class="amm-row-id">' +
+              thumbHtml +
+              '<div class="amm-target-name">' + escapeHtml(t.family) + '</div>' +
+            '</div>' +
+            '<div class="amm-row-stats">' + d1Cell + d2Cell + tcCell + '</div>' +
           '</div>'
         );
       }).join('');
@@ -1617,11 +1616,12 @@
         : '';
 
       const combinedRow =
-        '<div class="amm-combined-row" style="grid-template-columns:' + gridCols + '">' +
-          '<div></div>' +
+        '<div class="amm-combined-row">' +
           '<div class="amm-combined-label-cell">All targets</div>' +
-          '<div class="amm-col-cell amm-combined-cell"><span class="amm-pct-main">' + data.combined_pct.toFixed(1) + '%</span></div>' +
-          d2CombCell + tcCombCell +
+          '<div class="amm-row-stats">' +
+            '<div class="amm-col-cell amm-combined-cell"><span class="amm-pct-main">' + data.combined_pct.toFixed(1) + '%</span></div>' +
+            d2CombCell + tcCombCell +
+          '</div>' +
         '</div>';
 
       // Prize-out probability (Pokemon TCG: 60-card deck, 6 prizes set aside)

@@ -3533,11 +3533,11 @@ td.match-player-winner .match-player-name {
 
 /* Section header — matches card-head style but with its own padding since .amm-card has padding:0 */
 .amm-section-head {
-  padding: 16px 20px 14px;
+  padding: 10px 20px 10px;
   border-bottom: 1px solid var(--border);
 }
 .amm-section-head h2 {
-  margin: 0 0 3px;
+  margin: 0 0 2px;
   font-size: 17px;
   font-weight: 700;
 }
@@ -3548,58 +3548,59 @@ td.match-player-winner .match-player-name {
 
 .amm-layout {
   display: grid;
-  grid-template-columns: 220px 1fr;
+  grid-template-columns: 190px 1fr;
   gap: 0;
-  min-height: 220px;
+  min-height: 160px;
 }
 
-/* Left hero: full-bleed card art with gradient overlay */
+/* Left hero: full card visible with gradient overlay for text */
 .amm-hero {
   position: relative;
   overflow: hidden;
   border-right: 1px solid var(--border);
+  background: #0d0b18;
 }
 
 .amm-card-bg {
   position: absolute;
   inset: 0;
-  background-size: cover;
-  background-position: center 15%;
+  background-size: contain;
+  background-position: center center;
   background-repeat: no-repeat;
-  transform: scale(1.06);
-  transition: transform 600ms ease;
+  transition: transform 400ms ease;
 }
-.amm-hero:hover .amm-card-bg { transform: scale(1.0); }
+.amm-hero:hover .amm-card-bg { transform: scale(1.04); }
 
 .amm-hero-overlay {
   position: absolute;
   inset: 0;
   background: linear-gradient(
     to bottom,
-    rgba(10,10,20,0.10) 0%,
-    rgba(10,10,20,0.35) 50%,
-    rgba(10,10,20,0.82) 100%
+    rgba(10,8,24,0.0)  0%,
+    rgba(10,8,24,0.0)  45%,
+    rgba(10,8,24,0.65) 72%,
+    rgba(10,8,24,0.88) 100%
   );
 }
 
 .amm-hero-content {
   position: absolute;
   bottom: 0; left: 0; right: 0;
-  padding: 18px 16px 16px;
+  padding: 12px 14px 12px;
 }
 
 .amm-eyebrow {
-  font-size: 9px;
+  font-size: 8px;
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: rgba(216,180,254,0.9);
-  margin-bottom: 4px;
+  margin-bottom: 3px;
 }
 
 .amm-title {
-  margin: 0 0 4px;
-  font-size: 17px;
+  margin: 0 0 3px;
+  font-size: 15px;
   font-weight: 800;
   letter-spacing: -0.02em;
   line-height: 1.2;
@@ -3610,7 +3611,7 @@ td.match-player-winner .match-player-name {
 .amm-ex {
   display: inline-block;
   margin-left: 4px;
-  font-size: 10px;
+  font-size: 9px;
   font-weight: 800;
   background: linear-gradient(90deg, #d8b4fe, #f9a8d4);
   -webkit-background-clip: text;
@@ -3621,7 +3622,7 @@ td.match-player-winner .match-player-name {
 }
 
 .amm-subtitle {
-  font-size: 11px;
+  font-size: 10px;
   line-height: 1.4;
   margin: 0;
   color: rgba(255,255,255,0.72);
@@ -3629,10 +3630,10 @@ td.match-player-winner .match-player-name {
 
 /* Right stats panel */
 .amm-stats {
-  padding: 18px 20px;
+  padding: 10px 16px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 6px;
   justify-content: center;
 }
 
@@ -3654,15 +3655,17 @@ td.match-player-winner .match-player-name {
 .amm-skel--w60 { width: 60%; }
 .amm-skel--w70 { width: 70%; }
 
-/* Column headers row — grid set inline by JS to match data rows */
+/* Column headers — flex, spacer pushes stat labels to right edge */
 .amm-col-headers {
-  display: grid;
+  display: flex;
   align-items: center;
-  gap: 8px;
-  margin-bottom: 4px;
+  margin-bottom: 2px;
   padding: 0 4px;
 }
+.amm-hdr-spacer { flex: 1 1 auto; }
+.amm-hdr-stats  { display: flex; }
 .amm-col-hdr {
+  width: 68px;
   font-size: 9px;
   font-weight: 700;
   letter-spacing: 0.07em;
@@ -3671,31 +3674,46 @@ td.match-player-winner .match-player-name {
   text-align: right;
 }
 
-/* Target rows — grid set inline by JS */
+/* Target rows — flex: id group left, stats right */
 .amm-targets { display: flex; flex-direction: column; }
 
 .amm-target-row {
-  display: grid;
+  display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 7px 4px;
+  padding: 4px 4px;
   border-radius: 6px;
   transition: background 0.15s;
 }
-.amm-row-even { background: rgba(0,0,0,0.024); }
+.amm-row-even { background: rgba(0,0,0,0.028); }
 .amm-target-row:hover { background: rgba(168,85,247,0.05); }
 
-/* Card thumbnail inside target rows */
+/* Left group: thumbnail + name */
+.amm-row-id {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+  min-width: 0;
+}
+
+/* Right group: stat cells flush right */
+.amm-row-stats {
+  display: flex;
+  margin-left: auto;
+}
+
+/* Card thumbnail */
 .amm-target-thumb {
-  width: 36px;
-  height: 50px;
+  width: 28px;
+  height: 39px;
   object-fit: cover;
   object-position: center 10%;
-  border-radius: 4px;
+  border-radius: 3px;
   display: block;
   opacity: 0;
   transition: opacity 0.25s;
   background: var(--border);
+  flex-shrink: 0;
 }
 .amm-target-thumb.loaded { opacity: 1; }
 .amm-target-thumb.err,
@@ -3704,18 +3722,17 @@ td.match-player-winner .match-player-name {
   background: linear-gradient(135deg, rgba(168,85,247,0.12), rgba(168,85,247,0.04));
 }
 
-/* Deck name — larger, prominent */
+/* Deck name */
 .amm-target-name {
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 700;
   color: var(--text);
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
-/* Each stat cell */
+/* Stat cell — fixed width aligns with column header */
 .amm-col-cell {
+  width: 68px;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
@@ -3723,7 +3740,7 @@ td.match-player-winner .match-player-name {
 }
 
 .amm-pct-main {
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   color: var(--text);
@@ -3741,43 +3758,41 @@ td.match-player-winner .match-player-name {
 .amm-divider {
   border: none;
   border-top: 1px solid var(--border);
-  margin: 6px 0;
+  margin: 4px 0;
 }
 
-/* Combined totals row — grid set inline by JS */
+/* Combined totals row — flex matching target row */
 .amm-combined-row {
-  display: grid;
+  display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 8px 10px;
+  padding: 6px 10px;
   background: rgba(168,85,247,0.06);
   border: 1px solid rgba(168,85,247,0.18);
   border-radius: 8px;
-  margin-top: 2px;
 }
 .amm-combined-label-cell {
   font-size: 12px;
   font-weight: 700;
   color: #a855f7;
   white-space: nowrap;
+  flex: 1 1 auto;
 }
 .amm-combined-cell { display: flex; flex-direction: column; align-items: flex-end; }
-.amm-combined-cell .amm-pct-main { font-size: 14px; color: #a855f7; }
+.amm-combined-cell .amm-pct-main { font-size: 13px; color: #a855f7; }
 
 /* ── Prize-out probability section ──────────────────────────── */
 .amm-prize {
-  margin-top: 10px;
-  padding: 12px 14px;
+  margin-top: 6px;
+  padding: 8px 12px;
   background: rgba(168,85,247,0.04);
   border: 1px solid rgba(168,85,247,0.14);
   border-radius: 10px;
 }
 .amm-prize-label {
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 600;
-  letter-spacing: 0.01em;
   color: var(--text-muted);
-  margin-bottom: 10px;
+  margin-bottom: 6px;
   line-height: 1.4;
 }
 .amm-prize-em {
@@ -3788,28 +3803,27 @@ td.match-player-winner .match-player-name {
 .amm-prize-cols {
   display: grid;
   grid-template-columns: 1fr 1px 1fr;
-  gap: 0;
 }
 .amm-prize-sep {
   background: rgba(168,85,247,0.2);
-  margin: 4px 0;
+  margin: 2px 0;
 }
 .amm-prize-col {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 3px;
-  padding: 0 12px;
+  gap: 2px;
+  padding: 0 10px;
 }
 .amm-prize-copies {
-  font-size: 10px;
+  font-size: 9px;
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--text-muted);
 }
 .amm-prize-pct {
-  font-size: 26px;
+  font-size: 20px;
   font-weight: 900;
   font-variant-numeric: tabular-nums;
   line-height: 1;
@@ -3817,10 +3831,10 @@ td.match-player-winner .match-player-name {
 .amm-prize-pct--warn { color: #f59e0b; }
 .amm-prize-pct--safe { color: #22c55e; }
 .amm-prize-note {
-  font-size: 10px;
+  font-size: 9px;
   color: var(--text-muted);
   text-align: center;
-  line-height: 1.35;
+  line-height: 1.3;
 }
 
 /* Recommendation pill */
@@ -3828,10 +3842,10 @@ td.match-player-winner .match-player-name {
   display: flex;
   align-items: flex-start;
   gap: 10px;
-  padding: 9px 12px;
+  padding: 7px 12px;
   border-radius: 10px;
   border: 1px solid;
-  margin-top: 10px;
+  margin-top: 6px;
 }
 .amm-rec--skip   { background: rgba(107,114,128,0.06); border-color: rgba(107,114,128,0.2); }
 .amm-rec--1copy  { background: rgba(234,179,8,0.07);   border-color: rgba(234,179,8,0.25); }
