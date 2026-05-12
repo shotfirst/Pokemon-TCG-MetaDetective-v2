@@ -677,6 +677,109 @@ def backfill_set_codes() -> dict:
     return result
 
 
+_backfill_decklists_lock = threading.Lock()   # only one backfill runs at a time
+
+
+def backfill_missing_decklists() -> dict:
+    """Fetch and store decklists for players who have a decklist_url but no
+    decklist rows yet.  Respects the per-division placement caps:
+      - Masters  → top MAX_DECKLISTS_MASTERS  (default 256)
+      - Seniors / Juniors → top MAX_DECKLISTS_PER_DIVISION (default 64)
+
+    Single-flight: if a backfill is already running this call returns
+    immediately so startup thread + API trigger never race.
+    Safe to call repeatedly — per-player re-check skips already-done rows.
+    """
+    if not _backfill_decklists_lock.acquire(blocking=False):
+        log.info("backfill_missing_decklists: already running — skipping duplicate call")
+        return {"skipped": True}
+    try:
+        masters_limit = config.MAX_DECKLISTS_MASTERS
+        default_limit = config.MAX_DECKLISTS_PER_DIVISION
+
+        with db.db_cursor() as cur:
+            cur.execute(
+                """
+                SELECT p.id, p.decklist_url, p.division, p.final_standing
+                FROM players p
+                WHERE p.decklist_url IS NOT NULL
+                  AND NOT EXISTS (
+                      SELECT 1 FROM decklists d WHERE d.player_id = p.id
+                  )
+                  AND (
+                      (p.division = 'masters'
+                       AND (p.final_standing IS NULL OR p.final_standing <= ?))
+                      OR
+                      (p.division != 'masters'
+                       AND (p.final_standing IS NULL OR p.final_standing <= ?))
+                  )
+                ORDER BY p.division, p.final_standing
+                """,
+                (masters_limit, default_limit),
+            )
+            rows = cur.fetchall()
+
+        log.info(
+            "backfill_missing_decklists: %d players to process "
+            "(masters≤%d, others≤%d)",
+            len(rows), masters_limit, default_limit,
+        )
+
+        fetched = 0
+        inserted = 0
+        skipped_no_html = 0
+        skipped_parse_fail = 0
+        skipped_already_done = 0
+
+        for row in rows:
+            pid = row["id"]
+            url = row["decklist_url"]
+
+            # Re-check under the lock: the initial query snapshot may be stale
+            # if a previous run just finished while we were mid-loop.
+            with db.db_cursor() as chk:
+                chk.execute(
+                    "SELECT 1 FROM decklists WHERE player_id = ? LIMIT 1", (pid,)
+                )
+                if chk.fetchone():
+                    skipped_already_done += 1
+                    continue
+
+            html = fetch(url)          # network fetch; ~1.5 s delay per page
+            if not html:
+                skipped_no_html += 1
+                continue
+            fetched += 1
+            cards = parse_decklist(html)
+            if not cards:
+                skipped_parse_fail += 1
+                continue
+
+            # Commit each player individually — progress visible immediately
+            # and a restart doesn't discard all prior work.
+            _insert_decklist(pid, cards)   # opens its own commit transaction
+            inserted += 1
+
+            if inserted % 20 == 0:
+                log.info(
+                    "backfill_missing_decklists: %d/%d inserted so far",
+                    inserted, len(rows),
+                )
+
+        result = {
+            "candidates": len(rows),
+            "fetched": fetched,
+            "inserted": inserted,
+            "skipped_already_done": skipped_already_done,
+            "skipped_no_html": skipped_no_html,
+            "skipped_parse_fail": skipped_parse_fail,
+        }
+        log.info("backfill_missing_decklists complete: %s", result)
+        return result
+    finally:
+        _backfill_decklists_lock.release()
+
+
 # ---------- decks-page parser (day-stat extraction) ----------
 def _parse_decks_page(html: str) -> list[dict]:
     """Extract per-archetype day-1 / day-2 win-rate stats from a /decks page.
@@ -968,7 +1071,12 @@ def scrape_tournament(tournament_id: int, force: bool = False, _warmup: bool = T
             for div_name, _ in config.LABS_DIVISIONS:
                 div_players = [p for p in all_players if p.get("division") == div_name]
                 div_players.sort(key=lambda p: p.get("final_standing") or 9999)
-                for p in div_players[:config.MAX_DECKLISTS_PER_DIVISION]:
+                _dl_limit = (
+                    config.MAX_DECKLISTS_MASTERS
+                    if div_name == "masters"
+                    else config.MAX_DECKLISTS_PER_DIVISION
+                )
+                for p in div_players[:_dl_limit]:
                     if not p.get("decklist_url"):
                         continue
                     pid = _resolve_player_id(

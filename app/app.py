@@ -685,6 +685,26 @@ def api_card_image_cache_clear():
     return api_response({"cleared": True})
 
 
+@app.route("/api/scrape/backfill-decklists", methods=["POST"])
+def api_backfill_decklists():
+    """Fetch decklists for players who have a decklist_url but no stored
+    decklist (e.g. placements 65–256 for Masters that were previously skipped
+    by the old per-division cap of 64).  Password-gated.  Runs in a background
+    thread and returns immediately — check scrape.log for progress."""
+    if not _settings_unlocked():
+        return api_response(error="Settings locked. Enter edit password.", status=403)
+
+    def _run():
+        try:
+            result = scraper.backfill_missing_decklists()
+            scraper.log.info("backfill_decklists API result: %s", result)
+        except Exception as _e:  # noqa: BLE001
+            scraper.log.exception("backfill_decklists API error: %s", _e)
+
+    threading.Thread(target=_run, daemon=True).start()
+    return api_response({"status": "started"})
+
+
 @app.route("/api/scrape/now", methods=["POST"])
 def api_scrape_now():
     """Trigger a scrape of all tournaments. Password-gated (the site is
@@ -881,6 +901,15 @@ def _backfill_day_stats_if_needed() -> None:
         scraper.log.exception("Day-stats backfill failed: %s", e)
 
 
+def _backfill_missing_decklists_if_needed() -> None:
+    """Fetch decklists for players within the placement cap who have a URL
+    but no decklist rows (e.g. masters placements 65–256)."""
+    try:
+        scraper.backfill_missing_decklists()
+    except Exception as e:  # noqa: BLE001
+        scraper.log.exception("Missing-decklists backfill failed: %s", e)
+
+
 def _warn_unmapped_set_codes() -> None:
     """Log a warning for any set codes in the DB not covered by SET_CODE_MAP."""
     try:
@@ -913,6 +942,7 @@ def create_app() -> Flask:
     threading.Thread(target=_delayed, args=(_backfill_set_codes_if_needed, 8), daemon=True).start()
     threading.Thread(target=_delayed, args=(_warn_unmapped_set_codes, 10), daemon=True).start()
     threading.Thread(target=_delayed, args=(_backfill_day_stats_if_needed, 12), daemon=True).start()
+    threading.Thread(target=_delayed, args=(_backfill_missing_decklists_if_needed, 14), daemon=True).start()
     # Early warmup (2 s): pre-compute analytics from whatever data is already
     # in the DB so users who load the page immediately after a restart never
     # hit a cold cache and hang on a white screen.  If a subsequent scrape
