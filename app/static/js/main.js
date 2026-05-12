@@ -191,13 +191,18 @@
     _timer: null,
     _active: false,
     _retryFn: null,
+    _bannerMsg: null,
     isActive() { return !!this._active; },
-    start(retryFn) {
-      // Always update the retry callback so the most recent caller wins.
+    start(retryFn, message) {
+      // Always update the retry callback and message so the most recent caller wins.
       if (typeof retryFn === 'function') this._retryFn = retryFn;
+      if (message) this._bannerMsg = message;
       if (this._active) return;
       this._active = true;
       this._showBanner();
+      // Start with a 1 s delay before the first healthz poll so the banner
+      // appears immediately and the user gets a fast retry when the server
+      // is merely slow (not fully down).
       let delay = 3000;
       const maxDelay = 15000;
       const self = this;
@@ -224,13 +229,16 @@
             self._timer = setTimeout(poll, delay);
           });
       };
-      this._timer = setTimeout(poll, 3000);
+      // First poll after 1 s — fast enough to auto-retry a slow server
+      // without hammering it immediately.
+      this._timer = setTimeout(poll, 1000);
     },
     stop() {
       this._active = false;
       clearTimeout(this._timer);
       this._timer = null;
       this._retryFn = null;
+      this._bannerMsg = null;
       this._hideBanner();
     },
     _showBanner() {
@@ -254,7 +262,7 @@
       const spinner = document.createElement('span');
       spinner.style.cssText = 'display:inline-block;width:16px;height:16px;border:2px solid rgba(255,255,255,0.25);border-top-color:#fff;border-radius:50%;animation:md-spin 0.8s linear infinite;flex-shrink:0';
       const msg = document.createElement('span');
-      msg.textContent = 'Server not responding — reconnecting automatically…';
+      msg.textContent = this._bannerMsg || 'Server not responding — reconnecting automatically…';
       const btn = document.createElement('button');
       btn.textContent = 'Retry now';
       btn.style.cssText = 'margin-left:auto;padding:5px 14px;background:#3182ce;border:none;border-radius:6px;color:#fff;cursor:pointer;font-size:13px;font-weight:600;white-space:nowrap';
@@ -1244,8 +1252,13 @@
 
       // Debounce: wait 150 ms before sending requests.
       // Rapid filter clicks no longer flood the server with concurrent batches.
+      // IMPORTANT: also resolve on abort so the awaiting promise never hangs
+      // forever if a newer load() call fires and cancels this one mid-wait.
       clearTimeout(this._loadDebounce);
-      await new Promise(resolve => { this._loadDebounce = setTimeout(resolve, 150); });
+      await new Promise(resolve => {
+        this._loadDebounce = setTimeout(resolve, 150);
+        signal.addEventListener('abort', resolve, { once: true });
+      });
       if (signal.aborted) return;
 
       // Track which sections have resolved so the watchdog knows what's done.
@@ -1307,23 +1320,39 @@
           if (grid) grid.innerHTML = '<div class="muted" style="padding:14px">No conversion data yet — requires Day 2 tournament data.</div>';
         });
 
-      // Watchdog: if any section is still pending after 12 s, start the
-      // auto-reconnect loop instead of requiring a manual button click.
+      // Tier-1 watchdog (8 s): update still-pending skeletons so the user
+      // knows the server is computing, not dead.  Fires well before the
+      // reconnect banner so there is always visible feedback on slow cold starts.
+      const slowTimer = setTimeout(() => {
+        if (gen !== self._loadGen) return;
+        if (!resolved.stats && tbody)
+          tbody.innerHTML = '<tr><td colspan="8" class="muted" style="padding:20px;text-align:center">⏳ Still computing — server is working on it…</td></tr>';
+        if (!resolved.insights && carousel)
+          carousel.innerHTML = '<div class="muted" style="padding:20px;text-align:center">⏳ Computing insights — almost there…</div>';
+        if (!resolved.matrix && matrixEl)
+          matrixEl.innerHTML = '<div class="muted" style="padding:20px;text-align:center">⏳ Computing matchup matrix…</div>';
+      }, 8000);
+
+      // Tier-2 watchdog (15 s): start the auto-reconnect loop which polls
+      // /api/healthz and re-runs load() as soon as the server responds.
+      // Message distinguishes "slow compute" from "server down" so users aren't
+      // confused.
       const watchdog = setTimeout(() => {
         if (gen !== self._loadGen) return;
         if (!resolved.stats || !resolved.insights || !resolved.matrix) {
-          self._startReconnect(() => self.load());
+          self._startReconnect(() => self.load(), 'Server is busy computing — retrying automatically…');
         }
-      }, 12000);
+      }, 15000);
 
       await Promise.allSettled([statsP, insightsP, matrixP, conversionP]);
+      clearTimeout(slowTimer);
       clearTimeout(watchdog);
       if (gen === self._loadGen) this._stopReconnect();
     },
 
     // ── Auto-reconnect: thin delegates to the module-level MetaScope.reconnect
     // service so all pages share one banner and one health-poll loop.
-    _startReconnect(retryFn) { MetaScope.reconnect.start(retryFn); },
+    _startReconnect(retryFn, message) { MetaScope.reconnect.start(retryFn, message); },
     _stopReconnect() { MetaScope.reconnect.stop(); },
     _showRetryBtn(onClick) { MetaScope.reconnect.start(onClick); },
     _clearRetryBtn() {

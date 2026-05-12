@@ -893,9 +893,15 @@ def create_app() -> Flask:
     threading.Thread(target=_delayed, args=(_backfill_set_codes_if_needed, 8), daemon=True).start()
     threading.Thread(target=_delayed, args=(_warn_unmapped_set_codes, 10), daemon=True).start()
     threading.Thread(target=_delayed, args=(_backfill_day_stats_if_needed, 12), daemon=True).start()
-    # Warm up the analytics cache 15 s after startup — after initial scrape and
-    # backfill threads have had a chance to finish — so the first page load is instant.
-    threading.Thread(target=_delayed, args=(_warmup_analytics_cache, 15), daemon=True).start()
+    # Early warmup (2 s): pre-compute analytics from whatever data is already
+    # in the DB so users who load the page immediately after a restart never
+    # hit a cold cache and hang on a white screen.  If a subsequent scrape
+    # brings in new data it will call invalidate_analytics_cache() + warmup_cache()
+    # again, so this is safe and purely additive.
+    threading.Thread(target=_delayed, args=(_warmup_analytics_cache, 2), daemon=True).start()
+    # Full warmup (16 s): re-warm after all backfills (day-stats at 12 s) have
+    # had a chance to finish, ensuring day-filtered insight stats are accurate.
+    threading.Thread(target=_delayed, args=(_warmup_analytics_cache, 16), daemon=True).start()
     return app
 
 
