@@ -81,41 +81,45 @@ def warmup_cache(logger=None) -> None:
     import logging as _logging
     _log = logger or _logging.getLogger(__name__)
     try:
-        # Build tournament scope list: None (all) + one entry per tournament
-        tid_combos: list = [None]
-        try:
-            tid_combos += [[t["id"]] for t in db.list_tournaments()]
-        except Exception:  # noqa: BLE001
-            pass  # fall back to "all tournaments" only
-
+        # Warm only the "all tournaments combined" scope (tournament_ids=None).
+        #
+        # Previously we also warmed one entry per individual tournament, which
+        # multiplied the number of SQL calls by (N+1) — with N=2 tournaments
+        # that was 240 calls; on production's large DB each call took 0.4-0.5 s
+        # → total >120 s → warmup thread never finished → threads accumulated
+        # every 8 minutes → gunicorn deadlock → crash cycle.
+        #
+        # Per-tournament views are an edge-case filter used by a minority of
+        # sessions.  They will be computed lazily on first request (one cold
+        # SQL run per combination) and cached for 10 minutes — exactly the same
+        # behaviour as before the warmup existed.  The warmup's job is to keep
+        # the default "all tournaments" dashboard instant for all users.
         day_filters = (1, 2, None)  # day=1/2 warmed first so insights(day=None)'s
         #                              enrichment always finds them in cache
 
-        for tid_list in tid_combos:
-            for division in (None, "masters", "seniors", "juniors"):
-                for merge in (False, True):
-                    # conversion has no day param — warm once per div/merge
-                    archetype_conversion_stats(
-                        division=division, merge_families=merge, tournament_ids=tid_list
+        for division in (None, "masters", "seniors", "juniors"):
+            for merge in (False, True):
+                # conversion has no day param — warm once per div/merge
+                archetype_conversion_stats(
+                    division=division, merge_families=merge, tournament_ids=None
+                )
+                for day in day_filters:
+                    archetype_stats(
+                        division=division, merge_families=merge,
+                        tournament_ids=None, day=day,
                     )
-                    for day in day_filters:
-                        archetype_stats(
-                            division=division, merge_families=merge,
-                            tournament_ids=tid_list, day=day,
-                        )
-                        matchup_matrix(
-                            division=division, merge_families=merge,
-                            tournament_ids=tid_list, day=day,
-                        )
-                        insights(
-                            division=division, merge_families=merge,
-                            tournament_ids=tid_list, day=day,
-                        )
+                    matchup_matrix(
+                        division=division, merge_families=merge,
+                        tournament_ids=None, day=day,
+                    )
+                    insights(
+                        division=division, merge_families=merge,
+                        tournament_ids=None, day=day,
+                    )
 
         _log.info(
-            "Analytics cache warmed up: %d tournament scope(s) × 4 divisions"
-            " × 2 merge modes × 3 day filters.",
-            len(tid_combos),
+            "Analytics cache warmed up: all-tournaments scope × 4 divisions"
+            " × 2 merge modes × 3 day filters (80 combinations)."
         )
     except Exception as e:  # noqa: BLE001
         _log.warning("Analytics cache warmup failed (non-fatal): %s", e)

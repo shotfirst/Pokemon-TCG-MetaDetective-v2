@@ -12,15 +12,23 @@ from . import analytics, config, scrape_state, scraper
 log = logging.getLogger("metascope.scheduler")
 
 # Hard ceiling on how long a single warmup run may occupy its scheduler slot.
-# Normal warmup completes in <15 s; 120 s gives a 8× safety margin while
-# ensuring a stuck run (hung network call, slow SQL) never permanently blocks
-# all future re-warm attempts.
+# With the reduced warmup scope (all-tournaments only, ~80 calls) this should
+# complete in <60 s even on production's large DB.  120 s gives a 2× margin.
 _WARMUP_TIMEOUT_S = 120
 
-# Hard single-instance guard for warmup: if a previous run is still alive
-# (e.g. due to slow SQL on a large DB) we skip rather than letting runs
-# accumulate and pile up SQLite connections.
-_warmup_lock = threading.Lock()
+# Thread-reference guard: track the daemon thread by object so we can check
+# whether it is still alive at the START of the next tick.  This is the
+# correct fix for thread accumulation:
+#
+#   trylock.release() in a `finally` block releases the lock after the
+#   timeout even though the old thread is still running, allowing a new
+#   thread to start.  After N ticks we have N threads all hitting the DB
+#   simultaneously → escalating contention → gunicorn deadlock → crash.
+#
+#   Instead: store the thread reference.  If it's still alive at the next
+#   tick, skip entirely.  The thread will finish on its own and the tick
+#   after that will start a fresh one.
+_warmup_thread: threading.Thread | None = None
 
 
 def _guarded_daily_scrape() -> None:
@@ -59,42 +67,36 @@ def _check_stale_scrape() -> None:
 def _rewarm_and_watchdog() -> None:
     """Combined 8-minute job: watchdog check + cache re-warm.
 
-    The warmup is run in a daemon thread with a hard timeout so that a stuck
-    network call or slow SQL query can never permanently occupy this scheduler
-    slot and block all future re-warm attempts.  If the thread is still alive
-    after _WARMUP_TIMEOUT_S seconds we log a warning and return.
-
-    A tryacquire on _warmup_lock ensures that if a previous warmup thread is
-    still running (e.g. slow first-run SQL on a large DB), the next scheduled
-    tick is skipped entirely rather than letting runs queue up and accumulate
-    open SQLite connections.  max_instances=1 on the APScheduler job prevents
-    a second tick from even being dispatched while the first is still in this
-    function.
+    The warmup runs in a daemon thread.  We track the thread by reference so
+    that if the previous run is still alive we skip this tick entirely — no
+    new thread is spawned, no lock is needed.  This is the correct guard
+    against thread accumulation: a trylock that releases in `finally` still
+    allows a new thread to start while the old one is running.
     """
+    global _warmup_thread
     _check_stale_scrape()
-    if not _warmup_lock.acquire(blocking=False):
+
+    if _warmup_thread is not None and _warmup_thread.is_alive():
         log.info(
-            "cache re-warm skipped — previous warmup thread still running"
+            "cache re-warm skipped — previous warmup thread still running "
+            "(started as '%s')", _warmup_thread.name,
         )
         return
-    try:
-        t = threading.Thread(
-            target=analytics.warmup_cache,
-            kwargs={"logger": log},
-            daemon=True,
-            name="cache-rewarm",
+
+    _warmup_thread = threading.Thread(
+        target=analytics.warmup_cache,
+        kwargs={"logger": log},
+        daemon=True,
+        name="cache-rewarm",
+    )
+    _warmup_thread.start()
+    _warmup_thread.join(timeout=_WARMUP_TIMEOUT_S)
+    if _warmup_thread.is_alive():
+        log.warning(
+            "warmup_cache() did not finish within %d s — scheduler slot "
+            "released.  Next tick will skip if thread is still alive.",
+            _WARMUP_TIMEOUT_S,
         )
-        t.start()
-        t.join(timeout=_WARMUP_TIMEOUT_S)
-        if t.is_alive():
-            log.warning(
-                "warmup_cache() did not finish within %d s — releasing "
-                "scheduler slot. The warmup thread will continue in the "
-                "background and complete when SQL/network frees up.",
-                _WARMUP_TIMEOUT_S,
-            )
-    finally:
-        _warmup_lock.release()
 
 
 _scheduler: BackgroundScheduler | None = None

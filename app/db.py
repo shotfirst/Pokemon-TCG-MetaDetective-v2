@@ -71,6 +71,12 @@ CREATE TABLE IF NOT EXISTS players (
 CREATE INDEX IF NOT EXISTS idx_players_tournament ON players(tournament_id);
 CREATE INDEX IF NOT EXISTS idx_players_division ON players(division);
 CREATE INDEX IF NOT EXISTS idx_players_archetype ON players(deck_archetype);
+-- Composite indexes for the analytics GROUP BY / filter patterns:
+--   archetype_stats filters by (tournament_id, division) and groups by deck_archetype.
+--   A covering composite avoids separate lookups on each single-column index.
+CREATE INDEX IF NOT EXISTS idx_players_tid_div     ON players(tournament_id, division);
+CREATE INDEX IF NOT EXISTS idx_players_div_arch    ON players(division, deck_archetype);
+CREATE INDEX IF NOT EXISTS idx_players_day2        ON players(day2_flag);
 
 CREATE TABLE IF NOT EXISTS rounds (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -102,6 +108,11 @@ CREATE TABLE IF NOT EXISTS decklists (
 );
 
 CREATE INDEX IF NOT EXISTS idx_decklists_player ON decklists(player_id);
+-- card_type is the first filter in _card_category_for_archetype and
+-- _headline_card_for_archetype; compound with player_id avoids a full scan.
+CREATE INDEX IF NOT EXISTS idx_decklists_type_pid  ON decklists(card_type, player_id);
+-- card_name supports the LIKE prefix searches in _headline_card_for_archetype.
+CREATE INDEX IF NOT EXISTS idx_decklists_card_name ON decklists(card_name);
 
 CREATE TABLE IF NOT EXISTS settings (
     key TEXT PRIMARY KEY,
@@ -153,6 +164,20 @@ def init_db() -> None:
                 "CREATE INDEX IF NOT EXISTS idx_players_country "
                 "ON players(country)"
             )
+            # Composite analytics indexes — idempotent, safe to run every boot.
+            for idx_sql in (
+                "CREATE INDEX IF NOT EXISTS idx_players_tid_div "
+                "ON players(tournament_id, division)",
+                "CREATE INDEX IF NOT EXISTS idx_players_div_arch "
+                "ON players(division, deck_archetype)",
+                "CREATE INDEX IF NOT EXISTS idx_players_day2 "
+                "ON players(day2_flag)",
+                "CREATE INDEX IF NOT EXISTS idx_decklists_type_pid "
+                "ON decklists(card_type, player_id)",
+                "CREATE INDEX IF NOT EXISTS idx_decklists_card_name "
+                "ON decklists(card_name)",
+            ):
+                cur.execute(idx_sql)
             conn.commit()
             # Migration: add set_code and card_number to decklists.
             cur.execute("PRAGMA table_info(decklists)")
