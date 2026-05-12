@@ -774,7 +774,9 @@ def api_conversion():
     """Per-archetype Day-1 → Day-2 conversion stats."""
     div = _division()
     tids = _tournament_ids()
-    return api_response(analytics.archetype_conversion_stats(division=div, tournament_ids=tids))
+    return api_response(analytics.archetype_conversion_stats(
+        division=div, tournament_ids=tids, merge_families=_merge_families()
+    ))
 
 
 # ---------- security headers ----------

@@ -1308,7 +1308,7 @@
           toast('Could not load matchup matrix: ' + (e.message || 'unknown error'), 'error');
         });
 
-      const conversionP = api('/api/conversion?division=' + div, { timeoutMs: 30000, signal })
+      const conversionP = api('/api/conversion?division=' + div + '&merge=' + merge, { timeoutMs: 30000, signal })
         .then(convRows => {
           if (gen !== self._loadGen) return;
           self.state.conversion = convRows || [];
@@ -1536,28 +1536,22 @@
       }
       if (card) card.hidden = false;
 
-      const top = rows.slice(0, 12);
+      // Show top 3 by conversion % — sort descending first.
+      const top = [...rows].sort((a, b) => (b.conv_pct || 0) - (a.conv_pct || 0)).slice(0, 3);
 
-      // Compute conversion % tier thresholds for colour-coding front face
-      const sortedConv = [...top].sort((a, b) => (b.conv_pct || 0) - (a.conv_pct || 0));
-      const tierHigh = sortedConv.length > 2 ? (sortedConv[Math.floor(sortedConv.length / 3)].conv_pct || 0) : 0;
-      const tierMid  = sortedConv.length > 2 ? (sortedConv[Math.floor(2 * sortedConv.length / 3)].conv_pct || 0) : 0;
+      // Tier colours: high = top card, mid = 2nd, low = 3rd
+      const tierClass = (idx) => idx === 0 ? 'tier-high' : idx === 1 ? 'tier-mid' : 'tier-low';
 
       grid.innerHTML = top.map((r, idx) => {
-        const conv   = r.conv_pct  != null ? r.conv_pct.toFixed(1)  + '%' : '—';
-        const d1wr   = r.d1_wr     != null ? r.d1_wr.toFixed(1)     + '%' : '—';
-        const d2wr   = r.d2_wr     != null ? r.d2_wr.toFixed(1)     + '%' : '—';
-        const tier   = (r.conv_pct || 0) >= tierHigh ? 'tier-high'
-                     : (r.conv_pct || 0) >= tierMid  ? 'tier-mid' : 'tier-low';
-        const deltaHtml = r.delta_wr != null
-          ? '<span class="badge conv-delta ' + (r.delta_wr > 0 ? 'success' : r.delta_wr < 0 ? 'warn' : '') + '">'
-            + (r.delta_wr >= 0 ? '+' : '') + r.delta_wr.toFixed(1) + '%</span>'
-          : '';
-        const playersHtml = r.players_d1 ? (r.day2s + '/' + r.players_d1 + ' made Day 2') : '';
+        const conv  = r.conv_pct   != null ? r.conv_pct.toFixed(1)  + '%' : '—';
+        const d1wr  = r.d1_wr      != null ? r.d1_wr.toFixed(1)     + '%' : '—';
+        const d2wr  = r.d2_wr      != null ? r.d2_wr.toFixed(1)     + '%' : '—';
+        const field = r.usage_share != null ? r.usage_share.toFixed(1) + '% of field' : '';
+        const tier  = tierClass(idx);
         return (
           '<div class="conv-card" data-archetype="' + escapeHtml(r.archetype) + '">' +
           '<div class="conv-flip-wrap">' +
-          // FRONT
+          // FRONT: card art background + archetype name + big conversion %
           '<div class="conv-face conv-face-front">' +
           '<div class="conv-front-bg" data-conv-idx="' + idx + '"></div>' +
           '<div class="conv-front-overlay"></div>' +
@@ -1565,24 +1559,25 @@
           '<div class="conv-front-arch">' + escapeHtml(r.archetype) + '</div>' +
           '<div class="conv-front-pct ' + tier + '">' + conv + '</div>' +
           '<div class="conv-front-sublabel">Day 2 Conversion</div>' +
-          (playersHtml ? '<div class="conv-front-players">' + escapeHtml(playersHtml) + '</div>' : '') +
           '</div>' +
           '</div>' +
-          // BACK
+          // BACK: clear win-rate labels, field share, view deck link
           '<div class="conv-face conv-face-back">' +
           '<div class="conv-back-body">' +
           '<div class="conv-back-arch">' + escapeHtml(r.archetype) + '</div>' +
-          '<div class="conv-wr-row">' +
-          '<span class="conv-wr-label">D1</span>' +
-          '<span class="conv-wr-val">' + d1wr + '</span>' +
-          '<span class="conv-wr-arrow">→</span>' +
-          '<span class="conv-wr-val">' + d2wr + '</span>' +
-          '<span class="conv-wr-label">D2</span>' +
+          (field ? '<div class="conv-back-field">' + escapeHtml(field) + '</div>' : '') +
+          '<div class="conv-wr-block">' +
+          '<div class="conv-wr-item">' +
+          '<div class="conv-wr-item-label">Day 1 Win Rate</div>' +
+          '<div class="conv-wr-item-val">' + d1wr + '</div>' +
           '</div>' +
-          deltaHtml +
-          (playersHtml ? '<div class="conv-d2-count">' + escapeHtml(playersHtml) + '</div>' : '') +
+          '<div class="conv-wr-item">' +
+          '<div class="conv-wr-item-label">Day 2 Win Rate</div>' +
+          '<div class="conv-wr-item-val conv-wr-d2">' + d2wr + '</div>' +
+          '</div>' +
+          '</div>' +
           '<button class="btn btn-primary conv-view-btn">View deck →</button>' +
-          '<div class="conv-flip-back">↩ tap to flip back</div>' +
+          '<div class="conv-flip-back">↩ flip back</div>' +
           '</div>' +
           '</div>' +
           '</div>' +
@@ -1620,11 +1615,14 @@
         }
       });
 
-      // Fetch card art for each front face asynchronously
+      // Fetch card art for each front face asynchronously.
+      // Use server-provided card_hint (set + number) for a pinned, accurate lookup —
+      // the same system as the insights carousel, which is why that one shows the
+      // correct Crustle DRI 12 while the old conversion code (null hint) did not.
       top.forEach((r, idx) => {
         const bgEl = grid.querySelector('.conv-front-bg[data-conv-idx="' + idx + '"]');
         if (!bgEl) return;
-        this._fetchCardImage(r.archetype, 'day2', null).then(url => {
+        this._fetchCardImage(r.archetype, 'day2', r.card_hint || null).then(url => {
           if (url) {
             bgEl.style.backgroundImage = 'url(' + url + ')';
             const img = new Image();

@@ -574,9 +574,37 @@ def matchup_matrix(division: Optional[str] = None, min_matches: int = 5,
     return result
 
 
+def _conv_row_from_agg(agg: dict) -> dict:
+    """Compute derived fields (conv_pct, win rates, delta) from raw aggregates."""
+    d1 = agg["players_d1"]
+    d2 = agg["day2s"]
+    conv = (d2 / d1 * 100) if d1 > 0 else 0.0
+    d1g = agg["d1_wins"] + agg["d1_losses"] + agg["d1_ties"]
+    d2g = agg["d2_wins"] + agg["d2_losses"] + agg["d2_ties"]
+    d1_wr = (agg["d1_wins"] + 0.5 * agg["d1_ties"]) / d1g * 100 if d1g > 0 else None
+    d2_wr = (agg["d2_wins"] + 0.5 * agg["d2_ties"]) / d2g * 100 if d2g > 0 else None
+    delta = round(d2_wr - d1_wr, 1) if (d1_wr is not None and d2_wr is not None) else None
+    return {
+        "archetype": agg["archetype"],
+        "players_d1": d1,
+        "day2s": d2,
+        "conv_pct": round(conv, 1),
+        "d1_wins": agg["d1_wins"],
+        "d1_losses": agg["d1_losses"],
+        "d1_ties": agg["d1_ties"],
+        "d1_wr": round(d1_wr, 1) if d1_wr is not None else None,
+        "d2_wins": agg["d2_wins"],
+        "d2_losses": agg["d2_losses"],
+        "d2_ties": agg["d2_ties"],
+        "d2_wr": round(d2_wr, 1) if d2_wr is not None else None,
+        "delta_wr": delta,
+    }
+
+
 def archetype_conversion_stats(
     division: Optional[str] = None,
     tournament_ids: Optional[list[int]] = None,
+    merge_families: bool = False,
 ) -> list[dict]:
     """Return per-archetype Day-1 / Day-2 conversion stats aggregated from
     the `archetype_day_stats` table.
@@ -584,9 +612,10 @@ def archetype_conversion_stats(
     Each row contains:
         archetype, players_d1, day2s, conv_pct,
         d1_wins, d1_losses, d1_ties, d1_wr,
-        d2_wins, d2_losses, d2_ties, d2_wr, delta_wr
+        d2_wins, d2_losses, d2_ties, d2_wr, delta_wr,
+        usage_share, card_hint
     """
-    _key = _ck("archetype_conversion_stats", division, tournament_ids)
+    _key = _ck("archetype_conversion_stats", division, tournament_ids, merge_families)
     _val, _hit = _cget(_key)
     if _hit:
         return _val  # type: ignore[return-value]
@@ -622,33 +651,57 @@ def archetype_conversion_stats(
             """,
             div_args + tid_args,
         )
-        rows = [dict(r) for r in cur.fetchall()]
+        raw_rows = [dict(r) for r in cur.fetchall()]
 
-    out = []
-    for r in rows:
-        d1 = r["players_d1"] or 0
-        d2 = r["day2s"] or 0
-        conv = (d2 / d1 * 100) if d1 > 0 else 0.0
-        d1g = (r["d1_wins"] or 0) + (r["d1_losses"] or 0) + (r["d1_ties"] or 0)
-        d2g = (r["d2_wins"] or 0) + (r["d2_losses"] or 0) + (r["d2_ties"] or 0)
-        d1_wr = ((r["d1_wins"] or 0) + 0.5 * (r["d1_ties"] or 0)) / d1g * 100 if d1g > 0 else None
-        d2_wr = ((r["d2_wins"] or 0) + 0.5 * (r["d2_ties"] or 0)) / d2g * 100 if d2g > 0 else None
-        delta = round(d2_wr - d1_wr, 1) if (d1_wr is not None and d2_wr is not None) else None
-        out.append({
-            "archetype": r["archetype"],
-            "players_d1": d1,
-            "day2s": d2,
-            "conv_pct": round(conv, 1),
-            "d1_wins": r["d1_wins"] or 0,
-            "d1_losses": r["d1_losses"] or 0,
-            "d1_ties": r["d1_ties"] or 0,
-            "d1_wr": round(d1_wr, 1) if d1_wr is not None else None,
-            "d2_wins": r["d2_wins"] or 0,
-            "d2_losses": r["d2_losses"] or 0,
-            "d2_ties": r["d2_ties"] or 0,
-            "d2_wr": round(d2_wr, 1) if d2_wr is not None else None,
-            "delta_wr": delta,
-        })
+    if merge_families:
+        # Collapse variant rows into family buckets by re-aggregating counts.
+        grouped: dict[str, dict] = {}
+        for r in raw_rows:
+            fam = _family_of(r["archetype"])
+            g = grouped.setdefault(fam, {
+                "archetype": fam,
+                "players_d1": 0, "day2s": 0,
+                "d1_wins": 0, "d1_losses": 0, "d1_ties": 0,
+                "d2_wins": 0, "d2_losses": 0, "d2_ties": 0,
+            })
+            g["players_d1"] += r["players_d1"] or 0
+            g["day2s"]       += r["day2s"] or 0
+            g["d1_wins"]     += r["d1_wins"] or 0
+            g["d1_losses"]   += r["d1_losses"] or 0
+            g["d1_ties"]     += r["d1_ties"] or 0
+            g["d2_wins"]     += r["d2_wins"] or 0
+            g["d2_losses"]   += r["d2_losses"] or 0
+            g["d2_ties"]     += r["d2_ties"] or 0
+        out = [_conv_row_from_agg(g) for g in grouped.values()]
+    else:
+        out = [
+            _conv_row_from_agg({
+                "archetype": r["archetype"],
+                "players_d1": r["players_d1"] or 0,
+                "day2s":      r["day2s"] or 0,
+                "d1_wins":    r["d1_wins"] or 0,
+                "d1_losses":  r["d1_losses"] or 0,
+                "d1_ties":    r["d1_ties"] or 0,
+                "d2_wins":    r["d2_wins"] or 0,
+                "d2_losses":  r["d2_losses"] or 0,
+                "d2_ties":    r["d2_ties"] or 0,
+            })
+            for r in raw_rows
+        ]
+
+    # Field share: each archetype's share of the total Day-1 field.
+    total_d1 = sum(r["players_d1"] for r in out) or 1
+    for r in out:
+        r["usage_share"] = round(r["players_d1"] / total_d1 * 100, 1)
+
+    # Card hints: resolve the headline Pokémon for each archetype so the
+    # frontend can fetch the correct set-pinned card image (same system as
+    # insights carousel — fixes wrong-card images in the conversion grid).
+    for r in out:
+        r["card_hint"] = _headline_card_for_archetype(
+            r["archetype"], division=division, tournament_ids=tournament_ids
+        )
+
     _cput(_key, out)
     return out
 
