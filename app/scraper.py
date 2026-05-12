@@ -681,16 +681,14 @@ def backfill_set_codes() -> dict:
 def _parse_decks_page(html: str) -> list[dict]:
     """Extract per-archetype day-1 / day-2 win-rate stats from a /decks page.
 
-    The Limitless Labs /decks page embeds the same JSON-island format as every
-    other page.  We look for a payload that is a list of deck-aggregate objects.
-    Each object typically contains:
+    The Limitless Labs /decks page embeds JSON islands via the standard
+    `{"status":200,...,"body":"..."}` format.  The current API shape is:
 
-        deckId, deckName, count, day2, wins, losses, ties,
-        day2Wins, day2Losses, day2Ties   (may be absent on older events)
+        identifier, name, players, day2s, wins, losses, ties,
+        records: '{"1":{"wins":N,...},"2":{"wins":N,...}}'
 
-    We normalise these to snake_case and return a list of dicts keyed by
-    `archetype`.  Returns an empty list if nothing useful is found so that
-    the caller can safely skip the DB write.
+    Older events may use deckId/deckName/count and explicit day2Wins fields.
+    Both shapes are handled.  Returns an empty list if nothing useful is found.
     """
     payloads = _extract_payloads(html)
     # The decks payload is a list of deck-aggregate objects.
@@ -699,7 +697,10 @@ def _parse_decks_page(html: str) -> list[dict]:
         lambda p: (
             isinstance(p, list) and len(p) > 0
             and isinstance(p[0], dict)
-            and ("deckId" in p[0] or "deckName" in p[0] or "count" in p[0])
+            and (
+                "deckId" in p[0] or "deckName" in p[0] or "count" in p[0]
+                or "identifier" in p[0] or "day2s" in p[0] or "players" in p[0]
+            )
         ),
     )
     if not deck_list:
@@ -709,23 +710,48 @@ def _parse_decks_page(html: str) -> list[dict]:
     for d in deck_list:
         if not isinstance(d, dict):
             continue
-        archetype = _archetype_from(d.get("deckId"), d.get("deckName"))
+        # Support both API shapes.
+        deck_id   = d.get("deckId")   or d.get("identifier")
+        deck_name = d.get("deckName") or d.get("name")
+        archetype = _archetype_from(deck_id, deck_name)
         if not archetype or archetype == "Unknown":
             continue
-        count = int(d.get("count") or 0)
-        day2 = int(d.get("day2") or 0)
-        # Overall record (all rounds)
-        wins   = int(d.get("wins")   or 0)
-        losses = int(d.get("losses") or 0)
-        ties   = int(d.get("ties")   or 0)
-        # Day-2 record (if provided; else 0)
-        d2w = int(d.get("day2Wins")   or d.get("day2_wins")   or 0)
-        d2l = int(d.get("day2Losses") or d.get("day2_losses") or 0)
-        d2t = int(d.get("day2Ties")   or d.get("day2_ties")   or 0)
-        # Day-1 record = total minus day-2
-        d1w = max(wins   - d2w, 0)
-        d1l = max(losses - d2l, 0)
-        d1t = max(ties   - d2t, 0)
+        count = int(d.get("count") or d.get("players") or 0)
+        day2  = int(d.get("day2")  or d.get("day2s")   or 0)
+
+        # Parse the `records` field which may be a JSON string or a dict.
+        records = d.get("records", {})
+        if isinstance(records, str):
+            try:
+                records = json.loads(records)
+            except (ValueError, TypeError):
+                records = {}
+        if not isinstance(records, dict):
+            records = {}
+
+        r1 = records.get("1") or {}
+        r2 = records.get("2") or {}
+
+        if r1 or r2:
+            # New shape: per-day breakdown already split in records.
+            d1w = int(r1.get("wins")   or 0)
+            d1l = int(r1.get("losses") or 0)
+            d1t = int(r1.get("ties")   or 0)
+            d2w = int(r2.get("wins")   or 0)
+            d2l = int(r2.get("losses") or 0)
+            d2t = int(r2.get("ties")   or 0)
+        else:
+            # Old shape: aggregate total with explicit day-2 fields.
+            wins   = int(d.get("wins")   or 0)
+            losses = int(d.get("losses") or 0)
+            ties   = int(d.get("ties")   or 0)
+            d2w = int(d.get("day2Wins")   or d.get("day2_wins")   or 0)
+            d2l = int(d.get("day2Losses") or d.get("day2_losses") or 0)
+            d2t = int(d.get("day2Ties")   or d.get("day2_ties")   or 0)
+            d1w = max(wins   - d2w, 0)
+            d1l = max(losses - d2l, 0)
+            d1t = max(ties   - d2t, 0)
+
         rows.append({
             "archetype": archetype,
             "players_d1": count,
@@ -1103,7 +1129,8 @@ def scrape_day_stats_backfill() -> dict:
         any_rows = False
         for div_name, div_seg in config.LABS_DIVISIONS:
             decks_url = _div_url(base, div_seg, "decks")
-            d_html = fetch_cache_only(decks_url)
+            # Try cache first; fall back to live network fetch for missing pages.
+            d_html = fetch_cache_only(decks_url) or fetch(decks_url)
             if not d_html:
                 continue
             try:

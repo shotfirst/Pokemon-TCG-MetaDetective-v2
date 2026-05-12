@@ -107,11 +107,11 @@
         <span class="stale-warning-icon" aria-hidden="true">⚠</span>
         <span class="stale-warning-text">Stale data — not refreshed in over 48 h</span>
       </div>
-      <select class="select day-select" id="day-select" aria-label="Day filter" title="Filter by tournament day">
-        <option value="all">All days</option>
-        <option value="1">Day 1</option>
-        <option value="2">Day 2</option>
-      </select>
+      <div class="division-tabs day-tabs" id="day-tabs" role="tablist" aria-label="Day filter">
+        <button class="div-tab active" data-day="all" role="tab">All</button>
+        <button class="div-tab" data-day="1" role="tab">Day 1</button>
+        <button class="div-tab" data-day="2" role="tab">Day 2</button>
+      </div>
     </div>
   </div>
   {% endif %}

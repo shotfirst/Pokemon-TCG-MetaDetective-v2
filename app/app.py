@@ -75,6 +75,14 @@ def _tournament_ids() -> list[int] | None:
     return out or None
 
 
+def _day() -> int | None:
+    """Parse the optional ?day=1|2 filter. Returns None when missing or 'all'."""
+    raw = (request.args.get("day") or "").strip()
+    if raw in ("1", "2"):
+        return int(raw)
+    return None
+
+
 # ---------- HTML routes ----------
 @app.route("/")
 def home():
@@ -270,9 +278,10 @@ def _attach_card_fields(stats: list[dict], div: str | None,
 def api_meta():
     div = _division()
     tids = _tournament_ids()
+    day = _day()
     stats = analytics.archetype_stats(
         division=div, merge_families=_merge_families(),
-        tournament_ids=tids)
+        tournament_ids=tids, day=day)
     return api_response(_attach_card_fields(stats, div, tids))
 
 
@@ -281,7 +290,7 @@ def api_matrix():
     div = _division()
     return api_response(analytics.matchup_matrix(
         division=div, merge_families=_merge_families(),
-        tournament_ids=_tournament_ids()))
+        tournament_ids=_tournament_ids(), day=_day()))
 
 
 @app.route("/api/insights")
@@ -289,7 +298,7 @@ def api_insights():
     div = _division()
     return api_response(analytics.insights(
         division=div, merge_families=_merge_families(),
-        tournament_ids=_tournament_ids()))
+        tournament_ids=_tournament_ids(), day=_day()))
 
 
 @app.route("/api/compare-divisions")

@@ -153,12 +153,15 @@ def _family_of(archetype: Optional[str]) -> str:
 
 def _player_filter(division: Optional[str] = None,
                    tournament_ids: Optional[list[int]] = None,
+                   day: Optional[int] = None,
                    alias: str = "p") -> tuple[str, list]:
     """Build a `WHERE`-fragment + args for filtering on the players table.
 
     `alias` is the SQL alias of the players (or per-row players) table whose
     `division` and `tournament_id` columns we filter on. Both filters are
     optional; an empty `tournament_ids` is treated as "no filter".
+    `day` = 1 restricts to players who did NOT make day 2 (day2_flag=0);
+    `day` = 2 restricts to players who DID make day 2 (day2_flag=1).
     """
     parts: list[str] = []
     args: list = []
@@ -169,6 +172,9 @@ def _player_filter(division: Optional[str] = None,
         ph = ",".join("?" * len(tournament_ids))
         parts.append(f" AND {alias}.tournament_id IN ({ph}) ")
         args.extend(tournament_ids)
+    if day in (1, 2):
+        parts.append(f" AND {alias}.day2_flag = ? ")
+        args.append(1 if day == 2 else 0)
     return "".join(parts), args
 
 
@@ -221,7 +227,8 @@ def _archetypes_for_label(label: str) -> list[str]:
 
 def archetype_stats(division: Optional[str] = None, min_players: int = 1,
                     merge_families: bool = False,
-                    tournament_ids: Optional[list[int]] = None) -> list[dict]:
+                    tournament_ids: Optional[list[int]] = None,
+                    day: Optional[int] = None) -> list[dict]:
     """Compute usage / win rate / avg placing / day-2 conversion / consistency for archetypes.
 
     When `merge_families=True`, variant decks (e.g. 'Dragapult Blaziken',
@@ -229,11 +236,11 @@ def archetype_stats(division: Optional[str] = None, min_players: int = 1,
     the underlying counts are re-aggregated from raw rows so derived
     percentages stay correct.
     """
-    _key = _ck("archetype_stats", division, min_players, merge_families, tournament_ids)
+    _key = _ck("archetype_stats", division, min_players, merge_families, tournament_ids, day)
     _val, _hit = _cget(_key)
     if _hit:
         return _val  # type: ignore[return-value]
-    flt_sql, flt_args = _player_filter(division, tournament_ids)
+    flt_sql, flt_args = _player_filter(division, tournament_ids, day=day)
 
     with db.db_cursor() as cur:
         cur.execute(
@@ -460,19 +467,21 @@ def compare_divisions(top_n: int = 25, min_players: int = 2,
 
 def matchup_matrix(division: Optional[str] = None, min_matches: int = 5,
                    top_n: int = 12, merge_families: bool = False,
-                   tournament_ids: Optional[list[int]] = None) -> dict:
+                   tournament_ids: Optional[list[int]] = None,
+                   day: Optional[int] = None) -> dict:
     """Build a head-to-head matchup matrix across top archetypes.
 
     When `merge_families=True`, decks are collapsed to families both for
     determining the top-N axis and for bucketing each match.
+    `day` = 1 / 2 filters which players' rounds are included (via day2_flag).
     """
-    _key = _ck("matchup_matrix", division, min_matches, top_n, merge_families, tournament_ids)
+    _key = _ck("matchup_matrix", division, min_matches, top_n, merge_families, tournament_ids, day)
     _val, _hit = _cget(_key)
     if _hit:
         return _val  # type: ignore[return-value]
-    # Determine top archetypes by player count (in the same merge mode).
+    # Determine top archetypes by player count (in the same merge mode + day).
     stats = archetype_stats(division, merge_families=merge_families,
-                            tournament_ids=tournament_ids)
+                            tournament_ids=tournament_ids, day=day)
     top = [s["archetype"] for s in stats[:top_n] if s["archetype"]]
     top_set = set(top)
 
@@ -487,6 +496,11 @@ def matchup_matrix(division: Optional[str] = None, min_matches: int = 5,
         tour_sql = f" AND r.tournament_id IN ({ph}) "
         tour_args = list(tournament_ids)
 
+    day_sql = ""
+    if day in (1, 2):
+        flag = 1 if day == 2 else 0
+        day_sql = f" AND p1.day2_flag = {flag} AND p2.day2_flag = {flag} "
+
     matchups: dict[tuple[str, str], dict] = {}
     with db.db_cursor() as cur:
         cur.execute(
@@ -497,7 +511,7 @@ def matchup_matrix(division: Optional[str] = None, min_matches: int = 5,
             FROM rounds r
             JOIN players p1 ON r.player1_id = p1.id
             JOIN players p2 ON r.player2_id = p2.id
-            WHERE r.result IS NOT NULL {tour_sql}
+            WHERE r.result IS NOT NULL {tour_sql} {day_sql}
             """,
             tour_args,
         )
@@ -1156,13 +1170,14 @@ def _headline_card_for_archetype(
 
 
 def insights(division: Optional[str] = None, merge_families: bool = False,
-             tournament_ids: Optional[list[int]] = None) -> list[dict]:
-    _key = _ck("insights", division, merge_families, tournament_ids)
+             tournament_ids: Optional[list[int]] = None,
+             day: Optional[int] = None) -> list[dict]:
+    _key = _ck("insights", division, merge_families, tournament_ids, day)
     _val, _hit = _cget(_key)
     if _hit:
         return _val  # type: ignore[return-value]
     stats = archetype_stats(division, merge_families=merge_families,
-                            tournament_ids=tournament_ids)
+                            tournament_ids=tournament_ids, day=day)
     if not stats:
         _cput(_key, [])
         return []

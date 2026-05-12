@@ -99,6 +99,14 @@
       const sep = path.includes('?') ? '&' : '?';
       path = path + sep + 'tournament_ids=' + encodeURIComponent(csv);
     }
+    // Auto-attach the day filter to analytics endpoints.
+    if (!skipFilter) {
+      const day = (MetaScope.getDay ? MetaScope.getDay() : null) || 'all';
+      if (day !== 'all') {
+        const sep = path.includes('?') ? '&' : '?';
+        path = path + sep + 'day=' + encodeURIComponent(day);
+      }
+    }
 
     // Retry config: 2 attempts (1 automatic retry) on network errors or 5xx.
     // Client errors (4xx) and caller-aborted requests are not retried.
@@ -346,17 +354,21 @@
   }
 
   function initDaySelect(onChange) {
-    const sel = document.getElementById('day-select');
-    if (!sel) return;
+    const tabs = document.querySelectorAll('#day-tabs [data-day]');
+    if (!tabs.length) return;
     const current = getDay();
-    sel.value = current;
-    if (!sel.dataset.bound) {
-      sel.dataset.bound = '1';
-      sel.addEventListener('change', () => {
-        setDay(sel.value);
-        if (onChange) onChange(sel.value);
-      });
-    }
+    tabs.forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.day === current);
+      if (!btn.dataset.bound) {
+        btn.dataset.bound = '1';
+        btn.addEventListener('click', () => {
+          const d = btn.dataset.day;
+          setDay(d);
+          tabs.forEach(b => b.classList.toggle('active', b.dataset.day === d));
+          if (onChange) onChange(d);
+        });
+      }
+    });
   }
 
   MetaScope.getDay   = getDay;
