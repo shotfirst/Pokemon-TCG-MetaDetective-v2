@@ -409,6 +409,9 @@
     return _loadDivision();
   }
   function setDivision(d) {
+    // Guard: invalid or undefined values silently fall back to 'all' so a
+    // mis-wired event handler can never write "division=undefined" into the URL.
+    if (!_VALID_DIVISIONS.has(d)) d = 'all';
     const url = new URL(window.location.href);
     if (d === 'all') url.searchParams.delete('division');
     else url.searchParams.set('division', d);
@@ -422,10 +425,12 @@
     // only localStorage had the value and the user never clicks a tab before
     // the tab closes — beforeunload will still flush the right value).
     _saveDivisionSession(current);
-    document.querySelectorAll('.div-tab').forEach(btn => {
+    // Select only by [data-division] attribute — day pills have [data-day]
+    // and are never returned by this selector, regardless of shared CSS classes.
+    document.querySelectorAll('[data-division]').forEach(btn => {
       btn.classList.toggle('active', btn.dataset.division === current);
       btn.addEventListener('click', () => {
-        document.querySelectorAll('.div-tab').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('[data-division]').forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
         setDivision(btn.dataset.division);
         const ds = document.getElementById('div-select');
@@ -439,7 +444,7 @@
       divSelect.value = current;
       divSelect.addEventListener('change', () => {
         const d = divSelect.value;
-        document.querySelectorAll('.div-tab').forEach(b => b.classList.toggle('active', b.dataset.division === d));
+        document.querySelectorAll('[data-division]').forEach(b => b.classList.toggle('active', b.dataset.division === d));
         setDivision(d);
         if (onChange) onChange(d);
       });
