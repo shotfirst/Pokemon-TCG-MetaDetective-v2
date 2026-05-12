@@ -39,11 +39,18 @@
 </section>
 
 <section class="card" id="counters-card">
-  <div class="card-head">
-    <h2>Top 3 Counter Decks</h2>
-    <p class="muted">The decks with the strongest recorded win rate against this archetype.</p>
+  <div class="card-head between">
+    <div>
+      <h2>Top Counter Decks</h2>
+      <p class="muted">Decks with the strongest recorded win rate against this archetype.</p>
+    </div>
+    <div class="seg-toggle" id="counter-day-toggle" role="tablist" aria-label="Counter day filter">
+      <button class="seg-btn is-active" data-day="all" role="tab" aria-selected="true">Overall</button>
+      <button class="seg-btn" data-day="1" role="tab" aria-selected="false">Day 1</button>
+      <button class="seg-btn" data-day="2" role="tab" aria-selected="false">Day 2</button>
+    </div>
   </div>
-  <div id="counters-list" class="grid-3"></div>
+  <div id="counters-list" class="counter-list"></div>
 </section>
 
 <section class="card">

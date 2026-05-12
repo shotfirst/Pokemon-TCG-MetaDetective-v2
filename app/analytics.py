@@ -559,6 +559,85 @@ def matchup_matrix(division: Optional[str] = None, min_matches: int = 5,
     return result
 
 
+def archetype_conversion_stats(
+    division: Optional[str] = None,
+    tournament_ids: Optional[list[int]] = None,
+) -> list[dict]:
+    """Return per-archetype Day-1 / Day-2 conversion stats aggregated from
+    the `archetype_day_stats` table.
+
+    Each row contains:
+        archetype, players_d1, day2s, conv_pct,
+        d1_wins, d1_losses, d1_ties, d1_wr,
+        d2_wins, d2_losses, d2_ties, d2_wr, delta_wr
+    """
+    _key = _ck("archetype_conversion_stats", division, tournament_ids)
+    _val, _hit = _cget(_key)
+    if _hit:
+        return _val  # type: ignore[return-value]
+
+    div_sql = ""
+    div_args: list = []
+    if division and division.lower() != "all":
+        div_sql += " AND ads.division = ? "
+        div_args.append(division.lower())
+    tid_sql = ""
+    tid_args: list = []
+    if tournament_ids:
+        ph = ",".join("?" * len(tournament_ids))
+        tid_sql = f" AND ads.tournament_id IN ({ph}) "
+        tid_args = list(tournament_ids)
+
+    with db.db_cursor() as cur:
+        cur.execute(
+            f"""
+            SELECT ads.archetype,
+                   SUM(ads.players_d1)  AS players_d1,
+                   SUM(ads.day2s)       AS day2s,
+                   SUM(ads.d1_wins)     AS d1_wins,
+                   SUM(ads.d1_losses)   AS d1_losses,
+                   SUM(ads.d1_ties)     AS d1_ties,
+                   SUM(ads.d2_wins)     AS d2_wins,
+                   SUM(ads.d2_losses)   AS d2_losses,
+                   SUM(ads.d2_ties)     AS d2_ties
+            FROM archetype_day_stats ads
+            WHERE 1=1 {div_sql} {tid_sql}
+            GROUP BY ads.archetype
+            ORDER BY players_d1 DESC
+            """,
+            div_args + tid_args,
+        )
+        rows = [dict(r) for r in cur.fetchall()]
+
+    out = []
+    for r in rows:
+        d1 = r["players_d1"] or 0
+        d2 = r["day2s"] or 0
+        conv = (d2 / d1 * 100) if d1 > 0 else 0.0
+        d1g = (r["d1_wins"] or 0) + (r["d1_losses"] or 0) + (r["d1_ties"] or 0)
+        d2g = (r["d2_wins"] or 0) + (r["d2_losses"] or 0) + (r["d2_ties"] or 0)
+        d1_wr = ((r["d1_wins"] or 0) + 0.5 * (r["d1_ties"] or 0)) / d1g * 100 if d1g > 0 else None
+        d2_wr = ((r["d2_wins"] or 0) + 0.5 * (r["d2_ties"] or 0)) / d2g * 100 if d2g > 0 else None
+        delta = round(d2_wr - d1_wr, 1) if (d1_wr is not None and d2_wr is not None) else None
+        out.append({
+            "archetype": r["archetype"],
+            "players_d1": d1,
+            "day2s": d2,
+            "conv_pct": round(conv, 1),
+            "d1_wins": r["d1_wins"] or 0,
+            "d1_losses": r["d1_losses"] or 0,
+            "d1_ties": r["d1_ties"] or 0,
+            "d1_wr": round(d1_wr, 1) if d1_wr is not None else None,
+            "d2_wins": r["d2_wins"] or 0,
+            "d2_losses": r["d2_losses"] or 0,
+            "d2_ties": r["d2_ties"] or 0,
+            "d2_wr": round(d2_wr, 1) if d2_wr is not None else None,
+            "delta_wr": delta,
+        })
+    _cput(_key, out)
+    return out
+
+
 def deck_matchups(archetype: str, division: Optional[str] = None,
                   tournament_ids: Optional[list[int]] = None) -> list[dict]:
     """All matchups for a given archetype against every opponent."""
@@ -615,13 +694,17 @@ def deck_matchups(archetype: str, division: Optional[str] = None,
 
 def top_counters(archetype: str, division: Optional[str] = None,
                  n: int = 3, min_games: int = 3,
-                 tournament_ids: Optional[list[int]] = None) -> list[dict]:
+                 tournament_ids: Optional[list[int]] = None,
+                 day: Optional[int] = None) -> list[dict]:
     """Top N decks that beat the given archetype, ranked by win rate against it.
 
     Returns counter decks where the COUNTER's win rate vs `archetype` is highest.
     Filters to decks with at least `min_games` recorded matches against the target
     and a positive win rate (> 50%); falls back to "best available" if fewer than
     `n` decks clear that bar.
+
+    When `day=2`, restricts to rounds where both players have day2_flag=1.
+    When `day=1`, restricts to rounds where both players have day2_flag=0.
     """
     names = _archetypes_for_label(archetype)
     placeholders = ",".join("?" * len(names))
@@ -632,6 +715,11 @@ def top_counters(archetype: str, division: Optional[str] = None,
         ph = ",".join("?" * len(tournament_ids))
         tour_sql = f" AND r.tournament_id IN ({ph}) "
         tour_args = list(tournament_ids)
+    day_sql = ""
+    if day == 2:
+        day_sql = " AND p1.day2_flag = 1 AND p2.day2_flag = 1 "
+    elif day == 1:
+        day_sql = " AND p1.day2_flag = 0 AND p2.day2_flag = 0 "
     rows = []
     with db.db_cursor() as cur:
         cur.execute(
@@ -642,7 +730,8 @@ def top_counters(archetype: str, division: Optional[str] = None,
             FROM rounds r
             JOIN players p1 ON r.player1_id = p1.id
             JOIN players p2 ON r.player2_id = p2.id
-            WHERE r.result IS NOT NULL AND p2.deck_archetype IN ({placeholders}) {tour_sql}
+            WHERE r.result IS NOT NULL AND p2.deck_archetype IN ({placeholders})
+            {tour_sql} {day_sql}
             """,
             tuple(names) + tuple(tour_args),
         )

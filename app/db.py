@@ -113,6 +113,26 @@ CREATE TABLE IF NOT EXISTS card_image_cache (
     image_url TEXT,
     cached_at TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS archetype_day_stats (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    tournament_id INTEGER NOT NULL,
+    division TEXT NOT NULL,
+    archetype TEXT NOT NULL,
+    players_d1 INTEGER NOT NULL DEFAULT 0,
+    day2s INTEGER NOT NULL DEFAULT 0,
+    d1_wins INTEGER NOT NULL DEFAULT 0,
+    d1_losses INTEGER NOT NULL DEFAULT 0,
+    d1_ties INTEGER NOT NULL DEFAULT 0,
+    d2_wins INTEGER NOT NULL DEFAULT 0,
+    d2_losses INTEGER NOT NULL DEFAULT 0,
+    d2_ties INTEGER NOT NULL DEFAULT 0,
+    UNIQUE(tournament_id, division, archetype),
+    FOREIGN KEY (tournament_id) REFERENCES tournaments(id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_ads_tournament ON archetype_day_stats(tournament_id);
+CREATE INDEX IF NOT EXISTS idx_ads_division ON archetype_day_stats(division);
 """
 
 
@@ -272,6 +292,53 @@ def reset_stale_in_progress() -> int:
             count,
         )
     return count
+
+
+def upsert_archetype_day_stats(
+    tournament_id: int, division: str, rows: list[dict]
+) -> None:
+    """Atomically replace all day-stat rows for (tournament_id, division).
+
+    `rows` is a list of dicts with keys:
+      archetype, players_d1, day2s,
+      d1_wins, d1_losses, d1_ties,
+      d2_wins, d2_losses, d2_ties
+    """
+    if not rows:
+        return
+    with db_cursor(commit=True) as cur:
+        cur.execute(
+            "DELETE FROM archetype_day_stats WHERE tournament_id = ? AND division = ?",
+            (tournament_id, division),
+        )
+        cur.executemany(
+            """
+            INSERT INTO archetype_day_stats
+                (tournament_id, division, archetype,
+                 players_d1, day2s,
+                 d1_wins, d1_losses, d1_ties,
+                 d2_wins, d2_losses, d2_ties)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(tournament_id, division, archetype) DO UPDATE SET
+                players_d1 = excluded.players_d1,
+                day2s      = excluded.day2s,
+                d1_wins    = excluded.d1_wins,
+                d1_losses  = excluded.d1_losses,
+                d1_ties    = excluded.d1_ties,
+                d2_wins    = excluded.d2_wins,
+                d2_losses  = excluded.d2_losses,
+                d2_ties    = excluded.d2_ties
+            """,
+            [
+                (
+                    tournament_id, division, r["archetype"],
+                    r.get("players_d1", 0), r.get("day2s", 0),
+                    r.get("d1_wins", 0), r.get("d1_losses", 0), r.get("d1_ties", 0),
+                    r.get("d2_wins", 0), r.get("d2_losses", 0), r.get("d2_ties", 0),
+                )
+                for r in rows
+            ],
+        )
 
 
 def list_tournaments() -> list[dict]:

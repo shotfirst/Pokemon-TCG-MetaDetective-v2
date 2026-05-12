@@ -500,6 +500,8 @@ def _clear_existing_data(tournament_id: int) -> None:
             "(SELECT id FROM players WHERE tournament_id = ?)", (tournament_id,))
         cur.execute("DELETE FROM rounds WHERE tournament_id = ?", (tournament_id,))
         cur.execute("DELETE FROM players WHERE tournament_id = ?", (tournament_id,))
+        cur.execute(
+            "DELETE FROM archetype_day_stats WHERE tournament_id = ?", (tournament_id,))
 
 
 def _insert_players(tournament_id: int, players: list[dict]) -> dict[tuple, int]:
@@ -673,6 +675,69 @@ def backfill_set_codes() -> dict:
     }
     log.info("backfill_set_codes: %s", result)
     return result
+
+
+# ---------- decks-page parser (day-stat extraction) ----------
+def _parse_decks_page(html: str) -> list[dict]:
+    """Extract per-archetype day-1 / day-2 win-rate stats from a /decks page.
+
+    The Limitless Labs /decks page embeds the same JSON-island format as every
+    other page.  We look for a payload that is a list of deck-aggregate objects.
+    Each object typically contains:
+
+        deckId, deckName, count, day2, wins, losses, ties,
+        day2Wins, day2Losses, day2Ties   (may be absent on older events)
+
+    We normalise these to snake_case and return a list of dicts keyed by
+    `archetype`.  Returns an empty list if nothing useful is found so that
+    the caller can safely skip the DB write.
+    """
+    payloads = _extract_payloads(html)
+    # The decks payload is a list of deck-aggregate objects.
+    deck_list = _find_payload(
+        payloads,
+        lambda p: (
+            isinstance(p, list) and len(p) > 0
+            and isinstance(p[0], dict)
+            and ("deckId" in p[0] or "deckName" in p[0] or "count" in p[0])
+        ),
+    )
+    if not deck_list:
+        return []
+
+    rows: list[dict] = []
+    for d in deck_list:
+        if not isinstance(d, dict):
+            continue
+        archetype = _archetype_from(d.get("deckId"), d.get("deckName"))
+        if not archetype or archetype == "Unknown":
+            continue
+        count = int(d.get("count") or 0)
+        day2 = int(d.get("day2") or 0)
+        # Overall record (all rounds)
+        wins   = int(d.get("wins")   or 0)
+        losses = int(d.get("losses") or 0)
+        ties   = int(d.get("ties")   or 0)
+        # Day-2 record (if provided; else 0)
+        d2w = int(d.get("day2Wins")   or d.get("day2_wins")   or 0)
+        d2l = int(d.get("day2Losses") or d.get("day2_losses") or 0)
+        d2t = int(d.get("day2Ties")   or d.get("day2_ties")   or 0)
+        # Day-1 record = total minus day-2
+        d1w = max(wins   - d2w, 0)
+        d1l = max(losses - d2l, 0)
+        d1t = max(ties   - d2t, 0)
+        rows.append({
+            "archetype": archetype,
+            "players_d1": count,
+            "day2s":      day2,
+            "d1_wins":    d1w,
+            "d1_losses":  d1l,
+            "d1_ties":    d1t,
+            "d2_wins":    d2w,
+            "d2_losses":  d2l,
+            "d2_ties":    d2t,
+        })
+    return rows
 
 
 # ---------- URL helpers ----------
@@ -892,6 +957,31 @@ def scrape_tournament(tournament_id: int, force: bool = False, _warmup: bool = T
                         decklists_inserted += 1
         log.info("Stored %d decklists", decklists_inserted)
 
+        # ---------- Day stats (NON-FATAL) ----------
+        # Try to pull per-archetype day-1/day-2 stats from /decks.
+        # If the page is missing or the payload is in an unexpected shape,
+        # log and continue — the rest of the scrape is already committed.
+        try:
+            for div_name, div_seg in config.LABS_DIVISIONS:
+                if div_name not in per_div_html:
+                    continue
+                decks_url = _div_url(base, div_seg, "decks")
+                d_html = fetch(decks_url, force=force)
+                if not d_html:
+                    log.debug("  [%s] no /decks page — skipping day stats", div_name)
+                    continue
+                day_rows = _parse_decks_page(d_html)
+                if day_rows:
+                    db.upsert_archetype_day_stats(tournament_id, div_name, day_rows)
+                    log.info("  [%s] stored %d day-stat rows", div_name, len(day_rows))
+                else:
+                    log.debug("  [%s] /decks page had no parseable day stats", div_name)
+        except Exception as _day_err:  # noqa: BLE001
+            log.warning(
+                "Day-stats scrape failed for tournament %s (non-fatal): %s",
+                tournament_id, _day_err,
+            )
+
         _mark_status(tournament_id, "ok")
         log.info("=== Done scraping tournament %s ===", tournament_id)
         # Invalidate the in-memory archetype-label cache so the next analytics
@@ -978,6 +1068,60 @@ def scrape_pending() -> dict:
 
 
 # ---------- backfill ----------
+def scrape_day_stats_backfill() -> dict:
+    """One-shot: scrape /decks pages for all successfully scraped tournaments
+    that are missing day-stat rows.  Cache-first: if the HTML is already on
+    disk we never hit the network.
+
+    Safe to call repeatedly — uses upsert logic.
+    Returns a summary dict for logging.
+    """
+    with db.db_cursor() as cur:
+        cur.execute(
+            "SELECT id, url FROM tournaments WHERE scrape_status = 'ok' "
+            "AND url LIKE '%limitlesstcg.com%'"
+        )
+        tournaments = [dict(r) for r in cur.fetchall()]
+
+    filled = 0
+    skipped = 0
+    for t in tournaments:
+        if not _is_labs_url(t["url"]):
+            continue
+        tid = t["id"]
+        base = _normalize_base(t["url"])
+        # Check if day stats already exist.
+        with db.db_cursor() as cur:
+            cur.execute(
+                "SELECT COUNT(*) AS n FROM archetype_day_stats WHERE tournament_id = ?",
+                (tid,),
+            )
+            existing = cur.fetchone()["n"]
+        if existing > 0:
+            skipped += 1
+            continue
+        any_rows = False
+        for div_name, div_seg in config.LABS_DIVISIONS:
+            decks_url = _div_url(base, div_seg, "decks")
+            d_html = fetch_cache_only(decks_url)
+            if not d_html:
+                continue
+            try:
+                rows = _parse_decks_page(d_html)
+            except Exception as e:  # noqa: BLE001
+                log.warning("Backfill parse failed for %s: %s", decks_url, e)
+                continue
+            if rows:
+                db.upsert_archetype_day_stats(tid, div_name, rows)
+                any_rows = True
+        if any_rows:
+            filled += 1
+    log.info(
+        "Day-stats backfill: filled=%d, already_had_data=%d", filled, skipped
+    )
+    return {"filled": filled, "already_had_data": skipped}
+
+
 def backfill_player_countries() -> dict:
     """One-shot: re-parse cached standings HTML for tournaments scraped before
     the country column existed, and fill in player.country where it's NULL.

@@ -323,6 +323,46 @@
     };
   }
 
+  // ---------- Day state ----------
+  // Valid day values: 'all', '1', '2'.  Persisted in sessionStorage only
+  // (day preference is ephemeral; users re-choose each session).
+  const _VALID_DAYS = new Set(['all', '1', '2']);
+  const _DAY_KEY = 'mdDay';
+
+  function _loadDay() {
+    try {
+      const raw = sessionStorage.getItem(_DAY_KEY);
+      if (raw && _VALID_DAYS.has(raw)) return raw;
+    } catch (e) { /* ignore */ }
+    return 'all';
+  }
+  function _saveDay(d) {
+    try { sessionStorage.setItem(_DAY_KEY, d); } catch (e) { /* ignore */ }
+  }
+  function getDay() { return _loadDay(); }
+  function setDay(d) {
+    if (!_VALID_DAYS.has(d)) d = 'all';
+    _saveDay(d);
+  }
+
+  function initDaySelect(onChange) {
+    const sel = document.getElementById('day-select');
+    if (!sel) return;
+    const current = getDay();
+    sel.value = current;
+    if (!sel.dataset.bound) {
+      sel.dataset.bound = '1';
+      sel.addEventListener('change', () => {
+        setDay(sel.value);
+        if (onChange) onChange(sel.value);
+      });
+    }
+  }
+
+  MetaScope.getDay   = getDay;
+  MetaScope.setDay   = setDay;
+  MetaScope.initDaySelect = initDaySelect;
+
   // ---------- Division state ----------
   // Valid division values — anything else falls back to 'all'.
   const _VALID_DIVISIONS = new Set(['all', 'masters', 'seniors', 'juniors']);
@@ -400,21 +440,6 @@
     // populateDivisionCounts runs here — after tournament state is final.
     populateDivisionCounts();
 
-    // Copy-link button — copies the current URL (with ?t= and ?division= baked in).
-    const copyLinkBtn = document.getElementById('copy-link-btn');
-    if (copyLinkBtn && !copyLinkBtn.dataset.bound) {
-      copyLinkBtn.dataset.bound = '1';
-      copyLinkBtn.addEventListener('click', async () => {
-        try {
-          await navigator.clipboard.writeText(window.location.href);
-          copyLinkBtn.classList.add('copied');
-          toast('Link copied — share it to restore these exact filters.', 'success');
-          setTimeout(() => copyLinkBtn.classList.remove('copied'), 2000);
-        } catch (_) {
-          toast('Could not copy — try copying from the address bar.', 'error');
-        }
-      });
-    }
   }
 
   async function populateDivisionCounts() {
@@ -506,7 +531,13 @@
         trigger.classList.remove('tm-trigger--active');
       } else {
         const t = list.find(x => x.id === id);
-        labelEl.textContent = t ? t.name : 'Tournament';
+        // Show city name (first part of location) when available, else use full name.
+        let label = t ? t.name : 'Tournament';
+        if (t && t.location) {
+          const city = t.location.split(',')[0].trim();
+          if (city) label = city;
+        }
+        labelEl.textContent = label;
         if (mobileTitle) mobileTitle.textContent = t ? t.name : 'MetaDetective';
         trigger.classList.add('tm-trigger--active');
       }
@@ -1136,6 +1167,7 @@
     },
     async init() {
       await initDivisionTabs(() => this.load());
+      initDaySelect(() => this.load());
       await this.load();
       const table = document.getElementById('archetype-table');
       makeSortable(table, (key, dir, numeric) => {
@@ -1150,6 +1182,15 @@
       if (openChart) openChart.addEventListener('click', () => this.openChartModal());
       const openArch = document.getElementById('open-archetype-modal-btn');
       if (openArch) openArch.addEventListener('click', () => this.openArchetypeModal());
+      const openConv = document.getElementById('open-conversion-modal-btn');
+      if (openConv) openConv.addEventListener('click', () => this.openConversionModal());
+      // Wire up the conversion modal search.
+      const convSearch = document.getElementById('conversion-modal-search');
+      if (convSearch) {
+        convSearch.addEventListener('input', () => {
+          this._filterConversionModalTable(convSearch.value);
+        });
+      }
     },
     // Generation counter: incremented on every load() call so callbacks from
     // a previous (stale) request don't overwrite a newer load's results.
@@ -1221,6 +1262,18 @@
           toast('Could not load matchup matrix: ' + (e.message || 'unknown error'), 'error');
         });
 
+      const conversionP = api('/api/conversion?division=' + div, { timeoutMs: 30000 })
+        .then(convRows => {
+          if (gen !== self._loadGen) return;
+          self.state.conversion = convRows || [];
+          self.renderConversionGrid();
+        })
+        .catch(() => {
+          if (gen !== self._loadGen) return;
+          const grid = document.getElementById('conversion-grid');
+          if (grid) grid.innerHTML = '<div class="muted" style="padding:14px">No conversion data yet — requires Day 2 tournament data.</div>';
+        });
+
       // Watchdog: if any section is still pending after 12 s, start the
       // auto-reconnect loop instead of requiring a manual button click.
       const watchdog = setTimeout(() => {
@@ -1230,7 +1283,7 @@
         }
       }, 12000);
 
-      await Promise.allSettled([statsP, insightsP, matrixP]);
+      await Promise.allSettled([statsP, insightsP, matrixP, conversionP]);
       clearTimeout(watchdog);
       if (gen === self._loadGen) this._stopReconnect();
     },
@@ -1407,6 +1460,103 @@
           labelTopN: 12,
         });
       }
+    },
+    // -------- Conversion module --------
+    renderConversionGrid() {
+      const rows = this.state.conversion || [];
+      const grid = document.getElementById('conversion-grid');
+      if (!grid) return;
+      const card = document.getElementById('conversion-card');
+      if (!rows.length) {
+        grid.innerHTML = '<div class="muted" style="padding:14px">No conversion data yet — requires Day 2 tournament data.</div>';
+        if (card) card.hidden = false;
+        return;
+      }
+      if (card) card.hidden = false;
+      // Show top 12 by players_d1
+      const top = rows.slice(0, 12);
+      grid.innerHTML = top.map(r => {
+        const conv = r.conv_pct != null ? r.conv_pct.toFixed(1) + '%' : '—';
+        const d1wr = r.d1_wr != null ? r.d1_wr.toFixed(1) + '%' : '—';
+        const d2wr = r.d2_wr != null ? r.d2_wr.toFixed(1) + '%' : '—';
+        let deltaHtml = '';
+        if (r.delta_wr != null) {
+          const sign = r.delta_wr >= 0 ? '+' : '';
+          const cls = r.delta_wr > 0 ? 'success' : r.delta_wr < 0 ? 'warn' : '';
+          deltaHtml = '<span class="conv-delta badge ' + cls + '">' + sign + r.delta_wr.toFixed(1) + '%</span>';
+        }
+        return '<div class="conv-card" data-archetype="' + escapeHtml(r.archetype) + '">' +
+          '<div class="conv-arch">' + escapeHtml(r.archetype) + '</div>' +
+          '<div class="conv-stats">' +
+            '<div class="conv-stat"><span class="conv-stat-val">' + conv + '</span><span class="conv-stat-lbl">Conv.</span></div>' +
+            '<div class="conv-stat"><span class="conv-stat-val">' + d1wr + '</span><span class="conv-stat-lbl">D1 WR</span></div>' +
+            '<div class="conv-stat"><span class="conv-stat-val">' + d2wr + '</span><span class="conv-stat-lbl">D2 WR</span></div>' +
+          '</div>' +
+          (deltaHtml ? '<div class="conv-footer">' + deltaHtml + '<span class="conv-d1d2 muted">' + r.day2s + '/' + r.players_d1 + ' made Day 2</span></div>' : '') +
+          '</div>';
+      }).join('');
+      grid.querySelectorAll('.conv-card').forEach(el => {
+        el.addEventListener('click', () => {
+          window.location.href = '/decks/' + encodeURIComponent(el.dataset.archetype);
+        });
+      });
+    },
+    openConversionModal() {
+      const modal = document.getElementById('conversion-modal');
+      if (!modal) return;
+      this._renderConversionModalTable(this.state.conversion || []);
+      const table = document.getElementById('conversion-modal-table');
+      if (table && !table.dataset.sortableBound) {
+        makeSortable(table, () => {});
+        table.dataset.sortableBound = '1';
+        table.querySelectorAll('tbody tr').forEach(tr => {
+          tr.addEventListener('click', () => {
+            const arch = tr.dataset.archetype;
+            if (arch) window.location.href = '/decks/' + encodeURIComponent(arch);
+          });
+        });
+      }
+      openModal(modal);
+    },
+    _renderConversionModalTable(rows) {
+      const tbody = document.querySelector('#conversion-modal-table tbody');
+      if (!tbody) return;
+      if (!rows.length) {
+        tbody.innerHTML = '<tr><td colspan="7" class="muted">No conversion data yet.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = rows.map(r => {
+        const conv = r.conv_pct != null ? r.conv_pct.toFixed(1) : '—';
+        const d1wr = r.d1_wr != null ? r.d1_wr.toFixed(1) : '—';
+        const d2wr = r.d2_wr != null ? r.d2_wr.toFixed(1) : '—';
+        let deltaCell = '—';
+        if (r.delta_wr != null) {
+          const sign = r.delta_wr >= 0 ? '+' : '';
+          const cls = r.delta_wr > 0 ? 'success' : r.delta_wr < 0 ? 'warn' : '';
+          deltaCell = '<span class="badge ' + cls + '">' + sign + r.delta_wr.toFixed(1) + '</span>';
+        }
+        return '<tr data-archetype="' + escapeHtml(r.archetype) + '" style="cursor:pointer">' +
+          '<td>' + escapeHtml(r.archetype) + '</td>' +
+          '<td class="numeric">' + (r.players_d1 || 0) + '</td>' +
+          '<td class="numeric">' + (r.day2s || 0) + '</td>' +
+          '<td class="numeric">' + conv + '</td>' +
+          '<td class="numeric">' + d1wr + '</td>' +
+          '<td class="numeric">' + d2wr + '</td>' +
+          '<td class="numeric">' + deltaCell + '</td>' +
+          '</tr>';
+      }).join('');
+      tbody.querySelectorAll('tr').forEach(tr => {
+        tr.addEventListener('click', () => {
+          const arch = tr.dataset.archetype;
+          if (arch) window.location.href = '/decks/' + encodeURIComponent(arch);
+        });
+      });
+    },
+    _filterConversionModalTable(q) {
+      const rows = this.state.conversion || [];
+      const lq = (q || '').toLowerCase();
+      const filtered = lq ? rows.filter(r => (r.archetype || '').toLowerCase().includes(lq)) : rows;
+      this._renderConversionModalTable(filtered);
     },
     // -------- Archetype-summary modal --------
     openArchetypeModal() {
@@ -2091,7 +2241,8 @@
         this.state.neighbors = neighbors;
         this.state.viz = viz;
         this.renderHeader();
-        this.renderCounters();
+        this._initCounterTabs();
+        this.renderCounters(this._counterDay);
         this.renderMatchups();
         this.renderConsensus();
         this.renderPlayerSelect();
@@ -2234,32 +2385,61 @@
         }
       }
     },
-    renderCounters() {
-      const list = (this.state.detail && this.state.detail.counters) || [];
+    _counterDay: 'all',
+    renderCounters(day) {
+      if (day !== undefined) this._counterDay = day;
+      const d = this._counterDay;
+      // Pick list: 'all' → counters, '1' → counter deck filtered to day1, '2' → counters_d2
+      let list;
+      if (d === '2') {
+        list = (this.state.detail && this.state.detail.counters_d2) || [];
+      } else {
+        list = (this.state.detail && this.state.detail.counters) || [];
+      }
+      // If day=1, filter from overall counters (prefer using API 'counters' field)
       const host = document.getElementById('counters-list');
       const card = document.getElementById('counters-card');
       if (!list.length) {
         card.hidden = false;
-        host.innerHTML = '<div class="muted" style="padding:8px 4px">No counter data yet — needs at least 3 recorded matches against another deck.</div>';
+        const noMsg = d === '2'
+          ? 'No Day 2 counter data yet — needs recorded Day 2 matches.'
+          : 'No counter data yet — needs at least 3 recorded matches against another deck.';
+        host.innerHTML = '<div class="muted" style="padding:8px 4px">' + noMsg + '</div>';
         return;
       }
       card.hidden = false;
       host.innerHTML = list.map((c, i) => {
         const edge = c.win_rate > 50;
         const rank = i + 1;
-        const rankBadge = ['#1','#2','#3'][i] || ('#' + rank);
+        const rankBadge = ('#' + rank);
         const cls = edge ? 'success' : 'warn';
-        return '<div class="counter-card" data-archetype="' + escapeHtml(c.archetype) + '">' +
-          '<div class="counter-rank">' + rankBadge + '</div>' +
-          '<div class="counter-name">' + escapeHtml(c.archetype) + '</div>' +
-          '<div class="counter-wr badge ' + cls + '">' + c.win_rate.toFixed(1) + '% win rate</div>' +
-          '<div class="counter-rec muted">' + c.wins + 'W – ' + c.losses + 'L' +
-            (c.ties ? ' – ' + c.ties + 'T' : '') + ' · ' + c.games + ' games</div>' +
+        return '<div class="counter-row" data-archetype="' + escapeHtml(c.archetype) + '">' +
+          '<span class="counter-rank">' + rankBadge + '</span>' +
+          '<span class="counter-name">' + escapeHtml(c.archetype) + '</span>' +
+          '<span class="counter-wr badge ' + cls + '">' + c.win_rate.toFixed(1) + '%</span>' +
+          '<span class="counter-rec muted">' + c.wins + 'W–' + c.losses + 'L' +
+            (c.ties ? '–' + c.ties + 'T' : '') + ' · ' + c.games + 'g</span>' +
           '</div>';
       }).join('');
-      host.querySelectorAll('.counter-card').forEach(el => {
+      host.querySelectorAll('.counter-row').forEach(el => {
         el.addEventListener('click', () => {
           window.location.href = '/decks/' + encodeURIComponent(el.dataset.archetype);
+        });
+      });
+    },
+    _initCounterTabs() {
+      const toggle = document.getElementById('counter-day-toggle');
+      if (!toggle || toggle.dataset.bound) return;
+      toggle.dataset.bound = '1';
+      toggle.querySelectorAll('.seg-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          toggle.querySelectorAll('.seg-btn').forEach(b => {
+            b.classList.remove('is-active');
+            b.setAttribute('aria-selected', 'false');
+          });
+          btn.classList.add('is-active');
+          btn.setAttribute('aria-selected', 'true');
+          this.renderCounters(btn.dataset.day);
         });
       });
     },

@@ -2732,3 +2732,197 @@ td.match-player-winner .match-player-name {
   .data-table tbody tr:hover { background: transparent !important; cursor: default; }
   .qr-alt-card:hover   { transform: none !important; box-shadow: var(--shadow) !important; }
 }
+
+/* =====================================================================
+   Day-select filter, Conversion module, Counter list, Changelog
+   ===================================================================== */
+
+/* ---------- Day-select in filters bar ---------- */
+.day-select {
+  max-width: 110px;
+  flex-shrink: 0;
+}
+
+/* ---------- Footer changelog link ---------- */
+.footer-changelog-link {
+  color: var(--text-muted);
+  text-decoration: none;
+}
+.footer-changelog-link:hover { text-decoration: underline; color: var(--primary); }
+
+/* ---------- Conversion grid (dashboard) ---------- */
+.conversion-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 12px;
+}
+.conv-card {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px 14px;
+  background: var(--surface);
+  cursor: pointer;
+  transition: box-shadow 120ms, transform 120ms;
+}
+.conv-card:hover {
+  box-shadow: 0 4px 16px rgba(15,23,42,0.10);
+  transform: translateY(-1px);
+}
+.conv-arch {
+  font-weight: 700;
+  font-size: 13px;
+  color: var(--text);
+  margin-bottom: 8px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.conv-stats {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.conv-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex: 1;
+}
+.conv-stat-val {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text);
+  line-height: 1.1;
+}
+.conv-stat-lbl {
+  font-size: 10px;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin-top: 2px;
+}
+.conv-footer {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.conv-delta { font-size: 12px; }
+.conv-d1d2 { font-size: 11px; }
+
+/* ---------- Counter list (deck detail — tab layout) ---------- */
+.counter-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.counter-row {
+  display: grid;
+  grid-template-columns: 32px 1fr auto auto;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  cursor: pointer;
+  transition: background 100ms, box-shadow 100ms;
+}
+.counter-row:hover {
+  background: var(--bg);
+  box-shadow: 0 2px 8px rgba(15,23,42,0.07);
+}
+.counter-row .counter-rank {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-muted);
+  text-align: center;
+}
+.counter-row .counter-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.counter-row .counter-wr {
+  font-size: 12px;
+  white-space: nowrap;
+}
+.counter-row .counter-rec {
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+/* ---------- Changelog page ---------- */
+.changelog-feed {
+  max-width: 760px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+  padding-bottom: 40px;
+}
+.changelog-entry {
+  display: flex;
+  gap: 20px;
+  align-items: flex-start;
+}
+.cl-version-pill {
+  flex-shrink: 0;
+  min-width: 54px;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 5px 10px;
+  border-radius: 20px;
+  background: var(--primary);
+  color: #fff;
+  margin-top: 4px;
+}
+.cl-body {
+  flex: 1;
+  min-width: 0;
+}
+.cl-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+  flex-wrap: wrap;
+}
+.cl-date {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+.cl-badge { font-size: 11px; }
+.cl-title {
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--text);
+  margin: 0 0 10px;
+  line-height: 1.35;
+}
+.cl-list {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.cl-list li {
+  font-size: 14px;
+  color: var(--text);
+  line-height: 1.5;
+}
+
+@media (max-width: 640px) {
+  .changelog-entry { flex-direction: column; gap: 8px; }
+  .cl-version-pill { align-self: flex-start; }
+  .conversion-grid { grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  .counter-row { grid-template-columns: 24px 1fr auto; }
+  .counter-row .counter-rec { display: none; }
+}

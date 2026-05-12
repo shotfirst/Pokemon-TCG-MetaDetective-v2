@@ -116,6 +116,11 @@ def settings_index():
     return render_template("settings.html", page="settings")
 
 
+@app.route("/changelog")
+def changelog_index():
+    return render_template("changelog.html", page="changelog")
+
+
 @app.route("/quiz")
 def quiz_index():
     return render_template("quiz.html", page="quiz")
@@ -357,7 +362,8 @@ def api_deck_detail(archetype: str):
         "card_image_url": card_image.resolve_hint(hint, cache_only=True),
         "card_category": card_cat,
         "matchups": analytics.deck_matchups(archetype, division=div, tournament_ids=tids),
-        "counters": analytics.top_counters(archetype, division=div, n=3, tournament_ids=tids),
+        "counters": analytics.top_counters(archetype, division=div, n=5, tournament_ids=tids),
+        "counters_d2": analytics.top_counters(archetype, division=div, n=5, tournament_ids=tids, day=2),
         "consensus": analytics.consensus_decklist(archetype, division=div, tournament_ids=tids),
         "players": analytics.players_for_archetype(archetype, division=div, tournament_ids=tids),
     })
@@ -743,13 +749,23 @@ def api_tournaments_dropdown():
             continue
         name = t.get("name") or "Tournament"
         date = t.get("date") or ""
+        location = t.get("location") or ""
         label = f"{name} · {date}" if date else name
         out.append({
             "id": t["id"], "name": name, "date": date, "label": label,
+            "location": location,
             "last_scraped_at": t.get("last_scraped_at"),
             "scrape_status": t.get("scrape_status"),
         })
     return api_response(out)
+
+
+@app.route("/api/conversion")
+def api_conversion():
+    """Per-archetype Day-1 → Day-2 conversion stats."""
+    div = _division()
+    tids = _tournament_ids()
+    return api_response(analytics.archetype_conversion_stats(division=div, tournament_ids=tids))
 
 
 # ---------- security headers ----------
@@ -828,6 +844,14 @@ def _backfill_set_codes_if_needed() -> None:
         scraper.log.exception("Set-code backfill failed: %s", e)
 
 
+def _backfill_day_stats_if_needed() -> None:
+    """Backfill day stats from cached /decks HTML for existing tournaments."""
+    try:
+        scraper.scrape_day_stats_backfill()
+    except Exception as e:  # noqa: BLE001
+        scraper.log.exception("Day-stats backfill failed: %s", e)
+
+
 def _warn_unmapped_set_codes() -> None:
     """Log a warning for any set codes in the DB not covered by SET_CODE_MAP."""
     try:
@@ -859,6 +883,7 @@ def create_app() -> Flask:
     threading.Thread(target=_delayed, args=(_backfill_country_if_needed, 6), daemon=True).start()
     threading.Thread(target=_delayed, args=(_backfill_set_codes_if_needed, 8), daemon=True).start()
     threading.Thread(target=_delayed, args=(_warn_unmapped_set_codes, 10), daemon=True).start()
+    threading.Thread(target=_delayed, args=(_backfill_day_stats_if_needed, 12), daemon=True).start()
     # Warm up the analytics cache 15 s after startup — after initial scrape and
     # backfill threads have had a chance to finish — so the first page load is instant.
     threading.Thread(target=_delayed, args=(_warmup_analytics_cache, 15), daemon=True).start()

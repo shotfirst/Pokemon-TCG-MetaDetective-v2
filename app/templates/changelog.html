@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% block title %}Changelog — MetaDetective{% endblock %}
+{% block content %}
+<section class="hero">
+  <h1 class="page-title">Changelog</h1>
+  <p class="page-sub">Version history, new features, and improvements to MetaDetective.</p>
+</section>
+
+<div class="changelog-feed">
+
+  <article class="changelog-entry">
+    <div class="cl-version-pill">v3.0</div>
+    <div class="cl-body">
+      <div class="cl-meta">
+        <time class="cl-date">May 2026</time>
+        <span class="badge success cl-badge">Major release</span>
+      </div>
+      <h2 class="cl-title">Day 1 vs Day 2 analytics, conversion module, and counter tabs</h2>
+      <ul class="cl-list">
+        <li><strong>Conversion module</strong> — new dashboard section showing how each archetype converts from Day 1 to Day 2, with Day-1 win rate, Day-2 win rate, and the delta between them.</li>
+        <li><strong>Day-split counters on deck detail</strong> — the "Top Counter Decks" section now has Overall / Day 1 / Day 2 tabs so you can see which decks counter best in the deep rounds.</li>
+        <li><strong>Global day filter</strong> — a Day / All selector on the filter bar lets you restrict the entire dashboard to Day 1 or Day 2 match data.</li>
+        <li><strong>Day stats DB table</strong> — new <code>archetype_day_stats</code> table stores per-tournament, per-division, per-archetype day breakdown. Scraped automatically from the <code>/decks</code> page on every refresh, and backfilled from disk cache on startup.</li>
+        <li><strong>City labels in tournament dropdown</strong> — when a single tournament is selected, the dropdown label now shows the city name (e.g. "Prague Regional") instead of the full location string.</li>
+        <li><strong>Crash recovery watchdog</strong> — the scheduler now detects and force-releases stale scrape locks (held &gt; 30 min) so a crashed thread can never permanently block future scrapes.</li>
+        <li><strong>Stale lock auto-override</strong> — <code>try_begin()</code> in the scrape-state module automatically overrides locks older than 30 minutes, providing a second layer of protection.</li>
+        <li><strong>Copy-link button removed</strong> — the toolbar copy-link button has been retired; shareable links are available via the browser address bar.</li>
+        <li><strong>Changelog page</strong> — this page, accessible from the footer, tracks all notable changes.</li>
+      </ul>
+    </div>
+  </article>
+
+  <article class="changelog-entry">
+    <div class="cl-version-pill">v2.5</div>
+    <div class="cl-body">
+      <div class="cl-meta">
+        <time class="cl-date">April 2026</time>
+        <span class="badge cl-badge">Feature update</span>
+      </div>
+      <h2 class="cl-title">Deck detail hero, gallery view, and per-player filtering</h2>
+      <ul class="cl-list">
+        <li><strong>Deck vitals hero</strong> — full-bleed card-art background with key stats displayed at a glance on the deck detail page.</li>
+        <li><strong>Gallery view</strong> — switch between list and gallery (card-art grid) on consensus and individual decklists.</li>
+        <li><strong>Prev / Next deck navigation</strong> — navigate through decks ranked by meta share without going back to the decks list.</li>
+        <li><strong>Per-player decklist selector</strong> — pick any player from the dropdown to see their exact submitted decklist.</li>
+        <li><strong>PTCG Live export</strong> — copy or export any decklist in PTCG Live import format.</li>
+        <li><strong>Country filter</strong> — filter the players table by country using the new country dropdown, with flags.</li>
+      </ul>
+    </div>
+  </article>
+
+  <article class="changelog-entry">
+    <div class="cl-version-pill">v2.0</div>
+    <div class="cl-body">
+      <div class="cl-meta">
+        <time class="cl-date">March 2026</time>
+        <span class="badge cl-badge">Major release</span>
+      </div>
+      <h2 class="cl-title">MetaDetective rebrand, quiz, and multi-tournament support</h2>
+      <ul class="cl-list">
+        <li><strong>MetaDetective branding</strong> — new Pokéball + deerstalker logo, gradient wordmark, and polished design system.</li>
+        <li><strong>Deck Recommender Quiz</strong> — gamified personality quiz recommends the best archetype for your playstyle with shareable result tokens.</li>
+        <li><strong>Multi-tournament picker</strong> — select one or more tournaments from the dashboard; state is persisted across page navigations within a session.</li>
+        <li><strong>Compare Divisions page</strong> — side-by-side archetype performance across Masters, Seniors, and Juniors.</li>
+        <li><strong>Full-screen chart modal</strong> — expand the Usage vs Win Rate scatter to a full-screen modal with family/variant toggle.</li>
+        <li><strong>Insights carousel</strong> — horizontal scroll through auto-generated insights (most played, sleeper, overplayed, etc.).</li>
+        <li><strong>Division pills with player counts</strong> — each division tab shows the number of players for the current filter.</li>
+      </ul>
+    </div>
+  </article>
+
+  <article class="changelog-entry">
+    <div class="cl-version-pill">v1.0</div>
+    <div class="cl-body">
+      <div class="cl-meta">
+        <time class="cl-date">February 2026</time>
+        <span class="badge muted cl-badge">Initial release</span>
+      </div>
+      <h2 class="cl-title">Initial release: scraper, matchup matrix, and deck anatomy</h2>
+      <ul class="cl-list">
+        <li><strong>Tournament scraper</strong> — scrapes standings, pairings, and decklists from labs.limitlesstcg.com into a local SQLite database.</li>
+        <li><strong>Head-to-head matchup matrix</strong> — top archetype cross-table with win rate heat-map coloring and click-through to match details.</li>
+        <li><strong>Usage vs Win Rate scatter</strong> — bubble chart with sleeper / sweet-spot / overplayed callout cards.</li>
+        <li><strong>Deck Anatomy</strong> — standings distribution, card-type donut, and flex-slot variance analysis for each archetype.</li>
+        <li><strong>Players table</strong> — full standings with sortable columns, trophies for top finishers, and keyword search.</li>
+        <li><strong>Settings page</strong> — password-gated admin interface for adding and removing tournaments.</li>
+        <li><strong>Daily auto-refresh</strong> — APScheduler job refreshes all tournament data at midnight UTC.</li>
+      </ul>
+    </div>
+  </article>
+
+</div>
+{% endblock %}

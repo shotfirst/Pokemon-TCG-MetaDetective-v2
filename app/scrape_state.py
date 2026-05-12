@@ -9,7 +9,7 @@ upstream tournament site.
 """
 import logging
 import threading
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Callable, Optional
 
 log = logging.getLogger("metascope.scrape_lock")
@@ -21,6 +21,11 @@ _state: dict[str, object] = {
     "tid": None,
     "started_at": None,
 }
+
+# Auto-override a lock that has been held for more than this many seconds.
+# A full scrape (all divisions, all pairings, all decklists) should complete
+# well under 20 minutes. 30 minutes = clearly stuck / orphaned.
+_STALE_LOCK_MAX_SECONDS = 1800
 
 
 def status() -> dict:
@@ -34,14 +39,39 @@ def is_running() -> bool:
 
 
 def try_begin(kind: str, tid: Optional[int] = None) -> bool:
-    """Acquire the single-flight slot. Returns False if a scrape is running."""
+    """Acquire the single-flight slot. Returns False if a scrape is running.
+
+    Auto-overrides a stale lock held for more than _STALE_LOCK_MAX_SECONDS
+    so a crashed/stuck scrape can never permanently block new ones.
+    """
     with _lock:
         if _state["running"]:
-            return False
+            started_at = _state.get("started_at")
+            if started_at:
+                try:
+                    started = datetime.fromisoformat(
+                        str(started_at).rstrip("Z")
+                    ).replace(tzinfo=timezone.utc)
+                    age_s = (datetime.now(timezone.utc) - started).total_seconds()
+                    if age_s > _STALE_LOCK_MAX_SECONDS:
+                        log.warning(
+                            "try_begin: auto-overriding stale lock "
+                            "(age=%.0f s, kind=%s) for new kind=%s",
+                            age_s, _state.get("kind"), kind,
+                        )
+                        # Fall through to acquire below.
+                    else:
+                        return False
+                except Exception:
+                    return False
+            else:
+                return False
         _state["running"] = True
         _state["kind"] = kind
         _state["tid"] = tid
-        _state["started_at"] = datetime.utcnow().isoformat(timespec="seconds") + "Z"
+        _state["started_at"] = (
+            datetime.now(timezone.utc).isoformat(timespec="seconds")
+        )
         return True
 
 
@@ -77,8 +107,6 @@ def spawn_guarded(kind: str, target: Callable, *args, tid: Optional[int] = None)
             name=f"scrape-{kind}",
         ).start()
     except Exception:
-        # Thread never ran — release the slot before propagating so we
-        # don't leave the process permanently locked.
         log.exception("Failed to start scrape thread for kind=%s", kind)
         end()
         raise
