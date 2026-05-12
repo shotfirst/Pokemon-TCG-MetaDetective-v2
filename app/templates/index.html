@@ -49,9 +49,23 @@
     <h2>Head-to-Head Matchup Matrix</h2>
     <p class="muted">Top archetypes only · ≥5 matches required per cell. Click a cell for matches.</p>
   </div>
-  <!-- Mobile: ranked archetype list (replaces matrix on small screens) -->
+  <!-- Mobile: desktop-only notice -->
   <div id="mobile-matchup-list" class="mobile-matchup-list">
-    <div class="muted" style="padding:14px">Loading…</div>
+    <div class="matrix-desktop-notice">
+      <svg class="matrix-desktop-icon" width="80" height="80" viewBox="0 0 80 80" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <rect x="8" y="12" width="64" height="42" rx="5" stroke="currentColor" stroke-width="4" fill="none"/>
+        <rect x="28" y="54" width="24" height="6" rx="1" fill="currentColor" opacity="0.35"/>
+        <rect x="22" y="60" width="36" height="4" rx="2" fill="currentColor" opacity="0.25"/>
+        <circle cx="40" cy="33" r="1.5" fill="currentColor" opacity="0.4"/>
+        <line x1="24" y1="29" x2="38" y2="29" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+        <line x1="42" y1="29" x2="56" y2="29" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+        <line x1="24" y1="37" x2="33" y2="37" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+        <line x1="47" y1="37" x2="56" y2="37" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+        <line x1="37" y1="37" x2="43" y2="37" stroke="currentColor" stroke-width="3" stroke-linecap="round" opacity="0.4"/>
+      </svg>
+      <p class="matrix-desktop-title">Best on Desktop</p>
+      <p class="matrix-desktop-copy">The full head-to-head matchup matrix is available on larger screens. Open MetaDetective on a desktop or laptop to explore every archetype matchup.</p>
+    </div>
   </div>
   <!-- Desktop: full matrix grid -->
   <div id="matchup-matrix" class="matrix-wrap"></div>

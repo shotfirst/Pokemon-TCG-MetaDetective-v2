@@ -2509,6 +2509,34 @@ td.match-player-winner .match-player-name {
 /* ---------- Mobile matchup list: desktop hidden, mobile shown ---------- */
 .mobile-matchup-list { display: none; }
 
+/* Desktop-only notice shown inside the mobile matchup slot */
+.matrix-desktop-notice {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 36px 24px 32px;
+  gap: 12px;
+}
+.matrix-desktop-icon {
+  color: var(--text-muted);
+  opacity: 0.55;
+  flex-shrink: 0;
+}
+.matrix-desktop-title {
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--text);
+  margin: 0;
+}
+.matrix-desktop-copy {
+  font-size: 14px;
+  color: var(--text-muted);
+  max-width: 300px;
+  line-height: 1.55;
+  margin: 0;
+}
+
 .mml-row {
   display: flex;
   align-items: center;

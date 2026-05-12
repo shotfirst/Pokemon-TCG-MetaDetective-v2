@@ -1514,28 +1514,8 @@
       fadeInImages(host);
     },
     renderMobileMatchupList() {
-      const host = document.getElementById('mobile-matchup-list');
-      if (!host) return;
-      const stats = (this.state.stats || []).slice(0, 8);
-      if (!stats.length) {
-        host.innerHTML = '<div class="muted" style="padding:14px">No data yet.</div>';
-        return;
-      }
-      host.innerHTML = stats.map((a, i) => {
-        const wr = (a.win_rate != null) ? a.win_rate.toFixed(1) + '%' : '—';
-        const wrCls = (a.win_rate >= 55) ? 'success' : (a.win_rate <= 45) ? 'danger' : '';
-        const usage = (a.usage_share != null) ? a.usage_share.toFixed(1) + '%' : '—';
-        const thumb = a.card_image_url
-          ? '<img class="arch-thumb" src="' + escapeHtml(a.card_image_url) + '" alt="" aria-hidden="true" style="width:36px;height:50px;object-fit:cover;border-radius:4px;flex-shrink:0;">'
-          : '<div style="width:36px;height:50px;background:var(--border);border-radius:4px;flex-shrink:0;"></div>';
-        return '<a class="mml-row" href="/decks/' + encodeURIComponent(a.archetype) + '">' +
-          '<span class="mml-rank">' + (i + 1) + '</span>' +
-          thumb +
-          '<span class="mml-name">' + escapeHtml(a.archetype) + '</span>' +
-          '<span class="mml-usage">' + usage + '</span>' +
-          '<span class="badge' + (wrCls ? ' ' + wrCls : '') + '">' + wr + '</span>' +
-          '</a>';
-      }).join('');
+      // Static desktop-only notice is rendered in the HTML template.
+      // Nothing to do here — do not overwrite it.
     },
     renderTable() {
       // Dashboard preview: top 10 only.
