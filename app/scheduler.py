@@ -1,5 +1,6 @@
 """APScheduler setup for daily auto-refresh and proactive cache re-warming."""
 import logging
+import threading
 from datetime import datetime, timezone
 
 from apscheduler.schedulers.background import BackgroundScheduler
@@ -9,6 +10,12 @@ from apscheduler.triggers.interval import IntervalTrigger
 from . import analytics, config, scrape_state, scraper
 
 log = logging.getLogger("metascope.scheduler")
+
+# Hard ceiling on how long a single warmup run may occupy its scheduler slot.
+# Normal warmup completes in <15 s; 120 s gives a 8× safety margin while
+# ensuring a stuck run (hung network call, slow SQL) never permanently blocks
+# all future re-warm attempts.
+_WARMUP_TIMEOUT_S = 120
 
 
 def _guarded_daily_scrape() -> None:
@@ -45,9 +52,33 @@ def _check_stale_scrape() -> None:
 
 
 def _rewarm_and_watchdog() -> None:
-    """Combined 8-minute job: watchdog check + cache re-warm."""
+    """Combined 8-minute job: watchdog check + cache re-warm.
+
+    The warmup is run in a daemon thread with a hard timeout so that a stuck
+    network call or slow SQL query can never permanently occupy this scheduler
+    slot and block all future re-warm attempts.  If the thread is still alive
+    after _WARMUP_TIMEOUT_S seconds we log a warning and return — the daemon
+    thread will either finish on its own or be cleaned up when the process
+    exits.  max_instances=2 on this job means a subsequent 8-minute tick can
+    start a fresh warmup even while the previous (possibly stuck) thread is
+    still running in the background.
+    """
     _check_stale_scrape()
-    analytics.warmup_cache(logger=log)
+    t = threading.Thread(
+        target=analytics.warmup_cache,
+        kwargs={"logger": log},
+        daemon=True,
+        name="cache-rewarm",
+    )
+    t.start()
+    t.join(timeout=_WARMUP_TIMEOUT_S)
+    if t.is_alive():
+        log.warning(
+            "warmup_cache() did not finish within %d s — releasing scheduler "
+            "slot. A stuck network call or SQL query may be blocking the "
+            "warmup thread in the background.",
+            _WARMUP_TIMEOUT_S,
+        )
 
 
 _scheduler: BackgroundScheduler | None = None
@@ -80,6 +111,7 @@ def start_scheduler() -> None:
         trigger=IntervalTrigger(minutes=8),
         id="cache_rewarm",
         replace_existing=True,
+        max_instances=2,
     )
     sched.start()
     log.info(

@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import logging
 import re
+import threading
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from typing import Optional
@@ -37,10 +38,22 @@ _REQUEST_TIMEOUT = 8
 # request threads are never blocked on outbound network I/O.
 _BG_EXECUTOR: ThreadPoolExecutor = ThreadPoolExecutor(max_workers=4, thread_name_prefix="card_img_bg")
 
-# Module-level session — reused across all card-image lookups instead of
-# creating a new Session per _fetch_from_api call.
-_session = requests.Session()
-_session.headers["User-Agent"] = config.USER_AGENT
+# Thread-local sessions — each thread gets its own requests.Session so that
+# concurrent callers (BG executor workers, card-image warmup TPE, etc.) never
+# share connection-pool state.  Sharing a single Session across threads can
+# cause stale-connection races where timeout=N fails to fire on an established
+# but stalled TCP connection, resulting in a permanently blocked thread.
+_thread_local = threading.local()
+
+
+def _get_session() -> requests.Session:
+    """Return (or lazily create) a per-thread requests.Session."""
+    sess = getattr(_thread_local, "session", None)
+    if sess is None:
+        sess = requests.Session()
+        sess.headers["User-Agent"] = config.USER_AGENT
+        _thread_local.session = sess
+    return sess
 
 CACHE_TTL_DAYS: int = int(getattr(config, "CARD_IMAGE_CACHE_TTL_DAYS", 7))
 
@@ -117,7 +130,7 @@ def _try_scrydex(card_set: str, card_number: str) -> Optional[str]:
     set_id = _normalise_set_code(card_set)
     url = "{}/{}-{}/large".format(_SCRYDEX_BASE, set_id, card_number)
     try:
-        resp = _session.head(url, timeout=6, allow_redirects=True)
+        resp = _get_session().head(url, timeout=6, allow_redirects=True)
         if resp.status_code == 200:
             return url
     except Exception as exc:
@@ -142,7 +155,7 @@ def _fetch_from_api(hint: dict) -> Optional[str]:
         set_id = _normalise_set_code(card_set)
         q = 'name:"{}" number:{} set.id:{}'.format(card_name, card_number, set_id)
         try:
-            r = _session.get(
+            r = _get_session().get(
                 _TCG_API_BASE,
                 params={"q": q, "pageSize": "5", "select": _SELECT},
                 timeout=_REQUEST_TIMEOUT,
@@ -158,7 +171,7 @@ def _fetch_from_api(hint: dict) -> Optional[str]:
 
     q = 'name:"{}"'.format(card_name)
     try:
-        r = _session.get(
+        r = _get_session().get(
             _TCG_API_BASE,
             params={"q": q, "orderBy": "-set.releaseDate", "pageSize": "20", "select": _SELECT},
             timeout=_REQUEST_TIMEOUT,
