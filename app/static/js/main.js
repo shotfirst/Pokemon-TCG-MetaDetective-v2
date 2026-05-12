@@ -1925,11 +1925,56 @@
           '<div class="ic-flip-hint">tap for details ›</div>' +
           '</div>' +
           '</div>' +
-          // BACK face — full label + optional view-deck CTA
+          // BACK face — stats grid, day split, top counters, view-deck CTA
           '<div class="insight-face insight-face-back">' +
           '<div class="insight-back-content">' +
           '<div class="ic-badge ic-badge-back">' + badge + '</div>' +
-          '<div class="ic-label-back">' + escapeHtml(i.label) + '</div>' +
+          (archName ? '<div class="ic-arch-back">' + escapeHtml(archName) + '</div>' : '') +
+          (function() {
+            // Stats grid — only include cells that have data.
+            const cells = [];
+            if (i.win_rate   != null) cells.push(['Win Rate', i.win_rate.toFixed(1) + '%']);
+            if (i.player_count != null) cells.push(['Players', String(i.player_count)]);
+            if (i.usage_share != null) cells.push(['Field', i.usage_share.toFixed(1) + '%']);
+            if (i.day2_conversion) cells.push(['D2 Rate', i.day2_conversion.toFixed(0) + '%']);
+            if (!cells.length) return '';
+            return '<div class="ic-stats-grid">' +
+              cells.map(function(c) {
+                return '<div class="ic-stat-cell">' +
+                  '<span class="ic-stat-val">' + escapeHtml(c[1]) + '</span>' +
+                  '<span class="ic-stat-lbl">' + escapeHtml(c[0]) + '</span>' +
+                  '</div>';
+              }).join('') +
+              '</div>';
+          })() +
+          (function() {
+            // Day 1 → Day 2 win-rate progression.
+            if (i.d1_win_rate == null || i.d2_win_rate == null) return '';
+            const delta = i.d2_win_rate - i.d1_win_rate;
+            const sign  = delta >= 0 ? '+' : '';
+            const cls   = delta >= 0 ? 'ic-day-delta-pos' : 'ic-day-delta-neg';
+            return '<div class="ic-day-split">' +
+              '<span class="ic-day-item"><span class="ic-day-lbl">D1</span>' +
+              '<span class="ic-day-val">' + i.d1_win_rate.toFixed(1) + '%</span></span>' +
+              '<span class="ic-day-arrow">→</span>' +
+              '<span class="ic-day-item"><span class="ic-day-lbl">D2</span>' +
+              '<span class="ic-day-val">' + i.d2_win_rate.toFixed(1) + '%</span></span>' +
+              '<span class="' + cls + '">' + escapeHtml(sign + delta.toFixed(1) + '%') + '</span>' +
+              '</div>';
+          })() +
+          (function() {
+            // Top counters section.
+            if (!i.top_counters || !i.top_counters.length) return '';
+            return '<div class="ic-counters">' +
+              '<div class="ic-counters-hdr">⚔ Top counters</div>' +
+              i.top_counters.map(function(c) {
+                return '<div class="ic-counter-row">' +
+                  '<span class="ic-counter-name">' + escapeHtml(c.name) + '</span>' +
+                  '<span class="ic-counter-wr">' + c.win_rate.toFixed(0) + '%</span>' +
+                  '</div>';
+              }).join('') +
+              '</div>';
+          })() +
           viewBtn +
           '<div class="ic-back-hint">↩ tap to flip back</div>' +
           '</div>' +

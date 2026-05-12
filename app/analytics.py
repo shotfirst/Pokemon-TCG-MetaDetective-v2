@@ -1507,6 +1507,69 @@ def insights(division: Optional[str] = None, merge_families: bool = False,
         "card_hint": None,
     })
 
+    # ── Enrich each card with per-archetype stats for the card-back display ───
+    # All calls below are cached (free); we only compute fresh on first miss.
+    _stats_map: dict[str, dict] = {s["archetype"]: s for s in stats}
+
+    # Day-split win rates — only available / meaningful on the "all days" view.
+    _d1_wr_map: dict[str, float] = {}
+    _d2_wr_map: dict[str, float] = {}
+    if day is None:
+        for _s in (archetype_stats(division, merge_families=merge_families,
+                                   tournament_ids=tournament_ids, day=1) or []):
+            _d1_wr_map[_s["archetype"]] = _s["win_rate"]
+        for _s in (archetype_stats(division, merge_families=merge_families,
+                                   tournament_ids=tournament_ids, day=2) or []):
+            _d2_wr_map[_s["archetype"]] = _s["win_rate"]
+
+    # Matchup matrix for top-counter lookup.
+    _mx = matchup_matrix(division, merge_families=merge_families,
+                         tournament_ids=tournament_ids, day=day)
+    _mx_names: list[str] = []
+    _mx_rows:  list[list[dict]] = []
+    if _mx:
+        _mx_names = [a["name"] for a in _mx.get("archetypes", [])]
+        _mx_rows  = _mx.get("matrix", [])
+
+    for card in cards:
+        arch = card.get("archetype")
+        if not arch:
+            continue
+        _s = _stats_map.get(arch)
+        if _s:
+            card["player_count"]   = _s["player_count"]
+            card["usage_share"]    = round(_s["usage_share"], 1)
+            card["win_rate"]       = round(_s["win_rate"], 1)
+            card["games"]          = _s["games"]
+            _d2c = _s.get("day2_conversion")
+            card["day2_conversion"] = round(_d2c, 1) if _d2c else None
+
+        d1wr = _d1_wr_map.get(arch)
+        d2wr = _d2_wr_map.get(arch)
+        card["d1_win_rate"] = round(d1wr, 1) if d1wr is not None else None
+        card["d2_win_rate"] = round(d2wr, 1) if d2wr is not None else None
+
+        # Top counters: archetypes with the highest win rate *against* this
+        # archetype in the matrix, requiring ≥ 10 games and > 50 % win rate.
+        card["top_counters"] = []
+        if arch in _mx_names:
+            arch_idx = _mx_names.index(arch)
+            _cands: list[dict] = []
+            for i, _row in enumerate(_mx_rows):
+                if i == arch_idx:
+                    continue
+                _cell = _row[arch_idx] if arch_idx < len(_row) else {}
+                _games = _cell.get("games", 0)
+                _wr    = _cell.get("win_rate")
+                if _games >= 10 and _wr is not None and _wr > 50:
+                    _cands.append({
+                        "name":     _mx_names[i],
+                        "win_rate": round(_wr, 1),
+                        "games":    _games,
+                    })
+            _cands.sort(key=lambda c: c["win_rate"], reverse=True)
+            card["top_counters"] = _cands[:3]
+
     # Resolve card image URLs in parallel (DB cache hit is fast; misses fetch from TCG API).
     # De-duplicate hints by cache key to avoid redundant cold-cache API calls for the same card.
     hints = [c.get("card_hint") for c in cards]

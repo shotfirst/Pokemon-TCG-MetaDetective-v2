@@ -3036,37 +3036,144 @@ td.match-player-winner .match-player-name {
 
 /* Back face typography */
 .insight-back-content {
-  display: flex; flex-direction: column; gap: 10px;
+  display: flex; flex-direction: column; gap: 7px;
   height: 100%;
-  justify-content: center;
+  justify-content: flex-start;
+  overflow: hidden;
 }
 .ic-badge-back {
   display: inline-flex; align-items: center; gap: 5px;
-  font-size: 11px; font-weight: 700; letter-spacing: 0.06em;
+  font-size: 10px; font-weight: 700; letter-spacing: 0.06em;
   text-transform: uppercase;
-  padding: 3px 8px; border-radius: 999px;
+  padding: 2px 7px; border-radius: 999px;
   background: rgba(255,255,255,0.15);
   color: #fff;
   width: fit-content;
-  margin-bottom: 2px;
+  flex-shrink: 0;
 }
-.ic-label-back {
-  font-size: 13px;
-  color: rgba(255,255,255,0.9);
-  line-height: 1.55;
-  font-weight: 500;
-  flex: 1;
+.ic-arch-back {
+  font-size: 13px; font-weight: 700;
+  color: rgba(255,255,255,0.95);
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+  flex-shrink: 0;
 }
+
+/* ── Stats grid ── */
+.ic-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 4px 6px;
+  flex-shrink: 0;
+}
+.ic-stat-cell {
+  background: rgba(255,255,255,0.07);
+  border-radius: 6px;
+  padding: 5px 7px;
+  display: flex; flex-direction: column;
+}
+.ic-stat-val {
+  font-size: 14px; font-weight: 800;
+  color: #fff;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+.ic-stat-lbl {
+  font-size: 9px; font-weight: 600;
+  color: rgba(255,255,255,0.45);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin-top: 1px;
+}
+
+/* ── Day 1 → Day 2 split row ── */
+.ic-day-split {
+  display: flex; align-items: center; gap: 6px;
+  background: rgba(255,255,255,0.06);
+  border-radius: 6px;
+  padding: 5px 8px;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  row-gap: 2px;
+}
+.ic-day-item {
+  display: flex; flex-direction: column; align-items: center;
+}
+.ic-day-lbl {
+  font-size: 8px; font-weight: 700;
+  color: rgba(255,255,255,0.4);
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+}
+.ic-day-val {
+  font-size: 13px; font-weight: 800;
+  color: #fff;
+  line-height: 1.15;
+}
+.ic-day-arrow {
+  font-size: 12px;
+  color: rgba(255,255,255,0.35);
+  flex-shrink: 0;
+}
+.ic-day-delta-pos {
+  font-size: 11px; font-weight: 700;
+  color: #4ade80;
+  margin-left: auto;
+  white-space: nowrap;
+}
+.ic-day-delta-neg {
+  font-size: 11px; font-weight: 700;
+  color: #f87171;
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+/* ── Top counters ── */
+.ic-counters {
+  display: flex; flex-direction: column; gap: 3px;
+  flex-shrink: 0;
+}
+.ic-counters-hdr {
+  font-size: 9px; font-weight: 700;
+  color: rgba(255,255,255,0.4);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  margin-bottom: 1px;
+}
+.ic-counter-row {
+  display: flex; align-items: center; justify-content: space-between;
+  background: rgba(255,255,255,0.06);
+  border-radius: 5px;
+  padding: 3px 7px;
+  gap: 6px;
+}
+.ic-counter-name {
+  font-size: 11px; font-weight: 600;
+  color: rgba(255,255,255,0.82);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.ic-counter-wr {
+  font-size: 11px; font-weight: 800;
+  color: #f87171;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
 .ic-view-btn {
   width: 100%;
-  font-size: 13px;
-  padding: 8px 12px;
+  font-size: 12px;
+  padding: 7px 10px;
+  flex-shrink: 0;
+  margin-top: auto;
 }
 .ic-back-hint {
-  font-size: 11px;
-  color: rgba(255,255,255,0.32);
+  font-size: 10px;
+  color: rgba(255,255,255,0.28);
   text-align: center;
-  margin-top: 4px;
+  flex-shrink: 0;
 }
 .ic-arch {
   font-size: 14px;
