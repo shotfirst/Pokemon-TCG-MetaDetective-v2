@@ -361,9 +361,31 @@
     _saveDay(d);
   }
 
+  // ---------- Shared persistent card image cache ----------
+  // Stored in sessionStorage so images don't need re-fetching on back-navigation
+  // within the same session. Both dashboard and deckDetail use these helpers.
+  const _IMG_SS_KEY = 'mdCardImageCache';
+  let _persistImgCache = null;
+
+  function _getPersistedImg(key) {
+    if (!_persistImgCache) {
+      try { _persistImgCache = JSON.parse(sessionStorage.getItem(_IMG_SS_KEY)) || {}; } catch { _persistImgCache = {}; }
+    }
+    return Object.prototype.hasOwnProperty.call(_persistImgCache, key) ? _persistImgCache[key] : undefined;
+  }
+
+  function _setPersistedImg(key, url) {
+    if (!_persistImgCache) _persistImgCache = {};
+    _persistImgCache[key] = url;
+    try { sessionStorage.setItem(_IMG_SS_KEY, JSON.stringify(_persistImgCache)); } catch { /* storage full, ignore */ }
+  }
+
   function initDaySelect(onChange) {
     const tabs = document.querySelectorAll('#day-tabs [data-day]');
     if (!tabs.length) return;
+    // Activate the day tabs on pages that actually use the day filter.
+    const dayTabsEl = document.getElementById('day-tabs');
+    if (dayTabsEl) dayTabsEl.classList.remove('day-tabs--inactive');
     const current = getDay();
     tabs.forEach(btn => {
       btn.classList.toggle('active', btn.dataset.day === current);
@@ -1065,7 +1087,7 @@
 
   function renderArchetypeRow(r) {
     const variantBadge = (r.variant_count && r.variant_count > 1)
-      ? '<span class="badge subtle" title="Merged from ' + r.variant_count + ' variants">×' + r.variant_count + '</span>'
+      ? '<span class="family-pill" title="Merged from ' + r.variant_count + ' variants">⊕ ' + r.variant_count + ' variants</span>'
       : '';
     const thumbHtml = r.card_image_url
       ? '<img class="arch-thumb" src="' + escapeHtml(r.card_image_url) + '" alt="" loading="lazy">'
@@ -1189,6 +1211,8 @@
       modalSearch: '',
       chartMode: 'family',             // chart modal mode
       chartHighlight: '',
+      convModalMode: 'family',         // conversion modal mode (may differ from main mode)
+      convModalData: null,             // loaded conversion rows for the modal's current mode
     },
     async init() {
       await initDivisionTabs(() => this.load());
@@ -1565,6 +1589,7 @@
           '<div class="conv-face conv-face-back">' +
           '<div class="conv-back-body">' +
           '<div class="conv-back-arch">' + escapeHtml(r.archetype) + '</div>' +
+          '<div class="conv-back-players">' + (r.players_d1 || 0) + ' players</div>' +
           (field ? '<div class="conv-back-field">' + escapeHtml(field) + '</div>' : '') +
           '<div class="conv-wr-block">' +
           '<div class="conv-wr-item">' +
@@ -1638,19 +1663,33 @@
     openConversionModal() {
       const modal = document.getElementById('conversion-modal');
       if (!modal) return;
-      this._renderConversionModalTable(this.state.conversion || []);
+      // Sync modal mode with the current dashboard mode and seed data.
+      this.state.convModalMode = this.state.mode;
+      this.state.convModalData = this.state.conversion || [];
+      // Wire the Families / Variants seg-toggle.
+      initSegToggle(document.getElementById('conv-modal-seg'), this.state.convModalMode, async (newMode) => {
+        this.state.convModalMode = newMode;
+        await this._loadConversionForModal(newMode);
+        const q = (document.getElementById('conversion-modal-search') || {}).value || '';
+        this._filterConversionModalTable(q);
+      });
+      this._renderConversionModalTable(this.state.convModalData);
       const table = document.getElementById('conversion-modal-table');
       if (table && !table.dataset.sortableBound) {
         makeSortable(table, () => {});
         table.dataset.sortableBound = '1';
-        table.querySelectorAll('tbody tr').forEach(tr => {
-          tr.addEventListener('click', () => {
-            const arch = tr.dataset.archetype;
-            if (arch) window.location.href = '/decks/' + encodeURIComponent(arch);
-          });
-        });
       }
       openModal(modal);
+    },
+    async _loadConversionForModal(mode) {
+      try {
+        const div = getDivision();
+        const mergeParam = (mode === 'family') ? 'family' : 'variant';
+        this.state.convModalData = await api('/api/conversion?division=' + div + '&merge=' + mergeParam);
+      } catch (e) {
+        this.state.convModalData = [];
+        toast('Could not load: ' + e.message, 'error');
+      }
     },
     _renderConversionModalTable(rows) {
       const tbody = document.querySelector('#conversion-modal-table tbody');
@@ -1669,8 +1708,11 @@
           const cls = r.delta_wr > 0 ? 'success' : r.delta_wr < 0 ? 'warn' : '';
           deltaCell = '<span class="badge ' + cls + '">' + sign + r.delta_wr.toFixed(1) + '</span>';
         }
+        const famBadge = (r.variant_count && r.variant_count > 1)
+          ? ' <span class="family-pill sm" title="Merged from ' + r.variant_count + ' variants">⊕ ' + r.variant_count + '</span>'
+          : '';
         return '<tr data-archetype="' + escapeHtml(r.archetype) + '" style="cursor:pointer">' +
-          '<td>' + escapeHtml(r.archetype) + '</td>' +
+          '<td>' + escapeHtml(r.archetype) + famBadge + '</td>' +
           '<td class="numeric">' + (r.players_d1 || 0) + '</td>' +
           '<td class="numeric">' + (r.day2s || 0) + '</td>' +
           '<td class="numeric">' + conv + '</td>' +
@@ -1687,7 +1729,7 @@
       });
     },
     _filterConversionModalTable(q) {
-      const rows = this.state.conversion || [];
+      const rows = this.state.convModalData || this.state.conversion || [];
       const lq = (q || '').toLowerCase();
       const filtered = lq ? rows.filter(r => (r.archetype || '').toLowerCase().includes(lq)) : rows;
       this._renderConversionModalTable(filtered);
@@ -1909,7 +1951,10 @@
       const cacheKey = (cardHint && cardHint.card_set && cardHint.card_number)
         ? (cardHint.card_name + '|' + cardHint.card_set + '|' + cardHint.card_number)
         : archetype;
+      // Check in-memory cache first, then the session-persisted shared cache.
       if (cacheKey in this._cardImageCache) return this._cardImageCache[cacheKey];
+      const persisted = _getPersistedImg(cacheKey);
+      if (persisted !== undefined) { this._cardImageCache[cacheKey] = persisted; return persisted; }
 
       const select = 'id,name,images,supertype';
       const baseApi = 'https://api.pokemontcg.io/v2/cards';
@@ -1966,6 +2011,7 @@
             if (chosen) imgUrl = chosen.images.large || chosen.images.small || null;
             // If no candidate passes, imgUrl stays null → CSS fallback colour.
             this._cardImageCache[cacheKey] = imgUrl;
+            _setPersistedImg(cacheKey, imgUrl);
             return imgUrl;
           }
           // Zero results from set-pinned query (set code format mismatch etc.) —
@@ -1993,6 +2039,7 @@
       }
 
       this._cardImageCache[cacheKey] = imgUrl;
+      _setPersistedImg(cacheKey, imgUrl);
       return imgUrl;
     },
     _wireCarouselControls(host, total) {
@@ -2166,7 +2213,7 @@
       } else {
         tbody.innerHTML = head.map(r => {
           const variantBadge = (r.variant_count && r.variant_count > 1)
-            ? ' <span class="badge subtle" title="Merged from ' + r.variant_count + ' variants">×' + r.variant_count + '</span>'
+            ? ' <span class="family-pill" title="Merged from ' + r.variant_count + ' variants">⊕ ' + r.variant_count + ' variants</span>'
             : '';
           const thumbHtml = r.card_image_url
             ? '<img class="arch-thumb" src="' + escapeHtml(r.card_image_url) + '" alt="" loading="lazy">'
@@ -2702,6 +2749,8 @@
     },
 
     // Card image cache + fetcher — same logic as dashboard, local to deckDetail.
+    // Uses the shared persistent cache so images fetched on one page are
+    // immediately available on another without a second network round-trip.
     _cardImageCache: {},
 
     async _fetchCardImage(archetype, type, cardHint) {
@@ -2709,6 +2758,8 @@
         ? (cardHint.card_name + '|' + cardHint.card_set + '|' + cardHint.card_number)
         : archetype;
       if (cacheKey in this._cardImageCache) return this._cardImageCache[cacheKey];
+      const persisted = _getPersistedImg(cacheKey);
+      if (persisted !== undefined) { this._cardImageCache[cacheKey] = persisted; return persisted; }
 
       const select = 'id,name,images,supertype';
       const baseApi = 'https://api.pokemontcg.io/v2/cards';
@@ -2765,6 +2816,7 @@
             if (chosen) imgUrl = chosen.images.large || chosen.images.small || null;
             // If no candidate passes, imgUrl stays null → CSS fallback colour.
             this._cardImageCache[cacheKey] = imgUrl;
+            _setPersistedImg(cacheKey, imgUrl);
             return imgUrl;
           }
           // Zero results — fall through to fuzzy fallback.
@@ -2791,6 +2843,7 @@
       }
 
       this._cardImageCache[cacheKey] = imgUrl;
+      _setPersistedImg(cacheKey, imgUrl);
       return imgUrl;
     },
 

@@ -656,6 +656,7 @@ def archetype_conversion_stats(
     if merge_families:
         # Collapse variant rows into family buckets by re-aggregating counts.
         grouped: dict[str, dict] = {}
+        variant_counts: dict[str, int] = {}
         for r in raw_rows:
             fam = _family_of(r["archetype"])
             g = grouped.setdefault(fam, {
@@ -664,6 +665,7 @@ def archetype_conversion_stats(
                 "d1_wins": 0, "d1_losses": 0, "d1_ties": 0,
                 "d2_wins": 0, "d2_losses": 0, "d2_ties": 0,
             })
+            variant_counts[fam] = variant_counts.get(fam, 0) + 1
             g["players_d1"] += r["players_d1"] or 0
             g["day2s"]       += r["day2s"] or 0
             g["d1_wins"]     += r["d1_wins"] or 0
@@ -673,6 +675,8 @@ def archetype_conversion_stats(
             g["d2_losses"]   += r["d2_losses"] or 0
             g["d2_ties"]     += r["d2_ties"] or 0
         out = [_conv_row_from_agg(g) for g in grouped.values()]
+        for r in out:
+            r["variant_count"] = variant_counts.get(r["archetype"], 1)
     else:
         out = [
             _conv_row_from_agg({

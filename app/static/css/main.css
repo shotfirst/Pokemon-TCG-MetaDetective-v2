@@ -158,6 +158,8 @@ a:hover { text-decoration: underline; }
   padding: 2px;
   transform: scale(0.82);
 }
+/* Day tabs greyed out on pages where the day filter has no effect */
+.day-tabs--inactive { opacity: 0.32; pointer-events: none; cursor: default; }
 .div-tab {
   padding: 6px 18px;
   border: none;
@@ -3202,6 +3204,32 @@ td.match-player-winner .match-player-name {
   text-align: center;
   cursor: pointer;
   color: var(--text-muted);
+}
+
+/* ---- Family merged indicator pill (archetype table + conversion modal) ---- */
+.family-pill {
+  display: inline-flex;
+  align-items: center;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--primary);
+  background: rgba(59,130,246,0.10);
+  border: 1px solid rgba(59,130,246,0.22);
+  border-radius: 999px;
+  padding: 1px 7px;
+  white-space: nowrap;
+  vertical-align: middle;
+  line-height: 1.4;
+  margin-left: 4px;
+}
+.family-pill.sm { font-size: 9px; padding: 1px 5px; }
+
+/* Conv card back: player count row */
+.conv-back-players {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--text-muted);
+  margin-top: -2px;
 }
 
 @media (max-width: 640px) {
