@@ -2756,8 +2756,8 @@ td.match-player-winner .match-player-name {
 /* ---------- Conversion grid (dashboard) ---------- */
 .conversion-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 14px;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 10px;
 }
 .conv-card {
   aspect-ratio: 1 / 1;
@@ -3128,9 +3128,9 @@ td.match-player-winner .match-player-name {
   margin-bottom: 2px;
 }
 .conv-front-pct {
-  font-size: 34px;
+  font-size: 22px;
   font-weight: 900;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.02em;
   line-height: 1;
   color: #fff;
   text-shadow: 0 2px 8px rgba(0,0,0,0.5);
@@ -3205,6 +3205,6 @@ td.match-player-winner .match-player-name {
 }
 
 @media (max-width: 640px) {
-  .conversion-grid { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .conversion-grid { grid-template-columns: repeat(3, 1fr); gap: 6px; }
   .conv-card { aspect-ratio: 1 / 1; }
 }

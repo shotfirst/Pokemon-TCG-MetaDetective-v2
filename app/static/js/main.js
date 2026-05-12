@@ -1536,11 +1536,11 @@
       }
       if (card) card.hidden = false;
 
-      // Show top 3 by conversion % — sort descending first.
-      const top = [...rows].sort((a, b) => (b.conv_pct || 0) - (a.conv_pct || 0)).slice(0, 3);
+      // Show top 15 (3 rows × 5 columns) by conversion % — sort descending first.
+      const top = [...rows].sort((a, b) => (b.conv_pct || 0) - (a.conv_pct || 0)).slice(0, 15);
 
-      // Tier colours: high = top card, mid = 2nd, low = 3rd
-      const tierClass = (idx) => idx === 0 ? 'tier-high' : idx === 1 ? 'tier-mid' : 'tier-low';
+      // Tier colours based on conversion rate: top 5 green, middle 5 amber, bottom 5 red.
+      const tierClass = (idx) => idx < 5 ? 'tier-high' : idx < 10 ? 'tier-mid' : 'tier-low';
 
       grid.innerHTML = top.map((r, idx) => {
         const conv  = r.conv_pct   != null ? r.conv_pct.toFixed(1)  + '%' : '—';
