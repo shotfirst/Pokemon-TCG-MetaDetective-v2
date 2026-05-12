@@ -112,6 +112,12 @@
         <button class="div-tab" data-day="1" role="tab">Day 1</button>
         <button class="div-tab" data-day="2" role="tab">Day 2</button>
       </div>
+      <!-- Mobile: compact day filter dropdown (replaces pills to save space) -->
+      <select id="day-select" class="day-select" aria-label="Day filter" disabled>
+        <option value="all">All</option>
+        <option value="1">Day 1</option>
+        <option value="2">Day 2</option>
+      </select>
     </div>
   </div>
   {% endif %}

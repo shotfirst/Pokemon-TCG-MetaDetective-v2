@@ -2506,6 +2506,12 @@ td.match-player-winner .match-player-name {
 /* ---------- Division dropdown: hidden on desktop, shown on mobile ---------- */
 .div-select { display: none; }
 
+/* ---------- Day filter dropdown: hidden on desktop, shown on mobile ---------- */
+.day-select { display: none; }
+
+/* ---------- Scatter desktop notice: hidden on desktop, shown on mobile ---------- */
+.scatter-mobile-notice { display: none; }
+
 /* ---------- Mobile matchup list: desktop hidden, mobile shown ---------- */
 .mobile-matchup-list { display: none; }
 
@@ -2574,9 +2580,29 @@ td.match-player-winner .match-player-name {
     z-index: 200;
     background: #0F172A;
     border-top: none;
+    padding-top: 5px;
     padding-bottom: env(safe-area-inset-bottom);
     box-shadow: 0 -1px 24px rgba(0,0,0,0.35);
     align-items: stretch;
+  }
+  /* Animated rainbow gradient line above mobile nav — mirrors the logo wordmark */
+  .mobile-nav::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 5px;
+    background: linear-gradient(
+      90deg,
+      #2563EB 0%,
+      #8B5CF6 20%,
+      #16A34A 40%,
+      #DC2626 60%,
+      #F59E0B 80%,
+      #2563EB 100%
+    );
+    background-size: 300% 100%;
+    animation: brand-rainbow-shift 12s linear infinite;
+    pointer-events: none;
   }
   .mobile-nav-item {
     flex: 1;
@@ -2599,8 +2625,8 @@ td.match-player-winner .match-player-name {
   .mobile-nav-item:hover { text-decoration: none; color: rgba(255,255,255,0.42); }
   .mobile-nav-item.active:hover { color: #60A5FA; }
 
-  /* ----- Body: compensate for fixed bottom nav ----- */
-  body { padding-bottom: calc(56px + env(safe-area-inset-bottom)); }
+  /* ----- Body: compensate for fixed bottom nav (56px items + 5px gradient line) ----- */
+  body { padding-bottom: calc(61px + env(safe-area-inset-bottom)); }
 
   /* ----- Topbar: compact centered brand on mobile, hide desktop nav ----- */
   .topbar {
@@ -2618,10 +2644,10 @@ td.match-player-winner .match-player-name {
   .topbar-actions { display: none; }
   .mobile-topbar-title { display: none; }
 
-  /* ----- Filters bar: stacked, centered, sticky ----- */
+  /* ----- Filters bar: row 1 = tournament, row 2 = division + day selector ----- */
   .filters-bar {
     display: flex;
-    flex-direction: column;
+    flex-wrap: wrap;
     align-items: center;
     padding: 5px 12px;
     gap: 5px;
@@ -2629,20 +2655,62 @@ td.match-player-winner .match-player-name {
     top: var(--topbar-h, 52px); /* tracks topbar height set by JS */
     z-index: 30;
   }
-  /* Tournament trigger: full width, centred label */
-  .filters-bar .tournament-multi { width: 100%; }
+  /* Tournament trigger: full width (own row) */
+  .filters-bar .tournament-multi { flex: 0 0 100%; width: 100%; }
   .filters-bar .tm-trigger {
     width: 100%;
     justify-content: center;
     border-radius: 8px;
+    border-color: var(--primary);
+    box-shadow: 0 0 0 1px rgba(59,130,246,0.20);
   }
-  /* Share link: hidden on mobile */
-  .filters-bar .filters-bar-end { display: none; }
+  /* Tournament caret: more prominent on mobile */
+  .filters-bar .tm-caret {
+    font-size: 14px;
+    color: var(--primary);
+  }
+  /* filters-bar-end: shown on mobile, sits to the right of division-bar */
+  .filters-bar .filters-bar-end {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+  }
+  /* day-tabs: hide on mobile (day-select dropdown used instead) */
+  #day-tabs { display: none; }
+  /* Day dropdown: shown on mobile */
+  .day-select {
+    display: block;
+    appearance: none;
+    -webkit-appearance: none;
+    background-color: var(--surface);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath fill='%233B82F6' d='M0 0l5 6 5-6z'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 10px center;
+    background-size: 9px;
+    border: 1.5px solid var(--primary);
+    border-radius: 999px;
+    padding: 5px 26px 5px 11px;
+    font-family: var(--sans);
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text);
+    cursor: pointer;
+    outline: none;
+    min-width: 72px;
+    min-height: 32px;
+  }
+  .day-select:disabled {
+    opacity: 0.35;
+    pointer-events: none;
+    border-color: var(--border);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath fill='%239CA3AF' d='M0 0l5 6 5-6z'/%3E%3C/svg%3E");
+  }
   .filters-bar .division-bar {
-    width: 100%;
+    flex: 1;
+    min-width: 0;
     padding: 0; position: static; background: transparent; box-shadow: none;
   }
-  /* Division tabs: evenly spaced across full width */
+  /* Division tabs: evenly spaced, slightly more compact to share row with day-select */
   .filters-bar .division-tabs {
     display: flex;
     width: 100%;
@@ -2651,13 +2719,15 @@ td.match-player-winner .match-player-name {
   .filters-bar .div-tab {
     flex: 1;
     justify-content: center;
+    padding: 5px 6px;
+    font-size: 12px;
   }
   /* Player counts add too much noise on small screens */
   .div-tab .div-count { display: none; }
   .div-select { display: none; }
 
   /* ----- Page padding ----- */
-  .page { padding: 12px 12px calc(56px + env(safe-area-inset-bottom) + 24px); gap: 14px; }
+  .page { padding: 12px 12px calc(61px + env(safe-area-inset-bottom) + 24px); gap: 14px; }
 
   /* ----- iOS zoom prevention — inputs must be ≥16px ----- */
   .input, .select { font-size: 16px; min-width: 0; }
@@ -2713,6 +2783,21 @@ td.match-player-winner .match-player-name {
   /* Scatter: hidden on mobile; callouts take full width */
   .dash-row-3 #meta-scatter { display: none; }
   #open-meta-chart-btn { display: none; }
+  /* Suppress scatter description text — irrelevant when chart is hidden */
+  .dash-row-3 .card-head .muted { display: none; }
+  /* Scatter desktop notice: shown on mobile */
+  .scatter-mobile-notice {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 16px;
+    background: var(--surface-alt);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    color: var(--text-muted);
+    font-size: 13px;
+    font-weight: 500;
+  }
 
   /* Archetype summary card: hidden — use Decks tab */
   #archetype-summary-card { display: none; }

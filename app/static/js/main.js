@@ -424,6 +424,23 @@
     const dayTabsEl = document.getElementById('day-tabs');
     if (dayTabsEl) dayTabsEl.classList.remove('day-tabs--inactive');
     const current = getDay();
+
+    // Mobile day filter dropdown: sync and wire up alongside the desktop pills.
+    const daySelectEl = document.getElementById('day-select');
+    if (daySelectEl) {
+      daySelectEl.removeAttribute('disabled');
+      daySelectEl.value = current;
+      if (!daySelectEl.dataset.bound) {
+        daySelectEl.dataset.bound = '1';
+        daySelectEl.addEventListener('change', () => {
+          const d = daySelectEl.value;
+          setDay(d);
+          tabs.forEach(b => b.classList.toggle('active', b.dataset.day === d));
+          if (onChange) onChange(d);
+        });
+      }
+    }
+
     tabs.forEach(btn => {
       btn.classList.toggle('active', btn.dataset.day === current);
       if (!btn.dataset.bound) {
@@ -432,6 +449,7 @@
           const d = btn.dataset.day;
           setDay(d);
           tabs.forEach(b => b.classList.toggle('active', b.dataset.day === d));
+          if (daySelectEl) daySelectEl.value = d;
           if (onChange) onChange(d);
         });
       }
