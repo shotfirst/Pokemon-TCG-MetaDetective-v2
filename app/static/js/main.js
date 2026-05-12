@@ -1473,8 +1473,9 @@
       }
 
       const targets = data.targets || [];
-      // Maximum pct across all targets — used to scale bars relative to each other.
-      const maxPct = Math.max(1, ...targets.map(t => t.pct));
+      const hasDay2 = data.has_topcut_data;          // day2_total > 0
+      const hasBracket = data.has_bracket_data;      // topcut_total > 0
+      const threshold = data.topcut_threshold || 0;
 
       const fillClass = {
         'Dragapult':  'amm-target-fill-dragapult',
@@ -1482,33 +1483,75 @@
         'Lucario':    'amm-target-fill-lucario',
       };
 
+      // Column headers
+      const headerHtml =
+        '<div class="amm-col-headers">' +
+          '<div class="amm-col-label-spacer"></div>' +
+          '<div class="amm-col-hdr">Day 1</div>' +
+          (hasDay2   ? '<div class="amm-col-hdr">Day 2</div>' : '') +
+          (hasBracket ? '<div class="amm-col-hdr">Top ' + threshold + '</div>' : '') +
+        '</div>';
+
+      // Maximum Day-1 pct — used to scale bars relative to each other.
+      const maxPct = Math.max(1, ...targets.map(t => t.pct));
+
       const targetRows = targets.map(t => {
-        const barWidth = Math.round((t.pct / maxPct) * 100);
         const fill = fillClass[t.family] || 'amm-target-fill-dragapult';
-        const dayLabel = data.has_topcut_data
-          ? '<span class="amm-pct-sub">' + t.topcut_pct.toFixed(1) + '% of top cut</span>'
-          : '<span class="amm-pct-sub">' + t.player_count + ' players</span>';
+        const barWidth = Math.round((t.pct / maxPct) * 100);
+
+        const d1Cell =
+          '<div class="amm-col-cell">' +
+            '<div class="amm-bar-wrap">' +
+              '<div class="amm-target-bar-track">' +
+                '<div class="amm-target-bar-fill ' + fill + '" style="width:' + barWidth + '%"></div>' +
+              '</div>' +
+            '</div>' +
+            '<span class="amm-pct-main">' + t.pct.toFixed(1) + '%</span>' +
+            '<span class="amm-pct-sub">' + t.player_count + ' players</span>' +
+          '</div>';
+
+        const d2Cell = hasDay2
+          ? '<div class="amm-col-cell">' +
+              '<span class="amm-pct-main">' + t.day2_pct.toFixed(1) + '%</span>' +
+              '<span class="amm-pct-sub">' + t.day2_count + ' players</span>' +
+            '</div>'
+          : '';
+
+        const tcCell = hasBracket
+          ? '<div class="amm-col-cell">' +
+              '<span class="amm-pct-main">' + t.topcut_pct.toFixed(1) + '%</span>' +
+              '<span class="amm-pct-sub">' + t.topcut_count + ' players</span>' +
+            '</div>'
+          : '';
+
         return (
           '<div class="amm-target-row">' +
             '<div class="amm-target-label">' + escapeHtml(t.family) + '</div>' +
-            '<div class="amm-target-bar-track">' +
-              '<div class="amm-target-bar-fill ' + fill + '" style="width:' + barWidth + '%"></div>' +
-            '</div>' +
-            '<div class="amm-target-pcts">' +
-              '<span class="amm-pct-main">' + t.pct.toFixed(1) + '%</span>' +
-              dayLabel +
-            '</div>' +
+            d1Cell + d2Cell + tcCell +
           '</div>'
         );
       }).join('');
 
-      // Combined block
-      const topCutHtml = data.has_topcut_data
-        ? '<div class="amm-combined-stat">' +
-            '<span class="amm-combined-num">' + data.combined_topcut_pct.toFixed(1) + '%</span>' +
-            '<span class="amm-combined-sublabel">of top cut</span>' +
+      // Combined totals row
+      const d2CombinedCell = hasDay2
+        ? '<div class="amm-col-cell amm-combined-cell">' +
+            '<span class="amm-pct-main">' + (data.combined_day2_pct || 0).toFixed(1) + '%</span>' +
           '</div>'
         : '';
+      const tcCombinedCell = hasBracket
+        ? '<div class="amm-col-cell amm-combined-cell">' +
+            '<span class="amm-pct-main">' + data.combined_topcut_pct.toFixed(1) + '%</span>' +
+          '</div>'
+        : '';
+
+      const combinedRow =
+        '<div class="amm-target-row amm-combined-row">' +
+          '<div class="amm-target-label amm-combined-label-cell">Combined</div>' +
+          '<div class="amm-col-cell amm-combined-cell">' +
+            '<span class="amm-pct-main">' + data.combined_pct.toFixed(1) + '%</span>' +
+          '</div>' +
+          d2CombinedCell + tcCombinedCell +
+        '</div>';
 
       const recClass = {
         'skip':   'amm-rec--skip',
@@ -1523,18 +1566,10 @@
       }[data.recommendation] || 'Skip it';
 
       el.innerHTML =
+        headerHtml +
         '<div class="amm-targets">' + targetRows + '</div>' +
         '<hr class="amm-divider">' +
-        '<div class="amm-combined">' +
-          '<div class="amm-combined-label">Total Psychic-weak field exposure</div>' +
-          '<div class="amm-combined-nums">' +
-            '<div class="amm-combined-stat">' +
-              '<span class="amm-combined-num">' + data.combined_pct.toFixed(1) + '%</span>' +
-              '<span class="amm-combined-sublabel">of full field</span>' +
-            '</div>' +
-            topCutHtml +
-          '</div>' +
-        '</div>' +
+        combinedRow +
         '<div class="amm-rec ' + recClass + '">' +
           '<span class="amm-rec-badge">' + escapeHtml(recLabel) + '</span>' +
           '<span class="amm-rec-reason">' + escapeHtml(data.recommendation_reason) + '</span>' +

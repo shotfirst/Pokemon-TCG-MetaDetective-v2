@@ -1114,6 +1114,23 @@ def anti_meta_stats(
     total = len(rows)
     day2_total = sum(1 for r in rows if r["day2_flag"])
 
+    # Derive a top-cut bracket threshold from the Day-2 population:
+    # standard Pokemon TCG Regionals playoff sizes.
+    if day2_total >= 128:
+        _topcut_threshold = 64
+    elif day2_total >= 64:
+        _topcut_threshold = 32
+    elif day2_total >= 32:
+        _topcut_threshold = 16
+    elif day2_total >= 16:
+        _topcut_threshold = 8
+    else:
+        _topcut_threshold = 0  # not enough day-2 data for a meaningful cut
+    topcut_total = sum(
+        1 for r in rows
+        if r["day2_flag"] and r["final_standing"] and r["final_standing"] <= _topcut_threshold
+    ) if _topcut_threshold else 0
+
     # Aggregate per target family
     family_counts: dict[str, dict] = {}
     for r in rows:
@@ -1126,7 +1143,8 @@ def anti_meta_stats(
         g["player_count"] += 1
         if r["day2_flag"]:
             g["day2_count"] += 1
-            g["topcut_count"] += 1  # day2 IS the dynamic top cut
+            if _topcut_threshold and r["final_standing"] and r["final_standing"] <= _topcut_threshold:
+                g["topcut_count"] += 1
 
     # Build per-family output sorted by player count desc
     target_order = ["Dragapult", "Raging Bolt", "Lucario"]
@@ -1142,7 +1160,7 @@ def anti_meta_stats(
             continue
         pct = g["player_count"] / total * 100 if total else 0.0
         day2_pct = g["day2_count"] / day2_total * 100 if day2_total else 0.0
-        topcut_pct = g["topcut_count"] / day2_total * 100 if day2_total else 0.0
+        topcut_pct = g["topcut_count"] / topcut_total * 100 if topcut_total else 0.0
         targets.append({
             "family": fam,
             "player_count": g["player_count"],
@@ -1155,9 +1173,11 @@ def anti_meta_stats(
 
     # Combined: any player on a target deck
     combined_count = sum(g["player_count"] for g in family_counts.values())
+    combined_day2 = sum(g["day2_count"] for g in family_counts.values())
     combined_topcut = sum(g["topcut_count"] for g in family_counts.values())
     combined_pct = combined_count / total * 100 if total else 0.0
-    combined_topcut_pct = combined_topcut / day2_total * 100 if day2_total else 0.0
+    combined_day2_pct = combined_day2 / day2_total * 100 if day2_total else 0.0
+    combined_topcut_pct = combined_topcut / topcut_total * 100 if topcut_total else 0.0
 
     # Copy recommendation based on combined % of full field
     if combined_pct >= 40:
@@ -1173,10 +1193,14 @@ def anti_meta_stats(
     result = {
         "total_players": total,
         "day2_total": day2_total,
+        "topcut_total": topcut_total,
+        "topcut_threshold": _topcut_threshold,
         "targets": targets,
         "combined_pct": round(combined_pct, 1),
+        "combined_day2_pct": round(combined_day2_pct, 1),
         "combined_topcut_pct": round(combined_topcut_pct, 1),
         "has_topcut_data": day2_total > 0,
+        "has_bracket_data": topcut_total > 0,
         "recommendation": rec,
         "recommendation_reason": rec_reason,
     }

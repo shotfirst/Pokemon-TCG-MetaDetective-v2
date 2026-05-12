@@ -655,17 +655,19 @@ def api_unmapped_set_codes():
 
 @app.route("/api/scrape/<int:tid>", methods=["POST"])
 def api_scrape_tournament(tid: int):
-    """Scrape a single tournament by ID. Password-gated (the site is publicly deployed)."""
+    """Scrape a single tournament by ID. Password-gated (the site is publicly deployed).
+    Pass ?force=1 to bypass the HTML cache and re-fetch all pages from the source."""
     if not _settings_unlocked():
         return api_response(error="Settings locked. Enter edit password.", status=403)
     with db.db_cursor() as cur:
         row = cur.execute("SELECT id FROM tournaments WHERE id = ?", (tid,)).fetchone()
     if not row:
         return api_response(error="Tournament not found", status=404)
+    force = request.args.get("force", "0") in ("1", "true", "yes")
     db.clear_card_image_cache()
-    if not scrape_state.spawn_guarded("tournament", scraper.scrape_tournament, tid, tid=tid):
+    if not scrape_state.spawn_guarded("tournament", scraper.scrape_tournament, tid, force, tid=tid):
         return api_response(error="Another scrape is already running. Try again in a moment.", status=409)
-    return api_response({"id": tid, "status": "scrape_started"})
+    return api_response({"id": tid, "status": "scrape_started", "force": force})
 
 
 @app.route("/api/card-image-cache", methods=["GET"])

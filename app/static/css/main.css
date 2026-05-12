@@ -3605,14 +3605,32 @@ td.match-player-winner .match-player-name {
 .amm-bar-skeleton--short { width: 55%; }
 .amm-bar-skeleton--med   { width: 75%; }
 
+/* Column headers row */
+.amm-col-headers {
+  display: grid;
+  grid-template-columns: 90px repeat(3, 1fr);
+  gap: 8px;
+  margin-bottom: 4px;
+}
+.amm-col-label-spacer { /* blank first cell */ }
+.amm-col-hdr {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  text-align: right;
+  padding-right: 4px;
+}
+
 /* Target rows */
-.amm-targets { display: flex; flex-direction: column; gap: 10px; }
+.amm-targets { display: flex; flex-direction: column; gap: 8px; }
 
 .amm-target-row {
   display: grid;
-  grid-template-columns: 110px 1fr auto;
+  grid-template-columns: 90px repeat(3, 1fr);
   align-items: center;
-  gap: 10px;
+  gap: 8px;
 }
 
 .amm-target-label {
@@ -3622,8 +3640,21 @@ td.match-player-winner .match-player-name {
   white-space: nowrap;
 }
 
+/* Each data cell: bar (D1 only) + big % + small count */
+.amm-col-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.amm-bar-wrap {
+  width: 100%;
+  margin-bottom: 2px;
+}
+
 .amm-target-bar-track {
-  height: 10px;
+  height: 8px;
   background: var(--bg);
   border-radius: 999px;
   overflow: hidden;
@@ -3639,14 +3670,6 @@ td.match-player-winner .match-player-name {
 .amm-target-fill-dragapult { background: linear-gradient(90deg, #6366f1, #8b5cf6); }
 .amm-target-fill-raging    { background: linear-gradient(90deg, #f59e0b, #ef4444); }
 .amm-target-fill-lucario   { background: linear-gradient(90deg, #3b82f6, #06b6d4); }
-
-.amm-target-pcts {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 1px;
-  min-width: 80px;
-}
 
 .amm-pct-main {
   font-size: 14px;
@@ -3670,49 +3693,35 @@ td.match-player-winner .match-player-name {
   margin: 4px 0;
 }
 
-/* Combined row */
-.amm-combined {
-  display: flex;
+/* Combined totals row */
+.amm-combined-row {
+  display: grid;
+  grid-template-columns: 90px repeat(3, 1fr);
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 10px 14px;
+  gap: 8px;
+  padding: 8px 10px;
   background: rgba(168,85,247,0.06);
   border: 1px solid rgba(168,85,247,0.18);
-  border-radius: 10px;
+  border-radius: 8px;
+  margin-top: 2px;
 }
 
-.amm-combined-label {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--text);
+.amm-combined-label-cell {
+  font-size: 11px;
+  font-weight: 700;
+  color: #a855f7;
+  white-space: nowrap;
 }
 
-.amm-combined-nums {
-  display: flex;
-  gap: 16px;
-  align-items: center;
-}
-
-.amm-combined-stat {
+.amm-combined-cell {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: 1px;
 }
 
-.amm-combined-num {
-  font-size: 20px;
-  font-weight: 800;
+.amm-combined-cell .amm-pct-main {
+  font-size: 15px;
   color: #a855f7;
-  font-variant-numeric: tabular-nums;
-  line-height: 1;
-}
-
-.amm-combined-sublabel {
-  font-size: 10px;
-  color: var(--text-muted);
-  white-space: nowrap;
 }
 
 /* Recommendation pill */
@@ -3768,8 +3777,10 @@ td.match-player-winner .match-player-name {
   }
   .amm-card-art-wrap { width: 70px; }
   .amm-hero-text { min-width: 0; max-width: none; }
-  .amm-target-row { grid-template-columns: 90px 1fr auto; }
   .amm-stats { padding: 16px; }
-  .amm-combined { flex-direction: column; align-items: flex-start; gap: 8px; }
-  .amm-combined-nums { gap: 12px; }
+  .amm-col-headers,
+  .amm-target-row,
+  .amm-combined-row { grid-template-columns: 70px repeat(3, 1fr); gap: 6px; }
+  .amm-pct-main { font-size: 12px; }
+  .amm-col-hdr { font-size: 9px; }
 }
