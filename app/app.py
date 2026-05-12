@@ -371,7 +371,7 @@ def api_deck_detail(archetype: str):
         "card_image_url": card_image.resolve_hint(hint, cache_only=True),
         "card_category": card_cat,
         "matchups": analytics.deck_matchups(archetype, division=div, tournament_ids=tids),
-        "counters": analytics.top_counters(archetype, division=div, n=5, tournament_ids=tids),
+        "counters_d1": analytics.top_counters(archetype, division=div, n=5, tournament_ids=tids, day=1),
         "counters_d2": analytics.top_counters(archetype, division=div, n=5, tournament_ids=tids, day=2),
         "consensus": analytics.consensus_decklist(archetype, division=div, tournament_ids=tids),
         "players": analytics.players_for_archetype(archetype, division=div, tournament_ids=tids),

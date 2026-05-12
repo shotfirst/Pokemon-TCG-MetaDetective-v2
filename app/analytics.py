@@ -1,6 +1,7 @@
 """Analytics queries: archetype stats, matchups, insights."""
 from __future__ import annotations
 
+import math
 from collections import defaultdict
 from typing import Optional
 import random as _random
@@ -780,13 +781,18 @@ def top_counters(archetype: str, division: Optional[str] = None,
             "games": games,
         })
 
-    # Prefer decks with a real edge (>50%); rank by win-rate then sample size.
+    # Rank by win_rate × √games so that both statistical significance
+    # (sample size) and effectiveness (win rate) are required for a top rank.
+    # A deck with 70% over 20 games outranks 90% over 3 games.
+    def _score(c):
+        return c["win_rate"] * math.sqrt(c["games"])
+
     favorable = [c for c in candidates if c["win_rate"] > 50.0]
-    favorable.sort(key=lambda c: (c["win_rate"], c["games"]), reverse=True)
+    favorable.sort(key=_score, reverse=True)
     if len(favorable) >= n:
         return favorable[:n]
     # Fall back to the best available even if not >50%
-    candidates.sort(key=lambda c: (c["win_rate"], c["games"]), reverse=True)
+    candidates.sort(key=_score, reverse=True)
     return candidates[:n]
 
 

@@ -866,13 +866,6 @@
       const dy = y - lastY;
       lastY = y;
 
-      // Compact/expand the division bar — desktop only.
-      if (!window.matchMedia('(max-width: 640px)').matches) {
-        const isCompact = bar.classList.contains('compact');
-        if (!isCompact && y > COMPACT_AT) bar.classList.add('compact');
-        else if (isCompact && y < EXPAND_AT) bar.classList.remove('compact');
-      }
-
       // Auto-hide / restore the topbar based on scroll direction.
       // On mobile the logo bar hides; the two-tier filter bar (tournament +
       // division) remains sticky so users always have those controls.
@@ -2397,18 +2390,17 @@
         }
       }
     },
-    _counterDay: 'all',
+    _counterDay: '1',
     renderCounters(day) {
       if (day !== undefined) this._counterDay = day;
       const d = this._counterDay;
-      // Pick list: 'all' → counters, '1' → counter deck filtered to day1, '2' → counters_d2
+      // Pick list: '1' → counters_d1, '2' → counters_d2
       let list;
       if (d === '2') {
         list = (this.state.detail && this.state.detail.counters_d2) || [];
       } else {
-        list = (this.state.detail && this.state.detail.counters) || [];
+        list = (this.state.detail && this.state.detail.counters_d1) || [];
       }
-      // If day=1, filter from overall counters (prefer using API 'counters' field)
       const host = document.getElementById('counters-list');
       const card = document.getElementById('counters-card');
       if (!list.length) {
