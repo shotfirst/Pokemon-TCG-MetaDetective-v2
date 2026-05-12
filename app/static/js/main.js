@@ -429,6 +429,10 @@
     // and are never returned by this selector, regardless of shared CSS classes.
     document.querySelectorAll('[data-division]').forEach(btn => {
       btn.classList.toggle('active', btn.dataset.division === current);
+      // Guard against duplicate listeners when init() is called more than once
+      // (e.g. navigating away and back without a full page reload).
+      if (btn.dataset.divBound) return;
+      btn.dataset.divBound = '1';
       btn.addEventListener('click', () => {
         document.querySelectorAll('[data-division]').forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
@@ -442,12 +446,15 @@
     const divSelect = document.getElementById('div-select');
     if (divSelect) {
       divSelect.value = current;
-      divSelect.addEventListener('change', () => {
-        const d = divSelect.value;
-        document.querySelectorAll('[data-division]').forEach(b => b.classList.toggle('active', b.dataset.division === d));
-        setDivision(d);
-        if (onChange) onChange(d);
-      });
+      if (!divSelect.dataset.divBound) {
+        divSelect.dataset.divBound = '1';
+        divSelect.addEventListener('change', () => {
+          const d = divSelect.value;
+          document.querySelectorAll('[data-division]').forEach(b => b.classList.toggle('active', b.dataset.division === d));
+          setDivision(d);
+          if (onChange) onChange(d);
+        });
+      }
     }
     // Await tournament multi-select so URL ?t= param is applied to state
     // BEFORE callers invoke their first this.load() call.  Without this await,
@@ -1205,8 +1212,17 @@
     // Generation counter: incremented on every load() call so callbacks from
     // a previous (stale) request don't overwrite a newer load's results.
     _loadGen: 0,
+    // AbortController for the current in-flight batch of requests.
+    // Aborted on every new load() so stale requests are cancelled immediately
+    // rather than queuing in Gunicorn's thread pool.
+    _loadCtrl: null,
 
     async load() {
+      // Cancel any requests still in flight from the previous load() call.
+      if (this._loadCtrl) this._loadCtrl.abort();
+      this._loadCtrl = new AbortController();
+      const signal = this._loadCtrl.signal;
+
       const gen = ++this._loadGen;
       const self = this;
       const div = getDivision();
@@ -1230,7 +1246,7 @@
 
       // ── Progressive rendering: fire all three in parallel but render each
       //    section the moment ITS promise settles, rather than waiting for all.
-      const statsP = api('/api/meta?division=' + div + '&merge=' + merge, { timeoutMs: 45000 })
+      const statsP = api('/api/meta?division=' + div + '&merge=' + merge, { timeoutMs: 45000, signal })
         .then(stats => {
           if (gen !== self._loadGen) return;
           resolved.stats = true;
@@ -1245,7 +1261,7 @@
           toast('Could not load archetype stats: ' + (e.message || 'unknown error'), 'error');
         });
 
-      const insightsP = api('/api/insights?division=' + div + '&merge=' + merge, { timeoutMs: 45000 })
+      const insightsP = api('/api/insights?division=' + div + '&merge=' + merge, { timeoutMs: 45000, signal })
         .then(insights => {
           if (gen !== self._loadGen) return;
           resolved.insights = true;
@@ -1258,7 +1274,7 @@
           toast('Could not load insights: ' + (e.message || 'unknown error'), 'error');
         });
 
-      const matrixP = api('/api/matchup-matrix?division=' + div + '&merge=' + merge, { timeoutMs: 45000 })
+      const matrixP = api('/api/matchup-matrix?division=' + div + '&merge=' + merge, { timeoutMs: 45000, signal })
         .then(matrix => {
           if (gen !== self._loadGen) return;
           resolved.matrix = true;
@@ -1272,7 +1288,7 @@
           toast('Could not load matchup matrix: ' + (e.message || 'unknown error'), 'error');
         });
 
-      const conversionP = api('/api/conversion?division=' + div, { timeoutMs: 30000 })
+      const conversionP = api('/api/conversion?division=' + div, { timeoutMs: 30000, signal })
         .then(convRows => {
           if (gen !== self._loadGen) return;
           self.state.conversion = convRows || [];
