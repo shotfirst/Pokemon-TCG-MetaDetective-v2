@@ -1413,6 +1413,17 @@
           if (grid) grid.innerHTML = '<div class="muted" style="padding:14px">No conversion data yet — requires Day 2 tournament data.</div>';
         });
 
+      const antiMetaP = api('/api/anti-meta?division=' + div, { timeoutMs: 30000, signal })
+        .then(data => {
+          if (gen !== self._loadGen) return;
+          self.renderAntiMeta(data);
+        })
+        .catch(() => {
+          if (gen !== self._loadGen) return;
+          const el = document.getElementById('amm-stats');
+          if (el) el.innerHTML = '<div class="amm-no-data">Could not load data.</div>';
+        });
+
       // Tier-1 watchdog (8 s): update still-pending skeletons so the user
       // knows the server is computing, not dead.  Fires well before the
       // reconnect banner so there is always visible feedback on slow cold starts.
@@ -1437,7 +1448,7 @@
         }
       }, 15000);
 
-      await Promise.allSettled([statsP, insightsP, matrixP, conversionP]);
+      await Promise.allSettled([statsP, insightsP, matrixP, conversionP, antiMetaP]);
       clearTimeout(slowTimer);
       clearTimeout(watchdog);
       if (gen === self._loadGen) this._stopReconnect();
@@ -1452,6 +1463,84 @@
       const btn = document.getElementById('md-retry-btn');
       if (btn) btn.remove();
     },
+
+    renderAntiMeta(data) {
+      const el = document.getElementById('amm-stats');
+      if (!el) return;
+      if (!data || data.total_players === 0) {
+        el.innerHTML = '<div class="amm-no-data">No player data available for the current filter.</div>';
+        return;
+      }
+
+      const targets = data.targets || [];
+      // Maximum pct across all targets — used to scale bars relative to each other.
+      const maxPct = Math.max(1, ...targets.map(t => t.pct));
+
+      const fillClass = {
+        'Dragapult':  'amm-target-fill-dragapult',
+        'Raging Bolt':'amm-target-fill-raging',
+        'Lucario':    'amm-target-fill-lucario',
+      };
+
+      const targetRows = targets.map(t => {
+        const barWidth = Math.round((t.pct / maxPct) * 100);
+        const fill = fillClass[t.family] || 'amm-target-fill-dragapult';
+        const dayLabel = data.has_topcut_data
+          ? '<span class="amm-pct-sub">' + t.topcut_pct.toFixed(1) + '% of top cut</span>'
+          : '<span class="amm-pct-sub">' + t.player_count + ' players</span>';
+        return (
+          '<div class="amm-target-row">' +
+            '<div class="amm-target-label">' + escapeHtml(t.family) + '</div>' +
+            '<div class="amm-target-bar-track">' +
+              '<div class="amm-target-bar-fill ' + fill + '" style="width:' + barWidth + '%"></div>' +
+            '</div>' +
+            '<div class="amm-target-pcts">' +
+              '<span class="amm-pct-main">' + t.pct.toFixed(1) + '%</span>' +
+              dayLabel +
+            '</div>' +
+          '</div>'
+        );
+      }).join('');
+
+      // Combined block
+      const topCutHtml = data.has_topcut_data
+        ? '<div class="amm-combined-stat">' +
+            '<span class="amm-combined-num">' + data.combined_topcut_pct.toFixed(1) + '%</span>' +
+            '<span class="amm-combined-sublabel">of top cut</span>' +
+          '</div>'
+        : '';
+
+      const recClass = {
+        'skip':   'amm-rec--skip',
+        '1-copy': 'amm-rec--1copy',
+        '2-copy': 'amm-rec--2copy',
+      }[data.recommendation] || 'amm-rec--skip';
+
+      const recLabel = {
+        'skip':   'Skip it',
+        '1-copy': 'Run 1 copy',
+        '2-copy': 'Run 2 copies',
+      }[data.recommendation] || 'Skip it';
+
+      el.innerHTML =
+        '<div class="amm-targets">' + targetRows + '</div>' +
+        '<hr class="amm-divider">' +
+        '<div class="amm-combined">' +
+          '<div class="amm-combined-label">Total Psychic-weak field exposure</div>' +
+          '<div class="amm-combined-nums">' +
+            '<div class="amm-combined-stat">' +
+              '<span class="amm-combined-num">' + data.combined_pct.toFixed(1) + '%</span>' +
+              '<span class="amm-combined-sublabel">of full field</span>' +
+            '</div>' +
+            topCutHtml +
+          '</div>' +
+        '</div>' +
+        '<div class="amm-rec ' + recClass + '">' +
+          '<span class="amm-rec-badge">' + escapeHtml(recLabel) + '</span>' +
+          '<span class="amm-rec-reason">' + escapeHtml(data.recommendation_reason) + '</span>' +
+        '</div>';
+    },
+
     renderScatterAndCallouts() {
       const stats = this.state.stats || [];
       // Scatter on the left.

@@ -301,6 +301,16 @@ def api_insights():
         tournament_ids=_tournament_ids(), day=_day()))
 
 
+@app.route("/api/anti-meta")
+def api_anti_meta():
+    """Lillie's Clefairy EX anti-meta module data."""
+    return api_response(analytics.anti_meta_stats(
+        division=_division(),
+        tournament_ids=_tournament_ids(),
+        day=_day(),
+    ))
+
+
 @app.route("/api/compare-divisions")
 def api_compare_divisions():
     try:

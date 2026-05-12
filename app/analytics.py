@@ -1052,6 +1052,138 @@ def players_for_archetype(archetype: str,
         return [dict(r) for r in cur.fetchall()]
 
 
+def anti_meta_stats(
+    division: Optional[str] = None,
+    tournament_ids: Optional[list[int]] = None,
+    day: Optional[int] = None,
+) -> dict:
+    """Compute Lillie's Clefairy EX anti-meta relevance stats.
+
+    Targets: any archetype whose family is Dragapult, Raging Bolt, or any
+    Lucario variant (all are Dragon or Fighting types weak to Psychic).
+
+    Returns:
+        {
+          "total_players": int,
+          "targets": [
+            { "family": str, "player_count": int, "pct": float,
+              "day2_count": int, "day2_pct": float,
+              "topcut_count": int, "topcut_pct": float }
+          ],
+          "combined_pct": float,          # % of field running ≥1 target deck
+          "combined_topcut_pct": float,   # same but among day-2 players only
+          "has_topcut_data": bool,
+          "recommendation": str,          # "skip" | "1-copy" | "2-copy"
+          "recommendation_reason": str,
+        }
+    """
+    _key = _ck("anti_meta_stats", division, tournament_ids, day)
+    _val, _hit = _cget(_key)
+    if _hit:
+        return _val  # type: ignore[return-value]
+
+    flt_sql, flt_args = _player_filter(division, tournament_ids, day=day)
+
+    # Pull all players matching the filters — we need family names.
+    with db.db_cursor() as cur:
+        cur.execute(
+            f"""
+            SELECT p.deck_archetype, p.day2_flag, p.final_standing
+            FROM players p
+            WHERE 1=1 {flt_sql}
+            """,
+            flt_args,
+        )
+        rows = [dict(r) for r in cur.fetchall()]
+
+    # Families we target (case-insensitive prefix match via _family_of).
+    _TARGET_FAMILIES = frozenset({"Dragapult", "Raging Bolt", "Lucario", "Mega Lucario"})
+
+    def _is_target(archetype: Optional[str]) -> str | None:
+        """Return the canonical family name if this archetype is a target, else None."""
+        if not archetype:
+            return None
+        fam = _family_of(archetype)
+        # Lucario variants: "Lucario" or "Mega Lucario" both collapse to "Lucario"
+        if fam in ("Mega Lucario", "Lucario"):
+            return "Lucario"
+        if fam in _TARGET_FAMILIES:
+            return fam
+        return None
+
+    total = len(rows)
+    day2_total = sum(1 for r in rows if r["day2_flag"])
+
+    # Aggregate per target family
+    family_counts: dict[str, dict] = {}
+    for r in rows:
+        fam = _is_target(r["deck_archetype"])
+        if fam is None:
+            continue
+        g = family_counts.setdefault(fam, {
+            "family": fam, "player_count": 0, "day2_count": 0, "topcut_count": 0,
+        })
+        g["player_count"] += 1
+        if r["day2_flag"]:
+            g["day2_count"] += 1
+            g["topcut_count"] += 1  # day2 IS the dynamic top cut
+
+    # Build per-family output sorted by player count desc
+    target_order = ["Dragapult", "Raging Bolt", "Lucario"]
+    targets = []
+    for fam in target_order:
+        g = family_counts.get(fam)
+        if g is None:
+            targets.append({
+                "family": fam, "player_count": 0, "pct": 0.0,
+                "day2_count": 0, "day2_pct": 0.0,
+                "topcut_count": 0, "topcut_pct": 0.0,
+            })
+            continue
+        pct = g["player_count"] / total * 100 if total else 0.0
+        day2_pct = g["day2_count"] / day2_total * 100 if day2_total else 0.0
+        topcut_pct = g["topcut_count"] / day2_total * 100 if day2_total else 0.0
+        targets.append({
+            "family": fam,
+            "player_count": g["player_count"],
+            "pct": round(pct, 1),
+            "day2_count": g["day2_count"],
+            "day2_pct": round(day2_pct, 1),
+            "topcut_count": g["topcut_count"],
+            "topcut_pct": round(topcut_pct, 1),
+        })
+
+    # Combined: any player on a target deck
+    combined_count = sum(g["player_count"] for g in family_counts.values())
+    combined_topcut = sum(g["topcut_count"] for g in family_counts.values())
+    combined_pct = combined_count / total * 100 if total else 0.0
+    combined_topcut_pct = combined_topcut / day2_total * 100 if day2_total else 0.0
+
+    # Copy recommendation based on combined % of full field
+    if combined_pct >= 40:
+        rec = "2-copy"
+        rec_reason = f"{combined_pct:.0f}% of the field runs a Psychic-weak or Dragon target — strong case for 2 copies."
+    elif combined_pct >= 22:
+        rec = "1-copy"
+        rec_reason = f"{combined_pct:.0f}% of the field runs a target deck — 1 copy provides meaningful coverage."
+    else:
+        rec = "skip"
+        rec_reason = f"Only {combined_pct:.0f}% of the field runs a target deck — the coverage gain is too small to justify a slot."
+
+    result = {
+        "total_players": total,
+        "day2_total": day2_total,
+        "targets": targets,
+        "combined_pct": round(combined_pct, 1),
+        "combined_topcut_pct": round(combined_topcut_pct, 1),
+        "has_topcut_data": day2_total > 0,
+        "recommendation": rec,
+        "recommendation_reason": rec_reason,
+    }
+    _cput(_key, result)
+    return result
+
+
 def deck_viz(archetype: str,
              division: Optional[str] = None,
              tournament_ids: Optional[list[int]] = None) -> dict:
