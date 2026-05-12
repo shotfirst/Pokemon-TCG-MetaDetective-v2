@@ -42,9 +42,10 @@ LABS_DIVISIONS: list[tuple[str, str]] = [
     ("juniors", "JR"),
 ]
 
-# Cap on decklists fetched per (tournament, division) — top finishers only.
-# Masters gets a deeper cut (top 256); Seniors and Juniors stay at top 64.
-MAX_DECKLISTS_MASTERS = int(os.environ.get("MAX_DECKLISTS_MASTERS", "256"))
-MAX_DECKLISTS_PER_DIVISION = int(os.environ.get("MAX_DECKLISTS_PER_DIVISION", "64"))
+# Decklists are fetched for every player who has a decklist URL — no cap.
+# The large sentinel (9999) means "unlimited" in practice; override via env
+# if you ever need to restrict it (e.g. during testing).
+MAX_DECKLISTS_MASTERS = int(os.environ.get("MAX_DECKLISTS_MASTERS", "9999"))
+MAX_DECKLISTS_PER_DIVISION = int(os.environ.get("MAX_DECKLISTS_PER_DIVISION", "9999"))
 # Maximum tournament round we'll try to fetch pairings for.
 MAX_ROUNDS = int(os.environ.get("MAX_ROUNDS", "20"))

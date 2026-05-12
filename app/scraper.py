@@ -1063,9 +1063,10 @@ def scrape_tournament(tournament_id: int, force: bool = False, _warmup: bool = T
         log.info("Inserted %d total round-rows", total_matches)
 
         # ---------- Decklists ----------
-        # Top finishers per division (by placement) up to MAX_DECKLISTS_PER_DIVISION.
-        # All inserts share one transaction (Fix #7: avoids opening ~96 SQLite
-        # connections per scrape — one per top-finisher × division).
+        # Fetch decklists for every player who has a URL, ordered by placement.
+        # Caps default to 9999 (effectively unlimited) — all players with a
+        # published decklist are stored on first scrape and served from the
+        # local disk cache on every subsequent scrape.
         decklists_inserted = 0
         with db.db_cursor(commit=True) as deck_cur:
             for div_name, _ in config.LABS_DIVISIONS:
