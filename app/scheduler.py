@@ -1,6 +1,5 @@
 """APScheduler setup for daily auto-refresh and proactive cache re-warming."""
 import logging
-import threading
 from datetime import datetime, timezone
 
 from apscheduler.schedulers.background import BackgroundScheduler
@@ -10,25 +9,6 @@ from apscheduler.triggers.interval import IntervalTrigger
 from . import analytics, config, scrape_state, scraper
 
 log = logging.getLogger("metascope.scheduler")
-
-# Hard ceiling on how long a single warmup run may occupy its scheduler slot.
-# With the reduced warmup scope (all-tournaments only, ~80 calls) this should
-# complete in <60 s even on production's large DB.  120 s gives a 2× margin.
-_WARMUP_TIMEOUT_S = 120
-
-# Thread-reference guard: track the daemon thread by object so we can check
-# whether it is still alive at the START of the next tick.  This is the
-# correct fix for thread accumulation:
-#
-#   trylock.release() in a `finally` block releases the lock after the
-#   timeout even though the old thread is still running, allowing a new
-#   thread to start.  After N ticks we have N threads all hitting the DB
-#   simultaneously → escalating contention → gunicorn deadlock → crash.
-#
-#   Instead: store the thread reference.  If it's still alive at the next
-#   tick, skip entirely.  The thread will finish on its own and the tick
-#   after that will start a fresh one.
-_warmup_thread: threading.Thread | None = None
 
 
 def _guarded_daily_scrape() -> None:
@@ -67,36 +47,15 @@ def _check_stale_scrape() -> None:
 def _rewarm_and_watchdog() -> None:
     """Combined 8-minute job: watchdog check + cache re-warm.
 
-    The warmup runs in a daemon thread.  We track the thread by reference so
-    that if the previous run is still alive we skip this tick entirely — no
-    new thread is spawned, no lock is needed.  This is the correct guard
-    against thread accumulation: a trylock that releases in `finally` still
-    allows a new thread to start while the old one is running.
+    Warmup is delegated to analytics.spawn_warmup_if_idle() — the single
+    coordination point shared with the scraper.  If a scraper-triggered or
+    previous scheduler-triggered warmup is still running, the call returns
+    False and no new thread is spawned.  Thread accumulation is structurally
+    impossible: the thread reference lives in analytics.py and is visible to
+    every caller.
     """
-    global _warmup_thread
     _check_stale_scrape()
-
-    if _warmup_thread is not None and _warmup_thread.is_alive():
-        log.info(
-            "cache re-warm skipped — previous warmup thread still running "
-            "(started as '%s')", _warmup_thread.name,
-        )
-        return
-
-    _warmup_thread = threading.Thread(
-        target=analytics.warmup_cache,
-        kwargs={"logger": log},
-        daemon=True,
-        name="cache-rewarm",
-    )
-    _warmup_thread.start()
-    _warmup_thread.join(timeout=_WARMUP_TIMEOUT_S)
-    if _warmup_thread.is_alive():
-        log.warning(
-            "warmup_cache() did not finish within %d s — scheduler slot "
-            "released.  Next tick will skip if thread is still alive.",
-            _WARMUP_TIMEOUT_S,
-        )
+    analytics.spawn_warmup_if_idle(logger=log)
 
 
 _scheduler: BackgroundScheduler | None = None

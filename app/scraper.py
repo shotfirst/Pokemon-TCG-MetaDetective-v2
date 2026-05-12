@@ -839,16 +839,19 @@ def _warm_card_image_cache() -> None:
 
 
 def _start_warmup_thread() -> None:
-    """Fire card-image and analytics warmups in background daemon threads."""
+    """Fire card-image and analytics warmups in background daemon threads.
+
+    Analytics warmup is routed through analytics.spawn_warmup_if_idle() —
+    the single coordination point that prevents overlapping warmup threads
+    regardless of whether the trigger came from the scheduler or from here.
+    """
     threading.Thread(target=_warm_card_image_cache, name="card-image-warmup", daemon=True).start()
     log.info("Card image warm-up thread started")
 
-    def _analytics_warmup() -> None:
-        from . import analytics as _analytics  # local import avoids circular dep at module load
-        _analytics.warmup_cache(logger=log)
-
-    threading.Thread(target=_analytics_warmup, name="analytics-warmup", daemon=True).start()
-    log.info("Analytics cache warm-up thread started")
+    from . import analytics as _analytics  # local import avoids circular dep at module load
+    started = _analytics.spawn_warmup_if_idle(logger=log)
+    if not started:
+        log.info("Analytics cache warm-up already running — skipped post-scrape re-warm")
 
 
 # ---------- orchestration ----------

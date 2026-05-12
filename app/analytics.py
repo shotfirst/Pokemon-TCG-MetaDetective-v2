@@ -217,6 +217,60 @@ _archetypes_for_label_all_names: list[str] = []
 _headline_card_cache: dict = {}   # key → hint dict | None
 _card_category_cache: dict = {}   # key → str | None
 
+# ---------------------------------------------------------------------------
+# Centralized warmup coordination
+#
+# PROBLEM: scheduler.py and scraper.py both trigger warmup_cache() via their
+# own threads.  Previously each kept its own thread reference, so they couldn't
+# see each other.  After a full scrape the scraper spawned an untracked warmup;
+# 8 minutes later the scheduler saw _no_ running warmup and spawned another;
+# repeat every 8 min → accumulated threads → all gunicorn gthreads blocked →
+# crash.
+#
+# FIX: one module-level reference here, one public entry-point
+# (spawn_warmup_if_idle).  Every caller — scheduler AND scraper — uses this
+# function.  At most one warmup thread can exist at any time.
+# ---------------------------------------------------------------------------
+_warmup_coord_lock = _threading.Lock()
+_active_warmup_thread: _threading.Thread | None = None
+
+
+def spawn_warmup_if_idle(logger=None) -> bool:
+    """Spawn warmup_cache in a daemon thread only if no warmup is currently running.
+
+    This is the SINGLE entry-point for warmup spawning.  Both the scheduler
+    and the scraper must call this instead of spawning their own threads.
+    The module-level _active_warmup_thread reference ensures at most one warmup
+    runs at a time regardless of what triggered it.
+
+    Returns True if a new thread was started, False if one was already alive.
+    """
+    global _active_warmup_thread
+    import logging as _logging
+    _log = logger or _logging.getLogger(__name__)
+
+    # Fast path: is_alive() is cheap and lock-free.
+    if _active_warmup_thread is not None and _active_warmup_thread.is_alive():
+        _log.info(
+            "spawn_warmup_if_idle: skipped — warmup thread '%s' still running",
+            _active_warmup_thread.name,
+        )
+        return False
+
+    # Slow path: lock to prevent double-spawn under concurrent callers.
+    with _warmup_coord_lock:
+        if _active_warmup_thread is not None and _active_warmup_thread.is_alive():
+            return False  # another caller won the race
+        _active_warmup_thread = _threading.Thread(
+            target=warmup_cache,
+            kwargs={"logger": logger},
+            daemon=True,
+            name="cache-rewarm",
+        )
+        _active_warmup_thread.start()
+    _log.info("Analytics warmup thread started (cache-rewarm)")
+    return True
+
 
 def _invalidate_archetype_label_cache() -> None:
     """Clear the _archetypes_for_label cache (call after a scrape completes)."""
