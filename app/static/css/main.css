@@ -3498,6 +3498,31 @@ td.match-player-winner .match-player-name {
 }
 
 /* ======================================================================
+   Page-level load progress bar
+   ====================================================================== */
+#md-load-bar-wrap {
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  height: 3px;
+  z-index: 9998;
+  pointer-events: none;
+}
+#md-load-bar {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, #3b82f6, #a855f7, #ec4899);
+  border-radius: 0 2px 2px 0;
+  transition: width 400ms cubic-bezier(0.4, 0, 0.2, 1),
+              opacity 300ms ease;
+  will-change: width, opacity;
+}
+#md-load-bar.md-bar-done {
+  width: 100% !important;
+  opacity: 0;
+  transition: width 200ms ease, opacity 400ms ease 200ms;
+}
+
+/* ======================================================================
    Anti-Meta-Meta — Lillie's Clefairy EX module
    ====================================================================== */
 .amm-card {
@@ -3508,65 +3533,71 @@ td.match-player-winner .match-player-name {
 
 .amm-layout {
   display: grid;
-  grid-template-columns: auto 1fr;
+  grid-template-columns: 240px 1fr;
   gap: 0;
-  min-height: 200px;
+  min-height: 220px;
 }
 
-/* Left hero: card art + title */
+/* Left hero: full-bleed card art with gradient overlay */
 .amm-hero {
-  display: flex;
-  align-items: center;
-  gap: 20px;
-  padding: 20px 24px 20px 20px;
-  border-right: 1px solid var(--border);
-  background: linear-gradient(135deg, rgba(168,85,247,0.06) 0%, rgba(236,72,153,0.04) 100%);
-}
-
-.amm-card-art-wrap {
-  flex-shrink: 0;
-  width: 90px;
-  border-radius: 8px;
+  position: relative;
   overflow: hidden;
-  box-shadow: 0 4px 16px rgba(168,85,247,0.3);
+  border-right: 1px solid var(--border);
 }
 
-.amm-card-art {
-  display: block;
-  width: 100%;
-  height: auto;
-  border-radius: 8px;
+.amm-card-bg {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center 15%;
+  background-repeat: no-repeat;
+  transform: scale(1.06);
+  transition: transform 600ms ease;
+}
+.amm-hero:hover .amm-card-bg { transform: scale(1.0); }
+
+.amm-hero-overlay {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to bottom,
+    rgba(10,10,20,0.10) 0%,
+    rgba(10,10,20,0.35) 50%,
+    rgba(10,10,20,0.82) 100%
+  );
 }
 
-.amm-hero-text {
-  min-width: 160px;
-  max-width: 220px;
+.amm-hero-content {
+  position: absolute;
+  bottom: 0; left: 0; right: 0;
+  padding: 18px 16px 16px;
 }
 
 .amm-eyebrow {
-  font-size: 10px;
+  font-size: 9px;
   font-weight: 700;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: #a855f7;
+  color: rgba(216,180,254,0.9);
   margin-bottom: 4px;
 }
 
 .amm-title {
-  margin: 0 0 6px;
-  font-size: 18px;
+  margin: 0 0 4px;
+  font-size: 17px;
   font-weight: 800;
   letter-spacing: -0.02em;
   line-height: 1.2;
-  color: var(--text);
+  color: #fff;
+  text-shadow: 0 1px 6px rgba(0,0,0,0.6);
 }
 
 .amm-ex {
   display: inline-block;
-  margin-left: 5px;
-  font-size: 12px;
+  margin-left: 4px;
+  font-size: 10px;
   font-weight: 800;
-  background: linear-gradient(90deg, #a855f7, #ec4899);
+  background: linear-gradient(90deg, #d8b4fe, #f9a8d4);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -3575,62 +3606,65 @@ td.match-player-winner .match-player-name {
 }
 
 .amm-subtitle {
-  font-size: 12px;
+  font-size: 11px;
   line-height: 1.4;
   margin: 0;
+  color: rgba(255,255,255,0.72);
 }
 
 /* Right stats panel */
 .amm-stats {
-  padding: 18px 24px;
+  padding: 18px 20px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
   justify-content: center;
 }
 
 /* Skeleton loading */
-.amm-loading { display: flex; flex-direction: column; gap: 12px; }
 @keyframes amm-shimmer {
-  0% { background-position: -400px 0; }
-  100% { background-position: 400px 0; }
+  0%   { background-position: -400px 0; }
+  100% { background-position:  400px 0; }
 }
-.amm-bar-skeleton {
-  height: 36px;
-  border-radius: 8px;
+.amm-loading { display: flex; flex-direction: column; gap: 10px; }
+.amm-skel {
+  height: 28px;
+  border-radius: 6px;
   background: linear-gradient(90deg, #f0f0f0 25%, #e8e8e8 50%, #f0f0f0 75%);
   background-size: 800px 100%;
   animation: amm-shimmer 1.4s infinite;
+  width: 100%;
 }
-.amm-bar-skeleton--short { width: 55%; }
-.amm-bar-skeleton--med   { width: 75%; }
+.amm-skel--w80 { width: 80%; }
+.amm-skel--w60 { width: 60%; }
+.amm-skel--w70 { width: 70%; }
 
 /* Column headers row */
 .amm-col-headers {
   display: grid;
-  grid-template-columns: 90px repeat(3, 1fr);
-  gap: 8px;
-  margin-bottom: 4px;
+  grid-template-columns: 96px repeat(3, 1fr);
+  gap: 6px;
+  margin-bottom: 2px;
 }
 .amm-col-label-spacer { /* blank first cell */ }
 .amm-col-hdr {
-  font-size: 10px;
+  font-size: 9px;
   font-weight: 700;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.07em;
   text-transform: uppercase;
   color: var(--text-muted);
   text-align: right;
-  padding-right: 4px;
+  padding-right: 2px;
 }
 
 /* Target rows */
-.amm-targets { display: flex; flex-direction: column; gap: 8px; }
+.amm-targets { display: flex; flex-direction: column; gap: 6px; }
 
 .amm-target-row {
   display: grid;
-  grid-template-columns: 90px repeat(3, 1fr);
+  grid-template-columns: 96px repeat(3, 1fr);
   align-items: center;
-  gap: 8px;
+  gap: 6px;
 }
 
 .amm-target-label {
@@ -3638,41 +3672,20 @@ td.match-player-winner .match-player-name {
   font-weight: 700;
   color: var(--text);
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-/* Each data cell: bar (D1 only) + big % + small count */
+/* Each data cell: just numbers, no bars */
 .amm-col-cell {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: 2px;
+  gap: 1px;
 }
-
-.amm-bar-wrap {
-  width: 100%;
-  margin-bottom: 2px;
-}
-
-.amm-target-bar-track {
-  height: 8px;
-  background: var(--bg);
-  border-radius: 999px;
-  overflow: hidden;
-  border: 1px solid var(--border);
-}
-
-.amm-target-bar-fill {
-  height: 100%;
-  border-radius: 999px;
-  transition: width 500ms cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.amm-target-fill-dragapult { background: linear-gradient(90deg, #6366f1, #8b5cf6); }
-.amm-target-fill-raging    { background: linear-gradient(90deg, #f59e0b, #ef4444); }
-.amm-target-fill-lucario   { background: linear-gradient(90deg, #3b82f6, #06b6d4); }
 
 .amm-pct-main {
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   color: var(--text);
@@ -3690,16 +3703,16 @@ td.match-player-winner .match-player-name {
 .amm-divider {
   border: none;
   border-top: 1px solid var(--border);
-  margin: 4px 0;
+  margin: 2px 0;
 }
 
 /* Combined totals row */
 .amm-combined-row {
   display: grid;
-  grid-template-columns: 90px repeat(3, 1fr);
+  grid-template-columns: 96px repeat(3, 1fr);
   align-items: center;
-  gap: 8px;
-  padding: 8px 10px;
+  gap: 6px;
+  padding: 7px 10px;
   background: rgba(168,85,247,0.06);
   border: 1px solid rgba(168,85,247,0.18);
   border-radius: 8px;
@@ -3720,7 +3733,7 @@ td.match-player-winner .match-player-name {
 }
 
 .amm-combined-cell .amm-pct-main {
-  font-size: 15px;
+  font-size: 13px;
   color: #a855f7;
 }
 
@@ -3729,7 +3742,7 @@ td.match-player-winner .match-player-name {
   display: flex;
   align-items: flex-start;
   gap: 10px;
-  padding: 10px 14px;
+  padding: 9px 12px;
   border-radius: 10px;
   border: 1px solid;
 }
@@ -3771,16 +3784,16 @@ td.match-player-winner .match-player-name {
     grid-template-columns: 1fr;
   }
   .amm-hero {
+    min-height: 160px;
     border-right: none;
     border-bottom: 1px solid var(--border);
-    padding: 16px;
   }
-  .amm-card-art-wrap { width: 70px; }
-  .amm-hero-text { min-width: 0; max-width: none; }
-  .amm-stats { padding: 16px; }
+  .amm-stats { padding: 14px 16px; }
   .amm-col-headers,
   .amm-target-row,
-  .amm-combined-row { grid-template-columns: 70px repeat(3, 1fr); gap: 6px; }
-  .amm-pct-main { font-size: 12px; }
-  .amm-col-hdr { font-size: 9px; }
+  .amm-combined-row { grid-template-columns: 80px repeat(3, 1fr); gap: 5px; }
+  .amm-pct-main { font-size: 11px; }
+  .amm-col-hdr  { font-size: 8px; }
+  .amm-pct-sub  { font-size: 9px; }
+  .amm-target-label { font-size: 11px; }
 }

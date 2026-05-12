@@ -1311,6 +1311,48 @@
     _loadCtrl: null,
     _loadDebounce: null,
 
+    // ── Page-level progress bar helpers ─────────────────────────────────
+    _bar: null,
+    _barPct: 0,
+    _barTimer: null,
+    _barStart() {
+      let wrap = document.getElementById('md-load-bar-wrap');
+      if (!wrap) {
+        wrap = document.createElement('div');
+        wrap.id = 'md-load-bar-wrap';
+        const bar = document.createElement('div');
+        bar.id = 'md-load-bar';
+        wrap.appendChild(bar);
+        document.body.appendChild(wrap);
+      }
+      const bar = document.getElementById('md-load-bar');
+      bar.classList.remove('md-bar-done');
+      bar.style.opacity = '1';
+      this._barPct = 5;
+      bar.style.width = this._barPct + '%';
+      // Fake-advance to 30% over 2 s so there's always visible motion.
+      clearTimeout(this._barTimer);
+      const self = this;
+      this._barTimer = setTimeout(() => self._barAdv(30, 2000), 100);
+    },
+    _barAdv(target, ms) {
+      const bar = document.getElementById('md-load-bar');
+      if (!bar) return;
+      this._barPct = Math.max(this._barPct, target);
+      bar.style.width = this._barPct + '%';
+      bar.style.transition = 'width ' + ms + 'ms cubic-bezier(0.4,0,0.2,1), opacity 300ms ease';
+    },
+    _barDone() {
+      clearTimeout(this._barTimer);
+      const bar = document.getElementById('md-load-bar');
+      if (!bar) return;
+      bar.classList.add('md-bar-done');
+      setTimeout(() => {
+        const wrap = document.getElementById('md-load-bar-wrap');
+        if (wrap) { wrap.style.opacity = '0'; setTimeout(() => { if (wrap.parentNode) wrap.parentNode.removeChild(wrap); }, 400); }
+      }, 700);
+    },
+
     async load() {
       // Cancel any requests still in flight from the previous load() call.
       if (this._loadCtrl) this._loadCtrl.abort();
@@ -1321,6 +1363,9 @@
       const self = this;
       const div = getDivision();
       const merge = this.state.mode;
+
+      // Show progress bar immediately so the user sees instant feedback.
+      this._barStart();
 
       // Reset every section to a loading skeleton immediately.
       const tbody = document.querySelector('#archetype-table tbody');
@@ -1339,11 +1384,19 @@
       if (callouts) callouts.innerHTML = '<div class="muted" style="padding:14px">Loading callouts…</div>';
       const matrixEl = document.getElementById('matchup-matrix');
       if (matrixEl) matrixEl.innerHTML = '<div class="muted" style="padding:14px">Loading matrix…</div>';
+      // Reset the AMM stats section to its skeleton while loading.
+      const ammStats = document.getElementById('amm-stats');
+      if (ammStats) ammStats.innerHTML =
+        '<div class="amm-loading">' +
+          '<div class="amm-skel amm-skel--w80"></div>' +
+          '<div class="amm-skel amm-skel--w60"></div>' +
+          '<div class="amm-skel amm-skel--w70"></div>' +
+        '</div>';
 
       // Remove any leftover retry button from a previous stalled load.
       this._clearRetryBtn();
 
-      // Debounce: wait 150 ms before sending requests.
+      // Debounce: wait 300 ms before sending requests.
       // Rapid filter clicks no longer flood the server with concurrent batches.
       // IMPORTANT: also resolve on abort so the awaiting promise never hangs
       // forever if a newer load() call fires and cancels this one mid-wait.
@@ -1352,63 +1405,73 @@
         this._loadDebounce = setTimeout(resolve, 300);
         signal.addEventListener('abort', resolve, { once: true });
       });
-      if (signal.aborted) return;
+      if (signal.aborted) { this._barDone(); return; }
 
       // Track which sections have resolved so the watchdog knows what's done.
-      const resolved = { stats: false, insights: false, matrix: false };
+      const resolved = { stats: false, insights: false, matrix: false, conv: false, amm: false };
+      const TOTAL_SECTIONS = 5;
+      let doneCount = 0;
+      const onSection = () => {
+        doneCount++;
+        // Advance bar: 30% baseline + up to 65% distributed across sections.
+        const pct = 30 + Math.round((doneCount / TOTAL_SECTIONS) * 65);
+        self._barAdv(pct, 350);
+      };
 
-      // ── Progressive rendering: fire all three in parallel but render each
+      // ── Progressive rendering: fire all sections in parallel but render each
       //    section the moment ITS promise settles, rather than waiting for all.
       const statsP = api('/api/meta?division=' + div + '&merge=' + merge, { timeoutMs: 45000, signal })
         .then(stats => {
           if (gen !== self._loadGen) return;
-          resolved.stats = true;
+          resolved.stats = true; onSection();
           if (stats != null) self.state.stats = stats;
           self.renderTable();
           self.renderScatterAndCallouts();
         })
         .catch(e => {
           if (gen !== self._loadGen) return;
-          resolved.stats = true;
+          resolved.stats = true; onSection();
           if (tbody) tbody.innerHTML = '<tr><td colspan="8" class="muted">Could not load stats — ' + escapeHtml(e.message || '') + '</td></tr>';
-          toast('Could not load archetype stats: ' + (e.message || 'unknown error'), 'error');
+          if (!signal.aborted) toast('Could not load archetype stats: ' + (e.message || 'unknown error'), 'error');
         });
 
       const insightsP = api('/api/insights?division=' + div + '&merge=' + merge, { timeoutMs: 45000, signal })
         .then(insights => {
           if (gen !== self._loadGen) return;
-          resolved.insights = true;
+          resolved.insights = true; onSection();
           self.renderInsightsCarousel(insights || []);
         })
         .catch(e => {
           if (gen !== self._loadGen) return;
-          resolved.insights = true;
+          resolved.insights = true; onSection();
           if (carousel) carousel.innerHTML = '<div class="muted" style="padding:14px">Could not load insights.</div>';
-          toast('Could not load insights: ' + (e.message || 'unknown error'), 'error');
+          if (!signal.aborted) toast('Could not load insights: ' + (e.message || 'unknown error'), 'error');
         });
 
       const matrixP = api('/api/matchup-matrix?division=' + div + '&merge=' + merge, { timeoutMs: 45000, signal })
         .then(matrix => {
           if (gen !== self._loadGen) return;
-          resolved.matrix = true;
+          resolved.matrix = true; onSection();
           if (matrix != null) self.state.matrix = matrix;
           self.renderMobileMatchupList();
           if (window.MetaScopeCharts) MetaScopeCharts.matrix('matchup-matrix', self.state.matrix);
         })
         .catch(e => {
           if (gen !== self._loadGen) return;
-          resolved.matrix = true;
-          toast('Could not load matchup matrix: ' + (e.message || 'unknown error'), 'error');
+          resolved.matrix = true; onSection();
+          if (!signal.aborted) toast('Could not load matchup matrix: ' + (e.message || 'unknown error'), 'error');
         });
 
       const conversionP = api('/api/conversion?division=' + div + '&merge=' + merge, { timeoutMs: 30000, signal })
         .then(convRows => {
           if (gen !== self._loadGen) return;
+          resolved.conv = true; onSection();
           self.state.conversion = convRows || [];
           self.renderConversionGrid();
         })
         .catch(() => {
           if (gen !== self._loadGen) return;
+          resolved.conv = true; onSection();
           const grid = document.getElementById('conversion-grid');
           if (grid) grid.innerHTML = '<div class="muted" style="padding:14px">No conversion data yet — requires Day 2 tournament data.</div>';
         });
@@ -1416,10 +1479,12 @@
       const antiMetaP = api('/api/anti-meta?division=' + div, { timeoutMs: 30000, signal })
         .then(data => {
           if (gen !== self._loadGen) return;
+          resolved.amm = true; onSection();
           self.renderAntiMeta(data);
         })
         .catch(() => {
           if (gen !== self._loadGen) return;
+          resolved.amm = true; onSection();
           const el = document.getElementById('amm-stats');
           if (el) el.innerHTML = '<div class="amm-no-data">Could not load data.</div>';
         });
@@ -1437,7 +1502,7 @@
           matrixEl.innerHTML = '<div class="muted" style="padding:20px;text-align:center">⏳ Computing matchup matrix…</div>';
       }, 8000);
 
-      // Tier-2 watchdog (15 s): start the auto-reconnect loop which polls
+      // Tier-2 watchdog (18 s): start the auto-reconnect loop which polls
       // /api/healthz and re-runs load() as soon as the server responds.
       // Message distinguishes "slow compute" from "server down" so users aren't
       // confused.
@@ -1446,12 +1511,15 @@
         if (!resolved.stats || !resolved.insights || !resolved.matrix) {
           self._startReconnect(() => self.load(), 'Server is busy computing — retrying automatically…');
         }
-      }, 15000);
+      }, 18000);
 
       await Promise.allSettled([statsP, insightsP, matrixP, conversionP, antiMetaP]);
       clearTimeout(slowTimer);
       clearTimeout(watchdog);
-      if (gen === self._loadGen) this._stopReconnect();
+      if (gen === self._loadGen) {
+        this._stopReconnect();
+        this._barDone();
+      }
     },
 
     // ── Auto-reconnect: thin delegates to the module-level MetaScope.reconnect
@@ -1477,12 +1545,6 @@
       const hasBracket = data.has_bracket_data;      // topcut_total > 0
       const threshold = data.topcut_threshold || 0;
 
-      const fillClass = {
-        'Dragapult':  'amm-target-fill-dragapult',
-        'Raging Bolt':'amm-target-fill-raging',
-        'Lucario':    'amm-target-fill-lucario',
-      };
-
       // Column headers
       const headerHtml =
         '<div class="amm-col-headers">' +
@@ -1492,20 +1554,9 @@
           (hasBracket ? '<div class="amm-col-hdr">Top ' + threshold + '</div>' : '') +
         '</div>';
 
-      // Maximum Day-1 pct — used to scale bars relative to each other.
-      const maxPct = Math.max(1, ...targets.map(t => t.pct));
-
       const targetRows = targets.map(t => {
-        const fill = fillClass[t.family] || 'amm-target-fill-dragapult';
-        const barWidth = Math.round((t.pct / maxPct) * 100);
-
         const d1Cell =
           '<div class="amm-col-cell">' +
-            '<div class="amm-bar-wrap">' +
-              '<div class="amm-target-bar-track">' +
-                '<div class="amm-target-bar-fill ' + fill + '" style="width:' + barWidth + '%"></div>' +
-              '</div>' +
-            '</div>' +
             '<span class="amm-pct-main">' + t.pct.toFixed(1) + '%</span>' +
             '<span class="amm-pct-sub">' + t.player_count + ' players</span>' +
           '</div>';

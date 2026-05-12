@@ -784,6 +784,16 @@ def archetype_conversion_stats(
     for r in out:
         r["usage_share"] = round(r["players_d1"] / total_d1 * 100, 1)
 
+    # Statistical significance filter: only show archetypes with enough field
+    # presence to be analytically meaningful.  Juniors/Seniors tournaments are
+    # smaller, so the threshold is higher (more players needed for the same
+    # relative share to be robust).
+    #   Masters / All: ≥ 2.0% of field
+    #   Seniors / Juniors: ≥ 6.0% of field
+    _div_lc = (division or "").lower()
+    _min_share = 6.0 if _div_lc in ("seniors", "juniors") else 2.0
+    out = [r for r in out if r["usage_share"] >= _min_share]
+
     # Card hints: resolve the headline Pokémon for each archetype so the
     # frontend can fetch the correct set-pinned card image (same system as
     # insights carousel — fixes wrong-card images in the conversion grid).
