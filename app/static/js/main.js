@@ -1315,7 +1315,13 @@
     _bar: null,
     _barPct: 0,
     _barTimer: null,
+    _barRemoveTimer: null,   // tracked so _barStart() can cancel a pending removal
     _barStart() {
+      // Cancel any in-flight removal from a previous _barDone() call so the
+      // bar isn't deleted moments after we've just reset it for a new load.
+      clearTimeout(this._barRemoveTimer);
+      this._barRemoveTimer = null;
+
       let wrap = document.getElementById('md-load-bar-wrap');
       if (!wrap) {
         wrap = document.createElement('div');
@@ -1328,6 +1334,7 @@
       const bar = document.getElementById('md-load-bar');
       bar.classList.remove('md-bar-done');
       bar.style.opacity = '1';
+      wrap.style.opacity = '1';
       this._barPct = 5;
       bar.style.width = this._barPct + '%';
       // Fake-advance to 30% over 2 s so there's always visible motion.
@@ -1347,9 +1354,16 @@
       const bar = document.getElementById('md-load-bar');
       if (!bar) return;
       bar.classList.add('md-bar-done');
-      setTimeout(() => {
+      // Track the removal timer so _barStart() can cancel it if load() is
+      // called again before the 700 ms fade finishes (rapid filter toggling).
+      const self = this;
+      self._barRemoveTimer = setTimeout(() => {
+        self._barRemoveTimer = null;
         const wrap = document.getElementById('md-load-bar-wrap');
-        if (wrap) { wrap.style.opacity = '0'; setTimeout(() => { if (wrap.parentNode) wrap.parentNode.removeChild(wrap); }, 400); }
+        if (wrap) {
+          wrap.style.opacity = '0';
+          setTimeout(() => { if (wrap.parentNode) wrap.parentNode.removeChild(wrap); }, 400);
+        }
       }, 700);
     },
 

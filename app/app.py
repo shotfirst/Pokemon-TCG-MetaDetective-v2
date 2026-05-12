@@ -805,6 +805,12 @@ def add_security_headers(response):
     response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
     # Hide the exact server stack
     response.headers["Server"] = "MetaDetective"
+    # API responses must never be stored in HTTP caches (browser disk cache,
+    # CDN, proxy) — analytics data changes after scrapes and stale JSON
+    # would silently mislead users.  Static files get their own headers
+    # from Werkzeug's send_file and are unaffected by this guard.
+    if request.path.startswith("/api/"):
+        response.headers["Cache-Control"] = "no-store"
     return response
 
 

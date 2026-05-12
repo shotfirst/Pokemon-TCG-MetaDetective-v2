@@ -1795,11 +1795,11 @@ def insights(division: Optional[str] = None, merge_families: bool = False,
         for _s in (_d2_cached if _d2_hit and _d2_cached else []):
             _d2_wr_map[_s["archetype"]] = _s["win_rate"]
 
-    # Matchup matrix — cache-only (default min_matches=5, top_n=30).
+    # Matchup matrix — cache-only (default min_matches=5, top_n=12).
     _mx_names: list[str] = []
     _mx_rows:  list[list[dict]] = []
     _mx_cached, _mx_hit = _cget(
-        _ck("matchup_matrix", division, 5, 30, merge_families, tournament_ids, day))
+        _ck("matchup_matrix", division, 5, 12, merge_families, tournament_ids, day))
     if _mx_hit and _mx_cached:
         _mx_names = [a["name"] for a in _mx_cached.get("archetypes", [])]
         _mx_rows  = _mx_cached.get("matrix", [])
