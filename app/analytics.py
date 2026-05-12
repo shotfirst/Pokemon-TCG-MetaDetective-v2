@@ -206,11 +206,20 @@ def _division_filter(division: Optional[str]) -> tuple[str, list]:
 _archetypes_for_label_cache: dict[str, list[str]] = {}
 _archetypes_for_label_all_names: list[str] = []
 
+# Process-level caches for per-archetype SQL lookups.
+# Keyed on (archetype, division, tournament_ids_tuple) so results are reused
+# across the 72+ warmup combinations that share the same archetype set.
+# Cleared together with the archetype label cache after each scrape.
+_headline_card_cache: dict = {}   # key → hint dict | None
+_card_category_cache: dict = {}   # key → str | None
+
 
 def _invalidate_archetype_label_cache() -> None:
     """Clear the _archetypes_for_label cache (call after a scrape completes)."""
     _archetypes_for_label_cache.clear()
     _archetypes_for_label_all_names.clear()
+    _headline_card_cache.clear()
+    _card_category_cache.clear()
 
 
 def _archetypes_for_label(label: str) -> list[str]:
@@ -1107,9 +1116,17 @@ def _card_category_for_archetype(
     returns None (normal deck).  Otherwise it returns the dominant non-Pokémon
     type string ("Trainer", "Energy", or "Item") so the UI can render an
     informative badge on the Pokéball placeholder.
+
+    Results are process-cached (same rationale as _headline_card_for_archetype).
     """
+    _ck_local = (archetype, division,
+                 tuple(sorted(tournament_ids)) if tournament_ids else None)
+    if _ck_local in _card_category_cache:
+        return _card_category_cache[_ck_local]
+
     names = _archetypes_for_label(archetype)
     if not names:
+        _card_category_cache[_ck_local] = None
         return None
     placeholders = ",".join("?" * len(names))
     flt_sql, flt_args = _player_filter(division=division, tournament_ids=tournament_ids)
@@ -1126,18 +1143,22 @@ def _card_category_for_archetype(
         )
         rows = cur.fetchall()
     if not rows:
+        _card_category_cache[_ck_local] = None
         return None
     type_totals: dict[str, int] = {}
     for r in rows:
         ct = (r["card_type"] or "Other").strip()
         type_totals[ct] = type_totals.get(ct, 0) + (r["total"] or 0)
     if type_totals.get("Pokemon", 0) > 0:
+        _card_category_cache[_ck_local] = None
         return None
     trainer = type_totals.get("Trainer", 0)
     energy = type_totals.get("Energy", 0)
     if trainer == 0 and energy == 0:
+        _card_category_cache[_ck_local] = None
         return None
     if energy > trainer:
+        _card_category_cache[_ck_local] = "Energy"
         return "Energy"
     # Trainer-dominant — check whether Items out-weigh Supporters/Stadiums.
     with db.db_cursor() as cur:
@@ -1162,7 +1183,9 @@ def _card_category_for_archetype(
         item_qty = sub_totals.get("Item", 0)
         non_item_qty = sum(v for k, v in sub_totals.items() if k != "Item")
         if item_qty > non_item_qty:
+            _card_category_cache[_ck_local] = "Item"
             return "Item"
+    _card_category_cache[_ck_local] = "Trainer"
     return "Trainer"
 
 
@@ -1180,9 +1203,19 @@ def _headline_card_for_archetype(
       3. Among name-matching candidates pick the one appearing in the most player lists
          (frequency, not raw quantity, so a 1-of namesake beats a 4-of support Pokemon).
       4. If nothing matches by name, fall back to the Pokemon appearing in the most lists.
+
+    Results are process-cached keyed on (archetype, division, tournament_ids) so that the
+    72+ warmup combinations that share the same archetype roster don't each fire fresh SQL.
+    Cache is cleared by _invalidate_archetype_label_cache() after each scrape.
     """
+    _ck_local = (archetype, division,
+                 tuple(sorted(tournament_ids)) if tournament_ids else None)
+    if _ck_local in _headline_card_cache:
+        return _headline_card_cache[_ck_local]
+
     names = _archetypes_for_label(archetype)
     if not names:
+        _headline_card_cache[_ck_local] = None
         return None
     placeholders = ",".join("?" * len(names))
     flt_sql, flt_args = _player_filter(division, tournament_ids)
@@ -1236,11 +1269,13 @@ def _headline_card_for_archetype(
             row = cur.fetchone()
 
     if row:
-        return {
+        _result: dict | None = {
             "card_name": row["card_name"],
             "card_set": row["set_code"],
             "card_number": row["card_number"],
         }
+        _headline_card_cache[_ck_local] = _result
+        return _result
 
     # 4. No decklist data for the filtered archetypes — search ALL decklists
     #    globally (any player, any tournament) for a card whose name matches
@@ -1262,11 +1297,13 @@ def _headline_card_for_archetype(
             )
             global_row = cur.fetchone()
         if global_row:
-            return {
+            _result = {
                 "card_name": global_row["card_name"],
                 "card_set": global_row["set_code"],
                 "card_number": global_row["card_number"],
             }
+            _headline_card_cache[_ck_local] = _result
+            return _result
 
     # Final fallback: name-only hint so the fuzzy TCG API search can still
     # find a representative card image.  Skip generic sentinel values.
@@ -1281,8 +1318,11 @@ def _headline_card_for_archetype(
         has_suffix = any(lead.endswith(s) or (" " + s.strip().lower()) in lead.lower()
                          for s in _FORM_SUFFIXES)
         hint_name = lead if has_suffix else lead + " ex"
-        return {"card_name": hint_name, "card_set": None, "card_number": None}
+        _result = {"card_name": hint_name, "card_set": None, "card_number": None}
+        _headline_card_cache[_ck_local] = _result
+        return _result
 
+    _headline_card_cache[_ck_local] = None
     return None
 
 

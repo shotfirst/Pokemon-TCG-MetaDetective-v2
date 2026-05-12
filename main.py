@@ -35,6 +35,9 @@ if __name__ == "__main__":
             "--access-logfile=-",
             "--error-logfile=-",
             "--forwarded-allow-ips=*",
+            # Allow the new process to bind even if the old one is still in
+            # TIME_WAIT — prevents "Address already in use" on crash-restart.
+            "--reuse-port",
         ]
         _gunicorn_run()
     except ImportError:

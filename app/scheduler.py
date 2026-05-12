@@ -17,6 +17,11 @@ log = logging.getLogger("metascope.scheduler")
 # all future re-warm attempts.
 _WARMUP_TIMEOUT_S = 120
 
+# Hard single-instance guard for warmup: if a previous run is still alive
+# (e.g. due to slow SQL on a large DB) we skip rather than letting runs
+# accumulate and pile up SQLite connections.
+_warmup_lock = threading.Lock()
+
 
 def _guarded_daily_scrape() -> None:
     """Cron entrypoint: respects the process-wide single-flight lock so a
@@ -57,28 +62,39 @@ def _rewarm_and_watchdog() -> None:
     The warmup is run in a daemon thread with a hard timeout so that a stuck
     network call or slow SQL query can never permanently occupy this scheduler
     slot and block all future re-warm attempts.  If the thread is still alive
-    after _WARMUP_TIMEOUT_S seconds we log a warning and return — the daemon
-    thread will either finish on its own or be cleaned up when the process
-    exits.  max_instances=2 on this job means a subsequent 8-minute tick can
-    start a fresh warmup even while the previous (possibly stuck) thread is
-    still running in the background.
+    after _WARMUP_TIMEOUT_S seconds we log a warning and return.
+
+    A tryacquire on _warmup_lock ensures that if a previous warmup thread is
+    still running (e.g. slow first-run SQL on a large DB), the next scheduled
+    tick is skipped entirely rather than letting runs queue up and accumulate
+    open SQLite connections.  max_instances=1 on the APScheduler job prevents
+    a second tick from even being dispatched while the first is still in this
+    function.
     """
     _check_stale_scrape()
-    t = threading.Thread(
-        target=analytics.warmup_cache,
-        kwargs={"logger": log},
-        daemon=True,
-        name="cache-rewarm",
-    )
-    t.start()
-    t.join(timeout=_WARMUP_TIMEOUT_S)
-    if t.is_alive():
-        log.warning(
-            "warmup_cache() did not finish within %d s — releasing scheduler "
-            "slot. A stuck network call or SQL query may be blocking the "
-            "warmup thread in the background.",
-            _WARMUP_TIMEOUT_S,
+    if not _warmup_lock.acquire(blocking=False):
+        log.info(
+            "cache re-warm skipped — previous warmup thread still running"
         )
+        return
+    try:
+        t = threading.Thread(
+            target=analytics.warmup_cache,
+            kwargs={"logger": log},
+            daemon=True,
+            name="cache-rewarm",
+        )
+        t.start()
+        t.join(timeout=_WARMUP_TIMEOUT_S)
+        if t.is_alive():
+            log.warning(
+                "warmup_cache() did not finish within %d s — releasing "
+                "scheduler slot. The warmup thread will continue in the "
+                "background and complete when SQL/network frees up.",
+                _WARMUP_TIMEOUT_S,
+            )
+    finally:
+        _warmup_lock.release()
 
 
 _scheduler: BackgroundScheduler | None = None
@@ -111,7 +127,7 @@ def start_scheduler() -> None:
         trigger=IntervalTrigger(minutes=8),
         id="cache_rewarm",
         replace_existing=True,
-        max_instances=2,
+        max_instances=1,
     )
     sched.start()
     log.info(
