@@ -1265,7 +1265,15 @@
       const tbody = document.querySelector('#archetype-table tbody');
       if (tbody) tbody.innerHTML = '<tr><td colspan="8" class="muted">Loading…</td></tr>';
       const carousel = document.getElementById('insights-carousel');
-      if (carousel) carousel.innerHTML = '<div class="muted" style="padding:14px">Loading insights…</div>';
+      // Use skeleton slides (not plain text) so the carousel container keeps its
+      // height during the fetch — prevents the jarring layout jump.
+      if (carousel) {
+        carousel.innerHTML =
+          '<div class="insight-slide insight-slide--skeleton"></div>' +
+          '<div class="insight-slide insight-slide--skeleton"></div>' +
+          '<div class="insight-slide insight-slide--skeleton"></div>';
+        carousel.style.transform = '';
+      }
       const callouts = document.getElementById('callout-stack');
       if (callouts) callouts.innerHTML = '<div class="muted" style="padding:14px">Loading callouts…</div>';
       const matrixEl = document.getElementById('matchup-matrix');
@@ -1846,6 +1854,8 @@
         day2:             '📊 Day 2 Rate',
         d2_climber:       '📈 Day 2 Climber',
         diversity:        '🎯 Field Diversity',
+        overperformer:    '💪 Strong Pick',
+        consistent:       '🛡️ Most Consistent',
       };
 
       host.innerHTML = items.map((i, idx) => {
@@ -1921,11 +1931,14 @@
           bgEl.innerHTML = artPlaceholderHtml(null);
           return;
         }
+        // Show a subtle shimmer while the image is on its way.
+        bgEl.classList.add('img-loading');
         // Use the server-pre-resolved URL when available; fall back to client-side fetch.
         const resolveUrl = item.card_image_url
           ? Promise.resolve(item.card_image_url)
           : this._fetchCardImage(item.archetype, item.type, item.card_hint || null);
         resolveUrl.then(url => {
+          bgEl.classList.remove('img-loading');
           if (url) {
             bgEl.style.backgroundImage = 'url(' + url + ')';
             const img = new Image();

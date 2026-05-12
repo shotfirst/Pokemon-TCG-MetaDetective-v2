@@ -1757,6 +1757,8 @@ body.modal-open { overflow: hidden; }
   overflow: hidden;
   width: 100%;
   position: relative;
+  /* Hold the row height while insights are loading — prevents layout jump */
+  min-height: 200px;
 }
 .insights-carousel-track {
   display: flex; gap: 16px;
@@ -1845,6 +1847,42 @@ body.modal-open { overflow: hidden; }
 .insights-carousel-track > .insight-slide.t-day2             .ic-badge { background: rgba(59,130,246,0.35); }
 .insights-carousel-track > .insight-slide.t-most_played      .ic-badge { background: rgba(99,102,241,0.35); }
 .insights-carousel-track > .insight-slide.t-diversity        .ic-badge { background: rgba(139,92,246,0.35); }
+.insights-carousel-track > .insight-slide.t-overperformer    .ic-badge { background: rgba(220,38,38,0.35); }
+.insights-carousel-track > .insight-slide.t-consistent       .ic-badge { background: rgba(2,132,199,0.35); }
+
+/* ---- Skeleton loading slides ---- */
+.insight-slide--skeleton {
+  flex: 0 0 calc((100% - 32px) / 3);
+  min-width: 0;
+  aspect-ratio: 3 / 4;
+  border-radius: var(--radius);
+  background: linear-gradient(90deg, #1e293b 25%, #263348 50%, #1e293b 75%);
+  background-size: 200% 100%;
+  animation: skeleton-slide-shimmer 1.5s ease-in-out infinite;
+  box-shadow: 0 4px 20px rgba(0,0,0,0.18);
+  pointer-events: none;
+}
+@keyframes skeleton-slide-shimmer {
+  0%   { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+/* ---- Card image loading shimmer (before art arrives) ---- */
+.insight-slide-bg.img-loading {
+  opacity: 1;
+  background: linear-gradient(
+    90deg,
+    rgba(255,255,255,0.03) 0%,
+    rgba(255,255,255,0.08) 50%,
+    rgba(255,255,255,0.03) 100%
+  );
+  background-size: 200% 100%;
+  animation: card-img-shimmer 2s linear infinite;
+}
+@keyframes card-img-shimmer {
+  0%   { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
 
 /* Fallback gradient backgrounds by type when no card image is found */
 .insight-slide-bg.fallback-overrepresented { background: linear-gradient(135deg, #78350f 0%, #d97706 100%); animation: art-placeholder-fadein 0.35s ease forwards; }

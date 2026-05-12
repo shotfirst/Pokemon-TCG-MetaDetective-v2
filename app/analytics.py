@@ -1319,8 +1319,18 @@ def insights(division: Optional[str] = None, merge_families: bool = False,
         "archetype": most["archetype"],
     }))
 
+    # Global minimum player-count — every insight must reflect a real presence
+    # in the field so the recommendation is actionable and the data reliable.
+    # Masters / All:  ≥ 1 % of known-archetype field.
+    # Seniors / Juniors: ≥ 5 % (smaller pools require a higher relative bar).
+    _total_players = sum(s["player_count"] for s in stats)
+    _div_lower = (division or "").lower()
+    _pct = 0.05 if _div_lower in ("seniors", "juniors") else 0.01
+    _min_pc   = max(5, round(_total_players * _pct))
+    _game_min = max(10, _min_pc * 5)
+
     # 2. Overrepresented but underperforming (deduped)
-    under = [s for s in stats if s["underperforming"] and s["player_count"] >= 3
+    under = [s for s in stats if s["underperforming"] and s["player_count"] >= _min_pc
              and s["archetype"] not in seen_archetypes]
     if under:
         u = max(under, key=lambda r: r["usage_share"])
@@ -1332,8 +1342,8 @@ def insights(division: Optional[str] = None, merge_families: bool = False,
             "archetype": u["archetype"],
         }))
 
-    # 3. Highest win rate (with sample size, deduped)
-    eligible_wr = [s for s in stats if s["games"] >= 10
+    # 3. Highest win rate (with sufficient sample, deduped)
+    eligible_wr = [s for s in stats if s["player_count"] >= _min_pc and s["games"] >= _game_min
                    and s["archetype"] not in seen_archetypes]
     if eligible_wr:
         best = max(eligible_wr, key=lambda r: r["win_rate"])
@@ -1345,43 +1355,39 @@ def insights(division: Optional[str] = None, merge_families: bool = False,
             "archetype": best["archetype"],
         }))
 
-    # 4. Sleeper pick — median-based usage gate, deduped.
-    #    Thresholds are relaxed when viewing a day-filtered subset (day=1 or
-    #    day=2) because those views have sparser samples per archetype.
+    # 4. Sleeper pick — underplayed deck with above-average win rate.
+    #    Requires ≥ _min_pc players so the win-rate signal is reliable and
+    #    players can actually research the pick.
     avg_wr = sum(s["win_rate"] for s in stats) / len(stats)
     sorted_by_usage = sorted(stats, key=lambda r: r["usage_share"])
     median_usage = sorted_by_usage[len(sorted_by_usage) // 2]["usage_share"]
-    _pc_min   = 4  if day is not None else 7
-    _game_min = 10 if day is not None else 15
     sleepers = [
         s for s in stats
         if s["usage_share"] < median_usage
         and s["win_rate"] > avg_wr
-        and s["player_count"] >= _pc_min
+        and s["player_count"] >= _min_pc
         and s["games"] >= _game_min
         and s["archetype"] not in seen_archetypes
     ]
     if sleepers:
         sleeper = max(sleepers, key=lambda r: r["win_rate"])
-        sample_note = f" (small sample: {sleeper['player_count']} players)" if sleeper["player_count"] < 7 else ""
         _add(_with_hint({
             "type": "sleeper",
             "icon": "⚡",
             "stat": f"{sleeper['win_rate']:.0f}%",
-            "label": f"{sleeper['archetype']} is underplayed ({sleeper['usage_share']:.1f}%) but winning above average ({sleeper['win_rate']:.1f}%){sample_note} — potential sleeper pick.",
+            "label": f"{sleeper['archetype']} is underplayed ({sleeper['usage_share']:.1f}%) but winning above average ({sleeper['win_rate']:.1f}%) — potential sleeper pick.",
             "archetype": sleeper["archetype"],
         }))
 
-    # 4b. Overperformer — a mainstream deck (above median usage, not the #1 deck)
-    #     posting a win rate well above the field average.  Surfaces solid
-    #     established picks that don't show up as sleepers due to their size.
+    # 4b. Overperformer — a mainstream deck (above median usage, not the #1)
+    #     posting a win rate well above the field average.
     most_arch = most["archetype"]
     overperf_cands = [
         s for s in stats
         if s["usage_share"] > median_usage
         and s["win_rate"] > avg_wr + 2.0
-        and s["player_count"] >= 5
-        and s["games"] >= 20
+        and s["player_count"] >= _min_pc
+        and s["games"] >= _game_min
         and s["archetype"] not in seen_archetypes
         and s["archetype"] != most_arch
     ]
@@ -1396,7 +1402,7 @@ def insights(division: Optional[str] = None, merge_families: bool = False,
         }))
 
     # 5. Day 2 Climber — deck whose win rate improves most from Day 1 to Day 2.
-    #    Only relevant when viewing all-days data; skip when already filtered by day.
+    #    Only relevant when viewing all-days data; skip when filtered by day.
     if day is None:
         stats_d1 = archetype_stats(division, merge_families=merge_families,
                                    tournament_ids=tournament_ids, day=1) or []
@@ -1410,7 +1416,7 @@ def insights(division: Optional[str] = None, merge_families: bool = False,
                 continue
             if (arch or "").lower().strip() in _PLACEHOLDER_ARCHETYPES:
                 continue
-            if s2["player_count"] < 5:
+            if s2["player_count"] < _min_pc:
                 continue
             d1_wr = d1_wr_map.get(arch)
             if d1_wr is None:
@@ -1438,11 +1444,10 @@ def insights(division: Optional[str] = None, merge_families: bool = False,
             }))
 
     # 5b. Most consistent — highest consistency_score among well-represented
-    #     archetypes not already highlighted.  Surfaces decks that reliably
-    #     convert favourable games even if their raw win rate isn't #1.
+    #     archetypes not already highlighted.
     consistent_cands = [
         s for s in stats
-        if s["player_count"] >= 5
+        if s["player_count"] >= _min_pc
         and s.get("consistency_score", 0) > 0
         and s["archetype"] not in seen_archetypes
     ]
@@ -1459,7 +1464,7 @@ def insights(division: Optional[str] = None, merge_families: bool = False,
     # 6. Best Day 2 converter (deduped)
     eligible_d2 = [
         s for s in stats
-        if s["player_count"] >= 3 and s["day2_conversion"] > 0
+        if s["player_count"] >= _min_pc and s["day2_conversion"] > 0
         and s["archetype"] not in seen_archetypes
     ]
     if eligible_d2:
