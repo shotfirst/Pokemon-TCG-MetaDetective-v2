@@ -919,8 +919,15 @@ def _warn_unmapped_set_codes() -> None:
 
 
 def _warmup_analytics_cache() -> None:
-    """Delegate to analytics.warmup_cache() which covers every tournament scope."""
-    analytics.warmup_cache(logger=scraper.log)
+    """Dispatch a warmup run via spawn_warmup_if_idle.
+
+    Using spawn_warmup_if_idle instead of calling warmup_cache() directly
+    ensures that the two staggered startup triggers (t=2 s and t=16 s) never
+    run concurrently.  The second trigger becomes a no-op if the first warmup
+    thread is still alive, eliminating the SQLite contention that caused the
+    seniors/juniors matchup-matrix to hang for 20+ seconds.
+    """
+    analytics.spawn_warmup_if_idle(logger=scraper.log)
 
 
 def create_app() -> Flask:

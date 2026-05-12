@@ -215,7 +215,9 @@ _archetypes_for_label_all_names: list[str] = []
 # across the 72+ warmup combinations that share the same archetype set.
 # Cleared together with the archetype label cache after each scrape.
 _headline_card_cache: dict = {}   # key → hint dict | None
+_headline_card_lock = _threading.Lock()  # prevents concurrent threads computing same key
 _card_category_cache: dict = {}   # key → str | None
+_card_category_lock = _threading.Lock()
 
 # ---------------------------------------------------------------------------
 # Centralized warmup coordination
@@ -1345,12 +1347,14 @@ def _card_category_for_archetype(
     """
     _ck_local = (archetype, division,
                  tuple(sorted(tournament_ids)) if tournament_ids else None)
-    if _ck_local in _card_category_cache:
-        return _card_category_cache[_ck_local]
+    with _card_category_lock:
+        if _ck_local in _card_category_cache:
+            return _card_category_cache[_ck_local]
 
     names = _archetypes_for_label(archetype)
     if not names:
-        _card_category_cache[_ck_local] = None
+        with _card_category_lock:
+            _card_category_cache[_ck_local] = None
         return None
     placeholders = ",".join("?" * len(names))
     flt_sql, flt_args = _player_filter(division=division, tournament_ids=tournament_ids)
@@ -1434,12 +1438,16 @@ def _headline_card_for_archetype(
     """
     _ck_local = (archetype, division,
                  tuple(sorted(tournament_ids)) if tournament_ids else None)
-    if _ck_local in _headline_card_cache:
-        return _headline_card_cache[_ck_local]
+    # Lock prevents two threads from both seeing a cache miss and both firing
+    # the same expensive SQL simultaneously (duplicate computation under load).
+    with _headline_card_lock:
+        if _ck_local in _headline_card_cache:
+            return _headline_card_cache[_ck_local]
 
     names = _archetypes_for_label(archetype)
     if not names:
-        _headline_card_cache[_ck_local] = None
+        with _headline_card_lock:
+            _headline_card_cache[_ck_local] = None
         return None
     placeholders = ",".join("?" * len(names))
     flt_sql, flt_args = _player_filter(division, tournament_ids)
@@ -1498,7 +1506,8 @@ def _headline_card_for_archetype(
             "card_set": row["set_code"],
             "card_number": row["card_number"],
         }
-        _headline_card_cache[_ck_local] = _result
+        with _headline_card_lock:
+            _headline_card_cache[_ck_local] = _result
         return _result
 
     # 4. No decklist data for the filtered archetypes — search ALL decklists

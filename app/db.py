@@ -176,6 +176,12 @@ def init_db() -> None:
                 "ON decklists(card_type, player_id)",
                 "CREATE INDEX IF NOT EXISTS idx_decklists_card_name "
                 "ON decklists(card_name)",
+                # Covering index for _headline_card_for_archetype: drives the
+                # join from the players side (player_id) and covers card_type,
+                # card_name, set_code, card_number so SQLite never needs a
+                # table row-lookup or temp B-tree for GROUP BY / ORDER BY.
+                "CREATE INDEX IF NOT EXISTS idx_decklists_pid_type_name "
+                "ON decklists(player_id, card_type, card_name, set_code, card_number)",
             ):
                 cur.execute(idx_sql)
             conn.commit()
