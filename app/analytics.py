@@ -1219,9 +1219,34 @@ def _headline_card_for_archetype(
             "card_number": row["card_number"],
         }
 
-    # No decklist data at all — fall back to a name-only hint so the fuzzy
-    # TCG API search can still find a representative card image.  Skip the
-    # generic sentinel values that have no meaningful card to show.
+    # 4. No decklist data for the filtered archetypes — search ALL decklists
+    #    globally (any player, any tournament) for a card whose name matches
+    #    the lead.  This catches archetypes whose specific players didn't submit
+    #    lists but whose namesake card appears in other players' lists
+    #    (e.g. "Mega Froslass ex" owned by Starmie Froslass players).
+    if lead and archetype not in ("Unknown", "Other"):
+        with db.db_cursor() as cur:
+            cur.execute(
+                """SELECT card_name, set_code, card_number,
+                          COUNT(DISTINCT player_id) AS list_count
+                   FROM decklists
+                   WHERE card_type = 'Pokemon' AND set_code IS NOT NULL
+                     AND (card_name = ? OR card_name LIKE ? OR card_name LIKE ?)
+                   GROUP BY card_name, set_code, card_number
+                   ORDER BY list_count DESC
+                   LIMIT 1""",
+                (lead_exact, lead_prefix, lead_contains),
+            )
+            global_row = cur.fetchone()
+        if global_row:
+            return {
+                "card_name": global_row["card_name"],
+                "card_set": global_row["set_code"],
+                "card_number": global_row["card_number"],
+            }
+
+    # Final fallback: name-only hint so the fuzzy TCG API search can still
+    # find a representative card image.  Skip generic sentinel values.
     if lead and archetype not in ("Unknown", "Other"):
         return {"card_name": lead, "card_set": None, "card_number": None}
 

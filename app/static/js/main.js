@@ -1927,13 +1927,16 @@
       };
 
       // Pick the first card from a list that passes the name guard.
-      // On the fuzzy path, try the ex/V/VMAX/VSTAR variant first for visual impact,
-      // then fall back to iterating the full list.
+      // On the fuzzy path, try the ex/V/VMAX/VSTAR variant first for visual impact.
+      // For the ex search we only require containment (not the strict form guard)
+      // so that "Hydrapple" correctly returns "Hydrapple ex" rather than the base card.
       const pickValidCard = (cards, expectedName, fuzzy) => {
         if (!cards.length) return null;
         if (fuzzy) {
+          const en = expectedName.toLowerCase();
           const exCard = cards.find(c =>
-            /\s(ex|EX|V|VMAX|VSTAR|GX)\b/.test(c.name) && nameOk(c, expectedName)
+            /\s(ex|EX|V|VMAX|VSTAR|GX)\b/.test(c.name) &&
+            c.name.toLowerCase().includes(en)
           );
           if (exCard) return exCard;
         }
@@ -1951,10 +1954,11 @@
           );
           const pinnedUrl = baseApi + '?q=' + pinnedQ + '&pageSize=5&select=' + select;
 
-          const res = await fetch(pinnedUrl, { signal: AbortSignal.timeout(6000) });
+          const res = await fetch(pinnedUrl, { signal: AbortSignal.timeout(10000) });
           if (!res.ok) throw new Error('HTTP ' + res.status);
           const json = await res.json();
-          const cards = (json.data || []).filter(c => c.supertype === 'Pokémon');
+          const cards = (json.data || []).filter(c =>
+            (c.supertype || '').toLowerCase().startsWith('pok'));
 
           if (cards.length) {
             // Set-pinned path: iterate candidates, validate name on each.
@@ -1974,10 +1978,11 @@
         const fuzzyUrl = baseApi + '?q=' + fuzzyQ +
           '&orderBy=-set.releaseDate&pageSize=20&select=' + select;
 
-        const fRes = await fetch(fuzzyUrl, { signal: AbortSignal.timeout(6000) });
+        const fRes = await fetch(fuzzyUrl, { signal: AbortSignal.timeout(10000) });
         if (!fRes.ok) throw new Error('HTTP ' + fRes.status);
         const fJson = await fRes.json();
-        const fCards = (fJson.data || []).filter(c => c.supertype === 'Pokémon');
+        const fCards = (fJson.data || []).filter(c =>
+          (c.supertype || '').toLowerCase().startsWith('pok'));
 
         // Iterate candidates, validate name to avoid showing a wrong Pokémon.
         const expectedName = cardHint ? cardHint.card_name : archetype.split('/')[0].trim();
@@ -2721,13 +2726,16 @@
       };
 
       // Pick the first card from a list that passes the name guard.
-      // On the fuzzy path, try the ex/V/VMAX/VSTAR variant first for visual impact,
-      // then fall back to iterating the full list.
+      // On the fuzzy path, try the ex/V/VMAX/VSTAR variant first for visual impact.
+      // For the ex search we only require containment (not the strict form guard)
+      // so that "Hydrapple" correctly returns "Hydrapple ex" rather than the base card.
       const pickValidCard = (cards, expectedName, fuzzy) => {
         if (!cards.length) return null;
         if (fuzzy) {
+          const en = expectedName.toLowerCase();
           const exCard = cards.find(c =>
-            /\s(ex|EX|V|VMAX|VSTAR|GX)\b/.test(c.name) && nameOk(c, expectedName)
+            /\s(ex|EX|V|VMAX|VSTAR|GX)\b/.test(c.name) &&
+            c.name.toLowerCase().includes(en)
           );
           if (exCard) return exCard;
         }
@@ -2745,10 +2753,11 @@
           );
           const pinnedUrl = baseApi + '?q=' + pinnedQ + '&pageSize=5&select=' + select;
 
-          const res = await fetch(pinnedUrl, { signal: AbortSignal.timeout(6000) });
+          const res = await fetch(pinnedUrl, { signal: AbortSignal.timeout(10000) });
           if (!res.ok) throw new Error('HTTP ' + res.status);
           const json = await res.json();
-          const cards = (json.data || []).filter(c => c.supertype === 'Pokémon');
+          const cards = (json.data || []).filter(c =>
+            (c.supertype || '').toLowerCase().startsWith('pok'));
 
           if (cards.length) {
             // Set-pinned path: iterate candidates, validate name on each.
@@ -2767,10 +2776,11 @@
         const fuzzyUrl = baseApi + '?q=' + fuzzyQ +
           '&orderBy=-set.releaseDate&pageSize=20&select=' + select;
 
-        const fRes = await fetch(fuzzyUrl, { signal: AbortSignal.timeout(6000) });
+        const fRes = await fetch(fuzzyUrl, { signal: AbortSignal.timeout(10000) });
         if (!fRes.ok) throw new Error('HTTP ' + fRes.status);
         const fJson = await fRes.json();
-        const fCards = (fJson.data || []).filter(c => c.supertype === 'Pokémon');
+        const fCards = (fJson.data || []).filter(c =>
+          (c.supertype || '').toLowerCase().startsWith('pok'));
 
         // Iterate candidates, validate name to avoid showing a wrong Pokémon.
         const expectedName = cardHint ? cardHint.card_name : archetype.split('/')[0].trim();
