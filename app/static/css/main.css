@@ -3548,7 +3548,7 @@ td.match-player-winner .match-player-name {
 
 .amm-layout {
   display: grid;
-  grid-template-columns: 190px 1fr;
+  grid-template-columns: 247px 1fr;
   gap: 0;
   min-height: 160px;
 }
@@ -3663,9 +3663,9 @@ td.match-player-winner .match-player-name {
   padding: 0 4px;
 }
 .amm-hdr-spacer { width: 130px; flex-shrink: 0; }
-.amm-hdr-stats  { display: flex; }
+.amm-hdr-stats  { display: flex; flex: 1 1 auto; }
 .amm-col-hdr {
-  width: 68px;
+  flex: 1 1 auto;
   font-size: 9px;
   font-weight: 700;
   letter-spacing: 0.07em;
@@ -3696,9 +3696,10 @@ td.match-player-winner .match-player-name {
   flex-shrink: 0;
 }
 
-/* Right group: stat cells — placed immediately after id group */
+/* Right group: stat cells fill remaining row width */
 .amm-row-stats {
   display: flex;
+  flex: 1 1 auto;
 }
 
 /* Card thumbnail */
@@ -3729,15 +3730,14 @@ td.match-player-winner .match-player-name {
   white-space: nowrap;
 }
 
-/* Stat cell — inline on desktop: % · count on one line */
+/* Stat cell — fills available space; inline on desktop: % · count on one line */
 .amm-col-cell {
-  width: 80px;
+  flex: 1 1 auto;
   display: flex;
   flex-direction: row;
   align-items: baseline;
   justify-content: flex-end;
   gap: 0;
-  flex-shrink: 0;
 }
 
 .amm-pct-main {
@@ -3782,9 +3782,10 @@ td.match-player-winner .match-player-name {
   font-weight: 700;
   color: #a855f7;
   white-space: nowrap;
-  flex: 1 1 auto;
+  flex: 0 0 130px;
+  width: 130px;
 }
-.amm-combined-cell { display: flex; flex-direction: column; align-items: flex-end; }
+.amm-combined-cell { display: flex; flex: 1 1 auto; flex-direction: column; align-items: flex-end; }
 .amm-combined-cell .amm-pct-main { font-size: 13px; color: #a855f7; }
 
 /* ── Prize-out probability section ──────────────────────────── */
@@ -3884,10 +3885,10 @@ td.match-player-winner .match-player-name {
   padding: 8px;
 }
 
-/* Also update column header width to match wider cell */
-.amm-col-hdr { width: 80px; }
+/* "players" label — visible only on mobile via media query */
+.amm-pct-label { display: none; }
 
-/* Mobile: stack layout — revert cells to column, drop separator */
+/* Mobile: stack layout — revert cells to column, drop separator, show label */
 @media (max-width: 768px) {
   .amm-layout { grid-template-columns: 1fr; }
   .amm-hero {
@@ -3895,6 +3896,7 @@ td.match-player-winner .match-player-name {
     border-right: none;
     border-bottom: 1px solid var(--border);
   }
+  .amm-card-bg { background-size: cover; }
   .amm-stats { padding: 14px 16px; }
   .amm-target-name { font-size: 13px; }
   .amm-pct-main { font-size: 13px; }
@@ -3903,8 +3905,11 @@ td.match-player-winner .match-player-name {
     flex-direction: column;
     align-items: flex-end;
     gap: 1px;
-    width: 68px;
+    flex: 0 0 68px;
   }
   .amm-col-cell .amm-pct-sub::before { content: ''; margin: 0; }
-  .amm-col-hdr { width: 68px; font-size: 8px; }
+  .amm-col-hdr { flex: 0 0 68px; font-size: 8px; }
+  .amm-hdr-stats { flex: 0 0 auto; }
+  .amm-row-stats { flex: 0 0 auto; }
+  .amm-pct-label { display: inline; }
 }
