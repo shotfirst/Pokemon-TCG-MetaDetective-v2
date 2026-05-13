@@ -3564,7 +3564,7 @@ td.match-player-winner .match-player-name {
 .amm-card-bg {
   position: absolute;
   inset: 0;
-  background-size: contain;
+  background-size: auto 100%;
   background-position: center center;
   background-repeat: no-repeat;
   transition: transform 400ms ease;
@@ -3662,7 +3662,7 @@ td.match-player-winner .match-player-name {
   margin-bottom: 2px;
   padding: 0 4px;
 }
-.amm-hdr-spacer { flex: 1 1 auto; }
+.amm-hdr-spacer { width: 130px; flex-shrink: 0; }
 .amm-hdr-stats  { display: flex; }
 .amm-col-hdr {
   width: 68px;
@@ -3687,19 +3687,18 @@ td.match-player-winner .match-player-name {
 .amm-row-even { background: rgba(0,0,0,0.028); }
 .amm-target-row:hover { background: rgba(168,85,247,0.05); }
 
-/* Left group: thumbnail + name */
+/* Left group: thumbnail + name — fixed width so stat cols align across all rows */
 .amm-row-id {
   display: flex;
   align-items: center;
   gap: 8px;
-  flex: 0 0 auto;
-  min-width: 0;
+  width: 130px;
+  flex-shrink: 0;
 }
 
-/* Right group: stat cells flush right */
+/* Right group: stat cells — placed immediately after id group */
 .amm-row-stats {
   display: flex;
-  margin-left: auto;
 }
 
 /* Card thumbnail */
@@ -3730,13 +3729,15 @@ td.match-player-winner .match-player-name {
   white-space: nowrap;
 }
 
-/* Stat cell — fixed width aligns with column header */
+/* Stat cell — inline on desktop: % · count on one line */
 .amm-col-cell {
-  width: 68px;
+  width: 80px;
   display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 1px;
+  flex-direction: row;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 0;
+  flex-shrink: 0;
 }
 
 .amm-pct-main {
@@ -3752,6 +3753,12 @@ td.match-player-winner .match-player-name {
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+/* Separator dot between % and count — only on desktop */
+.amm-col-cell .amm-pct-sub::before {
+  content: '\00B7';
+  margin: 0 3px;
+  color: var(--text-muted);
 }
 
 /* Divider */
@@ -3840,7 +3847,7 @@ td.match-player-winner .match-player-name {
 /* Recommendation pill */
 .amm-rec {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 10px;
   padding: 7px 12px;
   border-radius: 10px;
@@ -3877,7 +3884,10 @@ td.match-player-winner .match-player-name {
   padding: 8px;
 }
 
-/* Mobile: stack layout */
+/* Also update column header width to match wider cell */
+.amm-col-hdr { width: 80px; }
+
+/* Mobile: stack layout — revert cells to column, drop separator */
 @media (max-width: 768px) {
   .amm-layout { grid-template-columns: 1fr; }
   .amm-hero {
@@ -3888,6 +3898,13 @@ td.match-player-winner .match-player-name {
   .amm-stats { padding: 14px 16px; }
   .amm-target-name { font-size: 13px; }
   .amm-pct-main { font-size: 13px; }
-  .amm-col-hdr  { font-size: 8px; }
   .amm-prize-pct { font-size: 22px; }
+  .amm-col-cell {
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 1px;
+    width: 68px;
+  }
+  .amm-col-cell .amm-pct-sub::before { content: ''; margin: 0; }
+  .amm-col-hdr { width: 68px; font-size: 8px; }
 }

@@ -1579,7 +1579,7 @@
         const d1Cell =
           '<div class="amm-col-cell">' +
             '<span class="amm-pct-main">' + t.pct.toFixed(1) + '%</span>' +
-            '<span class="amm-pct-sub">' + t.player_count + ' players</span>' +
+            '<span class="amm-pct-sub">' + t.player_count + '</span>' +
           '</div>';
 
         const d2Cell = hasDay2
