@@ -210,6 +210,16 @@ def init_db() -> None:
                         "UPDATE decklists SET card_subtype = ? WHERE id = ?", updates
                     )
             conn.commit()
+            # Migration: unique index that prevents duplicate player rows on re-scrape.
+            # Uses a partial index (WHERE final_standing IS NOT NULL) so late-standing
+            # updates don't collide with NULL placeholders; the scraper now also deletes
+            # existing rows before re-inserting so this is a belt-and-suspenders guard.
+            cur.execute(
+                "CREATE UNIQUE INDEX IF NOT EXISTS idx_players_uniq "
+                "ON players(tournament_id, division, name, final_standing) "
+                "WHERE final_standing IS NOT NULL"
+            )
+            conn.commit()
             # Migration: drop legacy non-labs URLs that can no longer be scraped.
             cur.execute(
                 "SELECT id, url FROM tournaments "

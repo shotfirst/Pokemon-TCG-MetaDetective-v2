@@ -1191,12 +1191,13 @@ def anti_meta_stats(
             "topcut_pct": round(topcut_pct, 1),
         })
 
-    # Resolve card images for each target family (cache_only — no network calls).
+    # Card images are intentionally left None on the first (cold) computation.
+    # Calling _headline_card_for_archetype here would block on _headline_card_lock
+    # while the warmup thread holds it for ~300 archetype lookups, causing request
+    # threads to hang for up to 30 seconds.  The lazy-fill block in the cache-hit
+    # path above populates them on the very next call once the warmup is done.
     for t in targets:
-        hint = _headline_card_for_archetype(
-            t["family"], division=division, tournament_ids=tournament_ids
-        )
-        t["card_image_url"] = _card_image.resolve_hint(hint, cache_only=True)
+        t["card_image_url"] = None
 
     # Combined: any player on a target deck
     combined_count = sum(g["player_count"] for g in family_counts.values())

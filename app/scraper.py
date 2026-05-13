@@ -505,9 +505,22 @@ def _clear_existing_data(tournament_id: int) -> None:
 
 
 def _insert_players(tournament_id: int, players: list[dict]) -> dict[tuple, int]:
-    """Insert players. Returns ((division, external_player_id) | (division, name)) → row id."""
+    """Insert players. Returns ((division, external_player_id) | (division, name)) → row id.
+
+    Idempotent: existing rows for each (tournament_id, division) in the batch are deleted
+    before the new rows are inserted.  Decklists cascade-delete automatically.  This means
+    repeated scrapes replace rather than accumulate player records.
+    """
     keyed: dict[tuple, int] = {}
     with db.db_cursor(commit=True) as cur:
+        # Wipe existing players (and their cascade-deleted decklists) for each division
+        # present in this batch so re-scraping is always idempotent.
+        divisions_in_batch = {p.get("division") for p in players if p.get("division")}
+        for div in divisions_in_batch:
+            cur.execute(
+                "DELETE FROM players WHERE tournament_id = ? AND division = ?",
+                (tournament_id, div),
+            )
         for p in players:
             cur.execute(
                 "INSERT INTO players (tournament_id, name, division, deck_archetype, "
@@ -565,6 +578,8 @@ def _insert_rounds(
 ) -> int:
     inserted = 0
     with db.db_cursor(commit=True) as cur:
+        # Clear existing rounds for this tournament so re-scrapes don't accumulate.
+        cur.execute("DELETE FROM rounds WHERE tournament_id = ?", (tournament_id,))
         for m in matches:
             p1 = _resolve_player_id(
                 keyed, division,
