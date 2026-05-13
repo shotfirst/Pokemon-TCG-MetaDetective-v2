@@ -54,6 +54,41 @@ def _cput(key: str, value) -> None:
         _cache_store[key] = (expiry, value)
 
 
+# ---------------------------------------------------------------------------
+# Singleflight (request coalescing) — prevents N concurrent cold-cache misses
+# for the same key from each re-running the full SQL computation independently.
+# The first thread ("leader") computes and populates the cache; followers block
+# on an Event (≤ 60 s) and then serve the cached result.  If the leader fails
+# before calling _sf_release, followers time out and compute independently —
+# the slot is also cleaned up by the follower on timeout so it doesn't persist.
+# ---------------------------------------------------------------------------
+_sf_lock = _threading.Lock()
+_sf_events: dict[str, _threading.Event] = {}
+
+
+def _sf_claim(key: str) -> tuple[bool, _threading.Event]:
+    """Atomically claim the compute slot for *key* or join an existing waiter.
+
+    Returns (is_leader, event).  If is_leader is True the caller MUST call
+    _sf_release(key, event) when finished so followers are unblocked.
+    If is_leader is False the caller should wait on event, then read from cache.
+    """
+    with _sf_lock:
+        evt = _sf_events.get(key)
+        if evt is not None:
+            return False, evt
+        evt = _threading.Event()
+        _sf_events[key] = evt
+        return True, evt
+
+
+def _sf_release(key: str, evt: _threading.Event) -> None:
+    """Release the compute slot and wake any follower threads.  Idempotent."""
+    with _sf_lock:
+        _sf_events.pop(key, None)
+    evt.set()
+
+
 def invalidate_analytics_cache() -> None:
     """Clear all cached analytics results. Call after a scrape completes."""
     with _cache_lock:
@@ -117,9 +152,38 @@ def warmup_cache(logger=None) -> None:
                         tournament_ids=None, day=day,
                     )
 
+        # Also warm individual-tournament views — the most common case when a
+        # user filters to a single event.  Now that the DB is at correct size
+        # (≈4 000 players, ≈100 k decklists) per-tournament queries are fast
+        # enough to include here without blowing the warmup budget.
+        with db.db_cursor() as _cur:
+            _cur.execute("SELECT id FROM tournaments ORDER BY id")
+            _tids = [r["id"] for r in _cur.fetchall()]
+        for _tid in _tids:
+            for division in (None, "masters", "seniors", "juniors"):
+                for merge in (False, True):
+                    archetype_conversion_stats(
+                        division=division, merge_families=merge,
+                        tournament_ids=[_tid],
+                    )
+                    for day in day_filters:
+                        archetype_stats(
+                            division=division, merge_families=merge,
+                            tournament_ids=[_tid], day=day,
+                        )
+                        matchup_matrix(
+                            division=division, merge_families=merge,
+                            tournament_ids=[_tid], day=day,
+                        )
+                        insights(
+                            division=division, merge_families=merge,
+                            tournament_ids=[_tid], day=day,
+                        )
+
         _log.info(
-            "Analytics cache warmed up: all-tournaments scope × 4 divisions"
-            " × 2 merge modes × 3 day filters (80 combinations)."
+            "Analytics cache warmed up: all-tournaments + %d individual "
+            "tournament(s) × 4 divisions × 2 merge modes × 3 day filters.",
+            len(_tids),
         )
     except Exception as e:  # noqa: BLE001
         _log.warning("Analytics cache warmup failed (non-fatal): %s", e)
@@ -329,6 +393,16 @@ def archetype_stats(division: Optional[str] = None, min_players: int = 1,
     _val, _hit = _cget(_key)
     if _hit:
         return _val  # type: ignore[return-value]
+    # Singleflight: only one thread computes for this key; others wait.
+    _sf_leader, _sf_evt = _sf_claim(_key)
+    if not _sf_leader:
+        _sf_evt.wait(timeout=60.0)
+        _val, _hit = _cget(_key)
+        if _hit:
+            return _val  # type: ignore[return-value]
+        # Leader failed or timed out; clean up stale slot and compute independently.
+        with _sf_lock:
+            _sf_events.pop(_key, None)
     flt_sql, flt_args = _player_filter(division, tournament_ids, day=day)
 
     with db.db_cursor() as cur:
@@ -442,6 +516,8 @@ def archetype_stats(division: Optional[str] = None, min_players: int = 1,
 
     results.sort(key=lambda r: r["player_count"], reverse=True)
     _cput(_key, results)
+    if _sf_leader:
+        _sf_release(_key, _sf_evt)
     return results
 
 
@@ -567,7 +643,28 @@ def matchup_matrix(division: Optional[str] = None, min_matches: int = 5,
     _key = _ck("matchup_matrix", division, min_matches, top_n, merge_families, tournament_ids, day)
     _val, _hit = _cget(_key)
     if _hit:
+        # Lazy-fill card images/categories stored as None on cold compute to
+        # avoid blocking _headline_card_lock while warmup holds it.
+        for _e in _val.get("archetypes", []):
+            if _e.get("card_image_url") is None and _e.get("name"):
+                _h = _headline_card_for_archetype(
+                    _e["name"], division=division, tournament_ids=tournament_ids
+                )
+                _e["card_image_url"] = _card_image.resolve_hint(_h, cache_only=True)
+                if _e.get("card_category") is None:
+                    _e["card_category"] = _card_category_for_archetype(
+                        _e["name"], tournament_ids=tournament_ids, division=division
+                    )
         return _val  # type: ignore[return-value]
+    # Singleflight: only one thread computes for this key; others wait.
+    _sf_leader, _sf_evt = _sf_claim(_key)
+    if not _sf_leader:
+        _sf_evt.wait(timeout=60.0)
+        _val, _hit = _cget(_key)
+        if _hit:
+            return _val  # type: ignore[return-value]
+        with _sf_lock:
+            _sf_events.pop(_key, None)
     # Determine top archetypes by player count (in the same merge mode + day).
     stats = archetype_stats(division, merge_families=merge_families,
                             tournament_ids=tournament_ids, day=day)
@@ -647,18 +744,16 @@ def matchup_matrix(division: Optional[str] = None, min_matches: int = 5,
                             "losses": m["losses"], "ties": m["ties"], "games": games})
         matrix.append(row)
 
-    hints = [_headline_card_for_archetype(a, division=division, tournament_ids=tournament_ids) for a in top]
-    resolved = _card_image.resolve_hints_parallel(hints, cache_only=True)
-    categories = [
-        _card_category_for_archetype(a, tournament_ids=tournament_ids, division=division)
-        for a in top
-    ]
+    # Card images/categories intentionally None on cold compute — blocked by
+    # _headline_card_lock held by warmup thread; filled lazily on cache-hit.
     archetype_entries = [
-        {"name": a, "card_image_url": url, "card_category": cat}
-        for a, url, cat in zip(top, resolved, categories)
+        {"name": a, "card_image_url": None, "card_category": None}
+        for a in top
     ]
     result = {"archetypes": archetype_entries, "matrix": matrix}
     _cput(_key, result)
+    if _sf_leader:
+        _sf_release(_key, _sf_evt)
     return result
 
 
@@ -706,7 +801,22 @@ def archetype_conversion_stats(
     _key = _ck("archetype_conversion_stats", division, tournament_ids, merge_families)
     _val, _hit = _cget(_key)
     if _hit:
+        # Lazy-fill card hints stored as None on cold compute.
+        for _r in _val:
+            if _r.get("card_hint") is None and _r.get("archetype"):
+                _r["card_hint"] = _headline_card_for_archetype(
+                    _r["archetype"], division=division, tournament_ids=tournament_ids
+                )
         return _val  # type: ignore[return-value]
+    # Singleflight: only one thread computes for this key; others wait.
+    _sf_leader, _sf_evt = _sf_claim(_key)
+    if not _sf_leader:
+        _sf_evt.wait(timeout=60.0)
+        _val, _hit = _cget(_key)
+        if _hit:
+            return _val  # type: ignore[return-value]
+        with _sf_lock:
+            _sf_events.pop(_key, None)
 
     div_sql = ""
     div_args: list = []
@@ -796,15 +906,14 @@ def archetype_conversion_stats(
     _min_share = 6.0 if _div_lc in ("seniors", "juniors") else 2.0
     out = [r for r in out if r["usage_share"] >= _min_share]
 
-    # Card hints: resolve the headline Pokémon for each archetype so the
-    # frontend can fetch the correct set-pinned card image (same system as
-    # insights carousel — fixes wrong-card images in the conversion grid).
+    # Card hints stored as None on cold compute — filled lazily on cache-hit
+    # to avoid blocking _headline_card_lock held by the warmup thread.
     for r in out:
-        r["card_hint"] = _headline_card_for_archetype(
-            r["archetype"], division=division, tournament_ids=tournament_ids
-        )
+        r["card_hint"] = None
 
     _cput(_key, out)
+    if _sf_leader:
+        _sf_release(_key, _sf_evt)
     return out
 
 
@@ -1101,6 +1210,21 @@ def anti_meta_stats(
                 )
                 _t["card_image_url"] = _card_image.resolve_hint(_h, cache_only=True)
         return _val  # type: ignore[return-value]
+    # Singleflight: only one thread computes for this key; others wait.
+    _sf_leader, _sf_evt = _sf_claim(_key)
+    if not _sf_leader:
+        _sf_evt.wait(timeout=60.0)
+        _val, _hit = _cget(_key)
+        if _hit:
+            for _t in _val.get("targets", []):
+                if not _t.get("card_image_url"):
+                    _h = _headline_card_for_archetype(
+                        _t["family"], division=division, tournament_ids=tournament_ids
+                    )
+                    _t["card_image_url"] = _card_image.resolve_hint(_h, cache_only=True)
+            return _val  # type: ignore[return-value]
+        with _sf_lock:
+            _sf_events.pop(_key, None)
 
     flt_sql, flt_args = _player_filter(division, tournament_ids, day=day)
 
@@ -1233,6 +1357,8 @@ def anti_meta_stats(
         "recommendation_reason": rec_reason,
     }
     _cput(_key, result)
+    if _sf_leader:
+        _sf_release(_key, _sf_evt)
     return result
 
 
@@ -1581,16 +1707,38 @@ def insights(division: Optional[str] = None, merge_families: bool = False,
     _key = _ck("insights", division, merge_families, tournament_ids, day)
     _val, _hit = _cget(_key)
     if _hit:
+        # Lazy-fill card hints/images/categories stored as None on cold compute.
+        for _card in _val:
+            if _card.get("card_hint") is None and _card.get("archetype"):
+                _h = _headline_card_for_archetype(_card["archetype"], division, tournament_ids)
+                _card["card_hint"] = _h
+                _card["card_image_url"] = _card_image.resolve_hint(_h, cache_only=True)
+                _card["card_category"] = _card_category_for_archetype(
+                    _card["archetype"], tournament_ids=tournament_ids, division=division
+                )
         return _val  # type: ignore[return-value]
+    # Singleflight: only one thread computes for this key; others wait.
+    _sf_leader, _sf_evt = _sf_claim(_key)
+    if not _sf_leader:
+        _sf_evt.wait(timeout=60.0)
+        _val, _hit = _cget(_key)
+        if _hit:
+            return _val  # type: ignore[return-value]
+        with _sf_lock:
+            _sf_events.pop(_key, None)
     stats = archetype_stats(division, merge_families=merge_families,
                             tournament_ids=tournament_ids, day=day)
     if not stats:
         _cput(_key, [])
+        if _sf_leader:
+            _sf_release(_key, _sf_evt)
         return []
     # Exclude placeholder archetype labels from all insight picks.
     stats = [s for s in stats if (s["archetype"] or "").lower().strip() not in _PLACEHOLDER_ARCHETYPES]
     if not stats:
         _cput(_key, [])
+        if _sf_leader:
+            _sf_release(_key, _sf_evt)
         return []
     cards: list[dict] = []
     seen_archetypes: set[str] = set()
@@ -1601,10 +1749,10 @@ def insights(division: Optional[str] = None, merge_families: bool = False,
         div_prefix = ""
 
     def _with_hint(d: dict) -> dict:
-        """Attach card_hint for the frontend image lookup, then return the dict."""
-        arch = d.get("archetype")
-        if arch:
-            d["card_hint"] = _headline_card_for_archetype(arch, division, tournament_ids)
+        """Set card_hint = None on cold compute; filled lazily on the cache-hit
+        path to avoid blocking _headline_card_lock held by the warmup thread."""
+        if d.get("archetype"):
+            d["card_hint"] = None
         return d
 
     def _add(card: dict) -> None:
@@ -1894,4 +2042,6 @@ def insights(division: Optional[str] = None, merge_families: bool = False,
             c["card_category"] = None
 
     _cput(_key, cards)
+    if _sf_leader:
+        _sf_release(_key, _sf_evt)
     return cards
