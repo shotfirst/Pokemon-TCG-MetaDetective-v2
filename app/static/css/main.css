@@ -3663,9 +3663,9 @@ td.match-player-winner .match-player-name {
   padding: 0 4px;
 }
 .amm-hdr-spacer { width: 130px; flex-shrink: 0; }
-.amm-hdr-stats  { display: flex; flex: 1 1 auto; }
+.amm-hdr-stats  { display: flex; flex: 0 0 auto; }
 .amm-col-hdr {
-  flex: 1 1 auto;
+  flex: 0 0 90px;
   font-size: 9px;
   font-weight: 700;
   letter-spacing: 0.07em;
@@ -3696,10 +3696,10 @@ td.match-player-winner .match-player-name {
   flex-shrink: 0;
 }
 
-/* Right group: stat cells fill remaining row width */
+/* Right group: stat cells — fixed so they align with column headers */
 .amm-row-stats {
   display: flex;
-  flex: 1 1 auto;
+  flex: 0 0 auto;
 }
 
 /* Card thumbnail */
@@ -3730,14 +3730,14 @@ td.match-player-winner .match-player-name {
   white-space: nowrap;
 }
 
-/* Stat cell — fills available space; inline on desktop: % · count on one line */
+/* Stat cell — fixed width column, stacked layout, right-aligned */
 .amm-col-cell {
-  flex: 1 1 auto;
+  flex: 0 0 90px;
   display: flex;
-  flex-direction: row;
-  align-items: baseline;
-  justify-content: flex-end;
-  gap: 0;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 1px;
 }
 
 .amm-pct-main {
@@ -3754,11 +3754,10 @@ td.match-player-winner .match-player-name {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-/* Separator dot between % and count — only on desktop */
+/* No separator — cells are stacked (column layout) on both desktop and mobile */
 .amm-col-cell .amm-pct-sub::before {
-  content: '\00B7';
-  margin: 0 3px;
-  color: var(--text-muted);
+  content: '';
+  margin: 0;
 }
 
 /* Divider */
@@ -3885,8 +3884,8 @@ td.match-player-winner .match-player-name {
   padding: 8px;
 }
 
-/* "players" label — visible only on mobile via media query */
-.amm-pct-label { display: none; }
+/* "players" label — shown on both desktop and mobile */
+.amm-pct-label { display: inline; }
 
 /* Mobile: stack layout — revert cells to column, drop separator, show label */
 @media (max-width: 768px) {
@@ -3896,20 +3895,11 @@ td.match-player-winner .match-player-name {
     border-right: none;
     border-bottom: 1px solid var(--border);
   }
-  .amm-card-bg { background-size: cover; }
+  .amm-card-bg { background-size: cover; background-position: top center; }
   .amm-stats { padding: 14px 16px; }
   .amm-target-name { font-size: 13px; }
   .amm-pct-main { font-size: 13px; }
   .amm-prize-pct { font-size: 22px; }
-  .amm-col-cell {
-    flex-direction: column;
-    align-items: flex-end;
-    gap: 1px;
-    flex: 0 0 68px;
-  }
-  .amm-col-cell .amm-pct-sub::before { content: ''; margin: 0; }
+  .amm-col-cell { flex: 0 0 68px; }
   .amm-col-hdr { flex: 0 0 68px; font-size: 8px; }
-  .amm-hdr-stats { flex: 0 0 auto; }
-  .amm-row-stats { flex: 0 0 auto; }
-  .amm-pct-label { display: inline; }
 }
