@@ -3548,7 +3548,7 @@ td.match-player-winner .match-player-name {
 
 .amm-layout {
   display: grid;
-  grid-template-columns: 247px 1fr;
+  grid-template-columns: 309px 1fr;
   gap: 0;
   min-height: 160px;
 }
@@ -3564,7 +3564,7 @@ td.match-player-winner .match-player-name {
 .amm-card-bg {
   position: absolute;
   inset: 0;
-  background-size: auto 100%;
+  background-size: cover;
   background-position: center center;
   background-repeat: no-repeat;
   transition: transform 400ms ease;
@@ -3663,9 +3663,9 @@ td.match-player-winner .match-player-name {
   padding: 0 4px;
 }
 .amm-hdr-spacer { width: 130px; flex-shrink: 0; }
-.amm-hdr-stats  { display: flex; flex: 0 0 auto; }
+.amm-hdr-stats  { display: flex; flex: 1 1 auto; }
 .amm-col-hdr {
-  flex: 0 0 90px;
+  flex: 1 1 0;
   font-size: 9px;
   font-weight: 700;
   letter-spacing: 0.07em;
@@ -3696,10 +3696,10 @@ td.match-player-winner .match-player-name {
   flex-shrink: 0;
 }
 
-/* Right group: stat cells — fixed so they align with column headers */
+/* Right group: stat cells — fill remaining width, equal columns */
 .amm-row-stats {
   display: flex;
-  flex: 0 0 auto;
+  flex: 1 1 auto;
 }
 
 /* Card thumbnail */
@@ -3732,7 +3732,7 @@ td.match-player-winner .match-player-name {
 
 /* Stat cell — fixed width column, stacked layout, right-aligned */
 .amm-col-cell {
-  flex: 0 0 90px;
+  flex: 1 1 0;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
@@ -3771,7 +3771,7 @@ td.match-player-winner .match-player-name {
 .amm-combined-row {
   display: flex;
   align-items: center;
-  padding: 6px 10px;
+  padding: 6px 4px;
   background: rgba(168,85,247,0.06);
   border: 1px solid rgba(168,85,247,0.18);
   border-radius: 8px;
@@ -3784,7 +3784,7 @@ td.match-player-winner .match-player-name {
   flex: 0 0 130px;
   width: 130px;
 }
-.amm-combined-cell { display: flex; flex: 1 1 auto; flex-direction: column; align-items: flex-end; }
+.amm-combined-cell { display: flex; flex: 1 1 0; flex-direction: column; align-items: flex-end; }
 .amm-combined-cell .amm-pct-main { font-size: 13px; color: #a855f7; }
 
 /* ── Prize-out probability section ──────────────────────────── */
