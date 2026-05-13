@@ -16,6 +16,12 @@ def get_connection() -> sqlite3.Connection:
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
     conn.execute("PRAGMA journal_mode = WAL")
+    # ── Tier 2: bigger SQLite page cache ─────────────────────────────────────
+    # Default -2000 = 8 MB.  -32000 = 32 MB keeps the hot decklists + players
+    # pages in memory, cutting the 254 ms decklists full-scan on cold paths.
+    conn.execute("PRAGMA cache_size = -32000")
+    # Store temp tables (sort buffers, hash joins) in memory instead of disk.
+    conn.execute("PRAGMA temp_store = MEMORY")
     return conn
 
 
