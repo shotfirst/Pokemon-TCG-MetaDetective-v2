@@ -696,10 +696,19 @@ _backfill_decklists_lock = threading.Lock()   # only one backfill runs at a time
 
 
 def backfill_missing_decklists() -> dict:
-    """Fetch and store decklists for players who have a decklist_url but no
-    decklist rows yet.  Respects the per-division placement caps:
-      - Masters  → top MAX_DECKLISTS_MASTERS  (default 256)
-      - Seniors / Juniors → top MAX_DECKLISTS_PER_DIVISION (default 64)
+    """Fetch and store decklists for players who are missing decklist rows.
+
+    Two candidate sources are combined:
+      1. Players with ``decklist_url`` set — the Limitless flag was present
+         at scrape time so the URL is stored directly.
+      2. Players with ``profile_url`` set but ``decklist_url`` NULL — the
+         flag was absent at scrape time (e.g. decklists published later, or
+         player was dropped before the flag propagated).  The decklist URL is
+         derived as ``profile_url + "/decklist"``; 404 responses are ignored.
+
+    Placement caps still apply:
+      - Masters  → top MAX_DECKLISTS_MASTERS  (default 9999 = all)
+      - Seniors / Juniors → top MAX_DECKLISTS_PER_DIVISION (default 9999 = all)
 
     Single-flight: if a backfill is already running this call returns
     immediately so startup thread + API trigger never race.
@@ -715,9 +724,11 @@ def backfill_missing_decklists() -> dict:
         with db.db_cursor() as cur:
             cur.execute(
                 """
-                SELECT p.id, p.decklist_url, p.division, p.final_standing
+                SELECT p.id,
+                       COALESCE(p.decklist_url, p.profile_url || '/decklist') AS effective_url,
+                       p.division, p.final_standing
                 FROM players p
-                WHERE p.decklist_url IS NOT NULL
+                WHERE (p.decklist_url IS NOT NULL OR p.profile_url IS NOT NULL)
                   AND NOT EXISTS (
                       SELECT 1 FROM decklists d WHERE d.player_id = p.id
                   )
@@ -748,7 +759,7 @@ def backfill_missing_decklists() -> dict:
 
         for row in rows:
             pid = row["id"]
-            url = row["decklist_url"]
+            url = row["effective_url"]
 
             # Re-check under the lock: the initial query snapshot may be stale
             # if a previous run just finished while we were mid-loop.
