@@ -2451,7 +2451,8 @@
       modal.querySelectorAll('[data-close]').forEach(el => {
         el.onclick = () => modal.classList.add('hidden');
       });
-      api('/api/matches?division=' + getDivision() + '&archetype=' + encodeURIComponent(a1))
+      const _mergeMode = (this.state && this.state.mode) || 'family';
+      api('/api/matches?division=' + getDivision() + '&merge=' + encodeURIComponent(_mergeMode) + '&archetype=' + encodeURIComponent(a1))
         .then(matches => {
           const filt = (matches || []).filter(m => m.deck1 === a1 && m.deck2 === a2 || m.deck1 === a2 && m.deck2 === a1);
           if (!filt.length) {

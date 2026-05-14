@@ -551,8 +551,9 @@ def api_player_detail(player_id: int):
 def api_matches():
     div = _division()
     archetype = request.args.get("archetype")
+    merge    = request.args.get("merge", "exact")
     player_q = request.args.get("player")
-    round_q = request.args.get("round")
+    round_q  = request.args.get("round")
     result_q = request.args.get("result")
 
     tids = _tournament_ids()
@@ -598,6 +599,14 @@ def api_matches():
     with db.db_cursor() as cur:
         cur.execute(sql, args)
         rows = [dict(r) for r in cur.fetchall()]
+
+    if merge == "family":
+        for row in rows:
+            if row.get("deck1"):
+                row["deck1"] = analytics._family_of(row["deck1"])
+            if row.get("deck2"):
+                row["deck2"] = analytics._family_of(row["deck2"])
+
     return api_response(rows)
 
 
