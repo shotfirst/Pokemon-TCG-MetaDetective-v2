@@ -577,9 +577,13 @@ def _insert_rounds(
     division: str,
 ) -> int:
     inserted = 0
+    if not matches:
+        return 0
     with db.db_cursor(commit=True) as cur:
-        # Clear existing rounds for this tournament so re-scrapes don't accumulate.
-        cur.execute("DELETE FROM rounds WHERE tournament_id = ?", (tournament_id,))
+        # No DELETE here: _clear_existing_data() already wiped all rounds for
+        # this tournament at the start of scrape_tournament().  Deleting here
+        # caused sibling division inserts (masters → seniors → juniors all
+        # share the same round numbers) to overwrite each other.
         for m in matches:
             p1 = _resolve_player_id(
                 keyed, division,
