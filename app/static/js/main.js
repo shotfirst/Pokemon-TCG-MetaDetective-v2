@@ -3652,9 +3652,25 @@
   // ---------- Players page ----------
   MetaScope.players = {
     state: { rows: [], sortKey: 'final_standing', sortDir: 'asc' },
+    // [FEATURE: deck-images-players] archetype→imageUrl lookup, populated at init.
+    // ROLLBACK: remove this line + the two fetch/render blocks tagged below.
+    _archImages: {},
     async init() {
+      // [FEATURE: deck-images-players] ─────────────────────────────────────────
+      // Fetch archetype images in parallel with player data and filters.
+      // • Added to Promise.all so the first render always has images ready.
+      // • .then() also re-renders if images arrive after rows (race safety).
+      // • .catch(() => {}) ensures a failed fetch never breaks the table.
+      // ROLLBACK: remove this block + the _archImages property + the cell block.
+      const _imgPromise = api('/api/archetype-images')
+        .then(r => {
+          this._archImages = r || {};
+          if (this.state.rows.length) this.renderTable(); // re-render if rows beat images
+        })
+        .catch(() => {});
+      // [/FEATURE: deck-images-players] ────────────────────────────────────────
       await initDivisionTabs(() => { this.populateFilters(); this.load(); });
-      await Promise.all([this.populateFilters(), this.load()]);
+      await Promise.all([this.populateFilters(), this.load(), _imgPromise]);
       ['filter-name', 'filter-archetype', 'filter-country', 'filter-tournament'].forEach(id => {
         const el = document.getElementById(id);
         el.addEventListener(id === 'filter-name' ? 'input' : 'change', () => this.load());
@@ -3768,10 +3784,24 @@
         '<td>' + divisionLabel(p.division) + '</td>' +
         '<td>' + escapeHtml(p.name) + '</td>' +
         '<td>' + countryCell + '</td>' +
-        '<td>' + archetypeLink(p.deck_archetype) + '</td>' +
+        // [FEATURE: deck-images-players] ─────────────────────────────────────
+        // Render deck thumbnail beside the archetype link, same pattern used
+        // by the Decks List table (arch-name-cell / arch-thumb CSS classes).
+        // ROLLBACK: replace the next 6 lines with the original one-liner:
+        //   '<td>' + archetypeLink(p.deck_archetype) + '</td>' +
+        (function(imgUrl) {
+          var thumbHtml = imgUrl
+            ? '<img class="arch-thumb" src="' + escapeHtml(imgUrl) + '" alt="" loading="lazy" onerror="this.style.display=\'none\'">'
+            : '<div class="arch-thumb arch-thumb-ph"></div>';
+          return '<td><div class="arch-name-cell">' + thumbHtml + archetypeLink(p.deck_archetype) + '</div></td>';
+        })(this._archImages[p.deck_archetype]) +
+        // [/FEATURE: deck-images-players] ────────────────────────────────────
         '<td class="muted">' + escapeHtml(p.tournament_name || '—') + '</td>' +
         '</tr>';
       }).join('');
+      // [FEATURE: deck-images-players] wire load→opacity transition for thumbnails
+      fadeInImages(tbody);
+      // [/FEATURE: deck-images-players]
       tbody.querySelectorAll('tr').forEach(tr => {
         tr.addEventListener('click', (e) => {
           if (e.target.tagName === 'A') return;

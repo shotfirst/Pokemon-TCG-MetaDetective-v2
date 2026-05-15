@@ -712,6 +712,46 @@ def api_card_image_cache_clear():
     return api_response({"cleared": True})
 
 
+
+# ── [FEATURE: deck-images-players] ───────────────────────────────────────────
+# ROLLBACK: delete from this line to the matching [/FEATURE] tag below,
+# then remove the two [FEATURE: deck-images-players] blocks in main.js.
+@app.route("/api/archetype-images")
+def api_archetype_images():
+    """Return {archetype: card_image_url} for every active archetype.
+
+    Used by the Players page to render deck thumbnails beside each player row
+    without embedding a repeated URL string inside every one of up to 1 000
+    player records.
+
+    Design notes:
+    - division=None / tournament_ids=None → covers all archetypes in one call
+    - resolve_hints_parallel(..., cache_only=True) → pure SQLite reads, no
+      outbound network calls.  The nightly warmup pre-populates all entries.
+    - Feature flag: set FEATURE_DECK_IMAGES_IN_PLAYER_LIST=false env var (or
+      toggle config.py) to return an empty dict and disable client thumbnails.
+    """
+    if not config.FEATURE_DECK_IMAGES_IN_PLAYER_LIST:
+        return api_response({})
+    # merge_families=False so keys match the exact deck_archetype strings stored
+    # per player in the DB (e.g. 'Dragapult Dudunsparce', not merged 'Dragapult').
+    stats = analytics.archetype_stats(
+        division=None, merge_families=False, tournament_ids=None
+    )
+    archetypes = [r["archetype"] for r in stats if r.get("archetype")]
+    hints = [
+        analytics._headline_card_for_archetype(arch, None, None)
+        for arch in archetypes
+    ]
+    urls = card_image.resolve_hints_parallel(hints, cache_only=True)
+    result = {
+        arch: url
+        for arch, url in zip(archetypes, urls)
+        if url
+    }
+    return api_response(result)
+# ── [/FEATURE: deck-images-players] ──────────────────────────────────────────
+
 @app.route("/api/admin/run-set-id-check", methods=["POST"])
 def api_run_set_id_check():
     """Manually trigger validate_api_set_ids() in a background thread.

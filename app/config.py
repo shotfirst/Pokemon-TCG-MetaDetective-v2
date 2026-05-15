@@ -49,3 +49,13 @@ MAX_DECKLISTS_MASTERS = int(os.environ.get("MAX_DECKLISTS_MASTERS", "9999"))
 MAX_DECKLISTS_PER_DIVISION = int(os.environ.get("MAX_DECKLISTS_PER_DIVISION", "9999"))
 # Maximum tournament round we'll try to fetch pairings for.
 MAX_ROUNDS = int(os.environ.get("MAX_ROUNDS", "20"))
+
+# ── [FEATURE: deck-images-players] ───────────────────────────────────────────
+# Controls the /api/archetype-images endpoint and the deck thumbnails shown
+# in the Players table.  Set env var FEATURE_DECK_IMAGES_IN_PLAYER_LIST=false
+# to disable at runtime without a code change.  To roll back entirely, delete
+# this block and all code tagged [FEATURE: deck-images-players].
+FEATURE_DECK_IMAGES_IN_PLAYER_LIST: bool = (
+    os.environ.get("FEATURE_DECK_IMAGES_IN_PLAYER_LIST", "true").lower() != "false"
+)
+# ── [/FEATURE: deck-images-players] ──────────────────────────────────────────
