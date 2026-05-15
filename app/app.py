@@ -712,6 +712,28 @@ def api_card_image_cache_clear():
     return api_response({"cleared": True})
 
 
+@app.route("/api/admin/run-set-id-check", methods=["POST"])
+def api_run_set_id_check():
+    """Manually trigger validate_api_set_ids() in a background thread.
+
+    Password-gated.  This replaces the old automatic post-scrape call that
+    made 15+ sequential HTTP requests during warmup and caused the 2026-05-15
+    OOM outage.  Results appear in scrape.log / stdout within ~30 seconds.
+    """
+    if not _settings_unlocked():
+        return api_response(error="Settings locked. Enter edit password.", status=403)
+
+    def _run():
+        try:
+            ok = set_codes.validate_api_set_ids(logger=scraper.log)
+            scraper.log.info("Manual set-id-check complete — all_ok=%s", ok)
+        except Exception as _e:  # noqa: BLE001
+            scraper.log.exception("Manual set-id-check error: %s", _e)
+
+    threading.Thread(target=_run, daemon=True, name="set-id-check-manual").start()
+    return api_response({"status": "started", "note": "Results appear in scrape.log within ~30 s"})
+
+
 @app.route("/api/scrape/backfill-decklists", methods=["POST"])
 def api_backfill_decklists():
     """Fetch decklists for players who have a decklist_url but no stored

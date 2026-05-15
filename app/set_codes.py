@@ -32,7 +32,8 @@ SET_CODE_MAP: dict[str, str] = {
 
     # Scarlet & Violet series (codes where Limitless code ≠ TCG API set.id)
     "SVI": "sv1",       # Scarlet & Violet base set
-    "PFL": "paf",       # Paldean Fates (sv4.5)
+    "PFL": "sv4pt5",   # Paldean Fates — TCG API set.id is "sv4pt5";
+                        # "paf" is the ptcgoCode/PTCG-Live code, not the REST key
     "TEF": "sv5",       # Temporal Forces
     "TWM": "sv6",       # Twilight Masquerade
     "SFA": "sv6pt5",    # Shrouded Fable
@@ -51,6 +52,7 @@ SET_CODE_MAP: dict[str, str] = {
 # and these should NOT be reported as unmapped gaps.
 KNOWN_UNMAPPABLE: frozenset[str] = frozenset({
     "MEE",   # Basic-energy promo set — not present in TCG API
+    "SVP",   # SV Black Star Promos — not indexed by this code in pokemontcg.io
 })
 
 

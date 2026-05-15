@@ -926,18 +926,41 @@ def _div_url(base: str, div_segment: str, suffix: str) -> str:
 
 
 # ---------- card image warm-up ----------
-def _warm_card_image_cache() -> None:
-    """Resolve card image hints for all active archetypes across every division.
+# Hard ceiling for the card-image warmup thread.  Any single run that exceeds
+# this wall-clock limit is aborted early so a slow/congested pokemontcg.io API
+# can never hold threads hostage long enough to trigger an OOM kill.
+_CARD_IMAGE_WARMUP_TIMEOUT_S: int = 300  # 5 minutes
 
-    Runs entirely from the DB cache where images are already resolved; only
-    archetypes whose hint has never been fetched (or has expired) will hit the
-    TCG API.  Safe to call repeatedly — all writes are idempotent.
+# Single-flight guard — mirrors the pattern used by analytics.spawn_warmup_if_idle.
+# Prevents a new card-image warmup thread from stacking on top of an existing
+# one (e.g. if the scheduler re-warms before the previous run finishes).
+_card_img_warmup_lock = threading.Lock()
+_active_card_img_warmup: "threading.Thread | None" = None
+
+
+def _warm_card_image_cache() -> None:
+    """Queue card image hints for every active archetype across all divisions.
+
+    Uses cache_only=True throughout — cache misses are handed to the
+    background executor (_BG_EXECUTOR in card_image.py) which fetches them
+    lazily without blocking this thread on outbound network I/O.
+
+    A 5-minute hard deadline guards against the API being completely
+    unresponsive: if the deadline fires, the remaining divisions are skipped
+    and the thread exits cleanly so it cannot cause resource exhaustion.
     """
     from . import analytics, card_image  # local import to avoid circular deps at module load
 
     _DIVISIONS = ("all", "masters", "seniors", "juniors")
-    total_resolved = 0
+    total_queued = 0
+    deadline = time.monotonic() + _CARD_IMAGE_WARMUP_TIMEOUT_S
     for div in _DIVISIONS:
+        if time.monotonic() > deadline:
+            log.warning(
+                "Card image warm-up: deadline exceeded (%ds) — skipping remaining divisions",
+                _CARD_IMAGE_WARMUP_TIMEOUT_S,
+            )
+            break
         try:
             stats = analytics.archetype_stats(
                 division=None if div == "all" else div,
@@ -960,26 +983,46 @@ def _warm_card_image_cache() -> None:
                 if key not in seen:
                     seen[key] = None
                     unique_hints.append(h)
-            card_image.resolve_hints_parallel(unique_hints)
-            total_resolved += len(unique_hints)
+            # cache_only=True: never block on outbound network I/O here.
+            # Misses are submitted to card_image._BG_EXECUTOR (4-thread daemon
+            # pool) which resolves them in the background without consuming
+            # Gunicorn worker threads or driving up memory.
+            card_image.resolve_hints_parallel(unique_hints, cache_only=True)
+            total_queued += len(unique_hints)
             log.info(
-                "Card image warm-up [%s]: resolved %d hints (%d archetypes)",
+                "Card image warm-up [%s]: queued %d hints (%d archetypes) for bg fetch",
                 div, len(unique_hints), len(archetypes),
             )
         except Exception:  # noqa: BLE001
             log.exception("Card image warm-up failed for division=%s", div)
-    log.info("Card image warm-up complete: %d total hints processed", total_resolved)
+    log.info("Card image warm-up complete: %d total hints queued", total_queued)
 
 
 def _start_warmup_thread() -> None:
     """Fire card-image and analytics warmups in background daemon threads.
 
+    Card-image warmup: single-flight guarded — if a previous run is still
+    alive the new request is silently dropped (no thread accumulation).
+
     Analytics warmup is routed through analytics.spawn_warmup_if_idle() —
     the single coordination point that prevents overlapping warmup threads
     regardless of whether the trigger came from the scheduler or from here.
     """
-    threading.Thread(target=_warm_card_image_cache, name="card-image-warmup", daemon=True).start()
-    log.info("Card image warm-up thread started")
+    global _active_card_img_warmup
+    with _card_img_warmup_lock:
+        if _active_card_img_warmup is not None and _active_card_img_warmup.is_alive():
+            log.info(
+                "Card image warm-up already running (%s) — skipped",
+                _active_card_img_warmup.name,
+            )
+        else:
+            _active_card_img_warmup = threading.Thread(
+                target=_warm_card_image_cache,
+                name="card-image-warmup",
+                daemon=True,
+            )
+            _active_card_img_warmup.start()
+            log.info("Card image warm-up thread started")
 
     from . import analytics as _analytics  # local import avoids circular dep at module load
     started = _analytics.spawn_warmup_if_idle(logger=log)
@@ -1157,13 +1200,14 @@ def scrape_tournament(tournament_id: int, force: bool = False, _warmup: bool = T
         from . import analytics as _analytics  # local import avoids circular dep
         _analytics.invalidate_analytics_cache()  # clears archetype labels + result cache
         set_codes.warn_unmapped(log)
-        if _run_set_id_check:
-            threading.Thread(
-                target=set_codes.validate_api_set_ids,
-                kwargs={"logger": log},
-                daemon=True,
-                name="set-id-check",
-            ).start()
+        # validate_api_set_ids is intentionally NOT auto-run here.  It fires
+        # 15+ sequential HTTP requests (10 s timeout each = up to 150 s) to
+        # pokemontcg.io at exactly the moment the card-image warmup is also
+        # hitting the same API.  The combination caused an OOM kill and the
+        # 2h40m outage on 2026-05-15.  Trigger it manually via the admin API
+        # endpoint POST /api/admin/run-set-id-check when you need a fresh report.
+        # The _run_set_id_check kwarg is kept in the signature for backwards
+        # compatibility but is no longer acted upon.
         if _warmup:
             _start_warmup_thread()
         return True
@@ -1197,12 +1241,8 @@ def scrape_all(force: bool = False) -> dict:
     if results["ok"] > 0:
         _start_warmup_thread()
     set_codes.warn_unmapped(logger=log)
-    threading.Thread(
-        target=set_codes.validate_api_set_ids,
-        kwargs={"logger": log},
-        daemon=True,
-        name="set-id-check",
-    ).start()
+    # validate_api_set_ids intentionally NOT auto-run here — see the comment
+    # in scrape_tournament() for the full rationale.
     return results
 
 

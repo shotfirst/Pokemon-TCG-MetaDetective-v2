@@ -38,6 +38,10 @@ if __name__ == "__main__":
             # Allow the new process to bind even if the old one is still in
             # TIME_WAIT — prevents "Address already in use" on crash-restart.
             "--reuse-port",
+            # Reduce keep-alive from the default 5 s to 2 s so that
+            # idle connections are released faster during post-scrape
+            # warmup bursts, lowering the chance of thread exhaustion.
+            "--keep-alive=2",
         ]
         _gunicorn_run()
     except ImportError:
