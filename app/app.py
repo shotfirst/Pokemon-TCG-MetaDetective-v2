@@ -868,6 +868,80 @@ def api_health():
     return api_response({"status": "ok", "last_scraped_at": last})
 
 
+@app.route("/api/admin/status")
+def api_admin_status():
+    """Operational status snapshot — DB stats, scrape state, warmup flags.
+
+    Password-gated (same as other admin endpoints) so it isn't publicly
+    accessible.  Returns enough information to diagnose startup/warmup issues
+    without needing SSH access.
+
+    This endpoint was added after the 2026-05-15 outage as Tier 3 of the
+    multi-tier stability hardening plan.
+    """
+    if not _settings_unlocked():
+        return api_response(error="Settings locked. Enter edit password.", status=403)
+    try:
+        with db.db_cursor() as cur:
+            cur.execute("SELECT COUNT(*) AS n FROM players")
+            player_count = cur.fetchone()["n"]
+            cur.execute("SELECT COUNT(*) AS n FROM decklists")
+            decklist_count = cur.fetchone()["n"]
+            cur.execute("SELECT COUNT(*) AS n FROM card_image_cache")
+            img_cache_count = cur.fetchone()["n"]
+            cur.execute(
+                "SELECT COUNT(*) AS n FROM card_image_cache WHERE image_url IS NOT NULL"
+            )
+            img_cache_hits = cur.fetchone()["n"]
+            cur.execute(
+                "SELECT id, url, scrape_status, last_scraped_at FROM tournaments"
+            )
+            tournaments = [
+                {
+                    "id": r["id"],
+                    "url": r["url"],
+                    "scrape_status": r["scrape_status"],
+                    "last_scraped_at": r["last_scraped_at"],
+                }
+                for r in cur.fetchall()
+            ]
+    except Exception as exc:  # noqa: BLE001
+        return api_response(error=f"DB query failed: {exc}", status=500)
+
+    import threading as _threading
+    from . import analytics as _analytics
+
+    warmup_thread = _analytics._warmup_thread
+    warmup_alive = warmup_thread is not None and warmup_thread.is_alive()
+
+    from . import scraper as _scraper
+    img_warmup = _scraper._active_card_img_warmup
+    img_warmup_alive = img_warmup is not None and img_warmup.is_alive()
+
+    return api_response({
+        "db": {
+            "players": player_count,
+            "decklists": decklist_count,
+            "tournaments": tournaments,
+            "card_image_cache_total": img_cache_count,
+            "card_image_cache_hits": img_cache_hits,
+        },
+        "scrape": scrape_state.status(),
+        "warmup": {
+            "analytics_running": warmup_alive,
+            "card_image_running": img_warmup_alive,
+        },
+        "config": {
+            "CARD_IMAGE_WARMUP_ALLOW_NETWORK": config.CARD_IMAGE_WARMUP_ALLOW_NETWORK,
+            "FEATURE_DECK_IMAGES_IN_PLAYER_LIST": config.FEATURE_DECK_IMAGES_IN_PLAYER_LIST,
+            "REQUEST_TIMEOUT_SECONDS": config.REQUEST_TIMEOUT_SECONDS,
+        },
+        "threads": {
+            "active": _threading.active_count(),
+        },
+    })
+
+
 @app.route("/api/settings/tournaments-list")
 def api_tournaments_dropdown():
     """Compact tournaments list for the dashboard multi-select dropdown."""
@@ -1027,11 +1101,40 @@ def _warmup_analytics_cache() -> None:
     analytics.spawn_warmup_if_idle(logger=scraper.log)
 
 
+def _log_startup_state() -> None:
+    """Log DB state at startup so cold-start vs data-loaded is immediately
+    visible in the logs — critical for diagnosing fresh-deploy outages."""
+    try:
+        with db.db_cursor() as cur:
+            cur.execute(
+                "SELECT COUNT(*) AS n, "
+                "SUM(CASE WHEN scrape_status='ok' THEN 1 ELSE 0 END) AS ok, "
+                "SUM(CASE WHEN scrape_status='pending' THEN 1 ELSE 0 END) AS pending "
+                "FROM tournaments"
+            )
+            t = cur.fetchone()
+            cur.execute("SELECT COUNT(*) AS n FROM players")
+            players = cur.fetchone()["n"]
+            cur.execute("SELECT COUNT(*) AS n FROM card_image_cache WHERE image_url IS NOT NULL")
+            img_hits = cur.fetchone()["n"]
+        scraper.log.info(
+            "Startup DB state: %d tournament(s) (%d ok, %d pending), "
+            "%d players, %d cached card images — "
+            "CARD_IMAGE_WARMUP_ALLOW_NETWORK=%s",
+            t["n"], t["ok"] or 0, t["pending"] or 0,
+            players, img_hits,
+            config.CARD_IMAGE_WARMUP_ALLOW_NETWORK,
+        )
+    except Exception:  # noqa: BLE001
+        scraper.log.exception("Startup DB state check failed (non-fatal)")
+
+
 def create_app() -> Flask:
     db.init_db()
     # Reset any tournament that was left in 'in_progress' by a previous process
     # crash/restart. Must happen before the scheduler or startup scrape runs.
     db.reset_stale_in_progress()
+    _log_startup_state()
     scheduler.start_scheduler()
     # Kick off background work with staggered delays so the server finishes
     # binding and can serve API requests before any DB-heavy operations begin.

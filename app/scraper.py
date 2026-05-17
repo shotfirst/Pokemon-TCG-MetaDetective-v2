@@ -983,11 +983,19 @@ def _warm_card_image_cache() -> None:
                 if key not in seen:
                     seen[key] = None
                     unique_hints.append(h)
-            # cache_only=True: never block on outbound network I/O here.
-            # Misses are submitted to card_image._BG_EXECUTOR (4-thread daemon
-            # pool) which resolves them in the background without consuming
-            # Gunicorn worker threads or driving up memory.
-            card_image.resolve_hints_parallel(unique_hints, cache_only=True)
+            # cache_only is controlled by config.CARD_IMAGE_WARMUP_ALLOW_NETWORK.
+            # It MUST be True (network disabled) in production — the 2026-05-15
+            # outage was caused by setting it False, which drove up to 24
+            # concurrent outbound HTTP threads and saturated the SQLite write
+            # lock for 2h40m.  Misses are handed off to card_image._BG_EXECUTOR
+            # (4-thread daemon pool) which resolves them lazily.
+            _cache_only = not config.CARD_IMAGE_WARMUP_ALLOW_NETWORK
+            if not _cache_only:
+                log.warning(
+                    "Card image warm-up: CARD_IMAGE_WARMUP_ALLOW_NETWORK=true — "
+                    "making real outbound HTTP requests. Do NOT use in production."
+                )
+            card_image.resolve_hints_parallel(unique_hints, cache_only=_cache_only)
             total_queued += len(unique_hints)
             log.info(
                 "Card image warm-up [%s]: queued %d hints (%d archetypes) for bg fetch",

@@ -59,3 +59,12 @@ FEATURE_DECK_IMAGES_IN_PLAYER_LIST: bool = (
     os.environ.get("FEATURE_DECK_IMAGES_IN_PLAYER_LIST", "true").lower() != "false"
 )
 # ── [/FEATURE: deck-images-players] ──────────────────────────────────────────
+
+# ── Tier 1 circuit-breaker: card-image warmup network access ─────────────────
+# The 2026-05-15 outage was caused by _warm_card_image_cache() making real
+# outbound HTTP requests during startup (cache_only=False).  This flag must
+# remain False in production.  Set CARD_IMAGE_WARMUP_ALLOW_NETWORK=true ONLY
+# for one-off local backfills — never in a deployed environment.
+CARD_IMAGE_WARMUP_ALLOW_NETWORK: bool = (
+    os.environ.get("CARD_IMAGE_WARMUP_ALLOW_NETWORK", "false").lower() == "true"
+)
