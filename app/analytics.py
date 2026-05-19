@@ -152,14 +152,29 @@ def warmup_cache(logger=None) -> None:
                         tournament_ids=None, day=day,
                     )
 
-        # Also warm individual-tournament views — the most common case when a
-        # user filters to a single event.  Now that the DB is at correct size
-        # (≈4 000 players, ≈100 k decklists) per-tournament queries are fast
-        # enough to include here without blowing the warmup budget.
+        # Warm per-tournament views with a hard wall-clock budget.
+        #
+        # IMPORTANT: do NOT remove this budget or make it unconditional.
+        # Each tournament × division × merge × day combination is one cold
+        # SQL query (~0.4–0.5 s on a fully-populated DB).  With N tournaments:
+        #   N=2 → 160 calls →  64–80 s   (acceptable)
+        #   N=4 → 320 calls → 128–160 s  (caused the 3-hour watchdog deadlock)
+        #   N=8 → 640 calls → 256–320 s  (catastrophic)
+        #
+        # The 45-second budget allows ~90–112 individual queries, which covers
+        # the most common case (1–2 recent tournaments fully warmed) while
+        # leaving the long tail to be lazily cached on first user request.
+        _per_t_budget_s = 45.0
+        _per_t_start = _time.monotonic()
         with db.db_cursor() as _cur:
-            _cur.execute("SELECT id FROM tournaments ORDER BY id")
+            _cur.execute("SELECT id FROM tournaments ORDER BY id DESC")
             _tids = [r["id"] for r in _cur.fetchall()]
+        _warmed_tids: list[int] = []
+        _skipped_tids: list[int] = []
         for _tid in _tids:
+            if _time.monotonic() - _per_t_start > _per_t_budget_s:
+                _skipped_tids.append(_tid)
+                continue
             for division in (None, "masters", "seniors", "juniors"):
                 for merge in (False, True):
                     archetype_conversion_stats(
@@ -179,11 +194,16 @@ def warmup_cache(logger=None) -> None:
                             division=division, merge_families=merge,
                             tournament_ids=[_tid], day=day,
                         )
+            _warmed_tids.append(_tid)
 
         _log.info(
-            "Analytics cache warmed up: all-tournaments + %d individual "
-            "tournament(s) × 4 divisions × 2 merge modes × 3 day filters.",
-            len(_tids),
+            "Analytics cache warmed: all-tournaments + %d individual tournament(s) "
+            "× 4 divisions × 2 merge modes × 3 day filters "
+            "(%.1f s).%s",
+            len(_warmed_tids),
+            _time.monotonic() - _per_t_start,
+            f"  Budget exhausted — {len(_skipped_tids)} tournament(s) left to lazy-cache: {_skipped_tids}"
+            if _skipped_tids else "",
         )
     except Exception as e:  # noqa: BLE001
         _log.warning("Analytics cache warmup failed (non-fatal): %s", e)

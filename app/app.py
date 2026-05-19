@@ -911,7 +911,7 @@ def api_admin_status():
     import threading as _threading
     from . import analytics as _analytics
 
-    warmup_thread = _analytics._warmup_thread
+    warmup_thread = _analytics._active_warmup_thread
     warmup_alive = warmup_thread is not None and warmup_thread.is_alive()
 
     from . import scraper as _scraper

@@ -1,5 +1,7 @@
 """APScheduler setup for daily auto-refresh and proactive cache re-warming."""
 import logging
+import threading as _threading
+import time as _time
 from datetime import datetime, timezone
 
 from apscheduler.schedulers.background import BackgroundScheduler
@@ -20,8 +22,10 @@ def _guarded_daily_scrape() -> None:
 
 def _check_stale_scrape() -> None:
     """Watchdog: force-release the scrape lock if it has been held for more
-    than 30 minutes. This handles cases where the scrape thread was killed
+    than 2 hours. This handles cases where the scrape thread was killed
     (e.g. Gunicorn worker recycled) but the in-process lock was not released.
+    Large regional tournaments with 2 000+ decklists can legitimately take
+    60+ minutes, so 2 hours (7 200 s) is the safe threshold.
     """
     state = scrape_state.status()
     if not state.get("running") or not state.get("started_at"):
@@ -31,31 +35,47 @@ def _check_stale_scrape() -> None:
             str(state["started_at"]).rstrip("Z")
         ).replace(tzinfo=timezone.utc)
         age_s = (datetime.now(timezone.utc) - started).total_seconds()
-        if age_s > 1800:
+        if age_s > 7200:
             log.error(
-                "Scrape watchdog: lock held for %.0f s (>30 min, kind=%s) "
-                "— force-releasing to unblock new scrapes.",
+                "Scrape watchdog: lock held for %.0f s (>2 h, kind=%s) "
+                "— force-releasing lock and sending abort signal.",
                 age_s, state.get("kind"),
             )
             scrape_state.end()
+            # Signal the orphaned scrape thread to stop at its next checkpoint
+            # so it stops making DB writes after losing the lock.
+            scrape_state.request_abort()
             from . import db as _db
             _db.reset_stale_in_progress()
     except Exception:
         log.exception("Scrape watchdog check failed (non-fatal)")
 
 
-def _rewarm_and_watchdog() -> None:
-    """Combined 8-minute job: watchdog check + cache re-warm.
-
-    Warmup is delegated to analytics.spawn_warmup_if_idle() — the single
-    coordination point shared with the scraper.  If a scraper-triggered or
-    previous scheduler-triggered warmup is still running, the call returns
-    False and no new thread is spawned.  Thread accumulation is structurally
-    impossible: the thread reference lives in analytics.py and is visible to
-    every caller.
-    """
+def _do_watchdog_and_rewarm() -> None:
+    """Actual watchdog + rewarm logic.  Runs in its own daemon thread so it
+    can never block APScheduler's thread pool."""
     _check_stale_scrape()
     analytics.spawn_warmup_if_idle(logger=log)
+
+
+def _rewarm_and_watchdog() -> None:
+    """APScheduler entry-point for the 8-minute combined watchdog + re-warm job.
+
+    This function returns IMMEDIATELY after spawning a daemon thread.
+    APScheduler therefore always sees the job as completed within milliseconds,
+    so max_instances=1 never causes subsequent ticks to be skipped — even when
+    the actual watchdog or re-warm work takes tens of seconds.
+
+    Previous behaviour (inline execution) caused: a stuck scrape →
+    _check_stale_scrape() waits up to 30 s on the SQLite busy timeout →
+    APScheduler job function hangs → max_instances=1 skips ALL future ticks →
+    watchdog permanently disabled → deadlock.
+    """
+    _threading.Thread(
+        target=_do_watchdog_and_rewarm,
+        daemon=True,
+        name=f"watchdog-rewarm-{int(_time.time())}",
+    ).start()
 
 
 _scheduler: BackgroundScheduler | None = None

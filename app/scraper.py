@@ -33,7 +33,7 @@ from urllib.parse import urljoin, urlparse
 import requests
 from bs4 import BeautifulSoup
 
-from . import config, db, set_codes
+from . import config, db, scrape_state, set_codes
 
 
 # ---------- logging ----------
@@ -1109,6 +1109,16 @@ def scrape_tournament(tournament_id: int, force: bool = False, _warmup: bool = T
                          "No players parsed from any division")
             return False
 
+        # Abort checkpoint 1 — after standings fetch, before writes.
+        if scrape_state.is_abort_requested():
+            log.warning(
+                "scrape_tournament(%s): abort signal received after standings — stopping early.",
+                tournament_id,
+            )
+            _mark_status(tournament_id, "failed",
+                         "Aborted by watchdog after standings fetch")
+            return False
+
         # Wipe any previous data for this tournament before reinserting.
         _clear_existing_data(tournament_id)
         keyed = _insert_players(tournament_id, all_players)
@@ -1143,6 +1153,16 @@ def scrape_tournament(tournament_id: int, force: bool = False, _warmup: bool = T
             log.info("  [%s] inserted pairings up to round %d", div_name, max_round)
         log.info("Inserted %d total round-rows", total_matches)
 
+        # Abort checkpoint 2 — after pairings, before decklist fetches.
+        if scrape_state.is_abort_requested():
+            log.warning(
+                "scrape_tournament(%s): abort signal received after pairings — stopping early.",
+                tournament_id,
+            )
+            _mark_status(tournament_id, "failed",
+                         "Aborted by watchdog after pairings fetch")
+            return False
+
         # ---------- Decklists ----------
         # Fetch decklists for every player who has a URL, ordered by placement.
         # Caps default to 9999 (effectively unlimited) — all players with a
@@ -1159,6 +1179,16 @@ def scrape_tournament(tournament_id: int, force: bool = False, _warmup: bool = T
                     else config.MAX_DECKLISTS_PER_DIVISION
                 )
                 for p in div_players[:_dl_limit]:
+                    # Abort checkpoint 3 — inside decklist loop.
+                    # Break out early so the transaction commits whatever we
+                    # already fetched (partial progress > none).
+                    if scrape_state.is_abort_requested():
+                        log.warning(
+                            "scrape_tournament(%s): abort signal received "
+                            "mid-decklist — committing %d decklists so far.",
+                            tournament_id, decklists_inserted,
+                        )
+                        break
                     if not p.get("decklist_url"):
                         continue
                     pid = _resolve_player_id(

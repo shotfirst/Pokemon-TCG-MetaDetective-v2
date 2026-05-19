@@ -22,10 +22,35 @@ _state: dict[str, object] = {
     "started_at": None,
 }
 
+# ---------------------------------------------------------------------------
+# Abort signal — set by the watchdog when it force-releases a stale lock.
+# The running scrape thread should poll this flag between major phases and
+# exit early when set, so it stops writing to the DB after losing the lock.
+# ---------------------------------------------------------------------------
+_abort_event = threading.Event()
+
+
+def request_abort() -> None:
+    """Signal the current scrape thread to stop at its next checkpoint."""
+    _abort_event.set()
+    log.warning("Scrape abort signal sent — running thread should stop at next checkpoint.")
+
+
+def is_abort_requested() -> bool:
+    """Return True if the watchdog has requested the current scrape to abort."""
+    return _abort_event.is_set()
+
+
+def clear_abort() -> None:
+    """Clear the abort signal. Called by spawn_guarded before each new scrape."""
+    _abort_event.clear()
+
+
 # Auto-override a lock that has been held for more than this many seconds.
-# A full scrape (all divisions, all pairings, all decklists) should complete
-# well under 20 minutes. 30 minutes = clearly stuck / orphaned.
-_STALE_LOCK_MAX_SECONDS = 1800
+# A large regional tournament can have 2 000+ players with published decklists;
+# fetching them at ~1.6 s each takes up to ~60 minutes.  2 hours (7 200 s) is
+# a safe upper bound — anything beyond that is clearly stuck or orphaned.
+_STALE_LOCK_MAX_SECONDS = 7200
 
 
 def status() -> dict:
@@ -101,6 +126,9 @@ def spawn_guarded(kind: str, target: Callable, *args, tid: Optional[int] = None)
     """
     if not try_begin(kind, tid):
         return False
+    # Clear any leftover abort signal from a previous watchdog force-release
+    # so the new scrape starts clean.
+    clear_abort()
     try:
         threading.Thread(
             target=_runner, args=(target, args), daemon=True,
