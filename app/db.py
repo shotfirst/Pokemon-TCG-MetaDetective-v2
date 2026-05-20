@@ -16,12 +16,15 @@ def get_connection() -> sqlite3.Connection:
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
     conn.execute("PRAGMA journal_mode = WAL")
-    # ── Tier 2: bigger SQLite page cache ─────────────────────────────────────
-    # Default -2000 = 8 MB.  -32000 = 32 MB keeps the hot decklists + players
-    # pages in memory, cutting the 254 ms decklists full-scan on cold paths.
-    conn.execute("PRAGMA cache_size = -32000")
-    # Store temp tables (sort buffers, hash joins) in memory instead of disk.
-    conn.execute("PRAGMA temp_store = MEMORY")
+    # Keep the page cache small so multiple concurrent connections (up to 8
+    # Gunicorn gthreads) don't each hold 32 MB of resident memory.
+    # Hot analytics results live in the Python-level analytics cache, so
+    # SQLite's own page cache doesn't need to be large.
+    # -4000 = 4 MB (default is -2000 = 2 MB; we give a modest bump for the
+    # decklists full-scan without the OOM risk of the old -32000 = 32 MB).
+    conn.execute("PRAGMA cache_size = -4000")
+    # Do NOT set temp_store = MEMORY — sort buffers for GROUP BY over 34 K+
+    # matches can be hundreds of MB in RAM.  Let SQLite use disk temp files.
     return conn
 
 

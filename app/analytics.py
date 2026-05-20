@@ -156,57 +156,95 @@ def warmup_cache(logger=None) -> None:
         #
         # IMPORTANT: do NOT remove this budget or make it unconditional.
         # Each tournament × division × merge × day combination is one cold
-        # SQL query (~0.4–0.5 s on a fully-populated DB).  With N tournaments:
-        #   N=2 → 160 calls →  64–80 s   (acceptable)
-        #   N=4 → 320 calls → 128–160 s  (caused the 3-hour watchdog deadlock)
-        #   N=8 → 640 calls → 256–320 s  (catastrophic)
+        # SQL query (~0.4–0.5 s on a fast dev DB, ~1.0–1.5 s on prod).
+        # With N=4 tournaments all 4 divisions: ~320 cold queries → 160–480 s.
+        # We've observed 158 s on prod — more than an 8-min interval, which
+        # means warmup threads can accumulate and starve the process of memory.
         #
-        # The 45-second budget allows ~90–112 individual queries, which covers
-        # the most common case (1–2 recent tournaments fully warmed) while
-        # leaving the long tail to be lazily cached on first user request.
-        _per_t_budget_s = 45.0
+        # Budget = 30 s TOTAL across all per-tournament work.  The budget is
+        # enforced both BETWEEN tournaments (outer loop check) AND WITHIN each
+        # tournament (inner loop check after every query) so a single slow
+        # tournament can't blow the budget.  Queries not warmed here are
+        # computed lazily on first user request and cached for 10 minutes.
+        _per_t_budget_s = 30.0
         _per_t_start = _time.monotonic()
         with db.db_cursor() as _cur:
             _cur.execute("SELECT id FROM tournaments ORDER BY id DESC")
             _tids = [r["id"] for r in _cur.fetchall()]
         _warmed_tids: list[int] = []
         _skipped_tids: list[int] = []
+
+        def _over_budget() -> bool:
+            return _time.monotonic() - _per_t_start > _per_t_budget_s
+
         for _tid in _tids:
-            if _time.monotonic() - _per_t_start > _per_t_budget_s:
+            if _over_budget():
                 _skipped_tids.append(_tid)
                 continue
+            _tid_done = True
             for division in (None, "masters", "seniors", "juniors"):
                 for merge in (False, True):
+                    if _over_budget():
+                        _tid_done = False
+                        break
                     archetype_conversion_stats(
                         division=division, merge_families=merge,
                         tournament_ids=[_tid],
                     )
                     for day in day_filters:
+                        if _over_budget():
+                            _tid_done = False
+                            break
                         archetype_stats(
                             division=division, merge_families=merge,
                             tournament_ids=[_tid], day=day,
                         )
+                        if _over_budget():
+                            _tid_done = False
+                            break
                         matchup_matrix(
                             division=division, merge_families=merge,
                             tournament_ids=[_tid], day=day,
                         )
+                        if _over_budget():
+                            _tid_done = False
+                            break
                         insights(
                             division=division, merge_families=merge,
                             tournament_ids=[_tid], day=day,
                         )
-            _warmed_tids.append(_tid)
+                if not _tid_done:
+                    break
+            if _tid_done:
+                _warmed_tids.append(_tid)
+            else:
+                _skipped_tids.append(_tid)
 
+        elapsed_s = _time.monotonic() - _per_t_start
         _log.info(
             "Analytics cache warmed: all-tournaments + %d individual tournament(s) "
             "× 4 divisions × 2 merge modes × 3 day filters "
             "(%.1f s).%s",
             len(_warmed_tids),
-            _time.monotonic() - _per_t_start,
+            elapsed_s,
             f"  Budget exhausted — {len(_skipped_tids)} tournament(s) left to lazy-cache: {_skipped_tids}"
             if _skipped_tids else "",
         )
     except Exception as e:  # noqa: BLE001
         _log.warning("Analytics cache warmup failed (non-fatal): %s", e)
+    finally:
+        # Return freed memory to the OS after a heavy warmup cycle.
+        # Python's allocator (pymalloc) retains freed blocks in its pool;
+        # after 2–3 warmup cycles the RSS grows permanently until OOM kill.
+        # gc.collect() frees cyclic garbage; malloc_trim() asks glibc to
+        # return top-of-heap pages to the OS.
+        import gc as _gc
+        _gc.collect()
+        try:
+            import ctypes as _ct
+            _ct.CDLL("libc.so.6").malloc_trim(0)
+        except Exception:
+            pass  # non-Linux platforms (dev Mac) — silently ignore
 
 
 # Multi-word lead Pokémon — when an archetype name STARTS with one of these
