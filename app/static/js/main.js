@@ -4526,29 +4526,65 @@
     },
     async refreshAll() {
       const btn = document.getElementById('refresh-all');
-      let count = 0;
+      let pendingCount = 0;
+      let list = [];
       try {
-        const list = await api('/api/settings/tournaments');
-        count = Array.isArray(list) ? list.length : 0;
+        list = await api('/api/settings/tournaments');
+        if (Array.isArray(list)) {
+          const PENDING = new Set(['pending', 'failed']);
+          pendingCount = list.filter(t => PENDING.has(t.scrape_status) || !t.last_scraped_at).length;
+        }
       } catch (e) { /* fall back to showing confirmation without count */ }
-      const label = count > 0
-        ? 'Scrape ' + count + ' tournament' + (count !== 1 ? 's' : '') + '? This may take several minutes.'
-        : 'Scrape all tournaments? This may take several minutes.';
+      if (pendingCount === 0) {
+        toast('All tournaments are already scraped. Use the per-tournament Scrape button if you need to force a re-scrape.', 'warn');
+        return;
+      }
+      const label = 'Scrape ' + pendingCount + ' pending/failed tournament' +
+        (pendingCount !== 1 ? 's' : '') + '? This may take several minutes.';
       const { confirmToast: ct } = window.MetaScope.utils;
       ct(label, async () => {
         btn.disabled = true;
         btn.classList.add('loading');
+        const _self = this;
         try {
           await api('/api/scrape/now', { method: 'POST' });
-          toast('Refresh started for all tournaments', 'success');
-          // Update the timestamp after the request completes, then poll a few
-          // more times so the display catches up as the scrape finishes.
-          _loadLastUpdated();
-          [5000, 15000, 30000].forEach(ms => setTimeout(_loadLastUpdated, ms));
-          // Re-check for unmapped set codes once the scrape settles.
-          [5000, 15000, 30000].forEach(ms => setTimeout(() => this.loadSetCodeGaps(), ms));
-        } catch (e) { toast('Failed: ' + e.message, 'error'); }
-        finally { setTimeout(() => { btn.disabled = false; btn.classList.remove('loading'); }, 1500); }
+          toast('Scrape started — check the log below for progress.', 'success');
+          // Poll /api/scrape/status until the scrape completes, then re-enable the button.
+          const TERMINAL = new Set(['ok', 'success', 'error', 'failed', 'rejected_pre_rotation']);
+          let attempts = 0;
+          const maxAttempts = 120; // 120 × 5 s = 10 min max poll window
+          const poll = setInterval(async () => {
+            attempts++;
+            try {
+              const st = await api('/api/scrape/status');
+              const done = !st.running || attempts >= maxAttempts;
+              if (done) {
+                clearInterval(poll);
+                btn.disabled = false;
+                btn.classList.remove('loading');
+                _loadLastUpdated();
+                _self.loadTournaments();
+                _self.loadSummary();
+                _self.loadSetCodeGaps();
+                if (attempts >= maxAttempts && st.running) {
+                  toast('Scrape still in progress — check the log for status.', 'warn');
+                }
+              }
+            } catch (e) {
+              if (attempts >= maxAttempts) { clearInterval(poll); btn.disabled = false; btn.classList.remove('loading'); }
+            }
+          }, 5000);
+        } catch (e) {
+          // 409 = already running — not an error, just inform.
+          const msg = (e && e.message) || '';
+          if (msg.toLowerCase().includes('already running')) {
+            toast('A scrape is already in progress — check the log below.', 'warn');
+          } else {
+            toast('Failed to start scrape: ' + msg, 'error');
+          }
+          btn.disabled = false;
+          btn.classList.remove('loading');
+        }
       });
     }
   };

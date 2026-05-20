@@ -691,8 +691,14 @@ def api_scrape_tournament(tid: int):
     if not row:
         return api_response(error="Tournament not found", status=404)
     force = request.args.get("force", "0") in ("1", "true", "yes")
-    db.clear_card_image_cache()
-    if not scrape_state.spawn_guarded("tournament", scraper.scrape_tournament, tid, force, tid=tid):
+    # Clear card-image cache inside the background thread — not here — so the
+    # HTTP response is immediate even when SQLite holds a write lock (e.g.
+    # during a concurrent startup scrape). Calling it here would block the
+    # Gunicorn request thread for up to 30 s (SQLite busy timeout).
+    def _run_tournament():
+        db.clear_card_image_cache()
+        scraper.scrape_tournament(tid, force)
+    if not scrape_state.spawn_guarded("tournament", _run_tournament, tid=tid):
         return api_response(error="Another scrape is already running. Try again in a moment.", status=409)
     return api_response({"id": tid, "status": "scrape_started", "force": force})
 
@@ -796,13 +802,21 @@ def api_backfill_decklists():
 
 @app.route("/api/scrape/now", methods=["POST"])
 def api_scrape_now():
-    """Trigger a scrape of all tournaments. Password-gated (the site is
-    publicly deployed for testers). Single-flight: returns 409 if a scrape
-    is already running."""
+    """Scrape any tournaments that are pending or failed. Password-gated.
+    Single-flight: returns 409 if a scrape is already running.
+
+    Intentionally uses scrape_pending (not scrape_all) — tournament data is
+    immutable once scraped, so already-ok tournaments are never re-scraped
+    here. Use POST /api/scrape/<tid> with ?force=1 to re-scrape a specific
+    tournament that needs a forced refresh."""
     if not _settings_unlocked():
         return api_response(error="Settings locked. Enter edit password.", status=403)
-    db.clear_card_image_cache()
-    if not scrape_state.spawn_guarded("all", scraper.scrape_all):
+    # Clear cache inside the background thread so the HTTP response is
+    # immediate even when a concurrent scrape holds a SQLite write lock.
+    def _run_pending():
+        db.clear_card_image_cache()
+        scraper.scrape_pending()
+    if not scrape_state.spawn_guarded("pending", _run_pending):
         return api_response(error="A scrape is already running.", status=409)
     return api_response({"status": "started"})
 
@@ -1074,7 +1088,17 @@ def _backfill_day_stats_if_needed() -> None:
 
 def _backfill_missing_decklists_if_needed() -> None:
     """Fetch decklists for players within the placement cap who have a URL
-    but no decklist rows (e.g. masters placements 65–256)."""
+    but no decklist rows (e.g. masters placements 65–256).
+
+    Skipped if a scrape is already running — the active scraper will write
+    all decklists itself, and running both simultaneously causes unnecessary
+    SQLite write contention (busy waits) without any benefit.
+    """
+    if scrape_state.is_running():
+        scraper.log.info(
+            "_backfill_missing_decklists: skipped — scrape already in progress"
+        )
+        return
     try:
         scraper.backfill_missing_decklists()
     except Exception as e:  # noqa: BLE001
