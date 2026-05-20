@@ -1164,30 +1164,39 @@ def scrape_tournament(tournament_id: int, force: bool = False, _warmup: bool = T
             return False
 
         # ---------- Decklists ----------
-        # Fetch decklists for every player who has a URL, ordered by placement.
-        # Caps default to 9999 (effectively unlimited) — all players with a
-        # published decklist are stored on first scrape and served from the
-        # local disk cache on every subsequent scrape.
+        # Fetch decklists per-division and commit each division independently.
+        # This ensures that if the process is killed or the watchdog fires
+        # mid-way through a division, all previously completed divisions are
+        # already durable on disk — partial progress > zero progress.
+        # (The old single-transaction approach could run for 45+ minutes and
+        # commit nothing if interrupted.)
         decklists_inserted = 0
-        with db.db_cursor(commit=True) as deck_cur:
-            for div_name, _ in config.LABS_DIVISIONS:
-                div_players = [p for p in all_players if p.get("division") == div_name]
-                div_players.sort(key=lambda p: p.get("final_standing") or 9999)
-                _dl_limit = (
-                    config.MAX_DECKLISTS_MASTERS
-                    if div_name == "masters"
-                    else config.MAX_DECKLISTS_PER_DIVISION
-                )
+        _dl_aborted = False
+        for div_name, _ in config.LABS_DIVISIONS:
+            if _dl_aborted:
+                break
+            div_players = [p for p in all_players if p.get("division") == div_name]
+            div_players.sort(key=lambda p: p.get("final_standing") or 9999)
+            _dl_limit = (
+                config.MAX_DECKLISTS_MASTERS
+                if div_name == "masters"
+                else config.MAX_DECKLISTS_PER_DIVISION
+            )
+            div_inserted = 0
+            with db.db_cursor(commit=True) as deck_cur:
                 for p in div_players[:_dl_limit]:
                     # Abort checkpoint 3 — inside decklist loop.
-                    # Break out early so the transaction commits whatever we
-                    # already fetched (partial progress > none).
+                    # Breaking here commits the current division's rows so far;
+                    # already-completed divisions are already on disk.
                     if scrape_state.is_abort_requested():
                         log.warning(
                             "scrape_tournament(%s): abort signal received "
-                            "mid-decklist — committing %d decklists so far.",
-                            tournament_id, decklists_inserted,
+                            "mid-decklist [%s] — committing %d/%d decklists "
+                            "for this division (%d total so far).",
+                            tournament_id, div_name, div_inserted,
+                            len(div_players), decklists_inserted,
                         )
+                        _dl_aborted = True
                         break
                     if not p.get("decklist_url"):
                         continue
@@ -1203,8 +1212,13 @@ def scrape_tournament(tournament_id: int, force: bool = False, _warmup: bool = T
                     cards = parse_decklist(d_html)
                     if cards:
                         _insert_decklist(pid, cards, cur=deck_cur)
+                        div_inserted += 1
                         decklists_inserted += 1
-        log.info("Stored %d decklists", decklists_inserted)
+            log.info(
+                "  [%s] decklists committed: %d / %d players",
+                div_name, div_inserted, len(div_players),
+            )
+        log.info("Stored %d decklists total across all divisions", decklists_inserted)
 
         # ---------- Day stats (NON-FATAL) ----------
         # Try to pull per-archetype day-1/day-2 stats from /decks.
