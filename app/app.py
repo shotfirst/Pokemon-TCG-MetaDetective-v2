@@ -872,6 +872,18 @@ def healthz():
     return api_response({"status": "ok"})
 
 
+def _rss_mb() -> float | None:
+    """Return process RSS in MiB from /proc/self/status, or None if unavailable."""
+    try:
+        with open("/proc/self/status") as _f:
+            for _line in _f:
+                if _line.startswith("VmRSS:"):
+                    return round(int(_line.split()[1]) / 1024, 1)
+    except Exception:
+        pass
+    return None
+
+
 @app.route("/api/health")
 def api_health():
     """App health + last-scraped timestamp for the refresh-button tooltip."""
@@ -879,7 +891,11 @@ def api_health():
         cur.execute("SELECT MAX(last_scraped_at) AS last FROM tournaments")
         row = cur.fetchone()
     last = row["last"] if row else None
-    return api_response({"status": "ok", "last_scraped_at": last})
+    return api_response({
+        "status": "ok",
+        "last_scraped_at": last,
+        "rss_mb": _rss_mb(),
+    })
 
 
 @app.route("/api/admin/status")

@@ -22,6 +22,11 @@ from . import db
 _cache_lock = _threading.Lock()
 _cache_store: dict[str, tuple[float, object]] = {}  # key → (expiry_at, value)
 _CACHE_TTL = 600.0  # seconds (10-minute base TTL)
+# Hard cap on the number of in-memory cache entries.  Prevents unbounded
+# growth as lazily-computed tournament × division × day combinations
+# accumulate between warmup cycles.  Python 3.7+ dicts are insertion-ordered,
+# so eviction always removes the oldest entries first.
+_CACHE_MAX_SIZE = 150
 
 
 def _ck(*parts) -> str:
@@ -52,6 +57,12 @@ def _cput(key: str, value) -> None:
     expiry = _time.monotonic() + _CACHE_TTL + jitter
     with _cache_lock:
         _cache_store[key] = (expiry, value)
+        # Evict oldest entries when the store exceeds the hard cap.
+        overflow = len(_cache_store) - _CACHE_MAX_SIZE
+        if overflow > 0:
+            evict = list(_cache_store.keys())[:overflow]
+            for k in evict:
+                del _cache_store[k]
 
 
 # ---------------------------------------------------------------------------
@@ -97,93 +108,118 @@ def invalidate_analytics_cache() -> None:
 
 
 def warmup_cache(logger=None) -> None:
-    """Pre-compute analytics for every division × merge-mode × tournament scope
-    × day-filter so every toggle combination hits a warm cache instantly.
+    """Pre-compute analytics for the most common dashboard combinations so
+    every toggle hits a warm cache instantly.
 
-    Covers:
-    - None (all tournaments combined, no filter)
-    - [id] for each individual tournament in the DB
-    - day filters: None (all days), 1 (Day 1 only), 2 (Day 2 only)
+    Three-phase execution, all governed by a single 45-second total budget:
 
-    Called at startup (15 s delay) and after every successful scrape.
+      Phase 1 — all-tournaments × 4 divisions × 2 merge modes × day=None.
+                 These 8 (division, merge) pairs are hit by every default
+                 dashboard load.  Budget is checked between pairs so one
+                 slow query can't prevent the others from completing.
+
+      Phase 2 — day=1 / day=2 filter variants (all-tournaments).
+                 insights(day=None) enrichment calls archetype_stats(day=1/2)
+                 internally; pre-warming them here means that first call is
+                 instant.  Skipped silently if the budget is already tight.
+
+      Phase 3 — individual tournament views (best-effort).
+                 Budget is checked both between and within each tournament.
+                 Queries skipped here are computed lazily on first user
+                 request and cached for 10 minutes — transparent to users.
+
+    Hard total budget: 45 s.  On a slow production VM queries can take
+    1–2 s each; the budget ensures the warmup thread never occupies the
+    process for more than 45 s per 8-minute scheduler cycle, preventing the
+    thread-accumulation → memory-exhaustion → SIGKILL crash cycle.
+
+    Called at startup (2 s and 16 s delays) and after every successful scrape.
     Safe to call from any thread; all functions are individually cached.
 
     Args:
-        logger: optional logger instance (e.g. scraper.log) so warmup
-                messages appear in the same sink as the rest of the app.
-                Falls back to this module's stdlib logger if None.
+        logger: optional logger (e.g. scraper.log).  Falls back to this
+                module's stdlib logger if None.
     """
     import logging as _logging
     _log = logger or _logging.getLogger(__name__)
-    try:
-        # Warm only the "all tournaments combined" scope (tournament_ids=None).
-        #
-        # Previously we also warmed one entry per individual tournament, which
-        # multiplied the number of SQL calls by (N+1) — with N=2 tournaments
-        # that was 240 calls; on production's large DB each call took 0.4-0.5 s
-        # → total >120 s → warmup thread never finished → threads accumulated
-        # every 8 minutes → gunicorn deadlock → crash cycle.
-        #
-        # Per-tournament views are an edge-case filter used by a minority of
-        # sessions.  They will be computed lazily on first request (one cold
-        # SQL run per combination) and cached for 10 minutes — exactly the same
-        # behaviour as before the warmup existed.  The warmup's job is to keep
-        # the default "all tournaments" dashboard instant for all users.
-        day_filters = (1, 2, None)  # day=1/2 warmed first so insights(day=None)'s
-        #                              enrichment always finds them in cache
 
-        for division in (None, "masters", "seniors", "juniors"):
-            for merge in (False, True):
-                # conversion has no day param — warm once per div/merge
+    _TOTAL_BUDGET_S = 45.0
+    _warmup_start = _time.monotonic()
+    _divisions = (None, "masters", "seniors", "juniors")
+    _merges = (False, True)
+
+    def _over_budget() -> bool:
+        return _time.monotonic() - _warmup_start > _TOTAL_BUDGET_S
+
+    try:
+        # ── Phase 1: all-tournaments × all-divisions × day=None ──────────────
+        _phase1_done = 0
+        for division in _divisions:
+            for merge in _merges:
+                if _over_budget():
+                    break
                 archetype_conversion_stats(
                     division=division, merge_families=merge, tournament_ids=None
                 )
-                for day in day_filters:
+                if _over_budget():
+                    break
+                archetype_stats(
+                    division=division, merge_families=merge,
+                    tournament_ids=None, day=None,
+                )
+                if _over_budget():
+                    break
+                matchup_matrix(
+                    division=division, merge_families=merge,
+                    tournament_ids=None, day=None,
+                )
+                if _over_budget():
+                    break
+                insights(
+                    division=division, merge_families=merge,
+                    tournament_ids=None, day=None,
+                )
+                _phase1_done += 1
+
+        # ── Phase 2: day=1 / day=2 filters (all-tournaments) ─────────────────
+        # day=1/2 warmed before day=None so insights(day=None)'s internal
+        # enrichment pass always finds them in cache without extra SQL calls.
+        for day in (1, 2):
+            for division in _divisions:
+                for merge in _merges:
+                    if _over_budget():
+                        break
                     archetype_stats(
                         division=division, merge_families=merge,
                         tournament_ids=None, day=day,
                     )
+                    if _over_budget():
+                        break
                     matchup_matrix(
                         division=division, merge_families=merge,
                         tournament_ids=None, day=day,
                     )
+                    if _over_budget():
+                        break
                     insights(
                         division=division, merge_families=merge,
                         tournament_ids=None, day=day,
                     )
 
-        # Warm per-tournament views with a hard wall-clock budget.
-        #
-        # IMPORTANT: do NOT remove this budget or make it unconditional.
-        # Each tournament × division × merge × day combination is one cold
-        # SQL query (~0.4–0.5 s on a fast dev DB, ~1.0–1.5 s on prod).
-        # With N=4 tournaments all 4 divisions: ~320 cold queries → 160–480 s.
-        # We've observed 158 s on prod — more than an 8-min interval, which
-        # means warmup threads can accumulate and starve the process of memory.
-        #
-        # Budget = 30 s TOTAL across all per-tournament work.  The budget is
-        # enforced both BETWEEN tournaments (outer loop check) AND WITHIN each
-        # tournament (inner loop check after every query) so a single slow
-        # tournament can't blow the budget.  Queries not warmed here are
-        # computed lazily on first user request and cached for 10 minutes.
-        _per_t_budget_s = 30.0
-        _per_t_start = _time.monotonic()
+        # ── Phase 3: per-tournament views (best-effort) ───────────────────────
         with db.db_cursor() as _cur:
             _cur.execute("SELECT id FROM tournaments ORDER BY id DESC")
             _tids = [r["id"] for r in _cur.fetchall()]
         _warmed_tids: list[int] = []
         _skipped_tids: list[int] = []
 
-        def _over_budget() -> bool:
-            return _time.monotonic() - _per_t_start > _per_t_budget_s
-
         for _tid in _tids:
             if _over_budget():
                 _skipped_tids.append(_tid)
                 continue
             _tid_done = True
-            for division in (None, "masters", "seniors", "juniors"):
-                for merge in (False, True):
+            for division in _divisions:
+                for merge in _merges:
                     if _over_budget():
                         _tid_done = False
                         break
@@ -191,7 +227,7 @@ def warmup_cache(logger=None) -> None:
                         division=division, merge_families=merge,
                         tournament_ids=[_tid],
                     )
-                    for day in day_filters:
+                    for day in (None, 1, 2):
                         if _over_budget():
                             _tid_done = False
                             break
@@ -220,31 +256,28 @@ def warmup_cache(logger=None) -> None:
             else:
                 _skipped_tids.append(_tid)
 
-        elapsed_s = _time.monotonic() - _per_t_start
+        elapsed_s = _time.monotonic() - _warmup_start
         _log.info(
-            "Analytics cache warmed: all-tournaments + %d individual tournament(s) "
-            "× 4 divisions × 2 merge modes × 3 day filters "
-            "(%.1f s).%s",
+            "Analytics cache warmed: phase1=%d/8 all-tournament pairs"
+            " + %d individual tournament(s) (%.1f s / %.0f s budget).%s",
+            _phase1_done,
             len(_warmed_tids),
             elapsed_s,
-            f"  Budget exhausted — {len(_skipped_tids)} tournament(s) left to lazy-cache: {_skipped_tids}"
+            _TOTAL_BUDGET_S,
+            f"  Budget hit — {len(_skipped_tids)} tournament(s) lazy: {_skipped_tids}"
             if _skipped_tids else "",
         )
     except Exception as e:  # noqa: BLE001
         _log.warning("Analytics cache warmup failed (non-fatal): %s", e)
     finally:
-        # Return freed memory to the OS after a heavy warmup cycle.
-        # Python's allocator (pymalloc) retains freed blocks in its pool;
-        # after 2–3 warmup cycles the RSS grows permanently until OOM kill.
-        # gc.collect() frees cyclic garbage; malloc_trim() asks glibc to
-        # return top-of-heap pages to the OS.
+        # Run a GC pass to free temporary computation objects after warmup.
+        # IMPORTANT: malloc_trim() is intentionally NOT called here.
+        # That ctypes call releases the Python GIL; if another thread is
+        # in the middle of malloc/free at the same instant (e.g. a Gunicorn
+        # worker handling a request) the result is undefined C-level behaviour
+        # — SIGSEGV or silent SIGKILL with no Python traceback.
         import gc as _gc
         _gc.collect()
-        try:
-            import ctypes as _ct
-            _ct.CDLL("libc.so.6").malloc_trim(0)
-        except Exception:
-            pass  # non-Linux platforms (dev Mac) — silently ignore
 
 
 # Multi-word lead Pokémon — when an archetype name STARTS with one of these
