@@ -627,9 +627,6 @@
         : null;
     }
 
-    const STALE_THRESHOLD_HOURS = 48;
-    const STALE_THRESHOLD_MS = STALE_THRESHOLD_HOURS * 3600 * 1000;
-
     function renderLabel() {
       const id = getSelectedId();
       const mobileTitle = document.getElementById('mobile-topbar-title');
@@ -652,34 +649,9 @@
       }
     }
 
-    function updateStaleBanner() {
-      const banner = document.getElementById('stale-warning');
-      if (!banner) return;
-      const sel = getSelectedId();
-      let isStale = false;
-
-      function checkStale(t) {
-        if (!t || !t.last_scraped_at) return false;
-        try {
-          const d = new Date(t.last_scraped_at);
-          return !Number.isNaN(d.getTime()) && (Date.now() - d.getTime()) > STALE_THRESHOLD_MS;
-        } catch (e) { return false; }
-      }
-
-      if (sel === null) {
-        // "All Tournaments" — warn only when every tournament in the list is stale.
-        isStale = list.length > 0 && list.every(checkStale);
-      } else {
-        isStale = checkStale(list.find(x => x.id === sel));
-      }
-
-      banner.hidden = !isStale;
-    }
-
     function renderOptions() {
       const sel = getSelectedId();
       const isAll = sel === null;
-      const refreshAllSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>';
       const rows = [
         '<div class="tm-opt tm-opt-all' + (isAll ? ' selected' : '') + '" data-tid="all">' +
           '<span class="tm-opt-info">' +
@@ -688,46 +660,23 @@
               '<span class="tm-opt-date tm-opt-all-count">' + list.length + ' tournament' + (list.length !== 1 ? 's' : '') + ' combined</span>' +
             '</span>' +
           '</span>' +
-          '<button class="tm-opt-refresh-btn tm-refresh-all-btn" title="Refresh all tournaments" aria-label="Refresh all tournaments">' + refreshAllSvg + ' <span class="tm-refresh-all-label">Refresh all</span></button>' +
         '</div>',
         '<div class="tm-opts-divider"></div>',
       ];
       list.forEach(t => {
         const isSel = t.id === sel;
-        const isOk = t.scrape_status === 'ok' || t.scrape_status === 'success';
-        let refreshLine = '';
-        let isStale = false;
-        if (t.last_scraped_at) {
-          try {
-            const d = new Date(t.last_scraped_at);
-            if (!Number.isNaN(d.getTime())) {
-              const formatted = d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) +
-                ' · ' + d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
-              refreshLine = '<span class="tm-opt-refreshed">Refreshed ' + formatted + '</span>';
-              isStale = (Date.now() - d.getTime()) > STALE_THRESHOLD_MS;
-            }
-          } catch (e) { /* ignore bad dates */ }
-        }
-        const staleTag = isStale
-          ? '<span class="tm-opt-stale-badge" title="Data not refreshed in over ' + STALE_THRESHOLD_HOURS + ' hours">Stale</span>'
-          : '';
-        const refreshSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>';
         rows.push(
           '<div class="tm-opt' + (isSel ? ' selected' : '') + '" data-tid="' + t.id + '">' +
             '<span class="tm-opt-info">' +
               '<span class="tm-opt-name-row">' +
                 '<span class="tm-opt-name">' + escapeHtml(t.name) + '</span>' +
-                staleTag +
-                '<button class="tm-opt-refresh-btn" data-refresh-tid="' + t.id + '" title="Refresh this tournament" aria-label="Refresh ' + escapeHtml(t.name) + '">' + refreshSvg + '</button>' +
               '</span>' +
               (t.date ? '<span class="tm-opt-date">' + escapeHtml(t.date) + '</span>' : '') +
-              refreshLine +
             '</span>' +
           '</div>'
         );
       });
       optsHost.innerHTML = rows.join('');
-      updateStaleBanner();
     }
 
     renderOptions();
@@ -792,118 +741,6 @@
     }
 
     optsHost.onclick = (e) => {
-      // Refresh-all button click: scrape all tournaments at once.
-      const refreshAllBtn = e.target.closest('.tm-refresh-all-btn');
-      if (refreshAllBtn) {
-        e.stopPropagation();
-        if (refreshAllBtn.disabled) return;
-        const count = list.length;
-        confirmToast(
-          'Scrape ' + count + ' tournament' + (count !== 1 ? 's' : '') + '? This may take several minutes.',
-          () => {
-            // Disable & spin all refresh buttons.
-            function setAllSpinning(spinning) {
-              optsHost.querySelectorAll('.tm-opt-refresh-btn').forEach(btn => {
-                btn.disabled = spinning;
-                if (spinning) btn.classList.add('spinning');
-                else btn.classList.remove('spinning');
-              });
-            }
-            setAllSpinning(true);
-            api('/api/scrape/now', { method: 'POST' })
-              .then(() => {
-                const TERMINAL = new Set(['ok', 'success', 'error', 'failed', 'rejected_pre_rotation']);
-                let attempts = 0;
-                const maxAttempts = 30;
-                const prog = progressToast('Scraping: 0 of ' + count + ' done\u2026');
-                const poll = setInterval(() => {
-                  attempts++;
-                  fetch('/api/settings/tournaments')
-                    .then(r => r.json())
-                    .then(json => {
-                      const rows = json.data || [];
-                      const doneCount = rows.filter(x => TERMINAL.has(x.scrape_status)).length;
-                      prog.update('Scraping: ' + doneCount + ' of ' + rows.length + ' done\u2026');
-                      const allDone = rows.every(x => TERMINAL.has(x.scrape_status)) || attempts >= maxAttempts;
-                      if (allDone) {
-                        clearInterval(poll);
-                        prog.dismiss();
-                        // Update local list with fresh data.
-                        rows.forEach(updated => {
-                          const idx = list.findIndex(x => x.id === updated.id);
-                          if (idx !== -1) list[idx] = updated;
-                        });
-                        renderOptions();
-                        setAllSpinning(false);
-                        const SUCCESS = new Set(['ok', 'success']);
-                        if (rows.some(x => SUCCESS.has(x.scrape_status))) {
-                          _reloadCurrentPage();
-                        }
-                      }
-                    })
-                    .catch(() => { if (attempts >= maxAttempts) { clearInterval(poll); prog.dismiss(); renderOptions(); setAllSpinning(false); } });
-                }, 2000);
-              })
-              .catch((err) => {
-                renderOptions();
-                setAllSpinning(false);
-                toast((err && err.message) || 'Failed to start scrape', 'error');
-              });
-          }
-        );
-        return;
-      }
-
-      // Refresh-button click: trigger per-tournament scrape, show spinner.
-      const refreshBtn = e.target.closest('.tm-opt-refresh-btn');
-      if (refreshBtn) {
-        e.stopPropagation();
-        if (refreshBtn.disabled) return;
-        const tid = parseInt(refreshBtn.dataset.refreshTid, 10);
-        refreshBtn.disabled = true;
-        refreshBtn.classList.add('spinning');
-        // Helper: stop spinner and re-enable button for this tid, then re-render.
-        function finishRefresh(updatedEntry) {
-          if (updatedEntry) {
-            const idx = list.findIndex(x => x.id === tid);
-            if (idx !== -1) { list[idx] = updatedEntry; }
-          }
-          renderOptions();
-          const btn = optsHost.querySelector('[data-refresh-tid="' + tid + '"]');
-          if (btn) { btn.disabled = false; btn.classList.remove('spinning'); }
-          const didSucceed = updatedEntry &&
-            (updatedEntry.scrape_status === 'ok' || updatedEntry.scrape_status === 'success');
-          if (didSucceed) {
-            _reloadCurrentPage();
-          }
-        }
-
-        api('/api/scrape/' + tid, { method: 'POST' })
-          .then(() => {
-            // Poll /api/settings/tournaments (returns ALL rows regardless of status)
-            // until the tournament reaches a terminal scrape_status.
-            const TERMINAL = new Set(['ok', 'success', 'error', 'failed', 'rejected_pre_rotation']);
-            let attempts = 0;
-            const maxAttempts = 20;
-            const poll = setInterval(() => {
-              attempts++;
-              fetch('/api/settings/tournaments')
-                .then(r => r.json())
-                .then(json => {
-                  const updated = (json.data || []).find(x => x.id === tid);
-                  const done = !updated || TERMINAL.has((updated || {}).scrape_status) || attempts >= maxAttempts;
-                  if (done) { clearInterval(poll); finishRefresh(updated || null); }
-                })
-                .catch(() => { if (attempts >= maxAttempts) { clearInterval(poll); finishRefresh(null); } });
-            }, 2000);
-          })
-          .catch((err) => {
-            finishRefresh(null);
-            toast((err && err.message) || 'Failed to start scrape', 'error');
-          });
-        return;
-      }
-
       const row = e.target.closest('[data-tid]');
       if (!row) return;
       const raw = row.dataset.tid;
