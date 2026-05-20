@@ -14,9 +14,11 @@ log = logging.getLogger("metascope.scheduler")
 
 
 def _guarded_daily_scrape() -> None:
-    """Cron entrypoint: respects the process-wide single-flight lock so a
-    daily auto-refresh can never overlap with a user-triggered scrape."""
-    if not scrape_state.spawn_guarded("daily", scraper.scrape_all):
+    """Cron entrypoint: only scrapes tournaments that are pending or failed —
+    never re-scrapes already-ok tournaments. This keeps the daily job fast
+    and prevents the 2-hour watchdog from killing a legitimate in-progress run.
+    Use the Settings page to manually force a full re-scrape of any tournament."""
+    if not scrape_state.spawn_guarded("daily", scraper.scrape_pending):
         log.info("Daily scrape skipped — another scrape is already running")
 
 

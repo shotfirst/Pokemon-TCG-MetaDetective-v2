@@ -1285,12 +1285,12 @@ def scrape_all(force: bool = False) -> dict:
 
 
 def scrape_pending() -> dict:
-    """Scrape any tournaments that haven't been scraped yet."""
+    """Scrape any tournaments that haven't been scraped yet or previously failed."""
     results = {"ok": 0, "failed": 0, "rejected": 0}
     with db.db_cursor() as cur:
         cur.execute(
             "SELECT id FROM tournaments WHERE last_scraped_at IS NULL "
-            "OR scrape_status = 'pending'"
+            "OR scrape_status IN ('pending', 'failed')"
         )
         ids = [r["id"] for r in cur.fetchall()]
     for tid in ids:
