@@ -57,6 +57,21 @@ def _do_watchdog_and_rewarm() -> None:
     """Actual watchdog + rewarm logic.  Runs in its own daemon thread so it
     can never block APScheduler's thread pool."""
     _check_stale_scrape()
+    # Emit RSS + cache size every 8 minutes so memory growth is visible in
+    # deployment logs without needing SSH or prod DB access.
+    try:
+        with open("/proc/self/status") as _f:
+            rss_mb = next(
+                (round(int(l.split()[1]) / 1024, 1) for l in _f if l.startswith("VmRSS:")),
+                None,
+            )
+    except Exception:
+        rss_mb = None
+    log.info(
+        "Watchdog: RSS=%.0f MB  analytics_cache=%d entries",
+        rss_mb or 0,
+        len(analytics._cache_store),
+    )
     analytics.spawn_warmup_if_idle(logger=log)
 
 

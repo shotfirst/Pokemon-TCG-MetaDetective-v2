@@ -8,31 +8,46 @@ from typing import Iterator, Optional
 from . import config
 
 _lock = threading.Lock()
+_threadlocal = threading.local()  # per-thread SQLite connection pool
 
 
-def get_connection() -> sqlite3.Connection:
-    """Return a new SQLite connection configured with row factory and foreign keys."""
+def _make_connection() -> sqlite3.Connection:
+    """Open and configure a brand-new SQLite connection."""
     conn = sqlite3.connect(config.DATABASE_PATH, timeout=30, check_same_thread=False)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
     conn.execute("PRAGMA journal_mode = WAL")
-    # Keep the page cache small so multiple concurrent connections (up to 8
-    # Gunicorn gthreads) don't each hold 32 MB of resident memory.
-    # Hot analytics results live in the Python-level analytics cache, so
-    # SQLite's own page cache doesn't need to be large.
-    # -4000 = 4 MB (default is -2000 = 2 MB; we give a modest bump for the
-    # decklists full-scan without the OOM risk of the old -32000 = 32 MB).
+    # Small page cache: hot analytics live in the Python-level cache.
+    # 4 Gunicorn threads × 4 MB = 16 MB max page-cache footprint.
     conn.execute("PRAGMA cache_size = -4000")
-    # Do NOT set temp_store = MEMORY — sort buffers for GROUP BY over 34 K+
-    # matches can be hundreds of MB in RAM.  Let SQLite use disk temp files.
+    # NORMAL is safe with WAL (syncs before checkpoints, not every write).
+    # Cuts fsync overhead for the scraper's bulk INSERT/UPDATE workload.
+    conn.execute("PRAGMA synchronous = NORMAL")
+    # Checkpoint every ~400 KB (100 pages) instead of the default ~4 MB.
+    # Keeps the WAL file small so reads stay fast during long scrapes.
+    conn.execute("PRAGMA wal_autocheckpoint = 100")
+    return conn
+
+
+def get_connection() -> sqlite3.Connection:
+    """Return a thread-local SQLite connection, creating it on first call per thread.
+
+    Reusing one connection per thread eliminates the 5-PRAGMA setup overhead
+    on every db_cursor() call and keeps the peak connection count predictable
+    (one per live thread).  Connections are released when their thread exits.
+    """
+    conn = getattr(_threadlocal, "conn", None)
+    if conn is None:
+        conn = _make_connection()
+        _threadlocal.conn = conn
     return conn
 
 
 @contextmanager
 def db_cursor(commit: bool = False) -> Iterator[sqlite3.Cursor]:
     conn = get_connection()
+    cur = conn.cursor()
     try:
-        cur = conn.cursor()
         yield cur
         if commit:
             conn.commit()
@@ -43,7 +58,7 @@ def db_cursor(commit: bool = False) -> Iterator[sqlite3.Cursor]:
             pass
         raise
     finally:
-        conn.close()
+        cur.close()  # release cursor; connection stays open (threadlocal)
 
 
 SCHEMA = """
@@ -159,7 +174,10 @@ CREATE INDEX IF NOT EXISTS idx_ads_division ON archetype_day_stats(division);
 def init_db() -> None:
     """Create tables if they don't exist."""
     with _lock:
-        conn = get_connection()
+        # Use _make_connection() (not get_connection()) so this disposable
+        # connection doesn't pollute the threadlocal pool when it's closed
+        # in the finally block below.
+        conn = _make_connection()
         try:
             conn.executescript(SCHEMA)
             conn.commit()

@@ -390,6 +390,22 @@ _card_category_lock = _threading.Lock()
 # ---------------------------------------------------------------------------
 _warmup_coord_lock = _threading.Lock()
 _active_warmup_thread: _threading.Thread | None = None
+# RSS ceiling above which warmup is skipped instead of risking an OOM tip-over.
+# The scheduler retries every 8 min; Gunicorn's --max-requests worker recycling
+# will have lowered RSS by then.
+_WARMUP_RSS_LIMIT_MB = 200
+
+
+def _proc_rss_mb() -> float | None:
+    """Read process RSS in MiB from /proc/self/status (Linux only)."""
+    try:
+        with open("/proc/self/status") as _f:
+            for _line in _f:
+                if _line.startswith("VmRSS:"):
+                    return round(int(_line.split()[1]) / 1024, 1)
+    except Exception:
+        pass
+    return None
 
 
 def spawn_warmup_if_idle(logger=None) -> bool:
@@ -411,6 +427,17 @@ def spawn_warmup_if_idle(logger=None) -> bool:
         _log.info(
             "spawn_warmup_if_idle: skipped — warmup thread '%s' still running",
             _active_warmup_thread.name,
+        )
+        return False
+
+    # RSS gate: skip warmup if the process is already memory-constrained.
+    # Warmup temporarily allocates 30-50 MB; on a constrained VM this can
+    # tip the process into an OOM kill.
+    rss = _proc_rss_mb()
+    if rss is not None and rss > _WARMUP_RSS_LIMIT_MB:
+        _log.warning(
+            "spawn_warmup_if_idle: skipped — RSS %.0f MB > %.0f MB limit",
+            rss, _WARMUP_RSS_LIMIT_MB,
         )
         return False
 

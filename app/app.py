@@ -869,7 +869,10 @@ def api_division_counts():
 
 @app.route("/api/healthz")
 def healthz():
-    return api_response({"status": "ok"})
+    rss = _rss_mb()
+    if rss is not None and rss > 230:
+        return api_response({"status": "degraded", "rss_mb": rss}, status=503)
+    return api_response({"status": "ok", "rss_mb": rss})
 
 
 def _rss_mb() -> float | None:
@@ -882,6 +885,29 @@ def _rss_mb() -> float | None:
     except Exception:
         pass
     return None
+
+
+# Memory-pressure circuit breaker for expensive analytics routes.
+# If the process is near its OOM ceiling, return 503 instead of running a
+# cold query that could tip it over the edge.  Cached responses (the common
+# case post-warmup) are unaffected — they return from the in-memory dict
+# before a single SQL row is read.
+_ANALYTICS_RSS_LIMIT_MB = 230
+_ANALYTICS_PATHS = frozenset({
+    "/api/meta", "/api/matchup-matrix", "/api/insights",
+    "/api/conversion", "/api/anti-meta",
+})
+
+
+@app.before_request
+def _memory_pressure_gate():
+    if request.path in _ANALYTICS_PATHS:
+        rss = _rss_mb()
+        if rss is not None and rss > _ANALYTICS_RSS_LIMIT_MB:
+            return api_response(
+                error=f"Server under memory pressure ({rss:.0f} MB) — retry shortly.",
+                status=503,
+            )
 
 
 @app.route("/api/health")
@@ -1178,18 +1204,30 @@ def create_app() -> Flask:
     scheduler.start_scheduler()
     # Kick off background work with staggered delays so the server finishes
     # binding and can serve API requests before any DB-heavy operations begin.
-    # Each thread sleeps briefly before touching SQLite to avoid write-lock
-    # contention that would cause "Loading…" on first page load.
+    # _startup_db_sem limits concurrent DB-touching backfill threads to 3,
+    # capping the peak connection count at startup to
+    # 3 backfill + 4 Gunicorn = 7 connections × 4 MB = 28 MB page-cache max
+    # (was up to 7 backfill + 4 Gunicorn = 11 × 4 MB = 44 MB without the cap).
+    _startup_db_sem = threading.Semaphore(3)
+
     def _delayed(fn, delay):
         import time as _time
         _time.sleep(delay)
         fn()
-    threading.Thread(target=_delayed, args=(initial_scrape_if_pending, 4), daemon=True).start()
-    threading.Thread(target=_delayed, args=(_backfill_country_if_needed, 6), daemon=True).start()
-    threading.Thread(target=_delayed, args=(_backfill_set_codes_if_needed, 8), daemon=True).start()
-    threading.Thread(target=_delayed, args=(_warn_unmapped_set_codes, 10), daemon=True).start()
-    threading.Thread(target=_delayed, args=(_backfill_day_stats_if_needed, 12), daemon=True).start()
-    threading.Thread(target=_delayed, args=(_backfill_missing_decklists_if_needed, 14), daemon=True).start()
+
+    def _delayed_db(fn, delay):
+        """Like _delayed but acquires _startup_db_sem before touching the DB."""
+        import time as _time
+        _time.sleep(delay)
+        with _startup_db_sem:
+            fn()
+
+    threading.Thread(target=_delayed_db, args=(initial_scrape_if_pending, 4), daemon=True).start()
+    threading.Thread(target=_delayed_db, args=(_backfill_country_if_needed, 6), daemon=True).start()
+    threading.Thread(target=_delayed_db, args=(_backfill_set_codes_if_needed, 8), daemon=True).start()
+    threading.Thread(target=_delayed_db, args=(_warn_unmapped_set_codes, 10), daemon=True).start()
+    threading.Thread(target=_delayed_db, args=(_backfill_day_stats_if_needed, 12), daemon=True).start()
+    threading.Thread(target=_delayed_db, args=(_backfill_missing_decklists_if_needed, 14), daemon=True).start()
     # Early warmup (2 s): pre-compute analytics from whatever data is already
     # in the DB so users who load the page immediately after a restart never
     # hit a cold cache and hang on a white screen.  If a subsequent scrape
@@ -1199,6 +1237,11 @@ def create_app() -> Flask:
     # Full warmup (16 s): re-warm after all backfills (day-stats at 12 s) have
     # had a chance to finish, ensuring day-filtered insight stats are accurate.
     threading.Thread(target=_delayed, args=(_warmup_analytics_cache, 16), daemon=True).start()
+    # Freeze all objects currently tracked by the GC into generation 3 so
+    # future gc.collect() calls (in warmup finally blocks) only scan objects
+    # created after startup — reducing GIL hold time during collections.
+    import gc as _gc
+    _gc.freeze()
     return app
 
 
