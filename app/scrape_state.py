@@ -20,6 +20,10 @@ _state: dict[str, object] = {
     "kind": None,
     "tid": None,
     "started_at": None,
+    "phase": None,           # "standings" | "pairings" | "decklists"
+    "tournament_name": None, # human-readable name of current tournament
+    "decklists_fetched": 0,
+    "decklists_total": 0,
 }
 
 # ---------------------------------------------------------------------------
@@ -100,12 +104,40 @@ def try_begin(kind: str, tid: Optional[int] = None) -> bool:
         return True
 
 
+def set_phase(phase: str, tournament_name: Optional[str] = None) -> None:
+    """Update the current scrape phase label shown to the user."""
+    with _lock:
+        _state["phase"] = phase
+        if tournament_name is not None:
+            _state["tournament_name"] = tournament_name
+
+
+def begin_decklists(total: int, tournament_name: Optional[str] = None) -> None:
+    """Signal that the decklist-fetch phase is starting with `total` items."""
+    with _lock:
+        _state["phase"] = "decklists"
+        _state["decklists_total"] = total
+        _state["decklists_fetched"] = 0
+        if tournament_name is not None:
+            _state["tournament_name"] = tournament_name
+
+
+def increment_decklists_fetched() -> None:
+    """Increment the count of decklists successfully inserted."""
+    with _lock:
+        _state["decklists_fetched"] = int(_state.get("decklists_fetched") or 0) + 1
+
+
 def end() -> None:
     with _lock:
         _state["running"] = False
         _state["kind"] = None
         _state["tid"] = None
         _state["started_at"] = None
+        _state["phase"] = None
+        _state["tournament_name"] = None
+        _state["decklists_fetched"] = 0
+        _state["decklists_total"] = 0
 
 
 def _runner(target: Callable, args: tuple) -> None:

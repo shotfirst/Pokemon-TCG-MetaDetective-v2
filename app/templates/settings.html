@@ -37,6 +37,18 @@
            placeholder="https://limitlesstcg.com/tournaments/..." disabled />
     <button id="add-tournament" class="btn btn-secondary" type="button" disabled>Add &amp; Scrape</button>
   </div>
+  <div id="scrape-progress-banner" style="display:none" class="scrape-progress-banner">
+    <div class="scrape-progress-header">
+      <span class="scrape-progress-spinner" aria-hidden="true"></span>
+      <span id="scrape-progress-label">Scraping tournament…</span>
+      <span id="scrape-progress-count" class="scrape-progress-count"></span>
+    </div>
+    <div class="scrape-progress-track">
+      <div id="scrape-progress-fill" class="scrape-progress-fill"></div>
+    </div>
+    <p class="scrape-progress-hint">The tournament will appear in the dashboard automatically when the scrape completes.</p>
+  </div>
+
   <div class="table-wrap">
     <table class="data-table" id="tournaments-table">
       <thead>

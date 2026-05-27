@@ -1436,6 +1436,61 @@ body.modal-open { overflow: hidden; }
 }
 .settings-locked-banner em { font-style: normal; font-weight: 600; }
 
+/* ── Scrape progress banner ─────────────────────────────────────────── */
+.scrape-progress-banner {
+  background: #EFF6FF;
+  border: 1px solid #BFDBFE;
+  border-radius: var(--radius-sm);
+  padding: 12px 16px;
+  margin: 4px 0 14px;
+}
+.scrape-progress-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #1D4ED8;
+}
+.scrape-progress-count {
+  margin-left: auto;
+  font-weight: 400;
+  color: #3B82F6;
+  font-size: 12px;
+}
+.scrape-progress-track {
+  height: 8px;
+  background: #DBEAFE;
+  border-radius: 999px;
+  overflow: hidden;
+}
+.scrape-progress-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, #3B82F6, #60A5FA);
+  border-radius: 999px;
+  transition: width 0.4s ease;
+}
+.scrape-progress-hint {
+  margin: 6px 0 0;
+  font-size: 11px;
+  color: #6B7280;
+}
+@keyframes scrape-spin {
+  to { transform: rotate(360deg); }
+}
+.scrape-progress-spinner {
+  display: inline-block;
+  width: 13px;
+  height: 13px;
+  border: 2px solid #BFDBFE;
+  border-top-color: #3B82F6;
+  border-radius: 50%;
+  animation: scrape-spin 0.8s linear infinite;
+  flex-shrink: 0;
+}
+
 /* ---------- Brand tweak: bigger logo + spacing ---------- */
 .brand-link {
   display: inline-flex; align-items: center; gap: 10px;

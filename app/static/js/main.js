@@ -4397,14 +4397,75 @@
         ).join('');
       } catch (e) {/* */}
     },
+    // ── Scrape progress polling ──────────────────────────────────────────────
+    _scrapePoller: null,
+
+    _updateProgressBanner(st) {
+      const banner = document.getElementById('scrape-progress-banner');
+      if (!banner) return;
+      if (!st || !st.running) {
+        banner.style.display = 'none';
+        return;
+      }
+      const label   = document.getElementById('scrape-progress-label');
+      const count   = document.getElementById('scrape-progress-count');
+      const fill    = document.getElementById('scrape-progress-fill');
+      const fetched = st.decklists_fetched || 0;
+      const total   = st.decklists_total   || 0;
+      const name    = st.tournament_name ? escapeHtml(st.tournament_name) : 'tournament';
+
+      if (st.phase === 'decklists' && total > 0) {
+        const pct = Math.round((fetched / total) * 100);
+        if (label) label.innerHTML = 'Fetching decklists for <strong>' + name + '</strong>';
+        if (count) count.textContent = fetched + ' / ' + total + ' (' + pct + '%)';
+        if (fill)  fill.style.width  = pct + '%';
+      } else {
+        const phaseLabel = st.phase === 'standings' ? 'Reading standings'
+                         : st.phase === 'pairings'  ? 'Fetching pairings'
+                         : 'Scraping';
+        if (label) label.innerHTML = phaseLabel + ' for <strong>' + name + '</strong>';
+        if (count) count.textContent = '';
+        if (fill)  fill.style.width  = '0%';
+      }
+      banner.style.display = '';
+    },
+
+    _startScrapePoller() {
+      if (this._scrapePoller) return; // already polling
+      const _self = this;
+      this._scrapePoller = setInterval(async () => {
+        try {
+          const st = await api('/api/scrape/status');
+          _self._updateProgressBanner(st);
+          if (!st.running) {
+            clearInterval(_self._scrapePoller);
+            _self._scrapePoller = null;
+            // Reload the table so newly-completed tournaments show "ok"
+            _self.loadTournaments();
+            _self.loadSummary();
+          }
+        } catch (e) { /* network blip — keep polling */ }
+      }, 3000);
+    },
+
     async loadTournaments() {
       try {
-        const list = await api('/api/settings/tournaments');
+        const [list, scrapeStatus] = await Promise.all([
+          api('/api/settings/tournaments'),
+          api('/api/scrape/status').catch(() => null),
+        ]);
         const tbody = document.querySelector('#tournaments-table tbody');
         if (!list.length) {
           tbody.innerHTML = '<tr><td colspan="6" class="muted">No tournaments registered yet. Add one above.</td></tr>';
           return;
         }
+
+        // Show/update the progress banner and start polling if scrape is running
+        this._updateProgressBanner(scrapeStatus);
+        if (scrapeStatus && scrapeStatus.running) {
+          this._startScrapePoller();
+        }
+
         tbody.innerHTML = list.map(t => {
           const statusBadge = (() => {
             switch (t.scrape_status) {

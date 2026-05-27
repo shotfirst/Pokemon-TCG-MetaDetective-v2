@@ -1184,6 +1184,27 @@ def scrape_tournament(tournament_id: int, force: bool = False, _warmup: bool = T
         # sleeps its own REQUEST_DELAY_SECONDS after every successful fetch so
         # we don't increase per-connection pressure on the target server.
         # DB inserts happen serially on the main thread as futures complete.
+
+        # Pre-count total decklists across all divisions so the progress
+        # indicator can show "X / Y" from the start.
+        _dl_grand_total = 0
+        for _dname, _ in config.LABS_DIVISIONS:
+            _dp = [p for p in all_players if p.get("division") == _dname]
+            _limit = (
+                config.MAX_DECKLISTS_MASTERS
+                if _dname == "masters"
+                else config.MAX_DECKLISTS_PER_DIVISION
+            )
+            _dl_grand_total += sum(1 for p in _dp[:_limit] if p.get("decklist_url"))
+        scrape_state.begin_decklists(
+            _dl_grand_total,
+            tournament_name=meta.get("name"),
+        )
+        log.info(
+            "  decklist phase: %d players have a decklist URL across all divisions",
+            _dl_grand_total,
+        )
+
         decklists_inserted = 0
         _dl_aborted = False
         for div_name, _ in config.LABS_DIVISIONS:
@@ -1243,6 +1264,7 @@ def scrape_tournament(tournament_id: int, force: bool = False, _warmup: bool = T
                             _insert_decklist(pid, cards, cur=deck_cur)
                             div_inserted += 1
                             decklists_inserted += 1
+                            scrape_state.increment_decklists_fetched()
             log.info(
                 "  [%s] decklists committed: %d / %d players",
                 div_name, div_inserted, len(div_players),
