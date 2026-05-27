@@ -19,6 +19,7 @@ Per tournament we fetch:
 """
 from __future__ import annotations
 
+import concurrent.futures
 import hashlib
 import json
 import logging
@@ -761,40 +762,50 @@ def backfill_missing_decklists() -> dict:
         skipped_parse_fail = 0
         skipped_already_done = 0
 
-        for row in rows:
+        # Parallel fetch+parse; inserts serialised on this thread.
+        def _backfill_worker(row):
             pid = row["id"]
             url = row["effective_url"]
-
-            # Re-check under the lock: the initial query snapshot may be stale
-            # if a previous run just finished while we were mid-loop.
+            # Re-check: initial query snapshot may be stale.
             with db.db_cursor() as chk:
                 chk.execute(
                     "SELECT 1 FROM decklists WHERE player_id = ? LIMIT 1", (pid,)
                 )
                 if chk.fetchone():
-                    skipped_already_done += 1
-                    continue
-
-            html = fetch(url)          # network fetch; ~1.5 s delay per page
+                    return pid, None, "already_done"
+            html = fetch(url)
             if not html:
-                skipped_no_html += 1
-                continue
-            fetched += 1
+                return pid, None, "no_html"
             cards = parse_decklist(html)
             if not cards:
-                skipped_parse_fail += 1
-                continue
+                return pid, None, "parse_fail"
+            return pid, cards, "ok"
 
-            # Commit each player individually — progress visible immediately
-            # and a restart doesn't discard all prior work.
-            _insert_decklist(pid, cards)   # opens its own commit transaction
-            inserted += 1
-
-            if inserted % 20 == 0:
-                log.info(
-                    "backfill_missing_decklists: %d/%d inserted so far",
-                    inserted, len(rows),
-                )
+        with concurrent.futures.ThreadPoolExecutor(
+            max_workers=config.DECKLIST_FETCH_WORKERS,
+            thread_name_prefix="backfill-dl",
+        ) as ex:
+            future_map = {ex.submit(_backfill_worker, row): row for row in rows}
+            for fut in concurrent.futures.as_completed(future_map):
+                pid, cards, status = fut.result()
+                if status == "already_done":
+                    skipped_already_done += 1
+                elif status == "no_html":
+                    skipped_no_html += 1
+                elif status == "parse_fail":
+                    fetched += 1
+                    skipped_parse_fail += 1
+                else:  # "ok"
+                    fetched += 1
+                    # Commit each player individually — progress visible immediately
+                    # and a restart doesn't discard all prior work.
+                    _insert_decklist(pid, cards)
+                    inserted += 1
+                    if inserted % 20 == 0:
+                        log.info(
+                            "backfill_missing_decklists: %d/%d inserted so far",
+                            inserted, len(rows),
+                        )
 
         result = {
             "candidates": len(rows),
@@ -1168,8 +1179,11 @@ def scrape_tournament(tournament_id: int, force: bool = False, _warmup: bool = T
         # This ensures that if the process is killed or the watchdog fires
         # mid-way through a division, all previously completed divisions are
         # already durable on disk — partial progress > zero progress.
-        # (The old single-transaction approach could run for 45+ minutes and
-        # commit nothing if interrupted.)
+        #
+        # Fetches run in parallel (DECKLIST_FETCH_WORKERS threads); each worker
+        # sleeps its own REQUEST_DELAY_SECONDS after every successful fetch so
+        # we don't increase per-connection pressure on the target server.
+        # DB inserts happen serially on the main thread as futures complete.
         decklists_inserted = 0
         _dl_aborted = False
         for div_name, _ in config.LABS_DIVISIONS:
@@ -1182,38 +1196,53 @@ def scrape_tournament(tournament_id: int, force: bool = False, _warmup: bool = T
                 if div_name == "masters"
                 else config.MAX_DECKLISTS_PER_DIVISION
             )
+
+            # Build (pid, url) work list — resolve player IDs first (fast, in-memory).
+            work_items: list[tuple[int, str]] = []
+            for p in div_players[:_dl_limit]:
+                if not p.get("decklist_url"):
+                    continue
+                pid = _resolve_player_id(
+                    keyed, div_name,
+                    p.get("external_player_id"), p["name"],
+                )
+                if pid:
+                    work_items.append((pid, p["decklist_url"]))
+
+            def _fetch_parse(item: tuple[int, str], _force: bool = force):
+                pid, url = item
+                html = fetch(url, force=_force)
+                if not html:
+                    return None
+                cards = parse_decklist(html)
+                return (pid, cards) if cards else None
+
             div_inserted = 0
             with db.db_cursor(commit=True) as deck_cur:
-                for p in div_players[:_dl_limit]:
-                    # Abort checkpoint 3 — inside decklist loop.
-                    # Breaking here commits the current division's rows so far;
-                    # already-completed divisions are already on disk.
-                    if scrape_state.is_abort_requested():
-                        log.warning(
-                            "scrape_tournament(%s): abort signal received "
-                            "mid-decklist [%s] — committing %d/%d decklists "
-                            "for this division (%d total so far).",
-                            tournament_id, div_name, div_inserted,
-                            len(div_players), decklists_inserted,
-                        )
-                        _dl_aborted = True
-                        break
-                    if not p.get("decklist_url"):
-                        continue
-                    pid = _resolve_player_id(
-                        keyed, div_name,
-                        p.get("external_player_id"), p["name"],
-                    )
-                    if not pid:
-                        continue
-                    d_html = fetch(p["decklist_url"], force=force)
-                    if not d_html:
-                        continue
-                    cards = parse_decklist(d_html)
-                    if cards:
-                        _insert_decklist(pid, cards, cur=deck_cur)
-                        div_inserted += 1
-                        decklists_inserted += 1
+                with concurrent.futures.ThreadPoolExecutor(
+                    max_workers=config.DECKLIST_FETCH_WORKERS,
+                    thread_name_prefix=f"dl-{div_name}",
+                ) as ex:
+                    future_map = {ex.submit(_fetch_parse, item): item for item in work_items}
+                    for fut in concurrent.futures.as_completed(future_map):
+                        # Abort checkpoint 3 — inside decklist loop.
+                        if scrape_state.is_abort_requested():
+                            log.warning(
+                                "scrape_tournament(%s): abort signal received "
+                                "mid-decklist [%s] — committing %d/%d decklists "
+                                "for this division (%d total so far).",
+                                tournament_id, div_name, div_inserted,
+                                len(work_items), decklists_inserted,
+                            )
+                            _dl_aborted = True
+                            ex.shutdown(wait=False, cancel_futures=True)
+                            break
+                        result = fut.result()
+                        if result:
+                            pid, cards = result
+                            _insert_decklist(pid, cards, cur=deck_cur)
+                            div_inserted += 1
+                            decklists_inserted += 1
             log.info(
                 "  [%s] decklists committed: %d / %d players",
                 div_name, div_inserted, len(div_players),

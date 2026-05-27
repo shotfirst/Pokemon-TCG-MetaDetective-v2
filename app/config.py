@@ -49,6 +49,10 @@ MAX_DECKLISTS_MASTERS = int(os.environ.get("MAX_DECKLISTS_MASTERS", "9999"))
 MAX_DECKLISTS_PER_DIVISION = int(os.environ.get("MAX_DECKLISTS_PER_DIVISION", "9999"))
 # Maximum tournament round we'll try to fetch pairings for.
 MAX_ROUNDS = int(os.environ.get("MAX_ROUNDS", "20"))
+# Parallel workers for decklist HTTP fetches. Each worker sleeps its own
+# REQUEST_DELAY_SECONDS after every fetch, so 6 workers ≈ 6× throughput
+# without increasing per-connection request rate vs. the target server.
+DECKLIST_FETCH_WORKERS = int(os.environ.get("DECKLIST_FETCH_WORKERS", "6"))
 
 # ── [FEATURE: deck-images-players] ───────────────────────────────────────────
 # Controls the /api/archetype-images endpoint and the deck thumbnails shown
