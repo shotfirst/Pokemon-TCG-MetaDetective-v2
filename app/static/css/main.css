@@ -1472,6 +1472,14 @@ body.modal-open { overflow: hidden; }
   border-radius: 999px;
   transition: width 0.4s ease;
 }
+@keyframes scrape-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.55; }
+}
+.scrape-progress-fill--pulse {
+  animation: scrape-pulse 1.4s ease-in-out infinite;
+  transition: none;
+}
 .scrape-progress-hint {
   margin: 6px 0 0;
   font-size: 11px;

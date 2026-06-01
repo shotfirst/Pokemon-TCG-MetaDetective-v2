@@ -4418,14 +4418,28 @@
         const pct = Math.round((fetched / total) * 100);
         if (label) label.innerHTML = 'Fetching decklists for <strong>' + name + '</strong>';
         if (count) count.textContent = fetched + ' / ' + total + ' (' + pct + '%)';
-        if (fill)  fill.style.width  = pct + '%';
-      } else {
-        const phaseLabel = st.phase === 'standings' ? 'Reading standings'
-                         : st.phase === 'pairings'  ? 'Fetching pairings'
-                         : 'Scraping';
-        if (label) label.innerHTML = phaseLabel + ' for <strong>' + name + '</strong>';
+        if (fill)  { fill.style.width = pct + '%'; fill.classList.remove('scrape-progress-fill--pulse'); }
+      } else if (st.phase === 'pairings') {
+        const pd = st.pairings_done || 0;
+        const pt = st.pairings_total || 0;
+        if (pt > 0) {
+          const pct = Math.min(Math.round((pd / pt) * 100), 99); // cap at 99 — done when decklists start
+          if (label) label.innerHTML = 'Fetching match results for <strong>' + name + '</strong>';
+          if (count) count.textContent = 'round ' + pd + ' / ' + pt + ' (' + pct + '%)';
+          if (fill)  { fill.style.width = pct + '%'; fill.classList.remove('scrape-progress-fill--pulse'); }
+        } else {
+          if (label) label.innerHTML = 'Fetching match results for <strong>' + name + '</strong>';
+          if (count) count.textContent = '';
+          if (fill)  { fill.style.width = '30%'; fill.classList.add('scrape-progress-fill--pulse'); }
+        }
+      } else if (st.phase === 'standings') {
+        if (label) label.innerHTML = 'Reading standings for <strong>' + name + '</strong>';
         if (count) count.textContent = '';
-        if (fill)  fill.style.width  = '0%';
+        if (fill)  { fill.style.width = '5%'; fill.classList.add('scrape-progress-fill--pulse'); }
+      } else {
+        if (label) label.innerHTML = 'Scraping <strong>' + name + '</strong>…';
+        if (count) count.textContent = '';
+        if (fill)  { fill.style.width = '5%'; fill.classList.add('scrape-progress-fill--pulse'); }
       }
       banner.style.display = '';
     },

@@ -22,6 +22,8 @@ _state: dict[str, object] = {
     "started_at": None,
     "phase": None,           # "standings" | "pairings" | "decklists"
     "tournament_name": None, # human-readable name of current tournament
+    "pairings_done": 0,      # pairing-rounds fetched so far
+    "pairings_total": 0,     # total pairing-rounds expected (divs × max_round)
     "decklists_fetched": 0,
     "decklists_total": 0,
 }
@@ -112,6 +114,22 @@ def set_phase(phase: str, tournament_name: Optional[str] = None) -> None:
             _state["tournament_name"] = tournament_name
 
 
+def begin_pairings(total_rounds: int, tournament_name: Optional[str] = None) -> None:
+    """Signal that the pairings-fetch phase is starting."""
+    with _lock:
+        _state["phase"] = "pairings"
+        _state["pairings_done"] = 0
+        _state["pairings_total"] = total_rounds
+        if tournament_name is not None:
+            _state["tournament_name"] = tournament_name
+
+
+def increment_pairings_done() -> None:
+    """Increment count of pairing-rounds successfully processed."""
+    with _lock:
+        _state["pairings_done"] = int(_state.get("pairings_done") or 0) + 1
+
+
 def begin_decklists(total: int, tournament_name: Optional[str] = None) -> None:
     """Signal that the decklist-fetch phase is starting with `total` items."""
     with _lock:
@@ -136,6 +154,8 @@ def end() -> None:
         _state["started_at"] = None
         _state["phase"] = None
         _state["tournament_name"] = None
+        _state["pairings_done"] = 0
+        _state["pairings_total"] = 0
         _state["decklists_fetched"] = 0
         _state["decklists_total"] = 0
 

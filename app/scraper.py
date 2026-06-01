@@ -1096,6 +1096,7 @@ def scrape_tournament(tournament_id: int, force: bool = False, _warmup: bool = T
         _save_tournament_meta(tournament_id, meta)
 
         # ---------- Standings (per division) ----------
+        scrape_state.set_phase("standings", tournament_name=meta.get("name"))
         all_players: list[dict] = []
         per_div_html: dict[str, str] = {}
         for div_name, div_seg in config.LABS_DIVISIONS:
@@ -1147,6 +1148,12 @@ def scrape_tournament(tournament_id: int, force: bool = False, _warmup: bool = T
         if info_dict and isinstance(info_dict.get("round"), int):
             max_round = min(config.MAX_ROUNDS, int(info_dict["round"]))
 
+        # Total pairing-round fetches = active divisions × max_round (upper bound).
+        _active_divs = sum(1 for dn, _ in config.LABS_DIVISIONS if dn in per_div_html)
+        scrape_state.begin_pairings(
+            total_rounds=_active_divs * max_round,
+            tournament_name=meta.get("name"),
+        )
         total_matches = 0
         for div_name, div_seg in config.LABS_DIVISIONS:
             if div_name not in per_div_html:
@@ -1154,6 +1161,7 @@ def scrape_tournament(tournament_id: int, force: bool = False, _warmup: bool = T
             for r in range(1, max_round + 1):
                 pair_url = _div_url(base, div_seg, f"pairings?round={r}")
                 phtml = fetch(pair_url, force=force)
+                scrape_state.increment_pairings_done()
                 if not phtml:
                     continue
                 ms = parse_pairings(phtml, round_number=r)
