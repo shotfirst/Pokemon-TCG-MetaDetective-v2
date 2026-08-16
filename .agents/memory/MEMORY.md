@@ -1,0 +1,2 @@
+- [Object Storage client init](object-storage-client.md) — replit.object_storage.Client requires explicit bucket_id from DEFAULT_OBJECT_STORAGE_BUCKET_ID env var; default discovery fails in gunicorn.
+- [Streaming JSON generators](streaming-json-sqlite-rows.md) — sqlite3.Row has no .get() method; silent exceptions in stream_with_context cut the response body without returning an error.

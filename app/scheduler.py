@@ -8,9 +8,20 @@ from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.cron import CronTrigger
 from apscheduler.triggers.interval import IntervalTrigger
 
-from . import analytics, config, scrape_state, scraper
+from . import analytics, backup as _backup, config, scrape_state, scraper
 
 log = logging.getLogger("metascope.scheduler")
+
+
+def _guarded_daily_backup() -> None:
+    """Cron entrypoint: run a DB backup and verify it."""
+    try:
+        result = _backup.run_backup()
+        log.info("Daily backup complete: %s", result)
+        verify = _backup.verify_latest_backup()
+        log.info("Daily backup verify: verified=%s counts=%s", verify["verified"], verify["backup_counts"])
+    except Exception:
+        log.exception("Daily backup failed")
 
 
 def _guarded_daily_scrape() -> None:
@@ -127,8 +138,17 @@ def start_scheduler() -> None:
         replace_existing=True,
         max_instances=1,
     )
+    # Daily database backup at 02:00 UTC (after midnight scrape finishes).
+    sched.add_job(
+        _guarded_daily_backup,
+        trigger=CronTrigger(hour=2, minute=0),
+        id="daily_backup",
+        replace_existing=True,
+        misfire_grace_time=3600,
+    )
     sched.start()
     log.info(
         "Scheduler started — daily scrape at 00:00 UTC, "
+        "daily backup at 02:00 UTC, "
         "cache re-warm + watchdog every 8 min"
     )

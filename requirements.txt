@@ -6,3 +6,4 @@ lxml>=5.0.0
 apscheduler>=3.10.0
 python-dotenv>=1.0.0
 flask-compress>=1.14
+replit-object-storage>=1.0.0

@@ -4321,7 +4321,7 @@
   MetaScope.settings = {
     async init() {
       await initDivisionTabs();
-      await Promise.all([this.loadSummary(), this.loadTournaments(), this.loadLog(), this.loadSetCodeGaps(), this.loadCacheStats(), _loadLastUpdated()]);
+      await Promise.all([this.loadSummary(), this.loadTournaments(), this.loadLog(), this.loadSetCodeGaps(), this.loadCacheStats(), this.loadBackupStatus(), _loadLastUpdated()]);
       document.getElementById('add-tournament').addEventListener('click', () => this.addTournament());
       document.getElementById('refresh-all').addEventListener('click', () => this.refreshAll());
       document.getElementById('refresh-log').addEventListener('click', () => this.loadLog());
@@ -4334,6 +4334,12 @@
       if (recheckBtn) recheckBtn.addEventListener('click', () => this.loadSetCodeGaps());
       const clearCacheBtn = document.getElementById('clear-image-cache-btn');
       if (clearCacheBtn) clearCacheBtn.addEventListener('click', () => this.clearImageCache());
+      const backupNowBtn = document.getElementById('backup-now-btn');
+      if (backupNowBtn) backupNowBtn.addEventListener('click', () => this.backupNow());
+      const exportCardImagesBtn = document.getElementById('export-card-images-btn');
+      if (exportCardImagesBtn) exportCardImagesBtn.addEventListener('click', () => this.downloadExport('card-images'));
+      const exportCorpusBtn = document.getElementById('export-corpus-btn');
+      if (exportCorpusBtn) exportCorpusBtn.addEventListener('click', () => this.downloadExport('corpus-lite'));
       // Reflect any cached unlock state from this tab.
       this.applyLockState();
     },
@@ -4383,6 +4389,13 @@
       // Enable/disable the cache clear button based on lock state.
       const clearBtn = document.getElementById('clear-image-cache-btn');
       if (clearBtn) clearBtn.disabled = !unlocked;
+      // Enable/disable backup and export buttons based on lock state.
+      const backupBtn = document.getElementById('backup-now-btn');
+      if (backupBtn) backupBtn.disabled = !unlocked;
+      const exportCardBtn = document.getElementById('export-card-images-btn');
+      if (exportCardBtn) exportCardBtn.disabled = !unlocked;
+      const exportCorpBtn = document.getElementById('export-corpus-btn');
+      if (exportCorpBtn) exportCorpBtn.disabled = !unlocked;
     },
     async loadSummary() {
       try {
@@ -4598,6 +4611,93 @@
         this.loadCacheStats();
       } catch (e) { toast('Clear failed: ' + e.message, 'error'); }
       finally { btn.disabled = false; }
+    },
+    async loadBackupStatus() {
+      const line = document.getElementById('backup-status-line');
+      if (!line) return;
+      if (!this.isUnlocked()) {
+        line.textContent = '🔒 Unlock edit mode to view backup status.';
+        return;
+      }
+      try {
+        const data = await api('/api/admin/backup-status');
+        if (!data || data.count === 0 || !data.backed_up_at) {
+          line.textContent = 'No backups found yet — click "Backup Now" to create the first one.';
+          return;
+        }
+        const date = data.backed_up_at ? data.backed_up_at.replace('T', ' ').replace(/\+.*$/, ' UTC') : '—';
+        const mb = data.size_bytes ? (data.size_bytes / 1024 / 1024).toFixed(1) + ' MB' : '—';
+        const count = data.count || 0;
+        line.innerHTML =
+          '✅ Last backup: <strong>' + escapeHtml(date) + '</strong> &nbsp;·&nbsp; ' +
+          'Size: <strong>' + mb + '</strong> &nbsp;·&nbsp; ' +
+          'Restore-verified &nbsp;·&nbsp; ' +
+          count + ' of 14 retained';
+      } catch (e) {
+        line.textContent = 'Could not load backup status: ' + e.message;
+      }
+    },
+    async backupNow() {
+      if (!this.isUnlocked()) { toast('Unlock edit mode first', 'warn'); return; }
+      const btn = document.getElementById('backup-now-btn');
+      if (btn) { btn.disabled = true; btn.textContent = 'Backing up…'; }
+      try {
+        const data = await api('/api/admin/backup-now', { method: 'POST' });
+        const mb = data.backup && data.backup.size_bytes
+          ? (data.backup.size_bytes / 1024 / 1024).toFixed(1) + ' MB'
+          : '?';
+        const verified = data.verify && data.verify.verified;
+        toast(
+          'Backup complete: ' + mb +
+          (verified ? ' · restore-verified ✓' : ' · verify warning — check log'),
+          verified ? 'success' : 'warn'
+        );
+        this.loadBackupStatus();
+      } catch (e) {
+        toast('Backup failed: ' + e.message, 'error');
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = 'Backup Now'; }
+      }
+    },
+    downloadExport(type) {
+      if (!this.isUnlocked()) { toast('Unlock edit mode first', 'warn'); return; }
+      const endpointMap = {
+        'card-images': '/api/admin/export/card-images',
+        'corpus-lite': '/api/admin/export/corpus-lite',
+      };
+      const endpoint = endpointMap[type];
+      if (!endpoint) return;
+      const pwd = sessionStorage.getItem('mdSettingsPwd') || '';
+      // Trigger as a link so the browser handles the streamed download natively.
+      const a = document.createElement('a');
+      a.href = endpoint;
+      a.setAttribute('download', '');
+      // Pass auth header via a fetch + blob approach so the password is sent.
+      const btn = document.getElementById(type === 'card-images' ? 'export-card-images-btn' : 'export-corpus-btn');
+      if (btn) { btn.disabled = true; btn.textContent = 'Preparing…'; }
+      fetch(endpoint, { headers: { 'X-Settings-Password': pwd } })
+        .then(res => {
+          if (!res.ok) return res.json().then(j => { throw new Error((j && j.error) || res.statusText); });
+          const cd = res.headers.get('Content-Disposition') || '';
+          const match = cd.match(/filename="([^"]+)"/);
+          const filename = match ? match[1] : (type + '.json');
+          return res.blob().then(blob => ({ blob, filename }));
+        })
+        .then(({ blob, filename }) => {
+          const url = URL.createObjectURL(blob);
+          const link = document.createElement('a');
+          link.href = url;
+          link.download = filename;
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+          URL.revokeObjectURL(url);
+          toast('Downloaded ' + filename, 'success');
+        })
+        .catch(e => toast('Export failed: ' + e.message, 'error'))
+        .finally(() => {
+          if (btn) { btn.disabled = false; btn.textContent = 'Download'; }
+        });
     },
     async refreshAll() {
       const btn = document.getElementById('refresh-all');

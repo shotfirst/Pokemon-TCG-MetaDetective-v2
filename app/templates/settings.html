@@ -94,6 +94,38 @@
   <div id="set-code-gap-body"></div>
 </section>
 
+<section class="card" id="backup-card">
+  <div class="card-head between">
+    <div>
+      <h2>Database Backup</h2>
+      <p class="muted">Daily automated backup to cloud storage. Keeps the 14 most recent dated dumps.</p>
+    </div>
+    <button id="backup-now-btn" class="btn btn-secondary" type="button" disabled>Backup Now</button>
+  </div>
+  <div id="backup-status-line" class="muted" style="font-size:0.875em;padding:0.25rem 0 0.5rem">Loading backup status…</div>
+</section>
+
+<section class="card" id="export-card">
+  <div class="card-head between">
+    <div>
+      <h2>Data Exports</h2>
+      <p class="muted">Download corpus snapshots for reuse by a sister app. Both exports include a generated-date stamp and stream directly — no server-side file creation.</p>
+    </div>
+  </div>
+  <div class="row gap" style="flex-wrap:wrap">
+    <div class="stat-card" style="flex:1;min-width:240px">
+      <div class="stat-label">card-images.json</div>
+      <p class="muted" style="font-size:0.82em;margin:0.35rem 0 0.75rem">Set-code mapping table + every cached card-to-image-URL resolution (card name, set, number, resolved URL). Seeds a sister app image cache without re-resolving.</p>
+      <button id="export-card-images-btn" class="btn btn-secondary" type="button" disabled>Download</button>
+    </div>
+    <div class="stat-card" style="flex:1;min-width:240px">
+      <div class="stat-label">corpus-lite.json</div>
+      <p class="muted" style="font-size:0.82em;margin:0.35rem 0 0.75rem">Tournaments, per-tournament standings (name, division, archetype, record), and archetype card-frequency consensus. Excludes raw round-by-round match logs.</p>
+      <button id="export-corpus-btn" class="btn btn-secondary" type="button" disabled>Download</button>
+    </div>
+  </div>
+</section>
+
 <section class="card">
   <div class="card-head">
     <h2>Scrape Log</h2>

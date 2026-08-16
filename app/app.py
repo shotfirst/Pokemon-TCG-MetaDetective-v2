@@ -15,7 +15,7 @@ except ImportError:
 from flask import Flask, jsonify, render_template, request, abort
 from flask_compress import Compress as _Compress
 
-from . import analytics, card_image, config, db, quiz, scraper, scheduler, set_codes
+from . import analytics, backup as _backup, card_image, config, db, quiz, scraper, scheduler, set_codes
 
 
 app = Flask(__name__, template_folder="templates", static_folder="static")
@@ -1030,6 +1030,253 @@ def api_conversion():
     ))
 
 
+# ---------- API: admin backup ----------
+
+@app.route("/api/admin/backup-status")
+def api_backup_status():
+    """Return metadata about the latest backup. Password-gated."""
+    if not _settings_unlocked():
+        return api_response(error="Settings locked.", status=403)
+    status = _backup.get_backup_status()
+    return api_response(status)
+
+
+@app.route("/api/admin/backup-now", methods=["POST"])
+def api_backup_now():
+    """Trigger an immediate backup + verify in a background thread. Password-gated."""
+    if not _settings_unlocked():
+        return api_response(error="Settings locked.", status=403)
+
+    result_store: dict = {}
+
+    def _run():
+        try:
+            result_store["backup"] = _backup.run_backup()
+            result_store["verify"] = _backup.verify_latest_backup()
+        except Exception as exc:
+            result_store["error"] = str(exc)
+
+    t = threading.Thread(target=_run, daemon=True, name="backup-now")
+    t.start()
+    t.join(timeout=120)  # wait up to 2 min (backup + verify is quick)
+
+    if "error" in result_store:
+        return api_response(error=result_store["error"], status=500)
+    if "backup" not in result_store:
+        return api_response(error="Backup timed out", status=504)
+
+    return api_response({
+        "backup": result_store["backup"],
+        "verify": result_store["verify"],
+    })
+
+
+# ---------- API: admin exports ----------
+
+@app.route("/api/admin/export/card-images")
+def api_export_card_images():
+    """Stream card-images.json: set-code map + every cached card image resolution.
+    Password-gated.
+    """
+    if not _settings_unlocked():
+        return api_response(error="Settings locked.", status=403)
+
+    import json
+    from flask import Response, stream_with_context
+
+    def _generate():
+        generated_at = datetime.utcnow().isoformat(timespec="seconds") + "Z"
+        yield '{"generated_at":"' + generated_at + '",'
+
+        # 1. Set-code map
+        yield '"set_code_map":' + json.dumps(set_codes.SET_CODE_MAP) + ','
+        yield '"known_unmappable":' + json.dumps(sorted(set_codes.KNOWN_UNMAPPABLE)) + ','
+
+        # 2. Card image cache rows
+        yield '"card_image_cache":['
+        first = True
+        with db.db_cursor() as cur:
+            cur.execute(
+                "SELECT cache_key, image_url, cached_at "
+                "FROM card_image_cache ORDER BY cache_key"
+            )
+            for row in cur:
+                # cache_key = "card_name|card_set|card_number"
+                parts = row["cache_key"].split("|", 2)
+                rec = {
+                    "card_name":   parts[0] if len(parts) > 0 else "",
+                    "card_set":    parts[1] if len(parts) > 1 else "",
+                    "card_number": parts[2] if len(parts) > 2 else "",
+                    "image_url":   row["image_url"],
+                    "cached_at":   row["cached_at"],
+                }
+                if not first:
+                    yield ","
+                yield json.dumps(rec)
+                first = False
+        yield "]}"
+
+    filename = "card-images-" + datetime.utcnow().strftime("%Y%m%d") + ".json"
+    return Response(
+        stream_with_context(_generate()),
+        mimetype="application/json",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@app.route("/api/admin/export/corpus-lite")
+def api_export_corpus_lite():
+    """Stream corpus-lite.json: tournaments + standings summaries + archetype consensus.
+    Excludes full round-by-round match logs. Password-gated.
+    """
+    if not _settings_unlocked():
+        return api_response(error="Settings locked.", status=403)
+
+    import json
+    from flask import Response, stream_with_context
+
+    def _generate():
+        generated_at = datetime.utcnow().isoformat(timespec="seconds") + "Z"
+        yield '{"generated_at":"' + generated_at + '",'
+
+        # 1. Tournaments list
+        tournaments = db.list_tournaments()
+        tourney_list = [
+            {
+                "id": t["id"],
+                "name": t["name"],
+                "date": t["date"],
+                "format": t["format"],
+                "location": t["location"],
+                "scrape_status": t["scrape_status"],
+            }
+            for t in tournaments
+            if t.get("scrape_status") == "ok"
+        ]
+        yield '"tournaments":' + json.dumps(tourney_list) + ','
+
+        # 2. Standings: one record per player across all ok tournaments
+        yield '"standings":['
+        first = True
+        with db.db_cursor() as cur:
+            cur.execute(
+                """
+                SELECT p.name, p.division, p.deck_archetype, p.final_standing,
+                       p.record_wins, p.record_losses, p.record_ties,
+                       p.day2_flag, p.country,
+                       t.id AS tournament_id, t.name AS tournament_name, t.date AS tournament_date
+                FROM players p
+                JOIN tournaments t ON p.tournament_id = t.id
+                WHERE t.scrape_status = 'ok'
+                ORDER BY t.date DESC, p.division, p.final_standing
+                """
+            )
+            for row in cur:
+                rec = {
+                    "tournament_id":   row["tournament_id"],
+                    "tournament_name": row["tournament_name"],
+                    "tournament_date": row["tournament_date"],
+                    "name":            row["name"],
+                    "division":        row["division"],
+                    "deck_archetype":  row["deck_archetype"],
+                    "final_standing":  row["final_standing"],
+                    "wins":            row["record_wins"],
+                    "losses":          row["record_losses"],
+                    "ties":            row["record_ties"],
+                    "day2":            bool(row["day2_flag"]),
+                    "country":         row["country"],
+                }
+                if not first:
+                    yield ","
+                yield json.dumps(rec)
+                first = False
+        yield "],"
+
+        # 3. Archetype consensus: aggregate card frequency across all archetypes
+        # Pull distinct archetypes present in the ok tournaments
+        yield '"archetype_consensus":['
+        with db.db_cursor() as cur:
+            cur.execute(
+                """
+                SELECT DISTINCT p.deck_archetype
+                FROM players p
+                JOIN tournaments t ON p.tournament_id = t.id
+                WHERE t.scrape_status = 'ok'
+                  AND p.deck_archetype IS NOT NULL
+                  AND p.deck_archetype != 'Unknown'
+                ORDER BY p.deck_archetype
+                """
+            )
+            archetypes = [r["deck_archetype"] for r in cur.fetchall()]
+
+        first = True
+        for arch in archetypes:
+            # Per-archetype: list count + card frequency table
+            with db.db_cursor() as cur:
+                cur.execute(
+                    """
+                    SELECT d.card_name, d.card_type, d.card_number, d.set_code,
+                           COUNT(DISTINCT d.player_id) AS list_count,
+                           SUM(d.quantity) AS total_copies,
+                           COUNT(DISTINCT d.player_id) AS n_players
+                    FROM decklists d
+                    JOIN players p ON d.player_id = p.id
+                    JOIN tournaments t ON p.tournament_id = t.id
+                    WHERE p.deck_archetype = ?
+                      AND t.scrape_status = 'ok'
+                    GROUP BY d.card_name, d.card_type, d.card_number, d.set_code
+                    ORDER BY list_count DESC, total_copies DESC
+                    """,
+                    (arch,),
+                )
+                cards_raw = cur.fetchall()
+
+                cur.execute(
+                    """
+                    SELECT COUNT(DISTINCT p.id) AS n
+                    FROM players p
+                    JOIN tournaments t ON p.tournament_id = t.id
+                    WHERE p.deck_archetype = ?
+                      AND t.scrape_status = 'ok'
+                    """,
+                    (arch,),
+                )
+                _tl_row = cur.fetchone()
+                total_lists = int(_tl_row["n"]) if _tl_row else 1
+
+            cards = [
+                {
+                    "card_name":   r["card_name"],
+                    "card_type":   r["card_type"],
+                    "set_code":    r["set_code"],
+                    "card_number": r["card_number"],
+                    "list_count":  r["list_count"],
+                    "avg_copies":  round(r["total_copies"] / r["list_count"], 2) if r["list_count"] else 0,
+                    "frequency_pct": round(r["list_count"] / total_lists * 100, 1),
+                }
+                for r in cards_raw
+            ]
+
+            rec = {
+                "archetype":   arch,
+                "total_lists": total_lists,
+                "cards":       cards,
+            }
+            if not first:
+                yield ","
+            yield json.dumps(rec)
+            first = False
+
+        yield "]}"
+
+    filename = "corpus-lite-" + datetime.utcnow().strftime("%Y%m%d") + ".json"
+    return Response(
+        stream_with_context(_generate()),
+        mimetype="application/json",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
 # ---------- security headers ----------
 @app.after_request
 def add_security_headers(response):
@@ -1147,6 +1394,20 @@ def _backfill_missing_decklists_if_needed() -> None:
         scraper.log.exception("Missing-decklists backfill failed: %s", e)
 
 
+def _startup_backup() -> None:
+    """Run a backup + verify at startup so each fresh deploy is immediately protected."""
+    try:
+        result = _backup.run_backup()
+        scraper.log.info("Startup backup complete: %s", result)
+        verify = _backup.verify_latest_backup()
+        scraper.log.info(
+            "Startup backup verify: verified=%s counts=%s",
+            verify["verified"], verify["backup_counts"],
+        )
+    except Exception as e:  # noqa: BLE001
+        scraper.log.warning("Startup backup failed (non-fatal): %s", e)
+
+
 def _warn_unmapped_set_codes() -> None:
     """Log a warning for any set codes in the DB not covered by SET_CODE_MAP."""
     try:
@@ -1222,6 +1483,8 @@ def create_app() -> Flask:
         with _startup_db_sem:
             fn()
 
+    # Backup at t=3 s — after logging, before heavy backfills, uses _startup_db_sem.
+    threading.Thread(target=_delayed_db, args=(_startup_backup, 3), daemon=True).start()
     threading.Thread(target=_delayed_db, args=(initial_scrape_if_pending, 4), daemon=True).start()
     threading.Thread(target=_delayed_db, args=(_backfill_country_if_needed, 6), daemon=True).start()
     threading.Thread(target=_delayed_db, args=(_backfill_set_codes_if_needed, 8), daemon=True).start()
