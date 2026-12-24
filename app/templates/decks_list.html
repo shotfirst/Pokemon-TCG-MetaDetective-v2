@@ -1,15 +1,16 @@
 {% extends "base.html" %}
 {% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/page-decks.css') }}?v={{ static_v }}" />{% endblock %}
 {% block content %}
+{% import '_skeleton.html' as sk %}
 <section class="hero">
   <h1 class="page-title">Decks</h1>
-  <p class="measured-line" data-measured></p>
+  <p class="measured-line" data-measured>&nbsp;</p>
   <p class="page-sub">Every deck by share of players and results. Open one for matchups and cards.</p>
 </section>
 
 <section class="card">
-  <div class="card-head between">
-    <h2>All decks</h2>
+  <div class="decks-bar">
+    <h2 class="decks-h2">All decks</h2>
     <div class="modal-toolbar">
       <div class="seg-toggle" data-decks-mode role="group" aria-label="Variant grouping">
         <button type="button" data-mode="family" class="seg-btn is-active">Families</button>
@@ -17,29 +18,29 @@
       </div>
       <input type="text" id="decks-search" class="input" placeholder="Find a deck" aria-label="Find a deck" />
     </div>
+    <div class="chip-row chip-row--wrap" id="decks-chips" role="group" aria-label="Deck filter">
+      <button type="button" class="chip is-active" data-chip="all" aria-pressed="true">All <span class="chip-n"></span></button>
+      <button type="button" class="chip" data-chip="rising" aria-pressed="false">Rising <span class="chip-n"></span></button>
+      <button type="button" class="chip" data-chip="falling" aria-pressed="false">Falling <span class="chip-n"></span></button>
+      <button type="button" class="chip" data-chip="under2" aria-pressed="false">Sleepers <span class="chip-n"></span></button>
+    </div>
+    <div class="decks-tools">
+      <label class="decks-sort-wrap"><span>Sort by</span><select id="decks-sort" class="select"><option value="usage_share">Usage share</option></select></label>
+      <button class="help-btn" id="decks-help" type="button" aria-label="What the columns mean"><span class="help-i" aria-hidden="true">i</span><span class="help-label">What the columns mean</span></button>
+    </div>
   </div>
-  <div class="chip-row chip-row--wrap" id="decks-chips" role="group" aria-label="Deck filter">
-    <button type="button" class="chip is-active" data-chip="all" aria-pressed="true">All <span class="chip-n"></span></button>
-    <button type="button" class="chip" data-chip="rising" aria-pressed="false">Rising <span class="chip-n"></span></button>
-    <button type="button" class="chip" data-chip="falling" aria-pressed="false">Falling <span class="chip-n"></span></button>
-    <button type="button" class="chip" data-chip="under2" aria-pressed="false">Sleepers <span class="chip-n"></span></button>
-  </div>
-  <div class="decks-tools">
-    <label class="decks-sort-wrap"><span>Sort by</span><select id="decks-sort" class="select"></select></label>
-    <button class="help-btn" id="decks-help" type="button" aria-label="What the columns mean">i</button>
-  </div>
-  <p class="decks-rule" id="decks-rule"></p>
-  <p class="decks-rule" id="decks-mine-key" hidden></p>
+  <p class="decks-rule" id="decks-rule">&nbsp;</p>
+  <p class="decks-rule decks-mine-key" id="decks-mine-key" hidden></p>
   <p class="decks-saved" id="decks-saved" role="status" hidden></p>
   <div id="decks-state"></div>
   <div class="table-wrap decks-list-wrap">
     <table class="data-table sortable" id="decks-table">
       <thead>
         <tr>
-          <th class="col-deck" data-sort="archetype">Deck <button type="button" class="m-sort" data-sort-key="usage_share" data-numeric="1">Usage</button></th>
+          <th class="col-deck" data-sort="archetype"><span class="th-name">Deck</span> <button type="button" class="m-sort" data-sort-key="usage_share" data-numeric="1">Usage<span class="m-hint">, last 3</span></button></th>
           <th class="col-players" data-sort="player_count" data-numeric>Players</th>
           <th class="col-usage" data-sort="usage_share" data-numeric>Usage %</th>
-          <th class="col-wr" data-sort="win_rate" data-numeric><span class="th-long">Win Rate</span><span class="th-short">Win %</span></th>
+          <th class="col-wr" data-sort="win_rate" data-numeric><span class="th-long">Win Rate</span><span class="th-short">Win %</span><span class="th-lead"></span></th>
           <th class="col-field" data-sort="field_rate" data-numeric>Vs this field <button class="info-tip" type="button" aria-label="About the win rate into this field" data-tip="Win rate weighted by the decks you are likely to face.">i</button></th>
           <th class="col-cut" data-sort="cut_index" data-numeric><span class="th-long">Cut index</span><span class="th-short">Cut</span> <button class="info-tip" type="button" aria-label="About the cut index" data-tip="Share of top 32 spots divided by share of the field. 1.0x means the deck made the cut in proportion to its size. S is 1.50x or more, A 1.15x, B 0.80x, C 0.40x. Under 15 spots shows the count.">i</button></th>
           <th class="col-avg" data-sort="avg_placing" data-numeric data-first="asc" title="Average finishing place. Lower is better.">Avg finish</th>
@@ -49,33 +50,29 @@
         </tr>
       </thead>
       <tbody>
-        <tr class="skeleton-row deck-row"><td><span class="skeleton"></span></td><td><span class="skeleton"></span></td><td><span class="skeleton"></span></td><td><span class="skeleton"></span></td><td><span class="skeleton"></span></td><td><span class="skeleton"></span></td><td><span class="skeleton"></span></td><td><span class="skeleton"></span></td><td><span class="skeleton"></span></td><td><span class="skeleton"></span></td></tr>
-        <tr class="skeleton-row deck-row"><td><span class="skeleton"></span></td><td><span class="skeleton"></span></td><td><span class="skeleton"></span></td><td><span class="skeleton"></span></td><td><span class="skeleton"></span></td><td><span class="skeleton"></span></td><td><span class="skeleton"></span></td><td><span class="skeleton"></span></td><td><span class="skeleton"></span></td><td><span class="skeleton"></span></td></tr>
-        <tr class="skeleton-row deck-row"><td><span class="skeleton"></span></td><td><span class="skeleton"></span></td><td><span class="skeleton"></span></td><td><span class="skeleton"></span></td><td><span class="skeleton"></span></td><td><span class="skeleton"></span></td><td><span class="skeleton"></span></td><td><span class="skeleton"></span></td><td><span class="skeleton"></span></td><td><span class="skeleton"></span></td></tr>
-        <tr class="skeleton-row deck-row"><td><span class="skeleton"></span></td><td><span class="skeleton"></span></td><td><span class="skeleton"></span></td><td><span class="skeleton"></span></td><td><span class="skeleton"></span></td><td><span class="skeleton"></span></td><td><span class="skeleton"></span></td><td><span class="skeleton"></span></td><td><span class="skeleton"></span></td><td><span class="skeleton"></span></td></tr>
-        <tr class="skeleton-row deck-row"><td><span class="skeleton"></span></td><td><span class="skeleton"></span></td><td><span class="skeleton"></span></td><td><span class="skeleton"></span></td><td><span class="skeleton"></span></td><td><span class="skeleton"></span></td><td><span class="skeleton"></span></td><td><span class="skeleton"></span></td><td><span class="skeleton"></span></td><td><span class="skeleton"></span></td></tr>
-        <tr class="skeleton-row deck-row"><td><span class="skeleton"></span></td><td><span class="skeleton"></span></td><td><span class="skeleton"></span></td><td><span class="skeleton"></span></td><td><span class="skeleton"></span></td><td><span class="skeleton"></span></td><td><span class="skeleton"></span></td><td><span class="skeleton"></span></td><td><span class="skeleton"></span></td><td><span class="skeleton"></span></td></tr>
-        <tr class="skeleton-row deck-row"><td><span class="skeleton"></span></td><td><span class="skeleton"></span></td><td><span class="skeleton"></span></td><td><span class="skeleton"></span></td><td><span class="skeleton"></span></td><td><span class="skeleton"></span></td><td><span class="skeleton"></span></td><td><span class="skeleton"></span></td><td><span class="skeleton"></span></td><td><span class="skeleton"></span></td></tr>
-        <tr class="skeleton-row deck-row"><td><span class="skeleton"></span></td><td><span class="skeleton"></span></td><td><span class="skeleton"></span></td><td><span class="skeleton"></span></td><td><span class="skeleton"></span></td><td><span class="skeleton"></span></td><td><span class="skeleton"></span></td><td><span class="skeleton"></span></td><td><span class="skeleton"></span></td><td><span class="skeleton"></span></td></tr>
-        <tr class="skeleton-row deck-row"><td><span class="skeleton"></span></td><td><span class="skeleton"></span></td><td><span class="skeleton"></span></td><td><span class="skeleton"></span></td><td><span class="skeleton"></span></td><td><span class="skeleton"></span></td><td><span class="skeleton"></span></td><td><span class="skeleton"></span></td><td><span class="skeleton"></span></td><td><span class="skeleton"></span></td></tr>
-        <tr class="skeleton-row deck-row"><td><span class="skeleton"></span></td><td><span class="skeleton"></span></td><td><span class="skeleton"></span></td><td><span class="skeleton"></span></td><td><span class="skeleton"></span></td><td><span class="skeleton"></span></td><td><span class="skeleton"></span></td><td><span class="skeleton"></span></td><td><span class="skeleton"></span></td><td><span class="skeleton"></span></td></tr>
+        {{ sk.table_rows(12, 10, 'deck-row') }}
       </tbody>
       <tbody id="decks-tail-tbody" hidden></tbody>
     </table>
     <div id="decks-longtail" class="longtail-disclosure" hidden>
       <button type="button" class="longtail-btn" id="decks-longtail-btn">Show long tail</button>
+      <button type="button" class="longtail-btn longtail-hide" id="decks-longtail-hide" hidden>Hide</button>
     </div>
   </div>
   <p class="decks-key">Cut grade: S 1.50x or more, A 1.15x, B 0.80x, C 0.40x, D below. A grey count means too few top 32 spots to grade.</p>
-  <div id="decks-unknown" class="decks-unknown"></div>
+  <div id="decks-unknown" class="decks-unknown"><span class="skel-row sk-note" aria-hidden="true"></span></div>
 </section>
 
 <div class="sheet-backdrop" id="sheet-backdrop" hidden></div>
-<div id="decks-help-sheet" class="sheet" role="dialog" aria-modal="true" aria-labelledby="decks-help-title" hidden>
+<div id="decks-help-sheet" class="sheet" data-scope="none" role="dialog" aria-modal="true" aria-labelledby="decks-help-title" hidden>
   <div class="sheet-head"><h3 class="sheet-title" id="decks-help-title" tabindex="-1">What the columns mean</h3><button type="button" class="sheet-close" aria-label="Close">×</button></div>
   <div class="sheet-body help-body">
     <h4>Usage</h4>
-    <p>The first number is the deck's share of players. The second is its share in the last 3 events.</p>
+    <p>The first number is the deck's share of players. The second is its share in the last 3 events. The tick on the bar marks the second one.</p>
+    <h4>Win rate</h4>
+    <p>Sorted by win rate, the line under each rate is the likely range: 95 times in 100, the real rate falls inside it.</p>
+    <h4>Few games</h4>
+    <p>A deck with under 30 players or 100 games has grey rates. A sort by a rate ranks these last.</p>
     <h4>Average finish</h4>
     <p>The deck's average final place across every event. Lower is better, and big events push it up.</p>
     <h4>Cut index</h4>

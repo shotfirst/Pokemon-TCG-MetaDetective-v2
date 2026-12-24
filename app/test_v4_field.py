@@ -209,7 +209,7 @@ class SyntheticDatabase(unittest.TestCase):
 
     def _forget(self):
         db.bump_db_epoch()
-        analytics.stop_serving_older_results()
+        analytics.begin_request()
         analytics._invalidate_archetype_label_cache()
         analytics._card_hints_warmed = None
         with analytics._cache_lock:
@@ -247,8 +247,14 @@ class EventBaseTests(SyntheticDatabase):
                          "AND tournament_id IN (3,4,5) AND deck_archetype != 'Unknown'")
         self.assertAlmostEqual(row["trend"]["recent_share"], n * 100 / total, delta=0.01)
         self.assertEqual(row["trend"]["direction"], "up")
+        before = self.one("SELECT COUNT(*) FROM players WHERE division='masters' "
+                          "AND tournament_id IN (1,2) AND deck_archetype='Gardevoir'")
+        earlier = self.one("SELECT COUNT(*) FROM players WHERE division='masters' "
+                           "AND tournament_id IN (1,2) AND deck_archetype != 'Unknown'")
+        self.assertAlmostEqual(row["trend"]["baseline_share"], before * 100 / earlier, delta=0.01)
         self.assertAlmostEqual(row["trend"]["delta"],
-                               row["trend"]["recent_share"] - row["usage_share"], delta=0.06)
+                               row["trend"]["recent_share"] - row["trend"]["baseline_share"],
+                               delta=0.06)
 
     def test_dashboard_and_deck_verdict_trends_agree(self):
         for division in ("masters", "seniors", "juniors", None):
@@ -618,8 +624,7 @@ class DayScopeTests(SyntheticDatabase):
 
     def test_day_two_trend_and_cut_use_the_day_two_field(self):
         named = [r for r in self.meta(day=2) if not r["is_unknown"]]
-        for r in named:
-            self.assertEqual(r["trend"]["baseline_share"], r["usage_share"])
+        self.assertAlmostEqual(sum(r["trend"]["baseline_share"] for r in named), 100, delta=0.5)
         self.assertAlmostEqual(sum(r["trend"]["recent_share"] for r in named), 100, delta=0.5)
         self.assertAlmostEqual(sum(r["cut_share"] for r in named), 100, delta=0.5)
 

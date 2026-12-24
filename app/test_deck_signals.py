@@ -189,23 +189,41 @@ class HeadlineTests(unittest.TestCase):
         self.assertEqual(long, "Beats Ceruledge ex, struggles against Dragapult ex.")
         self.assertLessEqual(len(long), 64)
 
+    def test_calls_order_by_cost_and_need_proof(self):
+        from .deck_signals import build_signals, headline_matchups, matchup_calls
+        rows = [{"name": "often, a little", "rate": 46.0, "games": 2000, "share": 10.0},   # 40
+                {"name": "less often, a lot", "rate": 38.0, "games": 900, "share": 6.0},   # 72
+                {"name": "few games", "rate": 20.0, "games": 60, "share": 9.0},
+                {"name": "could be chance", "rate": 46.0, "games": 150, "share": 30.0},
+                {"name": "even", "rate": 48.0, "games": 9000, "share": 20.0},
+                {"name": "win", "rate": 60.0, "games": 400, "share": 3.0}]
+        calls = matchup_calls(rows)
+        self.assertEqual([r["name"] for r in calls["losses"]], ["less often, a lot", "often, a little"])
+        self.assertEqual([r["name"] for r in calls["wins"]], ["win"])
+        # The deck page names the same decks in the same order.
+        raw = [{"opponent": n, "wins": w, "losses": 1000 - w, "ties": 0, "games": 1000}
+               for n, w in (("A", 460), ("B", 380), ("C", 600), ("D", 560))]
+        sig = build_signals(raw, {"Me"}, {"A": 10.0, "B": 6.0, "C": 3.0, "D": 4.0})
+        self.assertEqual([r["opponent"] for r in sig["unfavorable"]], ["B", "A"])
+        self.assertEqual(headline_matchups(sig), "Beats C and D, struggles against B and A.")
+
     def test_build_sparse_none_and_precedence(self):
         from .deck_signals import headline_build
         self.assertIsNone(headline_build({"total_lists": 10, "baseline_card_count": 30, "flex_slots": 30}, []))
         summ = {"total_lists": 40, "baseline_card_count": 30, "flex_slots": 30}
         self.assertEqual(headline_build(summ, []), "Run these 30 cards, then spend 30 slots.")
-        known = headline_build(summ, [{"card_name": "Boss", "delta_wr": 2.0}])
+        known = headline_build(summ, [{"card_name": "Boss", "delta_wr": 2.0, "clear": True}])
         self.assertEqual(known, "Run these 30 cards; the slot that matters most is Boss.")
 
     def test_version_sparse_none(self):
         from .deck_signals import headline_version
         self.assertIsNone(headline_version([]))
         self.assertIsNone(headline_version(None))
-        self.assertIsNone(headline_version([{"card_name": "X", "delta_wr": 3, "with_players": 5, "without_players": 40}]))
-        self.assertIn("with 2 or more", headline_version([{"card_name": "X", "delta_wr": 3, "with_players": 50,
+        self.assertIsNone(headline_version([{"card_name": "X", "delta_wr": 3, "clear": True, "with_players": 5, "without_players": 40}]))
+        self.assertIn("with 2 or more", headline_version([{"card_name": "X", "delta_wr": 3, "clear": True, "with_players": 50,
                                                            "without_players": 40, "split_kind": "B",
                                                            "with_wr": 55.0, "without_wr": 52.0}]))
-        self.assertIn("barely move", headline_version([{"card_name": "X", "delta_wr": 0.4}]))
+        self.assertIn("No clear difference", headline_version([{"card_name": "X", "delta_wr": 9.0}]))
 
     def test_lists_sparse_none(self):
         from .deck_signals import headline_lists

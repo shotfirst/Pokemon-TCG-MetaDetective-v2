@@ -1,7 +1,8 @@
 {% extends "base.html" %}
-{% block title %}{{ archetype }} · MetaDetective{% endblock %}
-{% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/page-deck.css') }}?v={{ static_v }}" />{% endblock %}
+{% block title %}{{ display_name or archetype }} · MetaDetective{% endblock %}
+{% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/page-deck.css') }}?v={{ static_v }}" /><link rel="stylesheet" href="{{ url_for('static', filename='css/page-deck-build.css') }}?v={{ static_v }}" /><link rel="stylesheet" href="{{ url_for('static', filename='css/page-matchups.css') }}?v={{ static_v }}" /><link rel="stylesheet" href="{{ url_for('static', filename='css/page-deck-cards.css') }}?v={{ static_v }}" />{% endblock %}
 {% block content %}
+{% import '_skeleton.html' as sk %}
 <div class="deck-top">
 <section class="deck-vitals-hero" id="deck-vitals-hero">
   <div class="dvh-bg" id="dvh-bg"></div>
@@ -15,9 +16,9 @@
   <!-- Centre: title + vitals -->
   <div class="dvh-center">
     <a class="back-link dvh-back" href="/decks">← All decks</a>
-    <h1 class="dvh-archetype" id="deck-title">{{ archetype }}</h1>
+    <h1 class="dvh-archetype" id="deck-title">{{ display_name or archetype }}</h1>
     <p class="muted disambig" id="deck-alias" hidden></p>
-    <p class="dvh-sub" id="deck-summary"></p>
+    <p class="dvh-sub" id="deck-summary"><span class="skeleton dvh-skel"></span></p>
     <p class="dvh-sample" id="deck-sample">&nbsp;</p>
   </div>
   <button class="pin-btn" id="deck-pin" type="button" aria-pressed="false">
@@ -44,7 +45,12 @@
       </div>
       <span class="dnc-arrow">›</span>
     </button>
+    <button class="deck-nav-card dvh-vbtn" id="deck-versions-btn" type="button" aria-haspopup="dialog" hidden>
+      <span class="dvv-text"><span class="dvv-name" id="deck-versions-name"></span><span class="dvv-sub" id="deck-versions-sub"></span></span>
+      <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
   </div>
+  <div class="dvh-chips" id="deck-version-chips" role="group" aria-label="Versions of this deck" hidden></div>
 </section>
 
 <section class="card verdict-strip" id="verdict-strip" aria-label="Deck verdict">
@@ -59,14 +65,14 @@
 
 <div class="record-block" id="record-block">
   <div class="record-top">
-    <p class="record-line" id="record-line" hidden></p>
+    <p class="record-line" id="record-line">&nbsp;</p>
     <span class="division-cap">Raw win rate by division</span>
     <a class="btn-link" id="compare-link" href="/compare?archetype={{ archetype | urlencode }}">Compare divisions &rsaquo;</a>
   </div>
   <div class="division-strip" id="division-strip" role="group" aria-label="This deck by division">
-    <button class="division-cell division-cell--masters" type="button" data-division="masters"><span class="div-chip div-chip--masters">Masters</span><span class="div-cell-text"></span></button>
-    <button class="division-cell division-cell--seniors" type="button" data-division="seniors"><span class="div-chip div-chip--seniors">Seniors</span><span class="div-cell-text"></span></button>
-    <button class="division-cell division-cell--juniors" type="button" data-division="juniors"><span class="div-chip div-chip--juniors">Juniors</span><span class="div-cell-text"></span></button>
+    <button class="division-cell division-cell--masters" type="button" data-division="masters"><span class="div-chip div-chip--masters">Masters</span><span class="div-cell-text"><span class="skeleton div-cell-skel"></span></span></button>
+    <button class="division-cell division-cell--seniors" type="button" data-division="seniors"><span class="div-chip div-chip--seniors">Seniors</span><span class="div-cell-text"><span class="skeleton div-cell-skel"></span></span></button>
+    <button class="division-cell division-cell--juniors" type="button" data-division="juniors"><span class="div-chip div-chip--juniors">Juniors</span><span class="div-cell-text"><span class="skeleton div-cell-skel"></span></span></button>
   </div>
 </div>
 
@@ -80,20 +86,45 @@
       <button class="seg-btn" type="button" data-grain="variant" aria-pressed="false">Versions</button>
     </div>
   </div>
-  <div class="rounds" id="rounds-strip" hidden></div>
-  <div id="signals-body"><div class="muted decklist-state">Loading&hellip;</div></div>
+  <div class="rounds" id="rounds-strip"><div class="rounds-head"><h3>Your rounds</h3></div><span class="skel-row rounds-skel"></span></div>
+  <div id="signals-body">{{ sk.rows(12, 'sk-signals') }}</div>
 </section>
 
-<section class="card" id="version-section" hidden>
+<section class="card" id="version-section">
   <div class="card-head">
     <h2 class="section-title"><span class="eyebrow">Pick your version</span><span class="headline" hidden></span></h2>
   </div>
-  <div id="version-body"></div>
+  <div id="version-body">{{ sk.rows(3, 'sk-version') }}</div>
+</section>
+</div>
+
+<div class="deck-col deck-col--right">
+<section class="card" id="build-section">
+  <div class="card-head">
+    <h2 class="section-title"><span class="eyebrow">Start your list</span><span class="headline" hidden></span></h2>
+  </div>
+  <div id="consensus-list">{{ sk.rows(14, 'sk-core') }}</div>
+  <div class="btn-row build-actions">
+    <button class="btn btn-ghost" id="copy-consensus-btn" type="button" disabled>Copy list</button>
+    <button class="btn btn-ghost" id="download-consensus-btn" type="button" hidden disabled>Save image</button>
+    <button class="btn btn-ghost" id="core-gallery" type="button" disabled>Card view</button>
+  </div>
 </section>
 
+<section class="card" id="featured-lists">
+  <div class="card-head">
+    <h2 class="section-title"><span class="eyebrow">Real Day 2 lists</span><span class="headline" hidden></span></h2>
+  </div>
+  <div id="featured-body">{{ sk.rows(4, 'sk-lists') }}</div>
+  <button class="btn btn-ghost btn-block" id="players-browse" type="button" disabled>Browse all lists</button>
+  <select id="player-select" class="select sr-only-select" aria-label="Choose a Day Two player"></select>
+</section>
+</div>
+
+<div class="deck-col deck-col--foot">
 <section class="card" id="day2-delta">
   <details id="day2-delta-details">
-    <summary id="day2-delta-summary">What Day 2 players changed</summary>
+    <summary id="day2-delta-summary">Day 2 changes</summary>
     <p class="muted card-sub">Cards that gained or lost ground among lists that made Day 2.</p>
     <div id="day2-delta-body"></div>
   </details>
@@ -126,29 +157,6 @@
   </details>
 </section>
 </div>
-
-<div class="deck-col deck-col--right">
-<section class="card" id="build-section">
-  <div class="card-head">
-    <h2 class="section-title"><span class="eyebrow">Start your list</span><span class="headline" hidden></span></h2>
-  </div>
-  <div id="consensus-list"></div>
-  <div class="btn-row build-actions">
-    <button class="btn btn-ghost" id="copy-consensus-btn" type="button" disabled>Copy list</button>
-    <button class="btn btn-ghost" id="download-consensus-btn" type="button" hidden disabled>Save image</button>
-    <button class="btn btn-ghost" id="core-gallery" type="button" disabled>Card view</button>
-  </div>
-</section>
-
-<section class="card" id="featured-lists">
-  <div class="card-head">
-    <h2 class="section-title"><span class="eyebrow">Real Day 2 lists</span><span class="headline" hidden></span></h2>
-  </div>
-  <div id="featured-body"><div class="muted decklist-state">Loading&hellip;</div></div>
-  <button class="btn btn-ghost btn-block" id="players-browse" type="button" disabled>Browse all lists</button>
-  <select id="player-select" class="select sr-only-select" aria-label="Choose a Day Two player"></select>
-</section>
-</div>
 </div>
 
 <div class="sheet-backdrop" id="sheet-backdrop" hidden></div>
@@ -167,7 +175,7 @@
     </section>
     <section class="explain" id="explain-trend">
       <h3>field share, last 3 events</h3>
-      <p>How much of the field played this deck at the last 3 events with published lists. It is a share of players, not a win rate. The arrow compares it with the whole period.</p>
+      <p>How much of the field played this deck at the last 3 events with published lists. It is a share of players, not a win rate. The arrow compares it with the earlier events of the period. It points up or down only when the gap is 1 point or more and larger than chance explains.</p>
       <p id="explain-trend-now" hidden></p>
     </section>
     <section class="explain" id="explain-day2">
@@ -182,16 +190,42 @@
   </div>
 </div>
 
-<div class="sheet" id="matchup-sheet" role="dialog" aria-modal="true" aria-labelledby="matchup-sheet-title" hidden>
-  <div class="sheet-head"><span class="sheet-title" id="matchup-sheet-title" tabindex="-1">All matchups</span><button class="sheet-close" type="button" aria-label="Close">&times;</button></div>
+<div class="sheet sheet--tall" id="versions-sheet" role="dialog" aria-modal="true" aria-labelledby="versions-title" hidden>
+  <div class="sheet-head"><span class="sheet-title" id="versions-title" tabindex="-1">Versions</span><button class="sheet-close" type="button" aria-label="Close">&times;</button></div>
   <div class="sheet-body">
-    <div class="matchup-tools">
-    <input type="search" id="matchup-search" class="input sheet-search" placeholder="Find a deck" aria-label="Find a deck" />
+    <p class="ver-lead">Share, and win rate against this field</p>
+    <div id="versions-list"></div>
+  </div>
+</div>
+
+<div class="sheet" id="wins-sheet" role="dialog" aria-modal="true" aria-labelledby="wins-title" hidden>
+  <div class="sheet-head"><span class="sheet-title" id="wins-title" tabindex="-1">Wins you can expect</span><button class="sheet-close" type="button" aria-label="Close">&times;</button></div>
+  <div class="sheet-body" id="wins-body"></div>
+</div>
+
+<div class="sheet" id="matchup-sheet" role="dialog" aria-modal="true" aria-labelledby="matchup-sheet-title" hidden>
+  <div class="sheet-head"><span class="sheet-title" id="matchup-sheet-title" tabindex="-1">All matchups</span>
     <div class="seg-toggle grain-toggle" id="matchup-grain" role="group" aria-label="Group opponents by">
       <button class="seg-btn is-active" type="button" data-grain="family" aria-pressed="true">Families</button>
       <button class="seg-btn" type="button" data-grain="variant" aria-pressed="false">Versions</button>
-    </div>
-    </div>
+    </div><button class="sheet-close" type="button" aria-label="Close">&times;</button></div>
+  <div class="sheet-body">
+    <div class="matchup-tools">
+    <input type="search" id="matchup-search" class="input sheet-search" placeholder="Find a deck" aria-label="Find a deck" />
+    <select id="matchup-sort-one" aria-label="Sort matchups">
+      <option value="faced">Most faced</option>
+      <option value="rate">By rate</option>
+      <option value="swing">Biggest impact</option>
+      <option value="games:desc">Games &#9660;</option>
+      <option value="games:asc">Games &#9650;</option>
+      <option value="win_rate:desc">Rate &#9660;</option>
+      <option value="win_rate:asc">Rate &#9650;</option>
+      <option value="rounds_of_9:asc">Faced &#9650;</option>
+      <option value="opponent:asc">Name A-Z</option>
+      <option value="opponent:desc">Name Z-A</option>
+      <option value="wins:desc" hidden>Record &#9660;</option>
+      <option value="wins:asc" hidden>Record &#9650;</option>
+    </select>
     <div class="seg-toggle" id="matchup-sort" role="group" aria-label="Sort matchups">
       <button class="seg-btn is-active" type="button" data-sort="faced">Most faced</button>
       <button class="seg-btn" type="button" data-sort="rate">By rate</button>
@@ -216,6 +250,7 @@
       <button class="chip" type="button" data-filter="thin">Thin</button>
       <button class="chip" type="button" data-filter="all">All</button>
     </div>
+    </div>
     <p class="muted matchup-note" id="matchup-note" hidden></p>
     <div class="table-wrap">
       <table class="data-table sortable" id="matchup-table">
@@ -223,7 +258,7 @@
           <th data-sort="opponent">Opponent</th>
           <th data-sort="win_rate" data-numeric>Rate</th>
           <th data-sort="games" data-numeric>Games</th>
-          <th title="Wins, losses, ties">Record</th>
+          <th data-sort="wins" data-numeric title="Wins, losses, ties">Record</th>
           <th data-sort="rounds_of_9" data-numeric>Faces</th>
           <th>Cards</th>
         </tr></thead>
@@ -253,6 +288,10 @@
 <div class="sheet" id="player-sheet" role="dialog" aria-modal="true" aria-labelledby="player-sheet-title" hidden>
   <div class="sheet-head"><span class="sheet-title" id="player-sheet-title" tabindex="-1">All Day 2 lists</span><button class="sheet-close" type="button" aria-label="Close">&times;</button></div>
   <div class="sheet-body">
+    <div class="seg-toggle" id="picker-with" role="group" aria-label="Lists with or without the card" hidden>
+      <button class="seg-btn is-active" type="button" data-with="1" aria-pressed="true">Runs it</button>
+      <button class="seg-btn" type="button" data-with="0" aria-pressed="false">Does not</button>
+    </div>
     <input type="search" id="player-search" class="input sheet-search" placeholder="Player or event" aria-label="Player or event" />
     <div class="chip-row" id="player-chips" role="group" aria-label="Placing filter">
       <button class="chip" type="button" data-div="masters">Masters</button>
@@ -281,10 +320,12 @@
       <button class="btn btn-sm btn-ghost" id="download-core-sheet" type="button">Save image</button>
     </div>
     <div class="decklist-head-controls" id="individual-list-actions" hidden>
+      <button class="btn btn-primary" id="start-from-list" type="button" hidden>Start from this list</button>
       <div class="seg-toggle" id="individual-view-toggle" role="group" aria-label="Individual view">
         <button class="seg-btn is-active" data-mode="list">List</button>
         <button class="seg-btn" data-mode="gallery">Gallery</button>
       </div>
+      <button class="btn btn-sm btn-ghost" id="individual-card-view" type="button">Card view</button>
       <button class="btn btn-sm btn-ghost" id="copy-individual-btn" type="button" hidden disabled>Copy</button>
       <button class="btn btn-sm btn-ghost" id="download-individual-btn" type="button" hidden disabled>Save image</button>
     </div>

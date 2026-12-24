@@ -31,7 +31,7 @@ const check = (n, ok, v) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (v !== 
     check(label + ' z-index 300', i.z === '300', i.z);
     check(label + ' footer 60 px', Math.round(i.foot) === 60, i.foot);
     check(label + ' focus on title', i.focus === 'round-sheet-title', i.focus);
-    check(label + ' summary text', /^Expected [\d.]+ wins of 9 \([\d.]+ to [\d.]+\) in an average Masters event$/.test(i.summary), i.summary);
+    check(label + ' summary text', /^Expected [\d.]+ wins of 9 in an average Masters event\. Most runs land (between \d+ and \d+|on \d+)\.$/.test(i.summary), i.summary);
     check(label + ' rows 1 to 13 incl. mirror and else', i.rows >= 2 && i.rows <= 12 && i.mirror && /^Everyone else · [\d.]+% of the field$/.test(i.else), i.rows);
     check(label + ' event select has average + events', i.opts >= 2 && /^Average event \(\d+ players\)$/.test(i.optTxt), i.optTxt);
     if (label === 'desktop') check('desktop side panel 420 wide', Math.round(i.w) === 420, i.w);
@@ -43,6 +43,7 @@ const check = (n, ok, v) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (v !== 
     await p.waitForFunction(() => !/average/.test(document.getElementById('round-summary').textContent));
     check(label + ' named event label', true, await p.$eval('#round-summary', e => e.textContent));
     await p.keyboard.press('Escape');
+    await p.waitForFunction(() => document.getElementById('round-sheet').hidden, null, { timeout: 2000 }).catch(() => {}); // leaves in 160 ms
     check(label + ' Escape closes', await p.$eval('#round-sheet', e => e.hidden));
     const h1 = await p.evaluate(() => document.documentElement.scrollHeight);
     check(label + ' zero page growth', h1 === h0, h0 + '/' + h1);

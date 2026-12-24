@@ -47,7 +47,7 @@ _stale_snapshot_deadlines: dict[str, float] = {}
 
 # Bump when a cached response shape changes so a deploy never serves an old
 # cached shape from a snapshot or a warm entry.
-ANALYTICS_CACHE_VERSION = 6
+ANALYTICS_CACHE_VERSION = 9
 
 
 def _ck(*parts) -> str:
@@ -156,11 +156,6 @@ def _cget(key: str):
     return None, False
 
 
-def stop_serving_older_results() -> None:
-    """Reset this thread before a new request."""
-    _thread_mode.serve_key = None
-
-
 def serve_older_result(key: str) -> bool:
     """Let this request answer from an older default result while it is redone.
 
@@ -239,13 +234,101 @@ def _cput(key: str, value) -> None:
 # ---------------------------------------------------------------------------
 # Singleflight (request coalescing) — prevents N concurrent cold-cache misses
 # for the same key from each re-running the full SQL computation independently.
-# The first thread ("leader") computes and populates the cache; followers block
-# on an Event (≤ 60 s) and then serve the cached result.  If the leader fails
-# before calling _sf_release, followers time out and compute independently —
-# the slot is also cleaned up by the follower on timeout so it doesn't persist.
+# The first thread ("leader") computes and populates the cache; followers wait
+# for it and then read the cached result. If the leader fails, one follower
+# takes its place, never all of them. A follower that has waited
+# SHARED_WAIT_S gets StillComputing, which the app answers with a 503 that says
+# when to come back: the work goes on, and nobody starts it a second time.
+#
+# Cold work is also counted: at most COLD_SLOTS computations run side by side
+# for visitors (background work is on top), so a crowd on many scopes waits its turn instead of
+# filling memory. A thread that waits for somebody else's answer gives its slot
+# back first, so two threads can never hold each other up.
 # ---------------------------------------------------------------------------
+SHARED_WAIT_S = 25.0
+_WARM_WAIT_S = 120.0
+COLD_SLOTS = 2
+COLD_ALONE_RSS_MB = 240
 _sf_lock = _threading.Lock()
 _sf_events: dict[str, _threading.Event] = {}
+_cold_slots = _threading.BoundedSemaphore(COLD_SLOTS)
+_cold_running = [0]
+
+
+class StillComputing(Exception):
+    """The answer is being worked out; ask again in a few seconds."""
+
+
+def begin_request() -> None:
+    """Start the clock of one visitor's request on this thread."""
+    _thread_mode.serve_key = None
+    _thread_mode.slot_key = None
+    _slot_give()
+    _thread_mode.give_up_at = _time.monotonic() + SHARED_WAIT_S
+
+
+def end_request() -> None:
+    _thread_mode.give_up_at = None
+    _thread_mode.slot_key = None
+    _slot_give()
+
+
+def _is_visitor() -> bool:
+    return getattr(_thread_mode, "give_up_at", None) is not None
+
+
+def _wait_limit() -> float:
+    """Seconds this thread may still wait. One limit covers the whole request;
+    work already done for it buys at least five more."""
+    if not _is_visitor():
+        return _WARM_WAIT_S
+    return max(5.0, _thread_mode.give_up_at - _time.monotonic())
+
+
+def _slot_take() -> None:
+    if not _cold_slots.acquire(timeout=_wait_limit()):
+        raise StillComputing()
+    _thread_mode.cold_slot = True
+    with _sf_lock:
+        _cold_running[0] += 1
+    # Close to the limit, cold work runs alone: hand pages back and let the
+    # other computation end before this one starts to fill memory.
+    for _ in range(20):
+        if (_proc_rss_mb() or 0) <= COLD_ALONE_RSS_MB or _cold_running[0] < 2:
+            break
+        from . import pressure_recovery
+        pressure_recovery.release_memory()
+        _time.sleep(0.15)
+
+
+def _slot_give() -> None:
+    if getattr(_thread_mode, "cold_slot", False):
+        _thread_mode.cold_slot = False
+        with _sf_lock:
+            _cold_running[0] -= 1
+        _cold_slots.release()
+
+
+def _sf_follow(key: str, evt: _threading.Event):
+    """Wait for the thread that computes *key*.
+
+    Returns (is_leader, event, value). is_leader is True when the first thread
+    failed and this one has to compute in its place."""
+    had_slot = getattr(_thread_mode, "cold_slot", False)
+    _slot_give()
+    deadline = _time.monotonic() + _wait_limit()
+    try:
+        while evt.wait(timeout=max(0.0, deadline - _time.monotonic())):
+            val, hit = _cget(key)
+            if hit:
+                return False, evt, val
+            leader, evt = _sf_claim(key)
+            if leader:
+                return True, evt, None
+        raise StillComputing()
+    finally:
+        if had_slot and not getattr(_thread_mode, "cold_slot", False):
+            _slot_take()
 
 
 def _sf_claim(key: str) -> tuple[bool, _threading.Event]:
@@ -266,14 +349,27 @@ def _sf_claim(key: str) -> tuple[bool, _threading.Event]:
             return False, evt
         evt = _threading.Event()
         _sf_events[key] = evt
-        return True, evt
+    # The outermost computation of a visitor's thread takes the slot; the
+    # results it is built from run inside it.
+    if _is_visitor() and not getattr(_thread_mode, "cold_slot", False):
+        try:
+            _slot_take()
+        except StillComputing:
+            _sf_release(key, evt)
+            raise
+        _thread_mode.slot_key = key
+    return True, evt
 
 
 def _sf_release(key: str, evt: _threading.Event) -> None:
     """Release the compute slot and wake any follower threads.  Idempotent."""
     with _sf_lock:
-        _sf_events.pop(key, None)
+        if _sf_events.get(key) is evt:
+            del _sf_events[key]
     evt.set()
+    if getattr(_thread_mode, "slot_key", None) == key:
+        _thread_mode.slot_key = None
+        _slot_give()
 
 
 def _single_flight(key: str, compute):
@@ -283,12 +379,9 @@ def _single_flight(key: str, compute):
         return val
     leader, evt = _sf_claim(key)
     if not leader:
-        evt.wait(timeout=60.0)
-        val, hit = _cget(key)
-        if hit:
+        leader, evt, val = _sf_follow(key, evt)
+        if not leader:
             return val
-        with _sf_lock:
-            _sf_events.pop(key, None)
     try:
         val = compute()
         _cput(key, val)
@@ -418,12 +511,9 @@ def _card_hint_rows(division: Optional[str],
         return _val  # type: ignore[return-value]
     _sf_leader, _sf_evt = _sf_claim(_key)
     if not _sf_leader:
-        _sf_evt.wait(timeout=60.0)
-        _val, _hit = _cget(_key)
-        if _hit:
+        _sf_leader, _sf_evt, _val = _sf_follow(_key, _sf_evt)
+        if not _sf_leader:
             return _val  # type: ignore[return-value]
-        with _sf_lock:
-            _sf_events.pop(_key, None)
     try:
         flt_sql, flt_args = _player_filter(division, tournament_ids)
         with db.db_cursor() as cur:
@@ -713,19 +803,36 @@ def field_coverage(division: Optional[str],
     }
 
 
-def trend_block(recent_share: Optional[float], baseline_share: Optional[float],
-                recent_events: int) -> dict:
-    """The one trend shape. The direction follows the delta that is printed."""
+NO_EARLIER_EVENTS = "No earlier events to compare with."
+
+
+def trend_block(f: Optional[dict]) -> dict:
+    """The one trend, from a field stats row: the last events against the earlier
+    ones of the same scope. The last events never count on both sides.
+
+    `baseline_share` is the share in the earlier events; a deck absent from one
+    side counts as 0 there. The direction follows the delta that is printed.
+    Without earlier events there is no trend: direction "none" and a note.
+    """
     from .deck_signals import trend_direction
-    base = round(baseline_share or 0.0, 2)
-    if recent_share is None:
-        return {"direction": "flat", "recent_share": None, "baseline_share": base,
-                "delta": None, "recent_events": recent_events or 0}
-    recent = round(recent_share, 2)
-    delta = round(recent - base, 1)
-    return {"direction": trend_direction(delta, 0.0, recent_events or 0),
-            "recent_share": recent, "baseline_share": base, "delta": delta,
-            "recent_events": recent_events or 0}
+    f = f or {}
+    recent, recent_total = f.get("recent_players") or 0, f.get("recent_total") or 0
+    events = f.get("recent_events") or 0
+    if not recent_total:
+        return {"direction": "flat", "recent_share": None, "baseline_share": None,
+                "delta": None, "recent_events": events, "earlier_events": 0}
+    now = round(recent * 100.0 / recent_total, 2)
+    earlier = (f.get("players") or 0) - recent
+    earlier_total = (f.get("total_players") or 0) - recent_total
+    earlier_events = max(0, (f.get("events") or 0) - events)
+    if earlier_total <= 0 or not earlier_events:
+        return {"direction": "none", "recent_share": now, "baseline_share": None,
+                "delta": None, "recent_events": events, "earlier_events": 0,
+                "note": NO_EARLIER_EVENTS}
+    base = round(earlier * 100.0 / earlier_total, 2)
+    return {"direction": trend_direction(recent, recent_total, earlier, earlier_total),
+            "recent_share": now, "baseline_share": base, "delta": round(now - base, 1),
+            "recent_events": events, "earlier_events": earlier_events}
 
 
 # --- real day rounds ---
@@ -885,9 +992,7 @@ def _field_rows_for(division: Optional[str], tournament_ids: Optional[list[int]]
         cut_share = d["cut"] * 100.0 / total_cut if total_cut else 0.0
         cut_index = (round(cut_share / usage, 2)
                      if usage > 0 and d["cut"] > 0 else None)
-        trend = trend_block(d["recent"] * 100.0 / rec_total if rec_total else None,
-                            usage, len(recent))
-        out.append({
+        row = {
             "archetype": label,
             "players": d["players"], "games": games,
             "wins": d["wins"], "losses": d["losses"], "ties": d["ties"],
@@ -899,12 +1004,14 @@ def _field_rows_for(division: Optional[str], tournament_ids: Optional[list[int]]
             "cut_slots": d["cut"], "cut_events": len(d["cut_ev"]),
             "cut_share": round(cut_share, 2), "cut_index": cut_index,
             "cut_band": cut_band(cut_index, d["cut"]),
-            "recent_share": trend["recent_share"],
-            "recent_events": trend["recent_events"],
-            "trend": trend["direction"],
+            "recent_players": d["recent"], "recent_total": rec_total,
+            "recent_events": len(recent),
             "events": base["events"], "total_players": total_players,
             "total_cut_slots": total_cut, "computed_at": now,
-        })
+        }
+        trend = trend_block(row)
+        row.update(recent_share=trend["recent_share"], trend=trend["direction"])
+        out.append(row)
     out.sort(key=lambda r: -r["players"])
     return out
 
@@ -914,6 +1021,7 @@ _FIELD_COLS = (
     "win_rate", "day2_rate", "cut_slots", "cut_events", "cut_share",
     "cut_index", "cut_band", "recent_share", "recent_events", "trend",
     "events", "total_players", "total_cut_slots", "computed_at",
+    "recent_players", "recent_total",
 )
 
 
@@ -961,7 +1069,9 @@ def read_field_stats(division: Optional[str], tournament_ids: Optional[list[int]
     with db.db_cursor() as cur:
         cur.execute(sql, (label, key, merge))
         rows = [dict(r) for r in cur.fetchall()]
-    if rows:
+    # A row without `recent_total` was written by an older version, for example
+    # after a rollback. Its trend follows another rule, so the scope is redone.
+    if rows and all(r["recent_total"] is not None for r in rows):
         return rows
     # An empty scope legitimately has no rows; computing it is cheap and bounded.
     ids = tournament_ids
@@ -1004,7 +1114,7 @@ def field_summary(division: Optional[str], tournament_ids: Optional[list[int]],
 def _field_stats_stored(division: str, scope_key: str, merge: str) -> bool:
     with db.db_cursor() as cur:
         cur.execute("SELECT 1 FROM archetype_field_stats WHERE division = ? "
-                    "AND scope_key = ? AND merge = ? LIMIT 1",
+                    "AND scope_key = ? AND merge = ? AND recent_total IS NOT NULL LIMIT 1",
                     (division, scope_key, merge))
         return cur.fetchone() is not None
 
@@ -1073,13 +1183,17 @@ def attach_field_keys(stats: list[dict], division: Optional[str],
         row["cut_share"] = f.get("cut_share")
         row["cut_index"] = f.get("cut_index")
         row["cut_band"] = f.get("cut_band")
-        row["trend"] = trend_block(f.get("recent_share"), f.get("usage_share"),
-                                   f.get("recent_events") or 0)
-        if not f:
-            row["trend"]["baseline_share"] = None
+        row["trend"] = trend_block(f)
         rate, coverage = rates.get(row["archetype"]) or (None, 0.0)
         row["field_rate"] = rate
         row["field_coverage"] = coverage
+    # The small decks the dashboard's Off meta watch would accept: same proof.
+    proven = [r for r in stats if not _is_unnamed(r["archetype"])
+              and (r.get("player_count") or 0) >= _CARD_MIN_PLAYERS
+              and (r.get("games") or 0) >= _CARD_MIN_GAMES]
+    small = {r["archetype"] for r in _off_meta_pool(proven, division, tournament_ids, merge, scope, day)}
+    for row in stats:
+        row["off_meta"] = row["archetype"] in small
     return stats
 
 
@@ -1144,13 +1258,93 @@ def _card_rows_for_day(division, tournament_ids, merge, scope, day) -> list[dict
                              tournament_ids=tournament_ids, day=day):
         if r["is_unknown"]:
             continue
+        f = field.get(r["archetype"]) or {}
         rows.append({
-            **(field.get(r["archetype"]) or {}),
+            **f, "trend_block": trend_block(f),
             "archetype": r["archetype"], "players": r["player_count"],
             "usage_share": r["usage_share"], "win_rate": round(r["win_rate"], 1),
             "games": r["games"], "day2_rate": round(r["day2_conversion"], 1),
         })
     return rows
+
+
+_OFF_META_SHARE = 2.0  # percent of the field: above it a deck is no surprise
+_OFF_META_PILOTS = 3
+
+
+def _top_cut_facts(division, tournament_ids, merge, day) -> dict:
+    """{deck: {"slots", "expected", "draws", "pilots"}} for the top cut.
+
+    `expected` adds up, event by event, the slots times the deck's share of that
+    event and division. One overall share would favour decks played at small
+    events, where top 32 is half the field. A pilot is a name and a country, so
+    one player with three results counts once."""
+    base = _event_base(division, tournament_ids)
+    flt_sql, flt_args = _player_filter(division, tournament_ids, day=2 if day == 2 else None)
+
+    def label(arch):
+        return _family_of(arch) if merge == "family" else arch
+    size: dict = {}
+    slots: dict = {}
+    played: dict = {}
+    out: dict = {}
+    with db.db_cursor() as cur:
+        cur.execute(
+            f"SELECT p.deck_archetype AS arch, p.tournament_id AS tid, p.division AS div, "
+            f"COUNT(*) AS n FROM players p WHERE 1=1 {flt_sql} "
+            f"GROUP BY p.deck_archetype, p.tournament_id, p.division", flt_args)
+        for r in cur.fetchall():
+            at = (r["tid"], r["div"])
+            if at not in base["pairs"] or _is_unknown(r["arch"]):
+                continue
+            size[at] = size.get(at, 0) + r["n"]
+            here = played.setdefault(label(r["arch"]), {})
+            here[at] = here.get(at, 0) + r["n"]
+        cur.execute(
+            f"SELECT p.deck_archetype AS arch, p.tournament_id AS tid, p.division AS div, "
+            f"p.name AS name, p.country AS country FROM players p "
+            f"WHERE p.final_standing BETWEEN 1 AND {_CUT_RANK} {flt_sql}", flt_args)
+        for r in cur.fetchall():
+            at = (r["tid"], r["div"])
+            if at not in base["pairs"] or _is_unknown(r["arch"]):
+                continue
+            slots[at] = slots.get(at, 0) + 1
+            d = out.setdefault(label(r["arch"]), {"slots": 0, "people": {}})
+            d["slots"] += 1
+            d["people"].setdefault(db.fold_name(r["name"] or ""), set()).add(
+                (r["country"] or "").strip().lower())
+    draws = sum(slots.values())
+    for deck, d in out.items():
+        d["draws"] = draws
+        d["expected"] = sum(slots.get(at, 0) * n / size[at] for at, n in played[deck].items())
+        # A row without a country may be anybody of that name: never a new pilot.
+        d["pilots"] = sum(max(1, len(c - {""})) for c in d.pop("people").values())
+    return out
+
+
+def _off_meta_pool(rows, division, tournament_ids, merge, scope, day) -> list[dict]:
+    """Small decks that take more top cut slots than chance and their share allow.
+
+    Every small deck is a try, so the bar rises with their number: with no small
+    deck better than its share, the card shows up on 1 page in 20 at most."""
+    from .chance import more_than_its_share
+    small = [x for x in rows if 0 < (x.get("usage_share") or 0) < _OFF_META_SHARE]
+    pool = [x for x in small if (x.get("cut_index") or 0) >= 1.15
+            and (x.get("cut_slots") or 0) >= _OFF_META_PILOTS
+            and (x.get("cut_events") or 0) >= 2]
+    if not pool:
+        return []
+    ids = (last6w_tournament_ids() if scope == "last6w" and tournament_ids is None
+           else tournament_ids)
+    facts = _single_flight(_ck("top_cut_facts", division, ids, merge, day),
+                           lambda: _top_cut_facts(division, ids, merge, day))
+    out = []
+    for x in pool:
+        f = facts.get(x["archetype"])
+        if f and f["pilots"] >= _OFF_META_PILOTS and more_than_its_share(
+                f["slots"], f["draws"], f["expected"] / f["draws"], len(small)):
+            out.append(x)
+    return out
 
 
 def signal_cards(division: Optional[str], tournament_ids: Optional[list[int]],
@@ -1169,9 +1363,10 @@ def signal_cards(division: Optional[str], tournament_ids: Optional[list[int]],
               else read_field_stats(division, tournament_ids, merge, scope=scope))
     rows = [r for r in source if not _is_unnamed(r.get("archetype"))]
 
+    trends = {r["archetype"]: r.get("trend_block") or trend_block(r) for r in rows}
+
     def delta(r):
-        return trend_block(r.get("recent_share"), r.get("usage_share"),
-                           r.get("recent_events") or 0)["delta"]
+        return trends[r["archetype"]]["delta"]
 
     def fmt_idx(r):
         return "n/a" if r.get("cut_index") is None else f"{r['cut_index']:.2f}x"
@@ -1195,17 +1390,18 @@ def signal_cards(division: Optional[str], tournament_ids: Optional[list[int]],
                       [{"label": f"Top {_CUT_RANK} slots", "value": str(r["cut_slots"])},
                        {"label": "Share", "value": f"{r['usage_share']:.1f}%"}, wr(r)]))
     for rule, label, sign, pool in (
-            (3, "Rising", 1, [x for x in rows if (delta(x) or 0) >= 1.0]),
-            (4, "Falling", -1, [x for x in rows if (delta(x) or 0) <= -1.0])):
-        if not pool or (pool[0].get("recent_events") or 0) < 2:
+            (3, "Rising", 1, [x for x in rows if trends[x["archetype"]]["direction"] == "up"]),
+            (4, "Falling", -1, [x for x in rows if trends[x["archetype"]]["direction"] == "down"])):
+        if not pool:
             continue
         r = max(pool, key=lambda x: sign * delta(x))
         move = ("\u25b2 +" if sign > 0 else "\u25bc \u2212") + f"{abs(delta(r)):.1f}"
         unit = f"pts in last {r['recent_events']} events"
+        t = trends[r["archetype"]]
         picks.append((rule, label, r, f"{move} {unit}", move, unit,
-                      [{"label": "Overall", "value": f"{r['usage_share']:.1f}%"},
+                      [{"label": "Before", "value": f"{t['baseline_share']:.1f}%"},
                        {"label": f"Last {r['recent_events']}",
-                        "value": f"{r['recent_share']:.1f}%"}, wr(r)]))
+                        "value": f"{t['recent_share']:.1f}%"}, wr(r)]))
     proven = [x for x in rows if (x.get("players") or 0) >= _CARD_MIN_PLAYERS
               and (x.get("games") or 0) >= _CARD_MIN_GAMES]
     q = [x for x in proven if x["games"] >= _BEST_RATE_MIN_GAMES]
@@ -1216,9 +1412,7 @@ def signal_cards(division: Optional[str], tournament_ids: Optional[list[int]],
                       [{"label": "Games", "value": f"{r['games']:,}"},
                        {"label": "Share", "value": f"{r['usage_share']:.1f}%"},
                        {"label": "Cut index", "value": fmt_idx(r)}]))
-    q = [x for x in proven if (x.get("usage_share") or 0) < 2.0
-         and (x.get("cut_index") or 0) >= 1.15 and (x.get("cut_slots") or 0) >= 3
-         and (x.get("cut_events") or 0) >= 2]
+    q = _off_meta_pool(proven, division, tournament_ids, merge, scope, day)
     if q:
         r = max(q, key=lambda x: x["cut_index"])
         picks.append((6, "Off meta watch", r,
@@ -1272,6 +1466,29 @@ def _warmup_tasks() -> list[tuple]:
     return tasks
 
 
+def _next_pages() -> list[tuple]:
+    """(deck, division) of the pages people open from the dashboard."""
+    pages = []
+    for division, n in (("masters", 4), ("juniors", 1)):
+        rows = archetype_stats(division=division, merge_families=True)
+        pages += [(r["archetype"], division) for r in rows if not r["is_unknown"]][:n]
+    return pages
+
+
+def warm_deck_page(archetype: str, division: Optional[str]) -> None:
+    """Fill what the deck route reads, in the order it reads it."""
+    consensus_profile(archetype, division, None)
+    deck_matchup_signals(archetype, division=division, tournament_ids=None)
+    deck_family_signals(archetype, division=division, tournament_ids=None)
+    featured_lists(archetype, division=division, tournament_ids=None)
+    day2_delta(archetype, division=division, tournament_ids=None)
+    deck_matchups(archetype, division, None)
+    deck_verdict(archetype, division, None)
+    deck_core(archetype, division=division, tournament_ids=None)
+    players_for_archetype(archetype, division=None, tournament_ids=None)
+    deck_round_projection(archetype, division=division, tournament_ids=None)
+
+
 def warmup_cache(logger=None) -> None:
     """Warm the default family dashboard, not the combinatorial filter space.
 
@@ -1320,6 +1537,13 @@ def warmup_cache(logger=None) -> None:
                                  stop=_over_budget)
             except Exception:  # noqa: BLE001
                 _log.exception("Field stats warmup failed (non-fatal)")
+        for name, division in ([] if _over_budget() else _next_pages()):
+            if _over_budget():
+                break
+            try:
+                warm_deck_page(name, division)
+            except Exception:  # noqa: BLE001
+                _log.exception("Deck page warmup failed (non-fatal): %s", name)
         # Stored headline cards change only with new lists.
         with _cache_lock:
             generation = _cache_generation
@@ -1645,13 +1869,9 @@ def archetype_stats(division: Optional[str] = None, min_players: int = 1,
     # Singleflight: only one thread computes for this key; others wait.
     _sf_leader, _sf_evt = _sf_claim(_key)
     if not _sf_leader:
-        _sf_evt.wait(timeout=60.0)
-        _val, _hit = _cget(_key)
-        if _hit:
+        _sf_leader, _sf_evt, _val = _sf_follow(_key, _sf_evt)
+        if not _sf_leader:
             return _val  # type: ignore[return-value]
-        # Leader failed or timed out; clean up stale slot and compute independently.
-        with _sf_lock:
-            _sf_events.pop(_key, None)
     try:
         results = _archetype_stats_uncached(
             division, min_players, merge_families, tournament_ids, day)
@@ -1765,15 +1985,21 @@ def _archetype_stats_uncached(division, min_players, merge_families,
     ranked = [r for r in results if not r["is_unknown"]]
     if ranked:
         win_rates = [r["win_rate"] for r in ranked]
-        day2s = [r["day2_conversion"] for r in ranked]
-        placings = [r["avg_placing"] for r in ranked if r["avg_placing"] is not None]
+        # One scale: versions are scored between the best and worst family of
+        # the same scope, so a deck without versions scores the same in both.
+        scale = ranked if merge_families else [
+            r for r in archetype_stats(division, min_players, True, tournament_ids, day)
+            if not r["is_unknown"]] or ranked
+        scale_wr = [r["win_rate"] for r in scale]
+        day2s = [r["day2_conversion"] for r in scale]
+        placings = [r["avg_placing"] for r in scale if r["avg_placing"] is not None]
 
-        wr_min, wr_max = min(win_rates), max(win_rates)
+        wr_min, wr_max = min(scale_wr), max(scale_wr)
         d2_min, d2_max = min(day2s), max(day2s)
         pl_min, pl_max = (min(placings), max(placings)) if placings else (0, 1)
 
         def norm(v: float, lo: float, hi: float) -> float:
-            return 0.5 if hi == lo else (v - lo) / (hi - lo)
+            return 0.5 if hi == lo else min(1.0, max(0.0, (v - lo) / (hi - lo)))
 
         avg_usage = sum(r["usage_share"] for r in ranked) / len(ranked)
         avg_winrate = sum(win_rates) / len(win_rates)
@@ -2002,12 +2228,9 @@ def matchup_matrix(division: Optional[str] = None, min_matches: int = 5,
     # Singleflight: only one thread computes for this key; others wait.
     _sf_leader, _sf_evt = _sf_claim(_key)
     if not _sf_leader:
-        _sf_evt.wait(timeout=60.0)
-        _val, _hit = _cget(_key)
-        if _hit:
+        _sf_leader, _sf_evt, _val = _sf_follow(_key, _sf_evt)
+        if not _sf_leader:
             return _val  # type: ignore[return-value]
-        with _sf_lock:
-            _sf_events.pop(_key, None)
     try:
         result = _matchup_matrix_uncached(
             division, min_matches, top_n, merge_families, tournament_ids, day)
@@ -2069,6 +2292,30 @@ def _matchup_matrix_uncached(division, min_matches, top_n, merge_families,
             m = matchups.setdefault(pair, {"wins": 0, "losses": 0, "ties": 0})
             m[field] += n
 
+    # The matchups that cost and give each deck most, among all decks of the
+    # field and not only the ones on the grid (deck_signals.matchup_calls).
+    from .deck_signals import exact_rate, matchup_calls
+    shares = {s["archetype"]: s.get("usage_share") or 0 for s in stats}
+    shown = {s["archetype"]: s.get("display_name") for s in stats}
+    tallies: dict = {a: {} for a in top}
+    for arch1, arch2, outcome, _n, n in pair_rows:
+        a1, a2 = _label(arch1), _label(arch2)
+        if not n or outcome not in slots or a1 == a2:
+            continue
+        mine, theirs = slots[outcome]
+        for a, b, field in ((a1, a2, mine), (a2, a1, theirs)):
+            if a in tallies and b in shares:
+                m = tallies[a].setdefault(b, {"wins": 0, "losses": 0, "ties": 0})
+                m[field] += n
+
+    def _calls(deck):
+        rows = [{"name": b, "display_name": shown.get(b) or b, "share": shares[b],
+                 "rate": exact_rate(m["wins"], m["losses"], m["ties"]),
+                 "games": m["wins"] + m["losses"] + m["ties"], **m}
+                for b, m in tallies[deck].items()]
+        return {side: [{**r, "rate": round(r["rate"], 1)} for r in got]
+                for side, got in matchup_calls(rows).items()}
+
     matrix = []
     for a1 in top:
         row = []
@@ -2101,6 +2348,7 @@ def _matchup_matrix_uncached(division, min_matches, top_n, merge_families,
             "card_category": hints[a][1],
             "opp_share": _by_name[a].get("usage_share") if _list_on else None,
             "win_rate": _by_name[a].get("win_rate") if _list_on else None,
+            "calls": _calls(a),
         }
         for a in top
     ]
@@ -2148,8 +2396,12 @@ def archetype_conversion_stats(
     division: Optional[str] = None,
     tournament_ids: Optional[list[int]] = None,
     merge_families: bool = False,
+    everyone: bool = False,
 ) -> list[dict]:
     """Return per-archetype Day-1 / Day-2 conversion stats.
+
+    `everyone` drops the share floor: also every deck with 30 or more
+    Day 1 players. Its rows say `thin` under 100.
 
     Each row contains:
         archetype, players_d1, day2s, conv_pct,
@@ -2160,7 +2412,8 @@ def archetype_conversion_stats(
     events that have lists. Players, share and Day 2 rate are therefore the
     same numbers the Decks page shows for the same scope.
     """
-    _key = _ck("archetype_conversion_stats", division, tournament_ids, merge_families)
+    _key = _ck("archetype_conversion_stats", division, tournament_ids, merge_families,
+               *(("everyone",) if everyone else ()))
     _val, _hit = _cget(_key)
     if _hit:
         # Lazy-fill card hints stored as None on cold compute.
@@ -2172,14 +2425,11 @@ def archetype_conversion_stats(
     # Singleflight: only one thread computes for this key; others wait.
     _sf_leader, _sf_evt = _sf_claim(_key)
     if not _sf_leader:
-        _sf_evt.wait(timeout=60.0)
-        _val, _hit = _cget(_key)
-        if _hit:
+        _sf_leader, _sf_evt, _val = _sf_follow(_key, _sf_evt)
+        if not _sf_leader:
             return _val  # type: ignore[return-value]
-        with _sf_lock:
-            _sf_events.pop(_key, None)
     try:
-        out = _conversion_uncached(division, tournament_ids, merge_families)
+        out = _conversion_uncached(division, tournament_ids, merge_families, everyone)
         _cput(_key, out)
         return out
     finally:
@@ -2187,7 +2437,10 @@ def archetype_conversion_stats(
             _sf_release(_key, _sf_evt)
 
 
-def _conversion_uncached(division, tournament_ids, merge_families) -> list[dict]:
+CONVERSION_MIN_PLAYERS, CONVERSION_THIN_PLAYERS = 30, 100
+
+
+def _conversion_uncached(division, tournament_ids, merge_families, everyone=False) -> list[dict]:
     stats = [s for s in archetype_stats(division=division, merge_families=merge_families,
                                         tournament_ids=tournament_ids)
              if not s["is_unknown"]]
@@ -2212,7 +2465,9 @@ def _conversion_uncached(division, tournament_ids, merge_families) -> list[dict]
 
     out = []
     for s in stats:  # already ordered by players
-        if s["usage_share"] < min_share:
+        # The long list always holds the short one, whatever the field's size.
+        if s["usage_share"] < min_share and not (
+                everyone and s["player_count"] >= CONVERSION_MIN_PLAYERS):
             continue
         d1 = records[1].get(s["archetype"], (0, 0, 0))
         d2 = records[2].get(s["archetype"], (0, 0, 0))
@@ -2231,6 +2486,8 @@ def _conversion_uncached(division, tournament_ids, merge_families) -> list[dict]
         row["display_name"] = s["display_name"] if merge_families else s["archetype"]
         row["base_events"] = base["events"]
         row["base_players"] = base["named"]
+        if everyone:
+            row["thin"] = s["player_count"] < CONVERSION_THIN_PLAYERS
         out.append(row)
 
     hints = card_hints_for([r["archetype"] for r in out], division, tournament_ids)
@@ -2246,12 +2503,9 @@ def _cached_deck_call(name, compute, archetype, division, tournament_ids):
         return _val
     _sf_leader, _sf_evt = _sf_claim(_key)
     if not _sf_leader:
-        _sf_evt.wait(timeout=60.0)
-        _val, _hit = _cget(_key)
-        if _hit:
+        _sf_leader, _sf_evt, _val = _sf_follow(_key, _sf_evt)
+        if not _sf_leader:
             return _val
-        with _sf_lock:
-            _sf_events.pop(_key, None)
     try:
         out = compute(archetype, division, tournament_ids)
         _cput(_key, out)
@@ -2469,6 +2723,71 @@ def _opponent_shares(division, tournament_ids) -> dict:
                                      tournament_ids=tournament_ids)}
 
 
+def event_contents() -> dict:
+    """{event id: players, players_by_division, named, lists_in, lists}, cached.
+
+    `named` players have a known deck. `lists_in` players have their cards
+    stored, counted as Settings counts them (scraper.decklist_coverage)."""
+    def compute():
+        with db.db_cursor() as cur:
+            cur.execute(
+                f"""
+                SELECT p.tournament_id AS tid, p.division AS division, COUNT(*) AS players,
+                       SUM(CASE WHEN {_unknown_sql("p")} THEN 0 ELSE 1 END) AS named,
+                       SUM(CASE WHEN p.decklist_url IS NOT NULL AND s.player_id IS NOT NULL
+                                 AND (p.final_standing IS NULL OR p.final_standing <=
+                                      CASE WHEN p.division = 'masters' THEN ? ELSE ? END)
+                                THEN 1 ELSE 0 END) AS lists_in
+                FROM players p
+                LEFT JOIN (SELECT DISTINCT player_id FROM decklists) s ON s.player_id = p.id
+                GROUP BY p.tournament_id, p.division
+                """, (_config.MAX_DECKLISTS_MASTERS, _config.MAX_DECKLISTS_PER_DIVISION))
+            rows = [dict(r) for r in cur.fetchall()]
+        out: dict = {}
+        for r in rows:
+            e = out.setdefault(str(r["tid"]), {"players": 0, "players_by_division": {},
+                                               "named": 0, "lists_in": 0})
+            e["players"] += r["players"]
+            e["players_by_division"][r["division"]] = r["players"]
+            e["named"] += r["named"] or 0
+            e["lists_in"] += r["lists_in"] or 0
+        for e in out.values():
+            e["lists"] = ("none" if not e["named"]
+                          else "some" if e["lists_in"] * 2 < e["players"] else "in")
+        return out
+    return _single_flight(_ck("event_contents"), compute)
+
+
+_SIBLING_KEYS = ("archetype", "display_name", "player_count", "games", "usage_share",
+                 "win_rate", "field_rate", "field_coverage")
+
+
+def deck_siblings(archetype: str, division: Optional[str] = None,
+                  tournament_ids: Optional[list[int]] = None,
+                  scope: Optional[str] = None) -> dict:
+    """{family, siblings}: the whole family, then each of its versions by players.
+
+    A family with one version has nobody to compare with: an empty list."""
+    fam = _family_of(archetype)
+    names = _archetypes_for_label(fam)
+    if len(names) < 2 or _is_unknown(archetype):
+        return {"family": None, "siblings": []}
+
+    def pick(merge):
+        rows = archetype_stats(division=division, merge_families=merge, tournament_ids=tournament_ids)
+        rows = [dict(r) for r in rows if (r["archetype"] == fam if merge else r["archetype"] in names)]
+        attach_field_keys(rows, division, tournament_ids, "family" if merge else "variant", scope)
+        return [{**{k: r.get(k) for k in _SIBLING_KEYS}, "is_current": r["archetype"] == archetype}
+                for r in rows]
+    family = pick(True)
+    siblings = sorted(pick(False), key=lambda r: (-(r["player_count"] or 0), r["archetype"]))
+    # The plain name of a family is also the name of one version: the page of
+    # that name is the family's page.
+    for r in siblings:
+        r["is_current"] = r["is_current"] and archetype != fam
+    return {"family": family[0] if family else None, "siblings": siblings}
+
+
 def deck_display_name(label: str) -> str:
     """The version's full name when the family has one version, else the label."""
     names = _archetypes_for_label(label)
@@ -2572,6 +2891,15 @@ def deck_known(label: str) -> bool:
     _archetypes_for_label(label)  # fills the shared list of names
     names = _archetypes_for_label_all_names
     return not names or any(n == label or _family_of(n) == label for n in names)
+
+
+def decks_named(typed: str) -> list[str]:
+    """Stored deck names that hold every typed word (see db.fold_name)."""
+    words = db.fold_name(typed)
+    if not words:
+        return []
+    _archetypes_for_label("Unknown")  # fills the shared list of names
+    return [n for n in _archetypes_for_label_all_names if n and db.words_match(n, words)]
 
 
 def real_deck_name(label: str) -> Optional[str]:
@@ -2750,8 +3078,7 @@ def _deck_verdict_uncached(archetype, division=None, tournament_ids=None):
     # reads the version's row, not its family's.
     t = fstats.get(archetype) or field_stats_by_archetype(
         division, tournament_ids, "variant").get(archetype) or {}
-    trend = trend_block(t.get("recent_share"), t.get("usage_share", usage),
-                        t.get("recent_events") or 0)
+    trend = trend_block(t)
     return {
         "field_weighted_win_rate": round(rate, 1),
         "weighted": weighted is not None,
@@ -2764,7 +3091,8 @@ def _deck_verdict_uncached(archetype, division=None, tournament_ids=None):
             **trend,
             "recent_share": round(usage if trend["recent_share"] is None
                                   else trend["recent_share"], 1),
-            "baseline_share": round(usage, 1),
+            "baseline_share": (None if trend["baseline_share"] is None
+                               else round(trend["baseline_share"], 1)),
             "overall_share": round(usage, 1),
         },
         "usage_share": round(usage, 1),
@@ -3204,12 +3532,9 @@ def anti_meta_stats(
     # Singleflight: only one thread computes for this key; others wait.
     _sf_leader, _sf_evt = _sf_claim(_key)
     if not _sf_leader:
-        _sf_evt.wait(timeout=60.0)
-        _val, _hit = _cget(_key)
-        if _hit:
+        _sf_leader, _sf_evt, _val = _sf_follow(_key, _sf_evt)
+        if not _sf_leader:
             return _fill_target_card_fields(_val)
-        with _sf_lock:
-            _sf_events.pop(_key, None)
 
     try:
         result = _anti_meta_uncached(division, tournament_ids)
@@ -3337,13 +3662,13 @@ def _anti_meta_uncached(division, tournament_ids) -> dict:
     # Copy recommendation based on combined % of full field
     if combined_pct >= 40:
         rec = "2-copy"
-        rec_reason = f"{combined_pct:.0f}% of the field runs a Psychic-weak or Dragon target — strong case for 2 copies."
+        rec_reason = f"{combined_pct:.0f}% of the field runs a Psychic-weak or Dragon target. That is a strong case for 2 copies."
     elif combined_pct >= 22:
         rec = "1-copy"
-        rec_reason = f"{combined_pct:.0f}% of the field runs a target deck — 1 copy provides meaningful coverage."
+        rec_reason = f"{combined_pct:.0f}% of the field runs a target deck, so 1 copy pays off."
     else:
         rec = "skip"
-        rec_reason = f"Only {combined_pct:.0f}% of the field runs a target deck — the coverage gain is too small to justify a slot."
+        rec_reason = f"Only {combined_pct:.0f}% of the field runs a target deck: too few to give it a slot."
 
     return {
         "total_players": total,
@@ -3702,25 +4027,25 @@ def insights(division: Optional[str] = None, merge_families: bool = False,
     # Singleflight: only one thread computes for this key; others wait.
     _sf_leader, _sf_evt = _sf_claim(_key)
     if not _sf_leader:
-        _sf_evt.wait(timeout=60.0)
-        _val, _hit = _cget(_key)
-        if _hit:
+        _sf_leader, _sf_evt, _val = _sf_follow(_key, _sf_evt)
+        if not _sf_leader:
             return _val  # type: ignore[return-value]
-        with _sf_lock:
-            _sf_events.pop(_key, None)
+    try:
+        cards = _insights_uncached(division, merge_families, tournament_ids, day)
+        _cput(_key, cards)
+        return cards
+    finally:
+        _sf_release(_key, _sf_evt)
+
+
+def _insights_uncached(division, merge_families, tournament_ids, day) -> list[dict]:
     stats = archetype_stats(division, merge_families=merge_families,
                             tournament_ids=tournament_ids, day=day)
     if not stats:
-        _cput(_key, [])
-        if _sf_leader:
-            _sf_release(_key, _sf_evt)
         return []
     # Exclude placeholder archetype labels from all insight picks.
     stats = [s for s in stats if (s["archetype"] or "").lower().strip() not in _PLACEHOLDER_ARCHETYPES]
     if not stats:
-        _cput(_key, [])
-        if _sf_leader:
-            _sf_release(_key, _sf_evt)
         return []
     cards: list[dict] = []
     seen_archetypes: set[str] = set()
@@ -4026,7 +4351,4 @@ def insights(division: Optional[str] = None, merge_families: bool = False,
         else:
             c["card_category"] = None
 
-    _cput(_key, cards)
-    if _sf_leader:
-        _sf_release(_key, _sf_evt)
     return cards

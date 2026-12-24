@@ -1,9 +1,13 @@
 """MetaScope — Pokémon TCG Meta Dashboard Flask app."""
 from __future__ import annotations
 
+import functools
+import hashlib
 import os
 import threading
+import time
 from datetime import datetime
+from pathlib import Path
 from urllib.parse import urlparse
 
 try:
@@ -18,6 +22,7 @@ from flask_compress import Compress as _Compress
 from . import analytics, backup as _backup, card_image, config, db, pressure_recovery, quiz, scraper, scheduler, set_codes
 
 
+pressure_recovery.limit_heap_arenas()
 app = Flask(__name__, template_folder="templates", static_folder="static")
 app.config["JSON_SORT_KEYS"] = False
 app.config["TEMPLATES_AUTO_RELOAD"] = True
@@ -39,9 +44,18 @@ app.config["COMPRESS_MIMETYPES"] = [
 ]
 _Compress(app)
 
-# Stamp computed once at process start — changes on every deploy/restart,
-# which is exactly when browsers need to fetch fresh JS/CSS.
-_STATIC_VERSION = str(int(datetime.utcnow().timestamp()))
+def _static_stamp() -> str:
+    """A stamp of the CSS and JS files themselves. A restarted worker keeps it,
+    so browsers fetch the files again only when one of them changed."""
+    digest = hashlib.sha1()
+    root = Path(app.static_folder)
+    for path in sorted(p for d in ("css", "js") for p in (root / d).rglob("*") if p.is_file()):
+        digest.update(path.relative_to(root).as_posix().encode() + b"\0")
+        digest.update(path.read_bytes() + b"\0")
+    return digest.hexdigest()[:10]
+
+
+_STATIC_VERSION = _static_stamp()
 
 
 @app.context_processor
@@ -69,6 +83,52 @@ def api_response(data=None, error=None, status: int = 200):
         ),
         status,
     )
+
+
+def _come_back(message: str, seconds: int = 3):
+    """503 that says when to ask again. The page waits that long and retries."""
+    response, status = api_response(error=message, status=503)
+    response.headers["Retry-After"] = str(seconds)
+    return response, status
+
+
+# One computation for everybody who asks for the same answer at the same time.
+_answers_lock = threading.Lock()
+_answers: dict[str, dict] = {}
+
+
+def shared_answer(view):
+    """The first visitor computes; the others wait and get the same bytes.
+
+    Nothing is kept once the answer is out. If the first one fails, the next
+    in line takes over. After analytics.SHARED_WAIT_S the ones who wait are
+    told to come back, so a slow answer never piles up threads."""
+    @functools.wraps(view)
+    def wrapper(*args, **kwargs):
+        key = request.path + "?" + "&".join(
+            f"{k}={v}" for k, v in sorted(request.args.items(multi=True)))
+        give_up = time.monotonic() + analytics.SHARED_WAIT_S
+        while True:
+            with _answers_lock:
+                slot = _answers.get(key)
+                first = slot is None
+                if first:
+                    slot = _answers[key] = {"done": threading.Event(), "copy": None}
+            if first:
+                try:
+                    response = app.make_response(view(*args, **kwargs))
+                    if response.status_code == 200:
+                        slot["copy"] = (response.get_data(), response.mimetype)
+                    return response
+                finally:
+                    with _answers_lock:
+                        _answers.pop(key, None)
+                    slot["done"].set()
+            if not slot["done"].wait(max(0.0, give_up - time.monotonic())):
+                return _come_back("Still working on this one.")
+            if slot["copy"]:
+                return app.response_class(slot["copy"][0], mimetype=slot["copy"][1])
+    return wrapper
 
 
 @app.before_request
@@ -158,8 +218,13 @@ def deck_detail(archetype: str):
                 app.logger.exception("most played decks failed")
         return render_template("404.html", deck_query=archetype, closest=closest,
                                popular=popular), 404
+    try:
+        shown = analytics.deck_display_name(archetype)
+    except Exception:  # noqa: BLE001  the page corrects the name itself
+        app.logger.exception("deck display name failed")
+        shown = archetype
     return render_template("deck_detail.html", page="decks", archetype=archetype,
-                           supports_day=False)
+                           display_name=shown, supports_day=False)
 
 
 @app.route("/players")
@@ -169,13 +234,39 @@ def players_index():
 
 @app.route("/players/<int:player_id>")
 def player_detail(player_id: int):
+    # The name and the number of rounds are one small read: with them the first
+    # frame has its title and its final height.
+    known = {"name": None, "event": None, "rounds": 9, "cards": 1}
+    try:
+        with db.db_cursor() as cur:
+            cur.execute(
+                "SELECT p.name AS name, t.name AS event, "
+                "(SELECT COUNT(*) FROM rounds r WHERE r.player1_id = p.id OR r.player2_id = p.id) AS rounds, "
+                "(SELECT COUNT(*) FROM (SELECT 1 FROM decklists d WHERE d.player_id = p.id LIMIT 1) one) AS cards "
+                "FROM players p JOIN tournaments t ON p.tournament_id = t.id "
+                "WHERE p.id = ? AND t.scrape_status IN ('ok', 'success')", (player_id,))
+            row = cur.fetchone()
+            if row:
+                known = dict(row)
+    except Exception:  # noqa: BLE001  the page still works without it
+        scraper.log.exception("Player page: could not read the name")
     return render_template("player_detail.html", page="players", player_id=player_id,
-                           supports_day=False)
+                           known=known, supports_day=False)
 
 
 @app.route("/matches")
 def matches_index():
-    return render_template("matches.html", page="matches", supports_day=False)
+    # The newest event without lists gets a note above the matches: keep its
+    # place from the first frame.
+    note = False
+    try:
+        rows = [t for t in db.list_tournaments() if t.get("scrape_status") in ("ok", "success")]
+        newest = max(rows, key=lambda t: str(t.get("date") or ""), default=None)
+        held = analytics.event_contents().get(str(newest["id"])) if newest else None
+        note = bool(held) and held["lists"] == "none"
+    except Exception:  # noqa: BLE001  the page still works, the note moves it once
+        app.logger.exception("matches page: event contents failed")
+    return render_template("matches.html", page="matches", note=note, supports_day=False)
 
 
 @app.route("/compare")
@@ -340,6 +431,7 @@ def _attach_card_fields(stats: list[dict], div: str | None,
 
 
 @app.route("/api/meta")
+@shared_answer
 def api_meta():
     div = _division()
     tids = _tournament_ids()
@@ -353,6 +445,7 @@ def api_meta():
 
 
 @app.route("/api/matchup-matrix")
+@shared_answer
 def api_matrix():
     div = _division()
     return api_response(analytics.matchup_matrix(
@@ -361,6 +454,7 @@ def api_matrix():
 
 
 @app.route("/api/insights")
+@shared_answer
 def api_insights():
     div = _division()
     return api_response(analytics.insights(
@@ -369,6 +463,7 @@ def api_insights():
 
 
 @app.route("/api/signal-cards")
+@shared_answer
 def api_signal_cards():
     """Rule cards for the dashboard (the insights list keeps its list shape)."""
     return api_response(analytics.signal_cards(
@@ -377,6 +472,7 @@ def api_signal_cards():
 
 
 @app.route("/api/anti-meta")
+@shared_answer
 def api_anti_meta():
     """Lillie's Clefairy EX anti-meta module data."""
     return api_response(analytics.anti_meta_stats(
@@ -387,12 +483,13 @@ def api_anti_meta():
 
 
 @app.route("/api/compare-divisions")
+@shared_answer
 def api_compare_divisions():
     try:
         top_n = int(request.args.get("top_n", "25"))
     except ValueError:
         top_n = 25
-    top_n = max(5, min(top_n, 60))
+    top_n = max(5, min(top_n, 200))
     return api_response(analytics.compare_divisions(
         top_n=top_n, tournament_ids=_tournament_ids(),
         merge_families=request.args.get("merge") == "family"))
@@ -400,6 +497,7 @@ def api_compare_divisions():
 
 # ---------- API: decks ----------
 @app.route("/api/decks")
+@shared_answer
 def api_decks():
     div = _division()
     tids = _tournament_ids()
@@ -412,6 +510,7 @@ def api_decks():
 
 
 @app.route("/api/field-summary")
+@shared_answer
 def api_field_summary():
     return api_response(analytics.field_summary(
         _division(), _tournament_ids(),
@@ -419,6 +518,7 @@ def api_field_summary():
 
 
 @app.route("/api/decks/<path:archetype>/neighbors")
+@shared_answer
 def api_deck_neighbors(archetype: str):
     """Return prev/next archetype names by usage_share (family-merged), so the
     deck-detail page can offer Prev/Next navigation through the meta."""
@@ -462,10 +562,13 @@ def api_deck_neighbors(archetype: str):
                           and len(analytics._archetypes_for_label(target)) > 1,
         "position": (idx + 1) if idx >= 0 else None,
         "total": len(names),
+        # The family and its versions, side by side.
+        **analytics.deck_siblings(archetype, div, tids, _scope()),
     })
 
 
 @app.route("/api/decks/<path:archetype>")
+@shared_answer
 def api_deck_detail(archetype: str):
     div = _division()
     tids = _tournament_ids()
@@ -479,6 +582,12 @@ def api_deck_detail(archetype: str):
         var_stats = analytics.archetype_stats(
             division=div, merge_families=False, tournament_ids=tids)
         summary = next((s for s in var_stats if s["archetype"] == archetype), None)
+    if summary is not None and "field_rate" not in summary:
+        # The list pages add these to the shared rows; do not depend on whether
+        # somebody has opened one.
+        grain = "family" if any(s["archetype"] == archetype for s in fam_stats) else "variant"
+        summary = _attach_card_fields(analytics.attach_field_keys(
+            [dict(summary)], div, tids, grain, _scope()), div, tids)[0]
     hint = analytics._headline_card_for_archetype(archetype, division=div, tournament_ids=tids)
     card_cat = analytics._card_category_for_archetype(archetype, tids, div) if hint is None else None
     consensus = analytics.consensus_profile(archetype, division=div, tournament_ids=tids)
@@ -579,7 +688,8 @@ def api_deck_detail(archetype: str):
         # The same block with one row per family: the page's default view.
         "signals_family": families,
         "projection": {k: projection[k] for k in
-                       ("expected_wins", "low", "high", "rounds", "coverage")} if projection else None,
+                       ("expected_wins", "low", "high", "rounds", "coverage", "dist",
+                        "likely_low", "likely_high", "likely_share")} if projection else None,
         "core": analytics.deck_core(archetype, division=div, tournament_ids=tids),
         "featured_lists": featured,
         "day2_delta": day2,
@@ -592,6 +702,7 @@ def api_deck_detail(archetype: str):
 
 
 @app.route("/api/decks/<path:archetype>/round")
+@shared_answer
 def api_deck_round(archetype: str):
     field = 2 if (request.args.get("field") or "1").strip() == "2" else 1
     event = (request.args.get("event") or "avg").strip()
@@ -601,6 +712,7 @@ def api_deck_round(archetype: str):
 
 
 @app.route("/api/decks/<path:archetype>/card-lift")
+@shared_answer
 def api_deck_card_lift(archetype: str):
     from . import deck_choices
     if not config.FEATURE_FLAGS.get("card_lift", True):
@@ -639,6 +751,7 @@ def api_deck_version_players(archetype: str):
 
 
 @app.route("/api/decks/<path:archetype>/viz")
+@shared_answer
 def api_deck_viz(archetype: str):
     div = _division()
     return api_response(analytics.deck_viz(
@@ -647,6 +760,7 @@ def api_deck_viz(archetype: str):
 
 # ---------- API: players ----------
 @app.route("/api/players")
+@shared_answer
 def api_players():
     div = _division()
     archetype = request.args.get("archetype")
@@ -654,6 +768,7 @@ def api_players():
     tids = _tournament_ids()
     name_q = request.args.get("name")
     country = (request.args.get("country") or "").strip().upper()
+    from_place = _int_arg("from", 0, 0, 10**6)
 
     scope_sql, scope_args = db.tournament_scope_sql(tids, "t.id")
     sql = (
@@ -679,11 +794,16 @@ def api_players():
         sql += f" AND p.tournament_id IN ({ph}) "
         args.extend(tids)
     if name_q:
-        sql += " AND p.name LIKE ? "
-        args.append(f"%{name_q}%")
+        match_sql, match_args = db.name_match_sql("p.name", name_q)
+        sql += f" AND ({match_sql}) "
+        args.extend(match_args)
     if country:
         sql += " AND p.country = ? "
         args.append(country)
+    # "#500": the places from 500 on, past the first 1,000 rows of the list.
+    if from_place > 1:
+        sql += " AND p.final_standing >= ? "
+        args.append(from_place)
     # Default sort: place ASC, NULL standings (drops, no-shows) at the end.
     sql += (" ORDER BY CASE WHEN p.final_standing IS NULL THEN 1 ELSE 0 END, "
             " p.final_standing ASC, t.date DESC LIMIT 1000")
@@ -706,6 +826,7 @@ def api_players():
 
 
 @app.route("/api/players/countries")
+@shared_answer
 def api_player_countries():
     """Distinct list of countries with player counts, for the filter dropdown.
 
@@ -788,11 +909,19 @@ def api_player_detail(player_id: int):
                 "result": result,
             })
 
+    day1_last = analytics._day1_last_rounds([player["tournament_id"]]).get(
+        (player["tournament_id"], player["division"]))
+    for r in rounds:
+        r["day"] = None if day1_last is None or r["round_number"] is None else (
+            1 if r["round_number"] <= day1_last else 2)
+
     decklist = analytics.player_decklist(player_id)
     player_hint = analytics.player_headline_card(player_id, decklist)
     return api_response({
         "player": player,
         "rounds": rounds,
+        # Last round of Day 1 at this event, in this division.
+        "day1_rounds": day1_last,
         "decklist": decklist,
         "card_hint": player_hint,
         "card_image_url": card_image.resolve_hint(player_hint, cache_only=True),
@@ -811,6 +940,7 @@ def _int_arg(name: str, default: int, low: int, high: int) -> int:
 
 
 @app.route("/api/matches")
+@shared_answer
 def api_matches():
     """Rounds, newest first. All filters run in SQL, before the limit.
 
@@ -818,8 +948,14 @@ def api_matches():
     deck, without it). `q` matches either player or either deck. With `paged=1`
     data is {rows, total, limit, offset}; otherwise it is the plain list.
     `opponent_exact=1` keeps the opponent to that one version when it shares its
-    name with a family. Paged rows of a pairing carry `side` (the seat of
-    `archetype`) and full version names in deck1_name and deck2_name.
+    name with a family. Paged rows carry full version names in deck1_name and
+    deck2_name and, with `archetype` or `player`, `side`: the seat it sat in.
+    `outcome=won|lost|tie` reads the result from that side, and `totals` counts
+    {won, lost, tie, mirror} for the same filters without it. A mirror (both
+    seats) is counted apart and its rows say `mirror: true`; a bye counts as
+    nothing.
+    `player` and `q` match word by word, in any order, without accents,
+    apostrophes or hyphens; `q` takes a player's name or a deck's.
     """
     div = _division()
     archetype = request.args.get("archetype")
@@ -836,28 +972,32 @@ def api_matches():
 
     tids = _tournament_ids()
     scope_sql, scope_args = db.tournament_scope_sql(tids, "t.id")
+    # With a deck the way in is that deck's players, then their rounds. The plus
+    # signs keep the planner from walking every player through every event.
+    from . import postgres_backend
+    by_deck = "+" if paged and (archetype or opponent) and postgres_backend.backend_name() == "sqlite" else ""
     source = (
         "FROM rounds r "
         "LEFT JOIN players p1 ON r.player1_id = p1.id "
         "LEFT JOIN players p2 ON r.player2_id = p2.id "
-        "JOIN tournaments t ON r.tournament_id = t.id "
+        f"JOIN tournaments t ON {by_deck}r.tournament_id = t.id "
         f"WHERE {scope_sql} "
     )
     args: list = list(scope_args)
     if div and div != "all":
-        source += " AND p1.division = ? "
+        source += f" AND {by_deck}p1.division = ? "
         args.append(div)
     if tids is not None:
         ph = ",".join("?" * len(tids))
-        source += f" AND r.tournament_id IN ({ph}) "
+        source += f" AND {by_deck}r.tournament_id IN ({ph}) "
         args.extend(tids)
     if tournament.isdigit():
-        source += " AND r.tournament_id = ? "
+        source += f" AND {by_deck}r.tournament_id = ? "
         args.append(int(tournament))
     # Events the page leaves out by default, because their lists are not out.
     skip = [int(x) for x in (request.args.get("skip") or "").split(",") if x.strip().isdigit()][:20]
     if skip:
-        source += f" AND r.tournament_id NOT IN ({','.join('?' * len(skip))}) "
+        source += f" AND {by_deck}r.tournament_id NOT IN ({','.join('?' * len(skip))}) "
         args.extend(skip)
 
     def deck_names(label):
@@ -865,6 +1005,9 @@ def api_matches():
         if opponent and merge == "variant":
             return [label]
         return analytics._archetypes_for_label(label)
+
+    def players_of(names):
+        return f"(SELECT id FROM players WHERE deck_archetype IN ({','.join('?' * len(names))}))"
 
     if archetype and opponent:
         a, b = deck_names(archetype), deck_names(opponent)
@@ -874,20 +1017,33 @@ def api_matches():
         source += (f" AND ((p1.deck_archetype IN ({in_a}) AND p2.deck_archetype IN ({in_b})) "
                    f"OR (p1.deck_archetype IN ({in_b}) AND p2.deck_archetype IN ({in_a}))) ")
         args.extend([*a, *b, *b, *a])
+        source += f" AND (r.player1_id IN {players_of(a)} OR r.player2_id IN {players_of(a)}) "
+        args.extend([*a, *a])
     elif archetype or opponent:
         names = deck_names(archetype or opponent)
-        ph = ",".join("?" * len(names))
-        source += f" AND (p1.deck_archetype IN ({ph}) OR p2.deck_archetype IN ({ph})) "
+        source += f" AND (r.player1_id IN {players_of(names)} OR r.player2_id IN {players_of(names)}) "
         args.extend(names)
         args.extend(names)
+    # A typed name is looked up among the players first, then their rounds are
+    # taken: far fewer names to read than there are seats. A seat without a
+    # player row still has its name.
+    def seat_named(seat, text):
+        in_players, a1 = db.name_match_sql("name", text)
+        in_round, a2 = db.name_match_sql(f"r.player{seat}_name", text)
+        return (f"(r.player{seat}_id IN (SELECT id FROM players WHERE {in_players}) "
+                f"OR (r.player{seat}_id IS NULL AND {in_round}))", [*a1, *a2])
+
     if player_q:
-        source += " AND (r.player1_name LIKE ? OR r.player2_name LIKE ?) "
-        args.extend([f"%{player_q}%", f"%{player_q}%"])
+        (one, a1), (two, a2) = seat_named(1, player_q), seat_named(2, player_q)
+        source += f" AND ({one} OR {two}) "
+        args.extend([*a1, *a2])
     if q:
-        like = "%" + "".join("!" + ch if ch in "!%_" else ch for ch in q) + "%"
-        source += (" AND (r.player1_name LIKE ? ESCAPE '!' OR r.player2_name LIKE ? ESCAPE '!' "
-                   "OR p1.deck_archetype LIKE ? ESCAPE '!' OR p2.deck_archetype LIKE ? ESCAPE '!') ")
-        args.extend([like] * 4)
+        (one, a1), (two, a2) = seat_named(1, q), seat_named(2, q)
+        decks = analytics.decks_named(q) or [""]
+        ph = ",".join("?" * len(decks))
+        source += (f" AND ({one} OR {two} OR p1.deck_archetype IN ({ph}) "
+                   f"OR p2.deck_archetype IN ({ph})) ")
+        args.extend([*a1, *a2, *decks, *decks])
     if round_q:
         try:
             round_number = int(round_q)
@@ -898,22 +1054,75 @@ def api_matches():
     if result_q in ("win", "loss", "tie"):
         source += " AND r.result = ? "
         args.append(result_q)
-    sql = (
+    # From one side: whose win it was, for the deck asked about, or the player.
+    # Both seats the same deck is a mirror, neither won nor lost.
+    outcome = request.args.get("outcome")
+    seats, seat_args = None, []
+    if paged and archetype:
+        mine = deck_names(archetype)
+        ph = ",".join("?" * len(mine))
+        seats = [f"(CASE WHEN p{n}.deck_archetype IN ({ph}) THEN 1 ELSE 0 END)" for n in (1, 2)]
+        seat_args = [list(mine), list(mine)]
+    elif paged and player_q:
+        (one, a1), (two, a2) = seat_named(1, player_q), seat_named(2, player_q)
+        seats = [f"(CASE WHEN {x} THEN 1 ELSE 0 END)" for x in (one, two)]
+        seat_args = [a1, a2]
+    totals = None
+    # A bye has nobody in the other seat: a line in the list, not a win.
+    played = " AND NOT (r.player2_id IS NULL AND r.player2_name IS NULL) "
+    base_source, base_args = source, list(args)
+    if seats and outcome in ("won", "lost", "tie"):
+        a, b = {"won": ("win", "loss"), "lost": ("loss", "win"), "tie": ("tie", "tie")}[outcome]
+        source += (played + f" AND {seats[0]} + {seats[1]} = 1 AND r.result = "
+                   f"(CASE WHEN {seats[0]} = 1 THEN ? ELSE ? END) ")
+        args.extend([*seat_args[0], *seat_args[1], *seat_args[0], a, b])
+    columns = (
         "SELECT r.id, r.round_number, r.table_number, r.result, "
         "r.player1_id, r.player2_id, r.player1_name, r.player2_name, "
         "p1.deck_archetype AS deck1, p2.deck_archetype AS deck2, "
         "p1.division AS division, "
         "t.id AS tournament_id, t.name AS tournament_name, t.date AS tournament_date "
-        + source + " ORDER BY t.date DESC, r.round_number DESC"
-        # Pages need a full order, or a row could repeat or go missing.
-        + (", r.id" if paged or offset else "") + " LIMIT ? OFFSET ?"
     )
+    newest = " ORDER BY t.date DESC, r.round_number DESC"
+    if paged or offset:
+        # The page is picked by id first, so the sort carries three small columns
+        # and not every row of the deck; the page's rows are filled in after it.
+        # Pages need a full order, or a row could repeat or go missing.
+        sql = (
+            columns + f"FROM (SELECT r.id AS id {source}{newest}, r.id LIMIT ? OFFSET ?) k "
+            "JOIN rounds r ON r.id = k.id "
+            "LEFT JOIN players p1 ON r.player1_id = p1.id "
+            "LEFT JOIN players p2 ON r.player2_id = p2.id "
+            f"JOIN tournaments t ON r.tournament_id = t.id{newest}, r.id"
+        )
+    else:
+        sql = columns + source + newest + " LIMIT ? OFFSET ?"
 
     total = None
     with db.db_cursor() as cur:
         cur.execute(sql, [*args, limit, offset])
         rows = [dict(r) for r in cur.fetchall()]
-        if paged:
+        if seats:
+            # One pass counts both the sides and, from them, the whole list.
+            bye = "(CASE WHEN r.player2_id IS NULL AND r.player2_name IS NULL THEN 1 ELSE 0 END)"
+            cur.execute(
+                "SELECT s1, s2, bye, result, COUNT(*) AS n FROM (SELECT "
+                f"{seats[0]} AS s1, {seats[1]} AS s2, {bye} AS bye, r.result AS result {base_source}) x "
+                "GROUP BY s1, s2, bye, result", [*seat_args[0], *seat_args[1], *base_args])
+            totals, total = {"won": 0, "lost": 0, "tie": 0, "mirror": 0}, 0
+            for r in cur.fetchall():
+                total += r["n"]
+                if r["bye"]:
+                    continue
+                if r["s1"] and r["s2"]:
+                    totals["mirror"] += r["n"]
+                elif r["result"] == "tie":
+                    totals["tie"] += r["n"]
+                elif r["result"] in ("win", "loss"):
+                    totals["won" if (r["result"] == "win") == bool(r["s1"]) else "lost"] += r["n"]
+            if outcome in ("won", "lost", "tie"):
+                total = totals[outcome]
+        elif paged:
             if rows and len(rows) < limit:
                 total = offset + len(rows)
             else:
@@ -921,11 +1130,19 @@ def api_matches():
                 total = cur.fetchone()["n"]
 
     if paged:
-        own = set(deck_names(archetype)) if archetype and opponent else None
+        own = set(deck_names(archetype)) if archetype else None
         for row in rows:
             row["deck1_name"], row["deck2_name"] = row.get("deck1"), row.get("deck2")
             if own is not None:
-                row["side"] = 1 if row.get("deck1") in own else 2
+                mine = [row.get("deck1") in own, row.get("deck2") in own]
+            elif player_q:
+                words = db.fold_name(player_q)
+                mine = [bool(db.words_match(row.get(f"player{n}_name"), words)) for n in (1, 2)]
+            else:
+                continue
+            row["side"] = 1 if mine[0] else 2
+            if all(mine):
+                row["mirror"] = True
 
     if merge == "family":
         for row in rows:
@@ -935,7 +1152,8 @@ def api_matches():
                 row["deck2"] = analytics._family_of(row["deck2"])
 
     if paged:
-        return api_response({"rows": rows, "total": total, "limit": limit, "offset": offset})
+        return api_response({"rows": rows, "total": total, "limit": limit, "offset": offset,
+                             "totals": totals})
     return api_response(rows)
 
 
@@ -1173,6 +1391,7 @@ def api_card_image_cache_clear():
 # ROLLBACK: delete from this line to the matching [/FEATURE] tag below,
 # then remove the two [FEATURE: deck-images-players] blocks in main.js.
 @app.route("/api/archetype-images")
+@shared_answer
 def api_archetype_images():
     """Return {archetype: {card_hint, card_image_url}} for every active archetype.
 
@@ -1327,6 +1546,7 @@ def api_summary():
 
 
 @app.route("/api/division-counts")
+@shared_answer
 def api_division_counts():
     """Player counts per division (and overall) for the division pills."""
     tids = _tournament_ids()
@@ -1355,11 +1575,23 @@ def api_division_counts():
 
 @app.route("/api/healthz")
 def healthz():
+    """200 whenever the server can answer. "degraded" means memory is tight
+    after handing back what it could; only a dead database is a 503."""
     from .postgres_backend import cutover_read_only
     rss = _rss_mb()
-    status = {"status": "ok", "rss_mb": rss, "cutover_read_only": cutover_read_only()}
     if rss is not None and rss > pressure_recovery.RSS_LIMIT_MB:
-        status["status"] = "degraded"
+        pressure_recovery.release_memory()
+        rss = _rss_mb()
+    tight = rss is not None and rss > pressure_recovery.RSS_LIMIT_MB
+    status = {"status": "degraded" if tight else "ok", "rss_mb": rss,
+              "cutover_read_only": cutover_read_only()}
+    try:
+        with db.db_cursor() as cur:
+            cur.execute("SELECT id FROM tournaments LIMIT 1")
+            cur.fetchone()
+    except Exception:  # noqa: BLE001
+        scraper.log.exception("Health check: the database does not answer")
+        status["status"] = "down"
         return api_response(status, status=503)
     return api_response(status)
 
@@ -1392,7 +1624,8 @@ def _dashboard_cache_key() -> str:
     div, tids = _division(), _tournament_ids()
     path = request.path
     if path == "/api/conversion":
-        return analytics._ck("archetype_conversion_stats", div, tids, _merge_families())
+        extra = ("everyone",) if request.args.get("all") == "1" else ()
+        return analytics._ck("archetype_conversion_stats", div, tids, _merge_families(), *extra)
     if path == "/api/anti-meta":
         return analytics._ck("anti_meta_stats", div, tids, None)
     if path in ("/api/meta", "/api/signal-cards"):  # one day's cards read its rows
@@ -1410,7 +1643,7 @@ _REFRESH_BEHIND_PATHS = _ANALYTICS_PATHS | {"/api/decks"}
 
 @app.before_request
 def _memory_pressure_gate():
-    analytics.stop_serving_older_results()
+    analytics.begin_request()
     if request.path in _REFRESH_BEHIND_PATHS:
         rss = _rss_mb()
         if rss is None or rss <= _ANALYTICS_RSS_LIMIT_MB:
@@ -1440,10 +1673,22 @@ def _memory_pressure_gate():
             pressure_recovery.request_recycle(
                 rss, gunicorn=app.config.get("GUNICORN_WORKER", False)
             )
-            return api_response(
-                error=f"Server under memory pressure ({rss:.0f} MB) — retry shortly.",
-                status=503,
-            )
+            return _come_back("Server under memory pressure, trying again shortly.")
+
+
+@app.teardown_request
+def _after_work(_exc):
+    analytics.end_request()
+    # Finished work leaves pages behind: hand them back before the gate is near.
+    rss = _rss_mb()
+    if rss is not None and rss > pressure_recovery.TIDY_ABOVE_MB:
+        pressure_recovery.release_memory()
+
+
+@app.errorhandler(analytics.StillComputing)
+def _still_computing(_e):
+    return _come_back("Still working on this one.")
+
 
 @app.after_request
 def _mark_stale_dashboard(response):
@@ -1551,6 +1796,13 @@ def api_admin_status():
 def api_tournaments_dropdown():
     """Compact tournaments list for the dashboard multi-select dropdown."""
     rows = db.list_tournaments()
+    try:
+        contents = analytics.event_contents()
+    except analytics.StillComputing:
+        raise
+    except Exception:  # noqa: BLE001  the picker works without the counts
+        app.logger.exception("event contents failed")
+        contents = {}
     out = []
     for t in rows:
         if t.get("scrape_status") not in ("ok", "success"):
@@ -1568,17 +1820,22 @@ def api_tournaments_dropdown():
             "season_group": t.get("season_group"),
             "is_meta_current": t.get("is_meta_current") == 1,
             "is_active": t.get("is_active") == 1,
+            **contents.get(str(t["id"]), {"players": 0, "players_by_division": {}, "named": 0,
+                                          "lists_in": 0, "lists": "none"}),
+            "last_checked": t.get("last_scraped_at"),
         })
     return api_response(out)
 
 
 @app.route("/api/conversion")
+@shared_answer
 def api_conversion():
     """Per-archetype Day-1 → Day-2 conversion stats."""
     div = _division()
     tids = _tournament_ids()
     return api_response(analytics.archetype_conversion_stats(
-        division=div, tournament_ids=tids, merge_families=_merge_families()
+        division=div, tournament_ids=tids, merge_families=_merge_families(),
+        everyone=request.args.get("all") == "1",
     ))
 
 
@@ -1879,6 +2136,10 @@ def api_export_corpus_lite():
     )
 
 
+# Answers about the state of the server or its settings: true only now.
+_LIVE_PATHS = ("/api/health", "/api/settings", "/api/scrape", "/api/admin", "/api/card-image-cache")
+
+
 # ---------- security headers ----------
 @app.after_request
 def add_security_headers(response):
@@ -1900,11 +2161,17 @@ def add_security_headers(response):
     # revalidate in the background — eliminating 7 redundant round-trips per
     # page load on warm sessions.
     if request.path.startswith("/api/"):
-        response.headers["Cache-Control"] = (
-            "public, max-age=60, stale-while-revalidate=300"
-        )
-    # Versioned static assets (?v=<deploy-timestamp>) can be cached forever —
-    # the stamp changes on every restart so stale builds are unreachable.
+        # A kept failure would answer every retry for a minute, and a health
+        # check is only worth something fresh.
+        if (response.status_code == 200 and request.method == "GET"
+                and not request.path.startswith(_LIVE_PATHS)):
+            # A route may already have said something stricter (no-cache).
+            response.headers.setdefault(
+                "Cache-Control", "public, max-age=60, stale-while-revalidate=300")
+        else:
+            response.headers["Cache-Control"] = "no-store"
+    # Versioned static assets (?v=<content stamp>) can be cached forever: the
+    # stamp changes with the files, so stale builds are unreachable.
     elif request.path.startswith("/static/") and request.args.get("v"):
         response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
     return response
@@ -1923,7 +2190,7 @@ def server_error(e):
     if request.path.startswith("/api/"):
         msg = str(getattr(e, "original_exception", e)).lower()
         if "database is locked" in msg or "unable to open" in msg:
-            return api_response(error="Database busy — please retry in a moment.", status=503)
+            return _come_back("Database busy, trying again shortly.")
         return api_response(error="Server error — please try again.", status=500)
     return render_template("500.html"), 500
 
@@ -1934,7 +2201,7 @@ def handle_unhandled_exception(e):
     if request.path.startswith("/api/"):
         msg = str(e).lower()
         if "database is locked" in msg or "unable to open" in msg:
-            return api_response(error="Database busy — please retry in a moment.", status=503)
+            return _come_back("Database busy, trying again shortly.")
         return api_response(error="Server error — please try again.", status=500)
     return render_template("500.html"), 500
 

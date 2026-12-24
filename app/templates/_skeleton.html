@@ -1,0 +1,4 @@
+{# Grey shapes with the final sizes. The heights live in css/loading.css, one
+   class per block; main.js keeps this markup and puts it back when it needs it. #}
+{% macro rows(n, cls) %}<div class="skel-list sk {{ cls }}" aria-hidden="true">{% for _ in range(n) %}<span class="skel-row"></span>{% endfor %}</div>{% endmacro %}
+{% macro table_rows(n, cols, cls) %}{% for _ in range(n) %}<tr class="skeleton-row {{ cls }}" aria-hidden="true">{% for _ in range(cols) %}<td><span class="skeleton"></span></td>{% endfor %}</tr>{% endfor %}{% endmacro %}

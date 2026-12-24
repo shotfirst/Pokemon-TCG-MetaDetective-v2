@@ -28,13 +28,21 @@ const check = (n, ok, v) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (v !== 
   });
   // v4: phones gained a Sort by row and a one-line filter rule above the list.
   check('mobile first row top <= 360', info.topFromContent <= 360, Math.round(info.topFromContent));
-  check('mobile row height 56', Math.round(info.h) === 56, info.h);
+  // Loop 1 package C: phone rows are 64 px, desktop rows 52 px.
+  check('mobile row height 64', Math.round(info.h) === 64, info.h);
   check('mobile grid 1fr 74 60 32', /74px 60px 32px$/.test(info.cols), info.cols);
   check('mobile zero inner scroll areas', info.scrolls.length === 0, info.scrolls.join('|'));
   check('mobile chips 44 px', info.chips.every(h => Math.round(h) === 44), info.chips.join(','));
   check('mobile no horizontal page scroll', info.docW <= 390, info.docW);
   check('mobile visible cells are 4', info.visible.length === 4, info.visible.join('|'));
-  check('rows rendered', info.rows >= 50, info.rows);
+  check('rows rendered', info.rows >= 10, info.rows);
+  // Loop 1 package C: the long tail opens 25 rows at a time, with Hide beside it.
+  await m.click('#decks-longtail-btn');
+  const more = await m.$$eval('tr.deck-row[data-archetype]', e => e.length);
+  check('long tail adds 25 rows', more === info.rows + 25, more);
+  check('long tail says how many are left', /^Show 25 more \(\d+ left\)$/.test(await m.$eval('#decks-longtail-btn', e => e.textContent)));
+  await m.click('#decks-longtail-hide');
+  check('Hide closes the long tail', (await m.$$eval('tr.deck-row[data-archetype]', e => e.length)) === info.rows);
   // expand
   await m.click('tr.deck-row .row-expand');
   const d = await m.evaluate(() => { const o = document.querySelector('tr.deck-row-detail:not([hidden])'); return o ? o.getBoundingClientRect().height : null; });
@@ -58,7 +66,9 @@ const check = (n, ok, v) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (v !== 
   // v4: phone sort covers hidden columns, state sits in the address
   await m.click('[data-chip="all"]');
   await m.selectOption('#decks-sort', 'day2_conversion');
-  check('phone Sort by shows the sorted number', await m.$$eval('tr.deck-row .deck-metric', e => e.length > 50));
+  // The sorted value leads in the middle column, under its own head.
+  check('phone Sort by shows the sorted number', await m.$$eval('tr.deck-row .lead-main', e => e.length > 50 && e[0].offsetParent !== null));
+  check('phone head names the sorted value', (await m.$eval('#decks-table .th-lead', e => e.textContent)) === 'Day 2');
   check('sort kept in the address', /sort=day2_conversion/.test(m.url()), m.url());
   check('Unknown is never a ranked row', await m.$$eval('tr.deck-row[data-archetype="Unknown"]', e => e.length === 0));
   // desktop
@@ -67,6 +77,8 @@ const check = (n, ok, v) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (v !== 
   await dsk.waitForSelector('tr.deck-row[data-archetype]');
   const heads = await dsk.$$eval('#decks-table thead th', t => t.filter(x => x.offsetParent !== null).map(x => x.childNodes[0].textContent.trim()));
   check('desktop headers', heads.join('|') === 'Deck|Players|Usage %|Win Rate|Vs this field|Cut index|Avg finish|Day 2 %|Consistency', heads.join('|'));
+  const rowH = await dsk.$eval('tr.deck-row[data-archetype]', e => e.getBoundingClientRect().height);
+  check('desktop row 52 px', Math.round(rowH) === 52, rowH);
   const chipH = await dsk.$eval('#decks-chips .chip', e => e.getBoundingClientRect().height);
   check('desktop chip 32 px', Math.round(chipH) === 32, chipH);
   await browser.close();

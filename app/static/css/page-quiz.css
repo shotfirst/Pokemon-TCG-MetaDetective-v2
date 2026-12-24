@@ -78,10 +78,6 @@ body[data-page="quiz"] .page { overflow-x: clip; }   /* the slide-in must not wi
   .qr-div-stats { gap: 4px 12px; }
   .qr-answers { padding: 8px 16px 16px; }
   .qr-actions .quiz-cta { flex: 1 1 100%; }
-  .qr-modal { padding: 12px; z-index: 300; }
-  .toast-host { z-index: 400; }
-  .qr-modal-card { max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px); }
-  .qr-modal-head { padding: 8px 8px 8px 16px; }
   .qr-modal-body { padding: 12px 16px; }
   .qr-modal-pre { font-size: 12px; max-height: none; overflow: visible; }
   .qr-modal-foot { padding: 12px 16px; }

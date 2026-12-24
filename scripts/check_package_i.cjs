@@ -46,8 +46,8 @@ async function open(browser, viewport, mutate) {
     return want ? (h.text === want && h.text.length <= 64 && h.lines <= 2) : !h.text;
   });
   const vc = api.version_choices || [];
-  const known = vc[0] && Math.abs(vc[0].delta_wr) >= 1.5 && api.consensus_summary.total_lists >= 30;
-  const ok36c = !hl.build || (known ? /slot that matters most/.test(hl.build) : /then spend/.test(hl.build));
+  const known = vc[0] && vc[0].clear && Math.abs(vc[0].delta_wr) >= 1.5 && api.consensus_summary.total_lists >= 30;
+  const ok36c = !hl.build || (known ? /slot that matters most|win less/.test(hl.build) : /then spend/.test(hl.build));
   const { ctx: c2, page: p2 } = await open(browser, { width: 390, height: 844 }, d => {
     d.headlines = { matchups: null, matchups_sub: null, build: null, version: null, lists: null };
   });
@@ -56,7 +56,9 @@ async function open(browser, viewport, mutate) {
   await c2.close();
 
   // 37 matchups
-  const nonInc = l => l.every((r, i) => i === 0 || r.opp_share <= l[i - 1].opp_share + 1e-9);
+  // Cost: share times points from 50. The share comes rounded to 0.1, hence the 1.5.
+  const cost = r => r.opp_share * Math.abs((r.wins + r.ties / 2) * 100 / r.games - 50);
+  const nonInc = l => l.every((r, i) => i === 0 || cost(r) <= cost(l[i - 1]) + 1.5);
   const groups = await page.evaluate(() => ({
     s: document.querySelectorAll('#signals-struggles .signal-row').length, w: document.querySelectorAll('#signals-wins .signal-row').length,
     thin: document.querySelectorAll('.signal-row .badge.thin').length,
@@ -64,13 +66,13 @@ async function open(browser, viewport, mutate) {
   }));
   await page.click('#matchups-see-all'); await page.waitForSelector('#matchup-sheet.is-open');
   const sortBtns = await page.locator('#matchup-sort .seg-btn').count();
-  await page.click('#matchup-chips [data-filter="struggles"]'); await page.click('#matchup-sort [data-sort="rate"]');
+  await page.click('#matchup-chips [data-filter="struggles"]'); await page.selectOption('#matchup-sort-one', 'rate'); // under 600 px the sorts are one select
   const sRates = await page.$$eval('#matchup-table tbody tr td:nth-child(2)', t => t.map(e => parseFloat(e.textContent)));
   await page.click('#matchup-chips [data-filter="wins"]');
   const wRates = await page.$$eval('#matchup-table tbody tr td:nth-child(2)', t => t.map(e => parseFloat(e.textContent)));
   await page.keyboard.press('Escape');
   const asc = a => a.every((v, i) => i === 0 || v >= a[i - 1]); const desc = a => a.every((v, i) => i === 0 || v <= a[i - 1]);
-  check(37, '<=8 per group, most faced first, 3 sort options, rate order, no thin badge, no clipped names',
+  check(37, '<=8 per group, biggest effect on results first, 3 sort options, rate order, no thin badge, no clipped names',
     groups.s <= 8 && groups.w <= 8 && nonInc(api.signals.unfavorable.slice(0, 8)) && nonInc(api.signals.favorable.slice(0, 8)) && sortBtns === 3 && asc(sRates) && desc(wRates) && groups.thin === 0 && groups.clipped === 0,
     JSON.stringify({ ...groups, sortBtns, sRates: sRates.length, wRates: wRates.length }));
 

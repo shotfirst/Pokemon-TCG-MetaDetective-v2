@@ -672,13 +672,50 @@ def parse_decklist(html: str) -> list[dict]:
                 })
             except (TypeError, ValueError):
                 continue
-    # Deduplicate by (name, type) — keep the highest quantity entry
-    seen: dict[tuple, dict] = {}
+    return _settle_prints(cards)
+
+
+DECK_SIZE = 60
+
+
+def _list_total(cards: Iterable[dict]) -> int:
+    return sum(c["quantity"] for c in cards)
+
+
+def _settle_prints(cards: list[dict]) -> list[dict]:
+    """One row per print, with repeated entries read the way that adds to 60.
+
+    A player may run 2 copies from one set and 1 from another: both count. The
+    page may also state one entry twice, and that must not count twice. The page
+    does not say which of the two it means, so the size of a deck decides:
+      1. prints apart, an exact repeat of a print counted once;
+      2. prints apart, repeats of a print added up;
+      3. one entry per card name, the larger (the rule before v4.1).
+    When none of them gives 60, prints stay apart unless that makes the list
+    larger than a deck, so a list the source publishes short stays short.
+    """
+    apart: dict[tuple, dict] = {}
+    summed: dict[tuple, dict] = {}
+    by_name: dict[tuple, dict] = {}
+    spelling: dict[tuple, str] = {}
     for c in cards:
-        key = (c["card_name"].lower(), c["card_type"])
-        if key not in seen or c["quantity"] > seen[key]["quantity"]:
-            seen[key] = c
-    return list(seen.values())
+        name = (c["card_name"].lower(), c["card_type"])
+        # Every reader adds a card's prints up by its exact name.
+        c = {**c, "card_name": spelling.setdefault(name, c["card_name"])}
+        key = name + (c.get("set_code"), c.get("card_number"))
+        if key in summed:
+            summed[key]["quantity"] += c["quantity"]
+        else:
+            summed[key] = dict(c)
+        if key not in apart or c["quantity"] > apart[key]["quantity"]:
+            apart[key] = c
+        if name not in by_name or c["quantity"] > by_name[name]["quantity"]:
+            by_name[name] = c
+    readings = [list(r.values()) for r in (apart, summed, by_name)]
+    for reading in readings:
+        if _list_total(reading) == DECK_SIZE:
+            return reading
+    return readings[0] if _list_total(readings[0]) <= DECK_SIZE else readings[2]
 
 
 # ---------- DB helpers ----------
@@ -1081,7 +1118,9 @@ def backfill_set_codes(
             if not set_code or not card_number:
                 continue
             key = (c["card_name"].lower(), (c.get("card_type") or "").lower())
-            lookup[key] = (set_code, card_number)
+            # A card in several prints: the row without a print is the larger one.
+            if key not in lookup or c["quantity"] > lookup[key][2]:
+                lookup[key] = (set_code, card_number, c["quantity"])
 
         with db.db_cursor(commit=True) as cur:
             cur.execute(
@@ -1104,7 +1143,7 @@ def backfill_set_codes(
                 key = (dr["card_name"].lower(), (dr["card_type"] or "").lower())
                 identity = lookup.get(key)
                 if identity:
-                    sc, cn = identity
+                    sc, cn = identity[:2]
                     cur.execute(
                         "UPDATE decklists SET set_code = ?, card_number = ? WHERE id = ?",
                         (sc, cn, dr["id"])
@@ -3170,6 +3209,184 @@ def retry_failed_decklists() -> int:
     if count:
         log.info("Retrying %d lists that had used up their attempts", count)
     return count
+
+
+# ---------- lists saved short ----------
+# Until v4.1 the parser kept one print of each card, so a list with two prints
+# of one card was saved with 58 or 59 cards and left out of every core count.
+_LIST_HEAL_LEASE = "short-list-heal"
+_LIST_HEAL_SETTING = "short_list_heal"
+_SHORT_LIST_SQL = "SUM(quantity) <> 60 OR MIN(quantity) < 1"
+
+
+class _HealStopped(RuntimeError):
+    """An import started, or another server copy took over."""
+
+
+def _heal_state(cur=None) -> dict:
+    """{"before": next player id to look under, "healed": lists so far, "missed":
+    unreachable pages, "next_at": when to go on, "refresh": the pass is over and
+    the numbers still have to follow}."""
+    try:
+        if cur is None:
+            raw = db.get_setting(_LIST_HEAL_SETTING)
+        else:
+            cur.execute("SELECT value FROM settings WHERE key = ?", (_LIST_HEAL_SETTING,))
+            row = cur.fetchone()
+            raw = row["value"] if row else None
+        state = json.loads(raw or "{}")
+        return state if isinstance(state, dict) else {}
+    except (TypeError, ValueError):
+        return {}
+
+
+def _save_heal_state(cur, state: dict) -> None:
+    cur.execute(
+        "INSERT INTO settings(key, value) VALUES(?, ?) "
+        "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+        (_LIST_HEAL_SETTING, json.dumps(state)))
+
+
+def _hold_heal_lease(cur, owner: str) -> None:
+    """Take the write lock, then check this copy still owns the pass and that no
+    import owns the data. Both hold until the caller's transaction ends."""
+    cur.execute(
+        "UPDATE process_leases SET expires_at = ? "
+        "WHERE name = ? AND owner = ? AND expires_at > ?",
+        (time.time() + config.LIST_HEAL_LEASE_SECONDS, _LIST_HEAL_LEASE, owner,
+         time.time()))
+    if cur.rowcount != 1:
+        raise _HealStopped("another server copy owns the pass")
+    cur.execute("SELECT 1 FROM process_leases WHERE name = 'scrape-runner' "
+                "AND expires_at > ?", (time.time(),))
+    if cur.fetchone() is not None:
+        raise _HealStopped("an import is running")
+
+
+def _short_lists(before: Optional[int], limit: int) -> list[dict]:
+    """The next short lists with a page to read, newest players first."""
+    with db.db_cursor() as cur:
+        cur.execute(
+            f"SELECT player_id FROM decklists {'WHERE player_id < ?' if before else ''} "
+            f"GROUP BY player_id HAVING {_SHORT_LIST_SQL} "
+            f"ORDER BY player_id DESC LIMIT ?", ((before, limit) if before else (limit,)))
+        ids = [r["player_id"] for r in cur.fetchall()]
+        if not ids:
+            return []
+        cur.execute(
+            "SELECT id, COALESCE(decklist_url, profile_url || '/decklist') AS url "
+            f"FROM players WHERE id IN ({','.join('?' * len(ids))})", ids)
+        urls = {r["id"]: r["url"] for r in cur.fetchall()}
+    return [{"id": i, "url": urls.get(i)} for i in ids]
+
+
+def _is_full_list(cards: Optional[list[dict]]) -> bool:
+    return bool(cards) and _list_total(cards) == DECK_SIZE
+
+
+def _replace_short_list(player_id: int, cards: list[dict], owner: str, state: dict) -> bool:
+    """Swap one saved list and move the marker on, in one transaction."""
+    with db.db_cursor(commit=True) as cur:
+        _hold_heal_lease(cur, owner)
+        cur.execute(
+            f"SELECT player_id FROM decklists WHERE player_id = ? "
+            f"GROUP BY player_id HAVING {_SHORT_LIST_SQL}", (player_id,))
+        if cur.fetchone() is None:  # an import replaced it since it was picked
+            return False
+        cur.execute("DELETE FROM decklists WHERE player_id = ?", (player_id,))
+        _insert_decklist(player_id, cards, cur=cur)
+        state.update(before=player_id, healed=int(state.get("healed") or 0) + 1)
+        _save_heal_state(cur, state)
+    return True
+
+
+def _refresh_after_heal() -> None:
+    """Every number once, as after an import. The mark goes last, so a crash
+    before it only means the refresh is done again."""
+    from . import analytics as _analytics
+    _analytics.invalidate_analytics_cache()
+    with db.db_cursor(commit=True) as cur:
+        state = _heal_state(cur)
+        state.pop("refresh", None)
+        _save_heal_state(cur, state)
+    _start_warmup_thread()
+
+
+def heal_short_lists() -> dict:
+    """Read a few saved lists again that do not add to 60 cards.
+
+    One small batch per call, from the scheduler. A list is replaced only by one
+    that adds to 60; otherwise the saved one stays. The saved page comes first,
+    the network after it, one page at a time. The marker is in the database, so
+    a restart or another server copy goes on where this one stopped. The numbers
+    are refreshed once, when the pass has reached the last list.
+    """
+    from . import backup as _backup_mod
+    if scrape_state.is_running() or db.process_lease_active("scrape-runner"):
+        return {"skipped": "import running"}
+    if _backup_mod.skip_if_verifying():
+        return {"skipped": "verify running"}
+    state = _heal_state()
+    if state.get("refresh"):  # left behind by a restart
+        _refresh_after_heal()
+    if time.time() < float(state.get("next_at") or 0):
+        return {"skipped": "not due"}
+    owner = _job_owner("list-heal")
+    if not db.acquire_process_lease(_LIST_HEAL_LEASE, owner, config.LIST_HEAL_LEASE_SECONDS):
+        return {"skipped": "another copy is at it"}
+    out = {"looked_at": 0, "healed": 0, "kept": 0, "fetched": 0, "finished": False}
+    stop_at = time.monotonic() + config.LIST_HEAL_BATCH_SECONDS
+    try:
+        state = _heal_state()  # again: the copy before us may have moved it
+        if time.time() < float(state.get("next_at") or 0):
+            return {"skipped": "not due"}
+        batch = _short_lists(state.get("before"), config.LIST_HEAL_BATCH)
+        pause = misses = 0
+        for item in batch:
+            if out["fetched"] >= config.LIST_HEAL_FETCHES or time.monotonic() > stop_at:
+                break
+            cards, url = None, item["url"]
+            if url:
+                page = fetch_cache_only(url)
+                cards = parse_decklist(page) if page else None
+                if not _is_full_list(cards):
+                    if db.process_lease_active("scrape-runner"):
+                        raise _HealStopped("an import is running")
+                    out["fetched"] += 1
+                    page = fetch(url, force=True)
+                    cards = parse_decklist(page) if page else None
+                    misses = 0 if page else misses + 1
+                    if not page:
+                        state["missed"] = int(state.get("missed") or 0) + 1
+            out["looked_at"] += 1
+            if _is_full_list(cards) and _replace_short_list(item["id"], cards, owner, state):
+                out["healed"] += 1
+            else:
+                out["kept"] += 1
+            state["before"] = item["id"]
+            if misses >= 3:  # the source is down: leave it alone for a while
+                pause = config.LIST_HEAL_PAUSE_SECONDS
+                break
+        finished = out["looked_at"] == len(batch) < config.LIST_HEAL_BATCH
+        with db.db_cursor(commit=True) as cur:
+            _hold_heal_lease(cur, owner)
+            if finished:
+                days = 1 if state.get("missed") else config.LIST_HEAL_REPEAT_DAYS
+                state = {"next_at": time.time() + days * 86400,
+                         "refresh": bool(state.get("healed"))}
+            elif pause:
+                state["next_at"] = time.time() + pause
+            _save_heal_state(cur, state)
+        out["finished"] = finished
+    except _HealStopped as exc:
+        out["skipped"] = str(exc)
+    finally:
+        db.release_process_lease(_LIST_HEAL_LEASE, owner)
+    if out["finished"] and state["refresh"]:
+        _refresh_after_heal()
+    if out["looked_at"]:
+        log.info("heal_short_lists: %s", out)
+    return out
 
 
 # ---------- tournament discovery ----------

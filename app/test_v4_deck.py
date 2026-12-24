@@ -133,6 +133,7 @@ class Season(unittest.TestCase):
     def setUpClass(cls):
         from .app import app
         cls.conn = sqlite3.connect(":memory:", check_same_thread=False)
+        db.register_functions(cls.conn)
         cls.conn.row_factory = sqlite3.Row
         build_season(cls.conn)
         cls._patch = patch.object(db, "db_cursor", _cursor_factory(cls.conn))
@@ -365,7 +366,7 @@ class FamilyMatchupTests(Season):
 
     def test_card_effects_for_both_grains(self):
         with patch.multiple(deck_choices, MIN_SIDE=5, LIFT_MIN_GAMES_VS=5, LIFT_MIN_SIDE_GAMES=1,
-                            LIFT_EDGE=0.0):
+                            LIFT_EDGE=0.0, beats_chance=lambda *a, **k: True):
             deck_choices.compute_for_deck("Slowking", "masters", "current")
             fam = self.get("/api/decks/Slowking/card-lift?division=masters&opponent=Alakazam&merge=family")
             ver = self.get("/api/decks/Slowking/card-lift?division=masters&opponent=Alakazam Dudunsparce")
@@ -443,7 +444,8 @@ class DeckNameTests(Season):
         with patch.multiple(deck_choices, MIN_SIDE=5, LIFT_MIN_GAMES_VS=5, LIFT_MIN_SIDE_GAMES=1):
             deck_choices.compute_for_deck("Dragapult", "masters", "current")
         row = {"card_name": "Dreepy", "split_kind": "A", "delta_wr": -6.0, "with_wr": 45.0,
-               "without_wr": 51.0, "with_players": 200, "without_players": 200, "total_lists": 400}
+               "without_wr": 51.0, "with_players": 200, "without_players": 200, "total_lists": 400,
+               "clear": True}
         with patch.object(deck_choices, "read_version_choices", return_value=[row]):
             family = self.get("/api/decks/Dragapult?division=masters")
             version = self.get("/api/decks/Dragapult Dusknoir?division=masters")
@@ -507,7 +509,7 @@ class HeadlineTests(unittest.TestCase):
 
     def choice(self, name, with_wr, without_wr, kind="A"):
         return [{"card_name": name, "with_wr": with_wr, "without_wr": without_wr,
-                 "delta_wr": round(with_wr - without_wr, 1), "split_kind": kind,
+                 "delta_wr": round(with_wr - without_wr, 1), "split_kind": kind, "clear": True,
                  "with_players": 90, "without_players": 90}]
 
     def test_live_cases(self):
@@ -727,8 +729,8 @@ class MatchesTests(Season):
             hits = self.get(f"/api/matches?division=masters&paged=1&limit=1000&q={q}")
             hand = self.sql(
                 "SELECT COUNT(*) FROM rounds r JOIN players a ON a.id=r.player1_id JOIN players b "
-                "ON b.id=r.player2_id WHERE a.division='masters' AND (a.name LIKE ? OR b.name LIKE ? "
-                "OR a.deck_archetype LIKE ? OR b.deck_archetype LIKE ?)", *[f"%{q}%"] * 4)[0][0]
+                "ON b.id=r.player2_id WHERE a.division='masters' AND (words_match(a.name, ?) OR words_match(b.name, ?) "
+                "OR words_match(a.deck_archetype, ?) OR words_match(b.deck_archetype, ?))", *[q.lower()] * 4)[0][0]
             self.assertEqual(hits["total"], hand)
         self.assertEqual(self.get("/api/matches?paged=1&q=%25")["total"], 0)
         for tid in (1, UNFINISHED):

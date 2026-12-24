@@ -99,6 +99,16 @@ async function measure(browser, viewport, mobile, deck) {
     await page.waitForSelector('#matchup-sheet.is-open');
     const rows = await page.locator('#matchup-table tbody tr').count();
     check(`${label}: matchup sheet lists rows`, rows > 0, rows);
+    // All matchups is wider than the other side panels: a table from 1100 px.
+    if (!mobile) {
+      const w = await page.evaluate(() => Math.round(document.getElementById('matchup-sheet').getBoundingClientRect().width));
+      check(`${label}: desktop matchup sheet is min(720px, 60vw) wide`, w === Math.min(720, Math.round(viewport.width * 0.6)), w);
+      const heads = await page.locator('#matchup-table thead th:visible').count();
+      check(`${label}: matchup table shows six column heads`, heads === 6, heads);
+    } else {
+      const top = await page.evaluate(() => Math.round(document.querySelector('#matchup-table .mt-row').getBoundingClientRect().top - document.getElementById('matchup-sheet').getBoundingClientRect().top));
+      check(`${label}: first matchup row within 180 px of the sheet top`, top <= 180, top);
+    }
     await page.keyboard.press('Escape');
   }
 

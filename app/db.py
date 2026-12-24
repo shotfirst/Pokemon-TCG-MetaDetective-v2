@@ -1,5 +1,7 @@
 """SQLite database setup and helpers for MetaScope."""
+import functools
 import sqlite3
+import unicodedata
 import threading
 import time
 import os
@@ -49,7 +51,45 @@ def _make_connection() -> sqlite3.Connection:
     # Checkpoint every ~400 KB (100 pages) instead of the default ~4 MB.
     # Keeps the WAL file small so reads stay fast during long scrapes.
     conn.execute("PRAGMA wal_autocheckpoint = 100")
+    register_functions(conn)
     return conn
+
+
+@functools.lru_cache(maxsize=40000)
+def fold_name(text: str) -> str:
+    """Lower case, no accents, no apostrophes, hyphens and dots as spaces:
+    "N's Zoroark" and "García-López" read "ns zoroark" and "garcia lopez"."""
+    out = []
+    for ch in unicodedata.normalize("NFKD", str(text)).casefold():
+        if unicodedata.combining(ch) or ch in "'\u2019\u2018`\u00b4":
+            continue
+        out.append(ch if ch.isalnum() else " ")
+    return " ".join("".join(out).split())
+
+
+def words_match(text, wanted) -> int:
+    """1 when every word of `wanted` (already folded) is in `text`, any order."""
+    if not text:
+        return 0
+    have = fold_name(text)
+    return 1 if all(w in have for w in wanted.split(" ")) else 0
+
+
+def register_functions(conn: sqlite3.Connection) -> None:
+    conn.create_function("words_match", 2, words_match, deterministic=True)
+
+
+def name_match_sql(column: str, typed: str) -> tuple[str, list]:
+    """(condition, arguments) for a typed name against one column."""
+    words = fold_name(typed)
+    if not words:
+        return "1 = 0", []
+    from . import postgres_backend
+    if postgres_backend.backend_name() == "postgres":
+        # No function of ours there: each word on its own, accents as typed.
+        parts = str(typed).split()
+        return " AND ".join([f"{column} LIKE ?"] * len(parts)), [f"%{w}%" for w in parts]
+    return f"words_match({column}, ?) = 1", [words]
 
 
 def get_connection() -> sqlite3.Connection:
@@ -198,6 +238,8 @@ CREATE TABLE IF NOT EXISTS archetype_field_stats (
     total_players INTEGER,
     total_cut_slots INTEGER,
     computed_at TEXT,
+    recent_players INTEGER,
+    recent_total INTEGER,
     PRIMARY KEY (archetype, division, scope_key, merge)
 );
 
@@ -224,6 +266,10 @@ CREATE TABLE IF NOT EXISTS deck_version_choices (
     adoption REAL,
     total_lists INTEGER,
     computed_at TEXT,
+    se REAL,
+    tested INTEGER,
+    clear INTEGER,
+    rules INTEGER,
     PRIMARY KEY (archetype, division, scope_key, rank)
 );
 
@@ -257,6 +303,11 @@ CREATE TABLE IF NOT EXISTS deck_card_lift (
     lift REAL,
     opp_share REAL,
     computed_at TEXT,
+    se_with REAL,
+    se_without REAL,
+    general REAL,
+    general_se REAL,
+    rules INTEGER,
     PRIMARY KEY (archetype, division, scope_key, card_key, opponent)
 );
 
@@ -437,6 +488,21 @@ CREATE INDEX IF NOT EXISTS idx_ads_division ON archetype_day_stats(division);
 """
 
 
+ADDED_COLUMNS = (
+    ("archetype_field_stats", "recent_players INTEGER"),
+    ("archetype_field_stats", "recent_total INTEGER"),
+    ("deck_version_choices", "se REAL"),
+    ("deck_version_choices", "tested INTEGER"),
+    ("deck_version_choices", "clear INTEGER"),
+    ("deck_version_choices", "rules INTEGER"),
+    ("deck_card_lift", "se_with REAL"),
+    ("deck_card_lift", "se_without REAL"),
+    ("deck_card_lift", "general REAL"),
+    ("deck_card_lift", "general_se REAL"),
+    ("deck_card_lift", "rules INTEGER"),
+)
+
+
 def init_db() -> None:
     """Create tables if they don't exist."""
     from . import postgres_backend
@@ -456,6 +522,18 @@ def init_db() -> None:
             cur.execute("PRAGMA table_info(dashboard_snapshots)")
             if "stale_until" not in {r["name"] for r in cur.fetchall()}:
                 cur.execute("ALTER TABLE dashboard_snapshots ADD COLUMN stale_until REAL")
+            # Added columns only, all empty in rows an older version writes, so
+            # both versions work on one database and each can tell the rows apart.
+            for table, column in ADDED_COLUMNS:
+                cur.execute(f"PRAGMA table_info({table})")
+                if column.split()[0] in {r["name"] for r in cur.fetchall()}:
+                    continue
+                try:
+                    cur.execute(f"ALTER TABLE {table} ADD COLUMN {column}")
+                except sqlite3.OperationalError as exc:
+                    # Another server copy, starting at the same moment, was first.
+                    if "duplicate column" not in str(exc):
+                        raise
             cur.execute("PRAGMA table_info(players)")
             existing_cols = {r["name"] for r in cur.fetchall()}
             if "external_player_id" not in existing_cols:

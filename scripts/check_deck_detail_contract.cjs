@@ -35,7 +35,9 @@ const draw = new Proxy({
 let apiHandler;
 const toggles = {};
 const context = {
-  MetaScope: {},
+  // The shared loading service and its one-batch-per-view signal.
+  MetaScope: {loads: {start() {}, done() {}, fail() {}, forget() {}, has: () => false}},
+  batch: () => new AbortController().signal, _scopeWord: () => 'Masters',
   document: {
     getElementById: el,
     querySelectorAll: () => [],
@@ -58,6 +60,9 @@ const context = {
   })[char]),
   api: (...args) => apiHandler(...args),
   initDivisionTabs: async () => {},
+  // The motion layer, standing still: every call just makes its change.
+  motion: {swap: (host, render) => render(), bars: (el, change) => change(), size: (el, change) => change(),
+    fold(box, open) { if (box) box.hidden = !open; }, number(el, text) { if (el) el.textContent = text; }, still: () => true, stay() {}, tint() {}, say() {}},
   initSegToggle: (selector, mode, callback) => { toggles[selector] = callback; },
   makeSortable() {}, getDivision: () => 'masters', fadeInImages() {},
   toast: message => errors.push(message),

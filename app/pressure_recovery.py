@@ -11,6 +11,17 @@ from . import analytics, scrape_state
 
 log = logging.getLogger("metascope.pressure_recovery")
 RSS_LIMIT_MB = analytics.COLD_QUERY_RSS_LIMIT_MB
+# Above this, pages left by finished work go back after each request.
+TIDY_ABOVE_MB = 200
+
+
+def limit_heap_arenas(count: int = 2) -> None:
+    """glibc gives busy threads heaps of their own, and each keeps its freed
+    pages. Two heaps are plenty for work that runs a few queries at a time."""
+    try:
+        ctypes.CDLL(None).mallopt(-8, count)  # M_ARENA_MAX
+    except (AttributeError, OSError):
+        pass
 
 
 _last_release = 0.0
@@ -18,7 +29,7 @@ _release_lock = threading.Lock()
 
 
 def release_memory() -> None:
-    """Hand freed heap pages back to the system, at most every five seconds.
+    """Hand freed heap pages back to the system, at most every two seconds.
 
     Python frees the rows of a finished query but glibc keeps the pages, so
     the process can look full long after the work is done. Nothing in use is
@@ -28,7 +39,7 @@ def release_memory() -> None:
     if not _release_lock.acquire(blocking=False):
         return
     try:
-        if time.monotonic() - _last_release < 5:
+        if time.monotonic() - _last_release < 2:
             return
         gc.collect()
         try:

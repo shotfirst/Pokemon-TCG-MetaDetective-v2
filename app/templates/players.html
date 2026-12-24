@@ -2,17 +2,19 @@
 {# Standings and Matches in one page. matches.html extends this and opens on Matches. #}
 {% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/page-people.css') }}?v={{ static_v }}" />{% endblock %}
 {% block content %}
-<div class="people" id="people" data-view="{{ people_view or '' }}">
+{% import '_skeleton.html' as sk %}
+{% set matches_first = people_view == 'matches' or request.args.get('view') == 'matches' %}
+<div class="people" id="people" data-view="{{ people_view or '' }}" data-mode="{{ 'matches' if matches_first else 'standings' }}">
 <section class="hero">
-  <h1 class="page-title" id="people-title">{{ 'Matches' if people_view == 'matches' else 'Players' }}</h1>
-  <p class="page-sub" id="people-sub">{{ 'Every recorded match, filterable by deck, player, round, and result.' if people_view == 'matches' else 'Search, filter, and compare players across tournaments.' }}</p>
+  <h1 class="page-title" id="people-title">{{ 'Matches' if matches_first else 'Players' }}</h1>
+  <p class="page-sub" id="people-sub">{{ 'Every match, by deck, player or round.' if matches_first else 'Search, filter, and compare players across tournaments.' }}</p>
 </section>
 
 <section class="card people-card">
   <div class="people-bar">
     <div class="seg-toggle" id="players-mode" role="tablist" aria-label="Players view">
-      <button class="seg-btn" type="button" data-mode="standings" role="tab" aria-selected="false">Standings</button>
-      <button class="seg-btn" type="button" data-mode="matches" role="tab" aria-selected="false">Matches</button>
+      <button class="seg-btn{% if not matches_first %} is-active{% endif %}" type="button" data-mode="standings" role="tab" aria-selected="{{ 'false' if matches_first else 'true' }}">Standings</button>
+      <button class="seg-btn{% if matches_first %} is-active{% endif %}" type="button" data-mode="matches" role="tab" aria-selected="{{ 'true' if matches_first else 'false' }}">Matches</button>
     </div>
     <input type="search" id="{{ search_id or 'players-search' }}" class="input people-search" placeholder="Player name" aria-label="Player name" />
   </div>
@@ -34,15 +36,13 @@
     <select id="filter-round" class="select matches-only" aria-label="Round"><option value="">All rounds</option></select>
     <select id="filter-result" class="select matches-only" aria-label="Result">
       <option value="">All results</option>
-      <option value="win">Player 1 won</option>
-      <option value="loss">Player 2 won</option>
       <option value="tie">Tie</option>
     </select>
   </div>
   <p class="people-hint" id="tournament-hint" hidden>Tournament is set by scope.</p>
-  <div class="people-notice" id="matches-notice" role="status" hidden></div>
-  <p class="people-count" id="people-count" aria-live="polite"></p>
-  <div id="people-state"></div>
+  <div class="people-notice" id="matches-notice" role="status"{% if note %}><span class="ln-text" aria-hidden="true"><span class="skeleton sk-line"></span></span><span class="ln-acts" aria-hidden="true"><span class="btn">&nbsp;</span></span>{% else %} hidden>{% endif %}</div>
+  <p class="people-count" id="people-count" aria-live="polite">&nbsp;</p>
+  <div id="people-state">{{ sk.rows(50, 'sk-people') }}</div>
 
   <div class="table-wrap" id="players-standings" hidden>
     <table class="data-table sortable players-table" id="players-table">
@@ -61,6 +61,7 @@
     </table>
   </div>
   <div id="players-matches" hidden>
+    <div class="people-total" id="matches-total" hidden></div>
     <div class="table-wrap" id="matches-tablewrap">
       <table class="data-table" id="matches-table">
         <thead>

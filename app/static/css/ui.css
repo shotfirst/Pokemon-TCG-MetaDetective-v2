@@ -82,11 +82,18 @@ body[data-scope="off"] #filters-bar { display: none; }
   .filters-bar .division-bar { flex: 1 1 auto; }
   .filters-bar .div-tab { padding-left: 10px; padding-right: 10px; }
 }
+/* The count stands under its name and its room is kept before it is known, so
+   the bar never wraps late and pushes the page down. */
+@media (min-width: 641px) and (max-width: 959px) {
+  .filters-bar .div-tab { flex-direction: column; align-items: center; gap: 0; padding: 3px 8px; line-height: 17px; }
+  .filters-bar .div-tab .div-count { min-width: 48px; min-height: 13px; font-size: 12px; line-height: 13px; letter-spacing: -0.02em; text-align: center; }
+  .filters-bar .day-tab, .filters-bar .day-tabs .div-tab { flex-direction: row; line-height: 30px; }
+}
 @media (max-width: 640px) {
   .mobile-nav-item { color: rgba(255,255,255,0.72); }
   .mobile-nav-item:hover { color: rgba(255,255,255,0.9); }
   .mobile-nav-item.active { color: #93C5FD; }
-  .mobile-nav-item span { font-size: 11px; font-weight: 600; }
+  .mobile-nav-item span { font-size: 12px; font-weight: 600; letter-spacing: -0.01em; }
   #md-reconnect-banner { bottom: calc(61px + env(safe-area-inset-bottom)) !important; }
   .topbar-gear { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: var(--ink-2); }
 }
@@ -103,23 +110,31 @@ body[data-scope="off"] #filters-bar { display: none; }
 .mrow-list { list-style: none; margin: 0; padding: 0; }
 .mrow { display: grid; grid-template-columns: minmax(0,1fr) 64px minmax(0,1fr); column-gap: 8px; align-items: center; padding: 8px 0 6px; border-bottom: 1px solid var(--line); }
 .mrow-side { min-width: 0; display: flex; flex-direction: column; }
-.mrow-side:last-of-type { text-align: right; }
+a.mrow-side { justify-content: center; min-height: 44px; margin: -4px 0; color: inherit; text-decoration: none; }
+.mrow > .mrow-side ~ .mrow-side, .mrow-side:last-of-type { text-align: right; }
 .mrow-side:nth-of-type(3) { text-align: right; }
 .mrow-player { font-size: 14px; line-height: 20px; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mrow-side.is-winner .mrow-player { color: var(--ink); font-weight: 700; }
 .mrow-deck { font-size: 12px; line-height: 16px; color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mrow-deck a { color: var(--ink-2); }
 .mrow-res { justify-self: center; font-size: 12px; font-weight: 700; padding: 3px 8px; border-radius: 999px; background: #DBEAFE; color: var(--blue-700); white-space: nowrap; }
+.mrow-res--lost { background: #FFEDD5; color: #9A3412; }
 .mrow-res--tie { background: var(--fill); color: var(--ink-2); }
 .mrow-res--none { background: #fff; border: 1px dashed #9CA3AF; color: var(--ink-2); font-weight: 600; font-size: 11px; padding: 2px 5px; }
 .mrow-meta { grid-column: 1 / -1; font-size: 12px; line-height: 16px; color: var(--ink-3); text-align: center; }
 
 /* ---------- Matchup sheet ---------- */
+.pair-sheet .sheet-title { display: flex; align-items: center; gap: 8px; }
+.pair-side { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.pair-side > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+.pair-vs { flex: 0 0 auto; font-weight: 400; color: var(--ink-3); }
+.pair-sheet .pair-art { width: 40px; height: 56px; flex: 0 0 40px; margin: 0; border-radius: 4px; }
+@media (max-height: 500px) { .pair-sheet .pair-art { width: 20px; height: 28px; flex-basis: 20px; border-radius: 2px; } }
 .pair-rate { display: flex; align-items: baseline; gap: 10px; }
 .pair-rate strong { font-size: 32px; line-height: 40px; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 .pair-rate span { font-size: 15px; font-weight: 600; color: var(--ink-2); }
 .pair-rate--favorable strong { color: var(--fav-text); } .pair-rate--unfavorable strong { color: var(--unfav-text); }
-.pair-bar .signal-row { display: block; height: auto; padding: 6px 0 10px; border: 0; }
+.pair-bar .signal-row { display: block; height: auto; min-height: 0; padding: 6px 0 10px; border: 0; }
 .pair-bar .signal-name, .pair-bar .signal-rate, .pair-bar .signal-meta, .pair-bar .chev { display: none; }
 .pair-bar .signal-bar { width: 100%; flex: 1 1 auto; height: 12px; }
 .pair-line { margin: 0 0 4px; font-size: 14px; color: var(--ink); }
@@ -171,3 +186,11 @@ a { color: var(--blue-600); }
 
 /* ---------- Card lists: names in the page font, set codes stay mono ---------- */
 .card-row, .gallery-thumb .qty-badge, .qr-modal-pre { font-family: var(--sans); font-variant-numeric: tabular-nums; }
+
+.state-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* Words for screen readers only. */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ---------- Nothing to read is under 12 px (capitals in small chips may be 11) ---------- */
+.div-tab .div-count, .family-pill.sm, .deck-name .family-pill, #decks-table .badge, .band-chip, .badge.success, .badge.warn, .stat-card .muted, code { font-size: 12px; }

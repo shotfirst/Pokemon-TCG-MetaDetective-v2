@@ -4,19 +4,19 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='css/page-dashboard-2.css') }}?v={{ static_v }}" />
 {% endblock %}
 {% block content %}
+{% import '_skeleton.html' as sk %}
 <section class="hero">
   <h1 class="page-title">Meta Overview</h1>
   <p class="page-sub">What people play, what beats it, and what makes Day 2, from the latest events.</p>
-  <p class="measured-line" data-measured></p>
+  <p class="measured-line" data-measured>&nbsp;</p>
   <p class="saved-line" id="saved-line" role="status" hidden></p>
 </section>
 
-<!-- Row 1: Insights carousel — full width, 3 visible, up to 9 cards, loops both directions -->
+<!-- Row 1: Insights. Four cards in a row on a wide screen; below that they
+     scroll, and the position marks follow the scroll. -->
 <section class="card insights-carousel-card">
-  <div class="card-head between">
-    <div>
-      <h2>Key Meta Insights</h2>
-    </div>
+  <div class="card-head ic-head">
+    <h2>Key Meta Insights</h2>
     <div class="carousel-controls">
       <button class="iconbtn" id="insights-prev" type="button" aria-label="Previous insight">‹</button>
       <button class="iconbtn" id="insights-next" type="button" aria-label="Next insight">›</button>
@@ -27,9 +27,13 @@
       <div class="insight-slide insight-slide--skeleton"></div>
       <div class="insight-slide insight-slide--skeleton"></div>
       <div class="insight-slide insight-slide--skeleton"></div>
+      <div class="insight-slide insight-slide--skeleton"></div>
     </div>
   </div>
-  <div class="carousel-dots" id="insights-dots" aria-hidden="true"></div>
+  <div class="ic-pos">
+    <span class="ic-count" id="insights-count"></span>
+    <div class="carousel-dots" id="insights-dots"></div>
+  </div>
 </section>
 
 <!-- Usage vs Win Rate scatter (left) + 3 callout cards (right). On phones this
@@ -53,20 +57,23 @@
   <div id="field-state" class="block-state"></div>
   <div class="dash-row-3-grid">
     <div class="chart-col">
-      <div id="meta-scatter" class="chart" role="img" aria-label="Scatter chart of share of players against win rate. The deck table below lists the same numbers."></div>
+      <div id="meta-scatter" class="chart" role="img" aria-label="Scatter chart of share of players against win rate. The deck table below lists the same numbers.">{{ sk.rows(1, 'sk-chart') }}</div>
       <p class="chart-legend" id="scatter-legend" hidden>Consistency score: <span class="key key--low"></span>under 45 <span class="key key--mid"></span>45 to 70 <span class="key key--high"></span>over 70</p>
     </div>
     <div class="field-list">
-      <div class="field-head" aria-hidden="true"><span></span><span>Deck <span class="field-hint">(arrows: share, last 3)</span></span><span class="field-share">Share</span><span>Win rate</span></div>
-      <ul class="bar-list" id="scatter-bar-list" aria-label="Top decks by share and win rate"></ul>
+      <div class="field-heads" aria-hidden="true">
+        {% for n in (1, 2) %}<div class="field-head{% if n == 2 %} field-head--2{% endif %}"><span></span><span>Deck <span class="field-hint">(arrows: <span class="hint-long">share, </span>last 3)</span></span><span class="field-share">Share</span><span>Win rate</span></div>{% endfor %}
+      </div>
+      <ul class="bar-list" id="scatter-bar-list" aria-label="Top decks by share and win rate">{% for _ in range(8) %}<li class="skel-row" aria-hidden="true"></li>{% endfor %}</ul>
+      <p class="field-move" id="field-move"></p>
     </div>
     <details class="callouts-details" id="callouts-details">
       <summary class="callouts-summary">Highlighted decks<span class="sum-preview" id="callouts-preview"></span></summary>
       <aside class="callout-stack" id="callout-stack" aria-label="Highlighted decks">
-        <div class="muted callout-none">Loading callouts…</div>
+        {{ sk.rows(3, 'sk-callouts') }}
       </aside>
     </details>
-    <div id="field-note" class="field-note"></div>
+    <div id="field-note" class="field-note"><span class="skel-row sk-note" aria-hidden="true"></span></div>
     <a class="field-all only-phone" href="/decks">All decks <span aria-hidden="true">›</span></a>
   </div>
 </section>
@@ -75,9 +82,10 @@
 <section class="card" id="matchup-matrix-section">
   <div class="card-head mx-head">
     <div>
-      <h2><span class="mx-wide">Head-to-Head Matchup Matrix</span><span class="mx-phone">Matchups by deck</span></h2>
+      <h2><span class="mx-wide">Head-to-head matchup matrix</span><span class="mx-phone">Matchups by deck</span></h2>
       <p class="muted mx-phone">Open a deck to see who it beats.</p>
       <p class="muted mx-wide">Row deck's win rate against the column deck, most played decks only. Colour starts at 20 games; dashed cells have under 100. Pick a cell for matches, or a deck name to focus its row.</p>
+      <p class="mx-headline" id="mx-headline">&nbsp;</p>
     </div>
     <div class="mx-legend" role="img" aria-label="Colour key, from row deck loses to row deck wins: orange under 40, 40 to 45, 45 to 47, grey even, blue 53 to 55, 55 to 60, over 60 percent">
       <span class="mx-legend-end">Loses</span>
@@ -85,9 +93,9 @@
       <span class="mx-legend-end">Wins</span>
     </div>
   </div>
-  <div id="mobile-matchup-list" class="mobile-matchup-list" aria-label="Matchups by deck"></div>
+  <div id="mobile-matchup-list" class="mobile-matchup-list" aria-label="Matchups by deck">{{ sk.rows(9, 'sk-mlist') }}</div>
   <!-- Desktop: full matrix grid -->
-  <div id="matchup-matrix" class="matrix-wrap"></div>
+  <div id="matchup-matrix" class="matrix-wrap">{{ sk.rows(12, 'sk-matrix') }}</div>
 </section>
 
 <!-- Row 2b: Day 1 → Day 2 Conversion Rate module -->
@@ -103,30 +111,22 @@
     </button>
   </div>
   <div id="conversion-grid" class="conversion-grid">
-    <div class="muted" style="padding:14px">Loading conversion data…</div>
+    {{ sk.rows(5, 'sk-conv') }}
   </div>
 </section>
 
 
-<!-- Row 5: Archetype summary — top-10 preview + view-all button (hidden on mobile) -->
-<section class="card" id="archetype-summary-card">
-  <div class="card-head between">
-    <div>
-      <h2>Archetype Summary</h2>
-      <p class="muted">Top 10 by usage. Open the full table to search, split families into versions, and see every deck.</p>
-    </div>
-    <button class="btn btn-secondary" id="open-archetype-modal-btn" type="button">
-      View all archetypes
-      <span class="btn-arrow" aria-hidden="true">→</span>
-    </button>
-  </div>
+<!-- Row 5: All decks. One closed line; open, the ten most played. -->
+<section class="card fold-card" id="archetype-summary-card">
+  <h2 class="sr-only">All decks</h2>
   <details class="archetype-details" id="archetype-details">
-  <summary class="archetype-summary">Top 10 archetypes<span class="sum-preview" id="top10-preview"></span></summary>
-  <div class="table-wrap">
+    <summary class="archetype-summary fold-line"><span class="fold-text"><strong>Top 10 decks</strong><span class="sum-preview" id="top10-preview"></span></span></summary>
+    <p class="muted fold-note">Top 10 by usage. Open the full table to search, split families into versions, and see every deck.</p>
+    <div class="table-wrap">
     <table class="data-table sortable" id="archetype-table">
       <thead>
         <tr>
-          <th data-sort="archetype">Archetype</th>
+          <th data-sort="archetype">Deck</th>
           <th data-sort="player_count" data-numeric>Players</th>
           <th data-sort="usage_share" data-numeric>Usage %</th>
           <th data-sort="win_rate" data-numeric>Win Rate</th>
@@ -138,18 +138,19 @@
         </tr>
       </thead>
       <tbody>
-        <tr><td colspan="8" class="muted">Loading…</td></tr>
+        {{ sk.table_rows(10, 8, 'sk-arch') }}
       </tbody>
     </table>
-  </div>
-</details>
+    </div>
+  </details>
+  <button class="btn btn-secondary fold-btn" id="open-archetype-modal-btn" type="button">All decks</button>
   <div id="summary-state" class="block-state"></div>
 </section>
 
 <!-- Row 2: Anti-Meta-Meta — Lillie's Clefairy ex module -->
 <section class="card amm-card" id="anti-meta-card">
   <details class="amm-details" id="amm-details">
-    <summary class="amm-summary">The Anti-Meta-Meta: should you run Lillie's Clefairy ex?<span class="sum-preview" id="amm-preview"></span></summary>
+    <summary class="amm-summary fold-line"><span class="amm-line-art" aria-hidden="true"></span><span class="fold-text"><strong>Lillie's Clefairy ex</strong><span id="amm-preview"></span></span></summary>
   <div class="amm-section-head">
     <h2>The Anti-Meta-Meta</h2>
     <p class="muted">Should you run it at this tournament? Target coverage by division, plus prize-out odds.</p>
@@ -166,15 +167,54 @@
     </div>
     <!-- Right: stats columns -->
     <div class="amm-stats" id="amm-stats">
-      <div class="amm-loading">
-        <div class="amm-skel amm-skel--w80"></div>
-        <div class="amm-skel amm-skel--w60"></div>
-        <div class="amm-skel amm-skel--w70"></div>
-      </div>
+      {{ sk.rows(3, 'sk-amm') }}
     </div>
   </div>
   </details>
 </section>
+
+<script>
+/* Before the first frame, so nothing moves when the page starts.
+   Folds: closed on arrival, a choice to open is kept for the visit.
+   Field: phones carry the card above the matchups; from 641 to 1099 px the deck
+   list stands there on its own and the chart stays under conversion. */
+(function () {
+  var phone = matchMedia('(max-width: 640px)');
+  var mid = matchMedia('(min-width: 641px) and (max-width: 1099px)');
+  ['amm-details', 'archetype-details', 'callouts-details'].forEach(function (id) {
+    var kept = null;
+    try { kept = sessionStorage.getItem('mdFold:' + id); } catch (e) { /* private mode */ }
+    var fold = document.getElementById(id);
+    // On wider screens the highlighted decks have no line to fold to.
+    fold.open = id === 'callouts-details' && !phone.matches ? true : kept === '1';
+  });
+  window.MDPlaceField = function () {
+    var card = document.querySelector('.dash-row-3'), matrix = document.getElementById('matchup-matrix-section'),
+      conv = document.getElementById('conversion-card'), list = document.querySelector('.field-list'),
+      own = document.getElementById('field-card');
+    if (!card || !matrix || !conv || !list) return;
+    if (phone.matches) { if (card.nextElementSibling !== matrix) matrix.before(card); }
+    else if (conv.nextElementSibling !== card) conv.after(card);
+    if (mid.matches) {
+      if (!own) {
+        own = document.createElement('div');
+        own.id = 'field-card';
+        own.className = 'card';
+        own.setAttribute('role', 'region');
+        own.setAttribute('aria-label', 'What you will face');
+        own.innerHTML = '<div class="card-head"><h2>What you will face</h2><a class="field-card-all" href="/decks">All decks <span aria-hidden="true">\u203a</span></a></div>';
+        own.classList.toggle('is-state', card.classList.contains('is-state'));
+        matrix.before(own);
+        own.appendChild(list);
+      }
+    } else if (own) {
+      card.querySelector('.chart-col').after(list);
+      own.remove();
+    }
+  };
+  window.MDPlaceField();
+})();
+</script>
 
 <!-- Existing matchup-detail modal (unchanged) -->
 <div id="matchup-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="mm-title">
@@ -193,18 +233,27 @@
   <div class="modal-backdrop" data-close></div>
   <div class="modal-panel modal-panel-fs">
     <header class="modal-head">
-      <h3 id="conv-title">Day 1 → Day 2 Conversion, top decks by entries</h3>
+      <h3 id="conv-title">Day 1 → Day 2 conversion by deck</h3>
       <div class="modal-toolbar">
         <input type="text" id="conversion-modal-search" class="input" placeholder="Search deck…" aria-label="Search deck" />
         <div class="seg-toggle" id="conv-modal-seg" role="tablist" aria-label="Group by">
           <button type="button" class="seg-btn is-active" data-mode="family">Families</button>
           <button type="button" class="seg-btn" data-mode="variant">Versions</button>
         </div>
+        <select id="conversion-modal-sort" class="select" aria-label="Sort decks by">
+          <option value="conv_pct:desc">Day 2 rate</option>
+          <option value="players_d1:desc">Day 1 players</option>
+          <option value="day2s:desc">Day 2 players</option>
+          <option value="d1_wr:desc">Win rate, Day 1</option>
+          <option value="d2_wr:desc">Win rate, Day 2</option>
+          <option value="delta_wr:desc">Win rate change</option>
+          <option value="archetype:asc">Name</option>
+        </select>
         <button class="iconbtn" data-close aria-label="Close">×</button>
       </div>
     </header>
     <div class="modal-body modal-body-fs">
-      <p class="swipe-hint">Swipe the table sideways for more columns.</p>
+      <p class="cv-modal-note">Decks with 30 or more Day 1 players. “Few” marks under 100.</p>
       <div class="table-wrap">
         <table class="data-table sortable" id="conversion-modal-table">
           <thead>
@@ -212,8 +261,8 @@
               <th data-sort="archetype">Deck</th>
               <th data-sort="players_d1" data-numeric>Day&nbsp;1 Players</th>
               <th data-sort="day2s" data-numeric>Day&nbsp;2</th>
-              <th data-sort="conv_pct" data-numeric>Conv.&nbsp;%</th>
-              <th data-sort="d1_wr" data-numeric>Day&nbsp;1 WR</th>
+              <th data-sort="conv_pct" data-numeric><span class="cv-desk">Conv.&nbsp;%</span><span class="cv-pair">Day&nbsp;2</span></th>
+              <th data-sort="d1_wr" data-numeric><span class="cv-desk">Day&nbsp;1 WR</span><span class="cv-pair">Win rate</span></th>
               <th data-sort="d2_wr" data-numeric>Day&nbsp;2 WR</th>
               <th data-sort="delta_wr" data-numeric>WR change</th>
             </tr>
@@ -230,13 +279,13 @@
   <div class="modal-backdrop" data-close></div>
   <div class="modal-panel modal-panel-fs">
     <header class="modal-head">
-      <h3 id="mc-title">Popularity vs. Win Rate: full chart</h3>
+      <h3 id="mc-title">Popularity vs. Win Rate</h3>
       <div class="modal-toolbar">
         <div class="seg-toggle" role="group" aria-label="Variant grouping">
           <button type="button" data-mode="family" class="seg-btn is-active">Families</button>
           <button type="button" data-mode="variant" class="seg-btn">Versions</button>
         </div>
-        <input type="search" id="meta-chart-search" class="input" placeholder="Highlight archetype…" aria-label="Highlight a deck" />
+        <input type="search" id="meta-chart-search" class="input" placeholder="Highlight a deck…" aria-label="Highlight a deck" />
         <span class="chart-count" id="meta-chart-count" role="status"></span>
         <button class="btn btn-ghost chart-toggle" id="chart-color-btn" type="button" aria-pressed="false">Colour by consistency</button>
         <button class="btn btn-ghost chart-toggle" id="chart-all-btn" type="button" aria-pressed="false">Show all</button>
@@ -257,13 +306,13 @@
   <div class="modal-backdrop" data-close></div>
   <div class="modal-panel modal-panel-fs">
     <header class="modal-head">
-      <h3 id="am-title">Archetype Summary: all archetypes</h3>
+      <h3 id="am-title">All decks</h3>
       <div class="modal-toolbar">
         <div class="seg-toggle" role="group" aria-label="Variant grouping">
           <button type="button" data-mode="family" class="seg-btn is-active">Families</button>
           <button type="button" data-mode="variant" class="seg-btn">Versions</button>
         </div>
-        <input type="search" id="archetype-modal-search" class="input" placeholder="Search archetype…" aria-label="Search decks" />
+        <input type="search" id="archetype-modal-search" class="input" placeholder="Search decks…" aria-label="Search decks" />
         <label class="am-sort"><span>Sort by</span><select id="archetype-modal-sort" class="select">
           <option value="player_count:desc">Players</option>
           <option value="usage_share:desc">Share</option>
@@ -273,6 +322,7 @@
           <option value="day2_conversion:desc">Day 2 %</option>
           <option value="consistency_score:desc">Consistency</option>
           <option value="archetype:asc">Name</option>
+          <option value="custom" disabled hidden>Custom</option>
         </select></label>
         <button class="iconbtn" data-close aria-label="Close">×</button>
       </div>
@@ -283,7 +333,7 @@
         <table class="data-table sortable" id="archetype-modal-table">
           <thead>
             <tr>
-              <th data-sort="archetype">Archetype</th>
+              <th data-sort="archetype">Deck</th>
               <th data-sort="player_count" data-numeric>Players</th>
               <th data-sort="usage_share" data-numeric>Usage %</th>
               <th data-sort="win_rate" data-numeric>Win Rate</th>

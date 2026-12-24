@@ -13,6 +13,7 @@ from typing import Optional
 
 from . import config as _config
 from . import db
+from .chance import bar_for, beats_chance, rate_gap
 
 log = logging.getLogger(__name__)
 
@@ -21,6 +22,7 @@ CUT_MAX = 32
 SUPPORTED_DIVISIONS = ("masters", "all")
 SUPPORTED_SCOPES = ("current", "last6w")
 MAX_CHOICES = 3
+VERSION_MIN_GAP = 1.5  # points between two versions before one can be the better one
 DEDUPE_OVERLAP = 0.90
 TREND_MIN_LISTS = 20
 TREND_MIN_PTS = 20.0
@@ -32,6 +34,10 @@ LIFT_EDGE = 3.0
 MAX_DECKS = 60
 MIN_DECK_LISTS = 60
 EXCLUDED_OPPONENTS = {"unknown", "other", ""}
+# Stored rows carry the rules they were made by. Rows of an older version have
+# none, so they are never shown and are made again.
+RULES = 1
+NO_CLEAR_CARD = "No single card clearly changes this matchup."
 
 
 def card_key(name: str, card_type: Optional[str]) -> str:
@@ -73,6 +79,13 @@ def choose_versions(masks1, masks2, total, rows) -> list:
     """Top split rows (kind A and B), best first, near duplicates dropped.
 
     masks1[card] / masks2[card]: bit i set when player i runs 1+ / 2+ copies.
+
+    Every split is a fact worth reading; `clear` is the licence to name a better
+    side. A deck has some 40 to 80 splits and the page shows the widest ones, so
+    the bar rises with the number tried (Bonferroni): over a whole deck without
+    any real difference, 1 page in 20 names a winner. No floor on players: a
+    small side has a large standard error, which is the floor. Clear splits come
+    first, so the page never leads with a gap that chance explains.
     """
     everyone = (1 << total) - 1
     cands = []
@@ -94,10 +107,16 @@ def choose_versions(masks1, masks2, total, rows) -> list:
                 continue
             delta = a["_rate"] - b["_rate"]
             score = min(a["players"], b["players"]) * abs(delta)
-            cands.append({"card": card, "kind": kind, "adoption": round(shown, 1),
+            _gap, se = rate_gap(*([rows[i][:3] for i in _bits(m)] for m in (with_m, without_m)))
+            cands.append({"card": card, "kind": kind, "adoption": round(shown, 1), "se": se,
                           "with": a, "without": b, "delta": round(delta, 1),
                           "score": score, "_with_mask": with_m})
-    cands.sort(key=lambda c: (-c["score"], c["card"], c["kind"]))
+    for c in cands:
+        # Copies splits (kind B) compare only the lists that run the card.
+        bar = bar_for(len(cands), c["with"]["players"] + c["without"]["players"])
+        c["tested"] = len(cands)
+        c["clear"] = beats_chance(c["delta"], c["se"], bar, VERSION_MIN_GAP)
+    cands.sort(key=lambda c: (not c["clear"], -c["score"], c["card"], c["kind"]))
     chosen = []
     for c in cands:
         if len(chosen) >= MAX_CHOICES:
@@ -173,26 +192,119 @@ def flex_cards(lists) -> dict:
     return out
 
 
-def lift_rows(lists, flex, opp_counts, opp_share) -> list:
-    """opp_counts: opponent -> {pid: [w, l, t]} for list owners."""
-    rows = []
+def _game_spread(w, l, t, p) -> float:
+    """Variance of one game around rate p; the added win and loss keep a sweep
+    from looking certain."""
+    return ((w + 1) * (1 - p) ** 2 + (l + 1) * p ** 2 + t * (0.5 - p) ** 2) / (w + l + t + 2)
+
+
+def lift_rows(lists, flex, opp_counts, opp_share, family_of=lambda name: name) -> list:
+    """One row per flex card and opponent: win rate with and without the card,
+    and what the card does in general, with standard errors (SE) for both.
+
+    opp_counts: opponent -> {pid: [w, l, t]} for list owners.
+
+    `general` is the same with minus without gap over every opponent of another
+    family, each game measured against the deck's own rate in that matchup, so
+    a card met by easier opponents gains nothing. Good players run some cards
+    more often: that shows up against everybody, so it is part of `general` and
+    goes when the reader takes it off. All SEs count players, not games.
+    """
+    names, spread, base, fams = [], [], [], []
+    by_pid: dict = {}
+    all_w = all_l = all_t = 0
+    whole_spread = 0.0
+    for opp, per_pid in opp_counts.items():
+        w, l, t = (sum(r[i] for r in per_pid.values()) for i in range(3))
+        n = w + l + t
+        if not n:
+            continue
+        p = (w + 0.5 * t) / n
+        o = len(names)
+        names.append(opp); base.append(p); fams.append(family_of(opp))
+        spread.append(_game_spread(w, l, t, p))
+        whole_spread += spread[o] * n
+        all_w += w; all_l += l; all_t += t
+        for pid, (pw, pl, pt) in per_pid.items():
+            games = pw + pl + pt
+            if games:
+                by_pid.setdefault(pid, []).append((o, pw + 0.5 * pt - p * games, games))
+    all_games = all_w + all_l + all_t
+    if not all_games:
+        return []
+    whole_spread /= all_games
+    # Per player: distance from expectation and games, in total and per family.
+    whole, by_fam = {}, {}
+    for pid, rows in by_pid.items():
+        whole[pid] = (sum(r[1] for r in rows), sum(r[2] for r in rows))
+        parts: dict = {}
+        for o, off, games in rows:
+            f = parts.setdefault(fams[o], [0.0, 0])
+            f[0] += off; f[1] += games
+        by_fam[pid] = parts
+
+    def tally(pids):
+        """Sums of distance, squared distance and games: per opponent, per
+        family (with the product with the player's total), and overall."""
+        per_opp = [[0.0, 0.0, 0] for _ in names]
+        per_fam = {f: [0.0, 0.0, 0.0, 0] for f in fams}
+        total = [0.0, 0.0, 0]
+        for pid in pids:
+            off_all, games_all = whole[pid]
+            total[0] += off_all; total[1] += off_all * off_all; total[2] += games_all
+            for o, off, games in by_pid[pid]:
+                x = per_opp[o]
+                x[0] += off; x[1] += off * off; x[2] += games
+            for f, (off, games) in by_fam[pid].items():
+                x = per_fam[f]
+                x[0] += off; x[1] += off * off; x[2] += off * off_all; x[3] += games
+        return per_opp, per_fam, total
+
+    every = tally(by_pid)
+
+    def rest(part):
+        """What is left of `every` without `part`: the lists without the card."""
+        return ([[a - b for a, b in zip(x, y)] for x, y in zip(every[0], part[0])],
+                {f: [a - b for a, b in zip(every[1][f], part[1][f])] for f in every[1]},
+                [a - b for a, b in zip(every[2], part[2])])
+
+    def side_var(squares, games, one_game):
+        return max(max(0.0, squares) / games ** 2, one_game / games)
+
+    out = []
     for card, adopt in flex.items():
         if not (LIFT_ADOPT_LO <= adopt <= LIFT_ADOPT_HI):
             continue
-        for opp, per_pid in opp_counts.items():
-            a = [0, 0, 0]; b = [0, 0, 0]
-            for pid, (w, l, t) in per_pid.items():
-                tgt = a if card in lists[pid] else b
-                tgt[0] += w; tgt[1] += l; tgt[2] += t
-            ga, gb = sum(a), sum(b)
-            if ga < LIFT_MIN_SIDE_GAMES or gb < LIFT_MIN_SIDE_GAMES:
+        a = tally(pid for pid in by_pid if card in lists[pid])
+        b = rest(a)
+        general = {}
+        for f in every[1]:
+            sides = []
+            for _per_opp, per_fam, total in (a, b):
+                off, squares, product, games = per_fam[f]
+                left = total[2] - games
+                if left <= 0:
+                    break
+                sides.append(((total[0] - off) / left,
+                              side_var(total[1] - 2 * product + squares, left, whole_spread)))
+            if len(sides) == 2:
+                general[f] = ((sides[0][0] - sides[1][0]) * 100,
+                              (sides[0][1] + sides[1][1]) ** 0.5 * 100)
+        for o, opp in enumerate(names):
+            (off_a, sq_a, ga), (off_b, sq_b, gb) = a[0][o], b[0][o]
+            if (ga + gb < LIFT_MIN_GAMES_VS or ga < LIFT_MIN_SIDE_GAMES
+                    or gb < LIFT_MIN_SIDE_GAMES):
                 continue
-            ra, rb = _rate(*a), _rate(*b)
-            rows.append({"card": card, "opponent": opp, "games_with": ga,
-                         "rate_with": round(ra, 1), "games_without": gb,
-                         "rate_without": round(rb, 1), "lift": round(ra - rb, 1),
-                         "opp_share": round(opp_share.get(opp, 0.0), 2)})
-    return rows
+            ra, rb = (base[o] + off_a / ga) * 100, (base[o] + off_b / gb) * 100
+            gen, gen_se = general.get(fams[o]) or (None, None)
+            out.append({"card": card, "opponent": opp, "games_with": ga,
+                        "rate_with": round(ra, 1), "games_without": gb,
+                        "rate_without": round(rb, 1), "lift": round(ra - rb, 1),
+                        "opp_share": round(opp_share.get(opp, 0.0), 2),
+                        "se_with": side_var(sq_a, ga, spread[o]) ** 0.5 * 100,
+                        "se_without": side_var(sq_b, gb, spread[o]) ** 0.5 * 100,
+                        "general": gen, "general_se": gen_se})
+    return out
 
 
 # ---------- database side ----------
@@ -205,13 +317,14 @@ def _scope_ids(scope_key: str):
 def _marker_present(cur, table, arch, div, scope_key) -> bool:
     if table == "deck_version_choices":
         cur.execute("SELECT 1 FROM deck_version_choices WHERE archetype=? AND division=? "
-                    "AND scope_key=? AND rank=0", (arch, div, scope_key))
+                    "AND scope_key=? AND rank=0 AND rules=?", (arch, div, scope_key, RULES))
     elif table == "deck_card_trend":
         cur.execute("SELECT 1 FROM deck_card_trend WHERE archetype=? AND division=? "
                     "AND scope_key=? AND card_key=''", (arch, div, scope_key))
     else:
         cur.execute("SELECT 1 FROM deck_card_lift WHERE archetype=? AND division=? "
-                    "AND scope_key=? AND card_key='' AND opponent=''", (arch, div, scope_key))
+                    "AND scope_key=? AND card_key='' AND opponent='' AND rules=?",
+                    (arch, div, scope_key, RULES))
     return cur.fetchone() is not None
 
 
@@ -264,7 +377,6 @@ def _opp_counts(arch, division, tids, lists):
     div_sql, div_args = "", []
     if division and division.lower() != "all":
         div_sql, div_args = " AND {side}.division = ? ", [division.lower()]
-    totals = defaultdict(int)
     per = defaultdict(lambda: defaultdict(lambda: [0, 0, 0]))
     with db.db_cursor() as cur:
         for me, opp, flip in (("p1", "p2", False), ("p2", "p1", True)):
@@ -285,10 +397,9 @@ def _opp_counts(arch, division, tids, lists):
                 idx = {"win": 0, "loss": 1, "tie": 2}.get(res)
                 if idx is None:
                     continue
-                totals[o] += 1
                 if r["pid"] in lists:
                     per[o][r["pid"]][idx] += 1
-    return {o: per[o] for o, n in totals.items() if n >= LIFT_MIN_GAMES_VS}
+    return per
 
 
 def compute_for_deck(arch: str, division: str, scope_key: str) -> bool:
@@ -318,7 +429,8 @@ def compute_for_deck(arch: str, division: str, scope_key: str) -> bool:
         if need["version_choices"]:
             cur.execute("DELETE FROM deck_version_choices WHERE archetype=? AND division=? AND scope_key=?",
                         (arch, division, scope_key))
-            rows = [(arch, division, scope_key, "", "", None, None, "", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.0, 0, now)]
+            rows = [(arch, division, scope_key, "", "", None, None, "", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.0, 0, now,
+                     None, 0, 0, RULES)]
             if len(lists) >= MIN_SIDE * 2:
                 order_ids = sorted(lists)
                 rows_ix = [(meta[p]["w"], meta[p]["l"], meta[p]["t"], meta[p]["day2"],
@@ -336,12 +448,14 @@ def compute_for_deck(arch: str, division: str, scope_key: str) -> bool:
                     rows.append((arch, division, scope_key, c["card"], name, sc, num, c["kind"],
                                  w["players"], w["wr"], w["d2"], w["cut"],
                                  wo["players"], wo["wr"], wo["d2"], wo["cut"],
-                                 c["delta"], round(c["score"], 1), rank, c["adoption"], len(lists), now))
+                                 c["delta"], round(c["score"], 1), rank, c["adoption"], len(lists), now,
+                                 round(c["se"], 2), c["tested"], int(c["clear"]), RULES))
             cur.executemany(
                 "INSERT INTO deck_version_choices (archetype, division, scope_key, card_key, card_name, "
                 "set_code, card_number, split_kind, with_players, with_wr, with_d2, with_cut, "
                 "without_players, without_wr, without_d2, without_cut, delta_wr, score, rank, "
-                "adoption, total_lists, computed_at) VALUES (" + ",".join("?" * 22) + ")",
+                "adoption, total_lists, computed_at, se, tested, clear, rules) "
+                "VALUES (" + ",".join("?" * 26) + ")",
                 rows)
         if need["card_trend"]:
             cur.execute("DELETE FROM deck_card_trend WHERE archetype=? AND division=? AND scope_key=?",
@@ -359,7 +473,8 @@ def compute_for_deck(arch: str, division: str, scope_key: str) -> bool:
         if need["card_lift"]:
             cur.execute("DELETE FROM deck_card_lift WHERE archetype=? AND division=? AND scope_key=?",
                         (arch, division, scope_key))
-            rows = [(arch, division, scope_key, "", "", 0, 0.0, 0, 0.0, 0.0, 0.0, now)]
+            rows = [(arch, division, scope_key, "", "", 0, 0.0, 0, 0.0, 0.0, 0.0, now,
+                     None, None, None, None, RULES)]
             if len(lists) >= MIN_SIDE * 2:
                 flex = flex_cards(lists)
                 opp = _opp_counts(arch, div_arg, tids, lists) if flex else {}
@@ -370,14 +485,17 @@ def compute_for_deck(arch: str, division: str, scope_key: str) -> bool:
                         shares[r["archetype"]] = r["usage_share"] or 0.0
                     # Opponents here are versions, so each takes its own share, never its family's.
                     opp_share = {o: shares.get(o, 0.0) for o in opp}
-                    for r in lift_rows(lists, flex, opp, opp_share):
+                    for r in lift_rows(lists, flex, opp, opp_share, analytics._family_of):
                         rows.append((arch, division, scope_key, r["card"], r["opponent"],
                                      r["games_with"], r["rate_with"], r["games_without"],
-                                     r["rate_without"], r["lift"], r["opp_share"], now))
+                                     r["rate_without"], r["lift"], r["opp_share"], now,
+                                     r["se_with"], r["se_without"], r["general"],
+                                     r["general_se"], RULES))
             cur.executemany(
                 "INSERT INTO deck_card_lift (archetype, division, scope_key, card_key, opponent, "
-                "games_with, rate_with, games_without, rate_without, lift, opp_share, computed_at) "
-                "VALUES (" + ",".join("?" * 12) + ")", rows)
+                "games_with, rate_with, games_without, rate_without, lift, opp_share, computed_at, "
+                "se_with, se_without, general, general_se, rules) "
+                "VALUES (" + ",".join("?" * 17) + ")", rows)
     return True
 
 
@@ -449,9 +567,11 @@ def supported(division: Optional[str], tournament_ids, scope: Optional[str]):
 def read_version_choices(arch, div, scope_key) -> list:
     with db.db_cursor() as cur:
         cur.execute("SELECT * FROM deck_version_choices WHERE archetype=? AND division=? "
-                    "AND scope_key=? AND rank > 0 ORDER BY rank", (arch, div, scope_key))
+                    "AND scope_key=? AND rank > 0 AND rules=? ORDER BY rank",
+                    (arch, div, scope_key, RULES))
         rows = [dict(r) for r in cur.fetchall()]
     for r in rows:
+        r["clear"] = bool(r["clear"])
         r["with_label"] = (f"Runs 2+ {r['card_name']} ({r['adoption']:.0f}%)" if r["split_kind"] == "B"
                            else f"Runs {r['card_name']} ({r['adoption']:.0f}%)")
     return rows
@@ -474,7 +594,8 @@ def read_card_trend(arch, div, scope_key) -> dict:
 def card_lift_available(arch, div, scope_key) -> bool:
     with db.db_cursor() as cur:
         cur.execute("SELECT 1 FROM deck_card_lift WHERE archetype=? AND division=? "
-                    "AND scope_key=? AND card_key != '' LIMIT 1", (arch, div, scope_key))
+                    "AND scope_key=? AND card_key != '' AND rules=? LIMIT 1",
+                    (arch, div, scope_key, RULES))
         return cur.fetchone() is not None
 
 
@@ -496,11 +617,36 @@ def pool_lift(rows, family_of) -> list:
         without_rate, without_n = mean("rate_without", "games_without")
         if with_rate is None or without_rate is None:
             continue
+
+        def error(se, games, n):
+            if any(p.get(se) is None for p in part):
+                return None
+            return sum((p[se] * p[games] / n) ** 2 for p in part) ** 0.5
         out.append({**part[0], "opponent": family,
+                    "se_with": error("se_with", "games_with", with_n),
+                    "se_without": error("se_without", "games_without", without_n),
                     "games_with": with_n, "games_without": without_n,
                     "rate_with": round(with_rate, 1), "rate_without": round(without_rate, 1),
                     "lift": round(with_rate - without_rate, 1),
                     "opp_share": round(sum(p["opp_share"] or 0 for p in part), 2)})
+    return out
+
+
+def own_effect(row) -> dict:
+    """The stored row with `lift` as the card's effect in this matchup alone: the
+    gap with and without it, less the gap it shows against everybody else.
+
+    `clear` is the only licence to call it an effect: 3 standard errors and
+    LIFT_EDGE points. `raw_lift` is the plain gap between the two rates."""
+    raw, general = row["lift"], row.get("general")
+    parts = (row.get("se_with"), row.get("se_without"), row.get("general_se"))
+    known = general is not None and all(p is not None for p in parts)
+    se = sum(p * p for p in parts) ** 0.5 if known else None
+    lift = round(raw - general, 1) if known else raw
+    out = {k: v for k, v in row.items() if k not in ("se_with", "se_without", "general_se", "rules")}
+    out.update(lift=lift, raw_lift=raw, se=None if se is None else round(se, 2),
+               general=None if general is None else round(general, 1),
+               clear=beats_chance(lift, se, minimum=LIFT_EDGE))
     return out
 
 
@@ -509,16 +655,16 @@ def read_card_lift(arch, div, scope_key, card: Optional[str] = None,
     with db.db_cursor() as cur:
         if card:
             cur.execute("SELECT * FROM deck_card_lift WHERE archetype=? AND division=? AND scope_key=? "
-                        "AND card_key=?", (arch, div, scope_key, card))
+                        "AND rules=? AND card_key=?", (arch, div, scope_key, RULES, card))
         elif opponent and family_of:
             cur.execute("SELECT * FROM deck_card_lift WHERE archetype=? AND division=? AND scope_key=? "
-                        "AND card_key != ''", (arch, div, scope_key))
+                        "AND rules=? AND card_key != ''", (arch, div, scope_key, RULES))
         elif opponent:
             cur.execute("SELECT * FROM deck_card_lift WHERE archetype=? AND division=? AND scope_key=? "
-                        "AND opponent=?", (arch, div, scope_key, opponent))
+                        "AND rules=? AND opponent=?", (arch, div, scope_key, RULES, opponent))
         else:
             return {"card": None, "adoption": None, "answers": [], "hurts": [],
-                    "no_effect_count": 0, "rows": []}
+                    "no_effect_count": 0, "rows": [], "message": None}
         rows = [dict(r) for r in cur.fetchall()]
         if family_of:
             if opponent:
@@ -535,18 +681,19 @@ def read_card_lift(arch, div, scope_key, card: Optional[str] = None,
     def shape(r):
         thin = (r["games_with"] + r["games_without"]) < 100
         return {**r, "relevance": round(r["lift"] * (r["opp_share"] or 0), 3), "thin": thin}
-    rows = [shape(r) for r in rows]
+    rows = [shape(own_effect(r)) for r in rows]
     out = {"card": card, "opponent": opponent, "adoption": None,
            "trend": ({"delta_pts": trend["delta_pts"], "delta_copies": trend["delta_copies"],
                       "arrow_text": arrow_text(trend["delta_pts"], trend["delta_copies"])}
                      if trend else None)}
+    clear = [r for r in rows if r["clear"]]
     if card:
-        answers = sorted([r for r in rows if r["lift"] >= LIFT_EDGE], key=lambda r: -r["relevance"])[:3]
-        hurts = sorted([r for r in rows if r["lift"] <= -LIFT_EDGE], key=lambda r: r["relevance"])[:2]
+        answers = sorted([r for r in clear if r["lift"] > 0], key=lambda r: -r["relevance"])[:3]
+        hurts = sorted([r for r in clear if r["lift"] < 0], key=lambda r: r["relevance"])[:2]
         out.update({"answers": answers, "hurts": hurts,
-                    "no_effect_count": sum(1 for r in rows if -LIFT_EDGE < r["lift"] < LIFT_EDGE),
-                    "rows": rows})
+                    "no_effect_count": len(rows) - len(clear), "rows": rows, "message": None})
     else:
-        top = sorted([r for r in rows if abs(r["lift"]) >= LIFT_EDGE], key=lambda r: -abs(r["relevance"]))[:5]
-        out.update({"answers": [], "hurts": [], "no_effect_count": 0, "rows": top})
+        top = sorted(clear, key=lambda r: -abs(r["relevance"]))[:5]
+        out.update({"answers": [], "hurts": [], "no_effect_count": len(rows) - len(clear),
+                    "rows": top, "message": None if top else NO_CLEAR_CARD})
     return out

@@ -1,28 +1,37 @@
 {% extends "base.html" %}
 {% set scope_off = true %}
-{% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/page-people.css') }}?v={{ static_v }}" />{% endblock %}
+{% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/page-people.css') }}?v={{ static_v }}" /><link rel="stylesheet" href="{{ url_for('static', filename='css/page-deck-cards.css') }}?v={{ static_v }}" />{% endblock %}
+{% block title %}{{ known.name ~ " · " if known.name else "" }}MetaDetective{% endblock %}
 {% block content %}
-<div class="player-page" id="player-page">
+{% import '_skeleton.html' as sk %}
+{# No such player: the grey shapes would only be taken away again. #}
+<div class="player-page{% if not known.name %} is-failed{% endif %}" id="player-page">
+<div class="player-head">
 <section class="hero">
   <a class="back-link" href="/players">← All players</a>
   <div class="player-hero-identity">
-    <div class="player-cover-frame" id="player-cover-frame" hidden>
+    <div class="player-cover-frame" id="player-cover-frame"{% if not known.name %} hidden{% endif %}>
       <img class="player-cover-card img-loading" id="player-cover-img" alt="" />
     </div>
     <div>
-      <h1 class="page-title" id="player-name">Player</h1>
-      <p class="page-sub" id="player-meta"></p>
+      <h1 class="page-title" id="player-name">{{ known.name or 'Player' }}</h1>
+      <p class="page-sub" id="player-meta"><span class="skeleton sk-line"></span></p>
     </div>
   </div>
   <div class="player-jumps">
     <button type="button" class="player-jump" data-jump="rounds-card">Rounds</button>
-    <button type="button" class="player-jump" data-jump="decklist-card" id="jump-decklist" hidden>Decklist</button>
+    <button type="button" class="player-jump" data-jump="decklist-card" id="jump-decklist"{% if not known.cards %} hidden{% endif %}>Decklist</button>
   </div>
 </section>
+<section class="grid-3 stat-grid" id="player-stat-grid">{% for _ in range(3) %}<div class="stat-card"><span class="skeleton sk-stat"></span></div>{% endfor %}</section>
+</div>
 <div id="player-state"></div>
 
-<section class="grid-3 stat-grid" id="player-stat-grid"></section>
+<section class="card" id="run-card" aria-label="Results round by round">
+  <div id="run-strip">{{ sk.rows(1, 'sk-strip' if (known.rounds or 0) > 9 else 'sk-strip sk-strip--one') }}</div>
+</section>
 
+<div class="player-columns">
 <section class="card" id="rounds-card">
   <div class="card-head">
     <h2>Round-by-Round Results</h2>
@@ -38,12 +47,12 @@
           <th>Result</th>
         </tr>
       </thead>
-      <tbody><tr><td colspan="5" class="muted">Loading…</td></tr></tbody>
+      <tbody>{{ sk.table_rows(known.rounds or 1, 5, 'no-hover sk-round') }}</tbody>
     </table>
   </div>
 </section>
 
-<section class="card" id="decklist-card" hidden>
+<section class="card{% if not known.cards %} is-empty{% endif %}" id="decklist-card">
   <div class="card-head between">
     <div class="decklist-head-controls">
       <h2>Decklist</h2>
@@ -57,8 +66,9 @@
       <button class="btn btn-sm btn-ghost" id="download-gallery-btn" type="button">Save image</button>
     </div>
   </div>
-  <div id="player-decklist"></div>
+  <div id="player-decklist">{{ sk.rows(12, 'sk-list') if known.cards else '&nbsp;'|safe }}</div>
 </section>
+</div>
 </div>
 
 <input type="hidden" id="player-id-data" value="{{ player_id }}" />

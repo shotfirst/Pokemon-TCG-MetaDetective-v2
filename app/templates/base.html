@@ -12,7 +12,12 @@
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 44'%3E%3Ccircle cx='22' cy='26' r='13' fill='%23fff' stroke='%23111827' stroke-width='1.6'/%3E%3Cpath d='M9 26a13 13 0 0 1 26 0Z' fill='%23EF4444' stroke='%23111827' stroke-width='1.6'/%3E%3Cline x1='9' y1='26' x2='35' y2='26' stroke='%23111827' stroke-width='1.6'/%3E%3Ccircle cx='22' cy='26' r='3.4' fill='%23fff' stroke='%23111827' stroke-width='1.6'/%3E%3Ccircle cx='22' cy='26' r='1.4' fill='%23111827'/%3E%3Cellipse cx='22' cy='13.5' rx='11' ry='3.2' fill='%233B82F6' stroke='%23111827' stroke-width='1.4'/%3E%3Cpath d='M13 13.5Q13 7 22 7Q31 7 31 13.5Z' fill='%233B82F6' stroke='%23111827' stroke-width='1.4'/%3E%3Ccircle cx='22' cy='8.6' r='1.1' fill='%23FBBF24' stroke='%23111827' stroke-width='0.9'/%3E%3Ccircle cx='36' cy='32' r='6.2' fill='%23DBEAFE' stroke='%23111827' stroke-width='1.6'/%3E%3Cline x1='40.7' y1='36.6' x2='46' y2='42' stroke='%23111827' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E" />
   <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}?v={{ static_v }}" />
   <link rel="stylesheet" href="{{ url_for('static', filename='css/ui.css') }}?v={{ static_v }}" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/motion.css') }}?v={{ static_v }}" />
+  {# The page cross-fade. The browser asks for this rule before outside style sheets are read, so it stands here. #}
+  <style>@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }</style>
+  <script>['pageswap', 'pagereveal'].forEach(function (t) { addEventListener(t, function (e) { var v = e.viewTransition; if (v) [v.ready, v.finished, v.updateCallbackDone].forEach(function (p) { if (p) p.catch(function () {}); }); }); });</script>
   {% block styles %}{% endblock %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/loading.css') }}?v={{ static_v }}" />
 </head>
 <body data-page="{{ page or '' }}"{% if scope_off or page in ('settings', 'changelog', '') or not page %} data-scope="off"{% endif %}>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -83,14 +88,14 @@
 
   {% if page not in ('quiz', 'quiz_result') %}
   <div class="filters-bar" id="filters-bar">
-    <div class="tournament-multi" id="tournament-multi" hidden>
+    <div class="tournament-multi" id="tournament-multi">
       <button type="button" class="tm-trigger" id="tm-trigger" aria-haspopup="listbox" aria-expanded="false">
         <span class="tm-icon" aria-hidden="true">🏆</span>
-        <span class="tm-label" id="tm-label">All tournaments</span>
+        <span class="tm-label" id="tm-label">Current Meta</span>
         <span class="tm-caret" aria-hidden="true">▾</span>
       </button>
       <div class="tm-popover" id="tm-popover" hidden role="listbox" aria-label="Tournaments">
-        <div class="tm-options" id="tm-options"></div>
+        <div class="tm-options" id="tm-options"><p class="tm-wait">The event list is still loading.</p></div>
       </div>
     </div>
     <div class="division-bar" id="division-bar">
@@ -119,7 +124,11 @@
   </div>
   <div class="scope-sheet-backdrop" id="scope-sheet-backdrop" hidden></div>
   <div class="scope-sheet" id="scope-sheet" role="dialog" aria-modal="true"
-       aria-label="Choose scope" hidden>
+       aria-labelledby="scope-sheet-title" data-scope="none" hidden>
+    <div class="sheet-head">
+      <h2 class="sheet-title" id="scope-sheet-title" tabindex="-1">What to measure</h2>
+      <button type="button" class="sheet-close" id="scope-close" aria-label="Close">&times;</button>
+    </div>
     <div class="scope-group">
       <div class="scope-group-label">Division</div>
       <div class="scope-seg" id="scope-divisions">
@@ -182,6 +191,7 @@
     </a>
   </nav>
 
+  <script src="{{ url_for('static', filename='js/motion.js') }}?v={{ static_v }}"></script>
   <script src="{{ url_for('static', filename='js/main.js') }}?v={{ static_v }}"></script>
   <script src="{{ url_for('static', filename='js/charts.js') }}?v={{ static_v }}"></script>
   {% block scripts %}{% endblock %}

@@ -3,8 +3,10 @@
 Everything here takes plain data and returns plain data so it can be tested
 without a database.
 """
+import math
 from collections import Counter
 
+from .chance import beats_chance, share_gap
 from .field_math import field_rate
 
 FAVORABLE_AT = 53.0
@@ -133,6 +135,34 @@ def bucket_for(rate: float) -> str:
     return "even"
 
 
+def matchup_cost(rate, share) -> float:
+    """What a matchup does to a deck's results: how often it comes up times how
+    far from 50% it is. Below zero it costs wins, above zero it gives them."""
+    return round(float(share or 0) * (float(rate) - 50.0), 4)
+
+
+def clear_call(rate, games) -> bool:
+    """True when a matchup may be named: 100 games or more, a win or a loss by
+    the buckets, and a likely range (95%) that stays on that side of 50."""
+    if games < THIN_GAMES or bucket_for(rate) == "even":
+        return False
+    p = rate / 100.0
+    return abs(rate - 50.0) > 1.96 * math.sqrt(p * (1 - p) / games) * 100
+
+
+def matchup_calls(rows, keep=3) -> dict:
+    """{losses, wins}: the matchups that cost a deck most, and give it most.
+
+    The one rule for every sentence that names a deck's matchups: the board, the
+    lines under its rows, the phone list and the deck page's headline.
+    rows: dicts with rate (exact), games and share; they come back as they are."""
+    def side(want, sign):
+        got = [r for r in rows if bucket_for(r["rate"]) == want and clear_call(r["rate"], r["games"])]
+        got.sort(key=lambda r: (sign * matchup_cost(r["rate"], r["share"]), -r["games"]))
+        return got[:keep]
+    return {"losses": side("unfavorable", 1), "wins": side("favorable", -1)}
+
+
 def expected_faces(share, rounds) -> float:
     """Rounds you should spend on a deck with this share of the named field.
 
@@ -181,7 +211,9 @@ def build_signals(matchups, mirror_names, shares, rounds=None) -> dict:
             "bucket": bucket_for(rate) if eligible else "below_floor",
             "eligible": eligible,
             "_excluded": excluded,
+            "clear": eligible and not excluded and clear_call(rate, games),
             "_share": share,
+            "_cost": matchup_cost(rate, share),
         }
         if share_source == "games":
             row["share_source"] = "games"
@@ -191,11 +223,11 @@ def build_signals(matchups, mirror_names, shares, rounds=None) -> dict:
         out_rows.append(row)
 
     usable = [r for r in out_rows if r["eligible"] and not r["_excluded"]]
-    # Most faced first; ties by rate (best first in wins, worst first in struggles).
+    # What costs or gives the most wins first (matchup_cost), as on the board.
     favorable = sorted([r for r in usable if r["bucket"] == "favorable"],
-                       key=lambda r: (-r["_share"], -r["win_rate"], -r["games"], r["opponent"]))
+                       key=lambda r: (-r["_cost"], -r["win_rate"], -r["games"], r["opponent"]))
     unfavorable = sorted([r for r in usable if r["bucket"] == "unfavorable"],
-                         key=lambda r: (r["_share"] * -1, r["win_rate"], -r["games"], r["opponent"]))
+                         key=lambda r: (r["_cost"], r["win_rate"], -r["games"], r["opponent"]))
     even_count = sum(1 for r in usable if r["bucket"] == "even")
     thin_count = sum(1 for r in usable if r["thin"])
     mirror_games = sum(r["games"] for r in out_rows if r["opponent"] in mirror)
@@ -275,15 +307,26 @@ def tier_for(usage_share, field_rate, player_count, cut_index=None, cut_slots=0)
     return 0, "Not enough data"
 
 
-def trend_direction(recent_share, overall_share, events):
-    if events < 2 or recent_share is None:
+TREND_MIN_PTS = 1.0
+
+
+def trend_direction(recent, recent_total, earlier, earlier_total) -> str:
+    """"up", "down" or "flat" for a share of players, newest events against earlier.
+
+    Two bars. 1 point: a smaller move does not change what anybody faces in nine
+    rounds. 3 standard errors: a page holds some 60 decks, so at 2 errors chance
+    alone would draw an arrow on three of them, at 3 on one page in six, and the
+    first bar removes most of those. In Masters, with thousands of players, the
+    point decides; for Juniors and small events the chance test does.
+    """
+    gap, se = share_gap(recent, recent_total, earlier, earlier_total)
+    if gap is None:
         return "flat"
-    delta = recent_share - overall_share
-    if delta >= 1.0:
-        return "up"
-    if delta <= -1.0:
-        return "down"
-    return "flat"
+    shown = round(round(recent * 100.0 / recent_total, 2)
+                  - round(earlier * 100.0 / earlier_total, 2), 1)
+    if abs(shown) < TREND_MIN_PTS or not beats_chance(gap, se):
+        return "flat"
+    return "up" if gap > 0 else "down"
 
 
 def list_counts(cards) -> Counter:
@@ -467,6 +510,9 @@ def round_projection(opponents, rates, mirror_names, fw, floor, rounds) -> dict:
         return t
 
     expected, low, high = total(0), total(-1), total(1)
+    # low and high say how well the average itself is measured. One run of a
+    # few rounds swings far more than that: see wins_spread.
+    spread = wins_spread(expected, rounds)
     ranked = sorted(items, key=lambda i: (-i["faces"], i["opponent"]))
     shown, rest = ranked[:ROUND_ROWS_MAX], ranked[ROUND_ROWS_MAX:]
     rest_faces = sum(i["faces"] for i in rest) if items else float(rounds)
@@ -477,6 +523,7 @@ def round_projection(opponents, rates, mirror_names, fw, floor, rounds) -> dict:
         "rounds": rounds,
         "expected_wins": round(expected, 1),
         "low": round(low, 1), "high": round(high, 1),
+        **spread,
         "field_rate": round(fallback, 1),
         "coverage": round(coverage, 1),
         "rows": [{
@@ -507,11 +554,13 @@ def _fits(text, limit=HEADLINE_MAX):
 
 
 def headline_matchups(signals):
-    """One sentence naming the most faced wins and struggles, or None."""
+    """One sentence naming the wins and struggles that weigh most, or None.
+
+    Same rule as matchup_calls: only clear matchups are named, by cost."""
     if not signals:
         return None
-    fav = [r.get("display_name") or r["opponent"] for r in signals.get("favorable") or []]
-    unf = [r.get("display_name") or r["opponent"] for r in signals.get("unfavorable") or []]
+    fav = [r.get("display_name") or r["opponent"] for r in signals.get("favorable") or [] if r.get("clear", True)]
+    unf = [r.get("display_name") or r["opponent"] for r in signals.get("unfavorable") or [] if r.get("clear", True)]
     if not all(_clean_token(n) for n in fav[:2] + unf[:2]):
         return None
     if len(fav) >= 2 and len(unf) >= 2:
@@ -528,12 +577,35 @@ def headline_matchups(signals):
     return _fits(two) or _fits(one)
 
 
+def wins_spread(expected, rounds, hold=0.75):
+    """How many wins single runs end on, when the average is `expected`.
+
+    Every round is a coin with the average win chance (binomial). `dist` is the
+    share of runs with 0 to `rounds` wins. likely_low to likely_high is the
+    shortest stretch of neighbouring results that holds `hold` of all runs; of
+    two equally short ones, the one that holds more."""
+    n = int(rounds or 0)
+    if n < 1 or expected is None:
+        return {"dist": [], "likely_low": None, "likely_high": None, "likely_share": None}
+    p = min(1.0, max(0.0, float(expected) / n))
+    dist = [math.comb(n, k) * p ** k * (1 - p) ** (n - k) for k in range(n + 1)]
+    for width in range(1, n + 2):
+        share, low = max((sum(dist[a:a + width]), -a) for a in range(n + 2 - width))
+        if share >= hold - 1e-9:
+            break
+    low = -low
+    return {"dist": [round(x, 3) for x in dist], "likely_low": low,
+            "likely_high": low + width - 1, "likely_share": round(share, 3)}
+
+
 def headline_matchups_sub(projection):
     if not projection or not projection.get("rows"):
         return None
     try:
-        return (f"Expect about {projection['expected_wins']:.1f} wins in {projection['rounds']} "
-                f"({projection['low']:.1f} to {projection['high']:.1f}).")
+        low, high = int(projection["likely_low"]), int(projection["likely_high"])
+        land = f"between {low} and {high}" if high > low else f"on {low}"
+        return (f"Expect about {projection['expected_wins']:.1f} wins in {projection['rounds']}. "
+                f"Most runs land {land}.")
     except (KeyError, TypeError, ValueError):
         return None
 
@@ -552,7 +624,9 @@ def headline_build(consensus_summary, version_choices):
         return None
     top = (version_choices or [None])[0]
     delta = (top.get("delta_wr") or 0) if top else 0
-    if abs(delta) >= HEADLINE_MIN_DELTA and _clean_token(top.get("card_name")):
+    # Only a split that beats chance may name a better side.
+    if (top and top.get("clear") and abs(delta) >= HEADLINE_MIN_DELTA
+            and _clean_token(top.get("card_name"))):
         # A card whose lists do worse is a warning, never "the slot that matters most".
         known = _fits(f"Run these {locked} cards; the slot that matters most is {top['card_name']}."
                       if delta > 0 else
@@ -571,9 +645,9 @@ def headline_version(version_choices):
     top = rows[0]
     if not _clean_token(top.get("card_name")):
         return None
-    if all(abs(r.get("delta_wr") or 0) < HEADLINE_MIN_DELTA for r in rows):
-        return "The flex choices barely move results; play the version you know."
-    if (abs(top.get("delta_wr") or 0) >= HEADLINE_MIN_DELTA
+    if not any(r.get("clear") for r in rows):
+        return "No clear difference between versions yet; play the one you know."
+    if (top.get("clear") and abs(top.get("delta_wr") or 0) >= HEADLINE_MIN_DELTA
             and (top.get("with_players") or 0) >= 30 and (top.get("without_players") or 0) >= 30):
         name, better = top["card_name"], top["delta_wr"] > 0
         two = top.get("split_kind") == "B"

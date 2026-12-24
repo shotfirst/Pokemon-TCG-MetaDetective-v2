@@ -17,6 +17,24 @@
 .people-notice { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-bottom: 8px; padding: 8px 12px; border: 1px dashed #9CA3AF; border-radius: 8px; background: var(--fill-2); font-size: 14px; line-height: 20px; color: var(--ink-2); }
 .people-notice strong { color: var(--ink); font-weight: 600; }
 .people-notice .btn { min-height: 44px; background: #fff; }
+.ln-text { flex: 1 1 320px; min-width: 0; }
+.ln-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; }
+.ln-jump { min-height: 44px; padding: 0; border: 0; background: none; color: var(--blue-600); font: inherit; font-size: 14px; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+/* The record from the chosen side, over the rows. */
+.people-total { max-width: 640px; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: center; gap: 4px 12px; min-height: 44px; margin-bottom: 8px; }
+.people-total[hidden] { display: none; }
+.mt-line { grid-column: 1 / -1; margin: 0; font-size: 14px; line-height: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.mt-bar { display: flex; gap: 2px; align-self: center; height: 6px; overflow: hidden; border-radius: 3px; }
+.mt-bar i { display: block; height: 100%; }
+.mt-bar .is-won { background: var(--fav); }
+.mt-bar .is-lost { background: var(--unfav); }
+.mt-bar .is-tie { background: var(--even); }
+.mt-mirror { font-size: 12px; line-height: 16px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+/* No side chosen: the pill only says who won, in grey. */
+#players-matches .mrow-res--left, #players-matches .mrow-res--right { background: var(--fill); color: var(--ink-2); }
+#matches-table .mrow-res--won { background: #DBEAFE; color: var(--blue-700); }
+#players-table .player-link, #matches-table td.mt-name a { display: inline-block; max-width: 100%; padding: 6px 0; line-height: 20px; vertical-align: middle; overflow: hidden; text-overflow: ellipsis; }
+#matches-table td { padding-top: 4px; padding-bottom: 4px; }
 .people #players-more { margin-top: 12px; min-height: 44px; }
 .people-top { position: fixed; right: 16px; bottom: 24px; z-index: 40; min-height: 44px; border-radius: 999px; background: var(--ink); color: #fff; font-size: 14px; }
 .people-top:hover { background: #000; color: #fff; }
@@ -52,20 +70,25 @@
 #matches-list .mrow-side:nth-of-type(3) { grid-column: 3; }
 #matches-list .mrow-res { grid-column: 2; grid-row: 1; align-self: end; margin-bottom: 4px; }
 #matches-list .mrow-meta { grid-column: 2; grid-row: 2; align-self: start; padding-top: 4px; white-space: nowrap; }
-#matches-list .mrow-deck { display: block; line-height: 28px; }
+#matches-list .mrow-deck { display: flex; align-items: center; gap: 4px; line-height: 28px; }
+#matches-list .mrow-side:nth-of-type(3) .mrow-deck { justify-content: flex-end; }
+#matches-list .mrow-deck .my-deck-tag { flex: 0 0 auto; line-height: 14px; }
 /* Long names wrap to a second line instead of being cut. */
-#matches-list .mrow-player { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow: hidden; padding: 0; margin: 7px 0; line-height: 18px; }
-#matches-list .mrow-deck a { display: block; overflow: hidden; text-overflow: ellipsis; }
+/* The clear borders make the name 32px high to touch and clip nothing extra. */
+#matches-list .mrow-player { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow: hidden; padding: 0; margin: 0; border-block: 7px solid transparent; line-height: 18px; }
+#matches-list .mrow-deck a { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 
 /* ---------- Player page ---------- */
 .player-page .back-link { display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; }
 .player-page .hero { padding-top: 0; }
 .player-jumps { display: flex; gap: 8px; margin-top: 12px; }
 .player-jump { min-height: 44px; padding: 0 16px; border: 1px solid var(--line); border-radius: 999px; background: #fff; color: var(--ink); font-size: 14px; font-weight: 600; cursor: pointer; }
-.player-page #player-stat-grid { margin: 0; }
+.player-page #player-stat-grid { margin: 0; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.player-head, .player-columns { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.player-columns > .card { min-width: 0; margin: 0; }
 #rounds-card, #decklist-card { scroll-margin-top: 12px; }
 .player-page .seg-btn, .player-page .decklist-head-actions .btn { min-height: 44px; }
-.player-page.is-failed > :not(.hero):not(#player-state) { display: none; }
+.player-page.is-failed > :not(.player-head):not(#player-state), .player-page.is-failed #player-stat-grid { display: none; }
 .player-page.is-failed .player-jumps, .player-page.is-failed #player-meta { display: none; }
 #player-state .btn { display: inline-flex; align-items: center; }
 #rounds-table .result-pill { font-size: 12px; white-space: nowrap; letter-spacing: 0; text-transform: none; }
@@ -76,13 +99,74 @@
 #rounds-table tr.res-win td:first-child { box-shadow: inset 3px 0 0 var(--fav); }
 #rounds-table tr.res-loss td:first-child { box-shadow: inset 3px 0 0 var(--unfav); }
 #rounds-table tr.res-tie td:first-child { box-shadow: inset 3px 0 0 var(--even); }
+/* The opponent and their deck are both ways onward, so they look the same. */
+#rounds-table .r-opp a, #rounds-table .r-deck a { color: var(--blue-600); font-weight: 500; }
+#rounds-table tbody tr { scroll-margin: 96px 0; }
+
+/* ---------- Run strip: one cell per round ---------- */
+#run-card { padding: 16px; }
+.run { display: flex; flex-direction: column; gap: 8px; }
+.run-day { min-width: 0; }
+.run-label { margin: 0; font-size: 12px; line-height: 16px; color: var(--ink-3); }
+.run-cells { display: grid; grid-template-columns: repeat(9, minmax(0, 44px)); gap: 4px; margin: 0; padding: 0; list-style: none; }
+.run-cell { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 100%; padding: 0; border: 0; background: none; border-radius: 8px; cursor: pointer; }
+.run-art { display: none; }
+.run-n { position: relative; display: flex; align-items: center; justify-content: center; width: 100%; height: 44px; border: 1px solid transparent; border-radius: 8px; background: var(--even); color: #fff; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.run-cell.res-win .run-n { background: var(--blue-600); }
+.run-cell.res-loss .run-n { background: var(--unfav); color: var(--ink); }
+.run-cell.res-none .run-n { background: #fff; border: 1px dashed #9CA3AF; color: var(--ink-2); }
+/* Readable without colour: a loss has a line at the foot, a tie at half height. */
+.run-cell.res-loss .run-n::after { content: ''; position: absolute; left: 5px; right: 5px; bottom: 5px; height: 3px; border-radius: 2px; background: var(--ink); }
+.run-cell.res-tie .run-n::before, .run-cell.res-tie .run-n::after { content: ''; position: absolute; top: 50%; width: 5px; height: 10px; margin-top: -5px; background: #fff; }
+.run-cell.res-tie .run-n::before { left: -1px; border-radius: 0 5px 5px 0; }
+.run-cell.res-tie .run-n::after { right: -1px; border-radius: 5px 0 0 5px; }
+.run-cell:hover .run-n { filter: brightness(0.92); }
+.run-cell:focus-visible { outline: 2px solid var(--blue-600); outline-offset: 2px; }
+.run-record { margin: 8px 0 0; font-size: 14px; line-height: 20px; color: var(--ink-2); }
+
+@media (min-width: 1024px) {
+  .player-head { flex-direction: row; align-items: flex-end; justify-content: space-between; gap: 32px; }
+  .player-head > .hero { flex: 1 1 auto; min-width: 0; }
+  .player-page .player-head > #player-stat-grid { flex: 0 0 480px; }
+  .player-page #player-stat-grid .stat-card { padding: 12px 16px; }
+  .player-page .player-cover-frame { flex-basis: 71px; width: 71px; height: 100px; }
+  .player-page .page-title { margin: 0 0 4px; }
+  #run-card { padding: 12px 16px; }
+  #run-strip { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 8px 24px; }
+  .run-record { margin: 0 0 12px; }
+  .run { flex-direction: row; flex-wrap: wrap; column-gap: 16px; }
+  .run--long { flex-direction: column; }
+  .run-cells { display: flex; flex-wrap: wrap; }
+  .run-cell { width: 44px; }
+  .run-art { display: block; width: 32px; height: 44px; margin: 0; border-radius: 3px; }
+  .run-art.arch-thumb { width: 32px; height: 44px; }
+  .run-art--none { background: var(--fill); }
+}
+@media (min-width: 1280px) {
+  /* Games on the left, the list beside them, both from the same line. */
+  .player-columns { display: grid; grid-template-columns: minmax(0, 640fr) minmax(0, 680fr); gap: 24px; align-items: start; }
+  .player-page { gap: 12px; }
+  .player-page .back-link { margin-block: -12px -4px; }
+  .player-page #rounds-card .card-head { margin-bottom: 8px; }
+  #rounds-table thead th { height: 32px; }
+  .player-page #rounds-card { padding-bottom: 12px; }
+  /* Two columns here: Trainers run down the second, Energy sits under the Pokémon. */
+  #player-decklist.is-list { grid-template-rows: auto 1fr; }
+  #player-decklist.is-list .deck-section:nth-child(2) { grid-row: span 2; }
+  .player-page .player-jumps { display: none; }
+  .player-page #rounds-card, .player-page #decklist-card { padding: 16px; }
+  #rounds-table th, #rounds-table td { padding: 0 8px; height: 36px; }
+  #rounds-table td a { display: block; line-height: 32px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #rounds-table .r-opp, #rounds-table .r-deck { max-width: 0; width: 42%; }
+}
 #decklist-card.is-empty .decklist-head-actions, #decklist-card.is-empty .seg-toggle { display: none; }
 .player-nolist { margin: 0; font-size: 14px; color: var(--ink-2); }
 #player-decklist .card-row { grid-template-columns: 40px minmax(0, 1fr); min-height: 36px; }
 #player-decklist .card-row > span:empty { display: none; }
 #player-decklist .card-set-badge { font-size: 11px; }
 @media (min-width: 1024px) {
-  #player-decklist.is-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 32px; align-items: start; }
+  /* Three columns where they fit; two beside the rounds, so no name wraps. */
+  #player-decklist.is-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 0 32px; align-items: start; }
 }
 
 /* ---------- Phone ---------- */
@@ -117,7 +201,7 @@
   #players-table .c-deck { grid-area: deck; }
   #players-table .c-event { grid-area: event; text-align: right; font-size: 12px; white-space: nowrap; }
   #players-table tr[data-id] td.c-div { display: none; }
-  #players-table .player-link { display: block; line-height: 30px; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #players-table .player-link { display: block; padding: 0; line-height: 32px; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #players-table .arch-name-cell { display: flex; align-items: center; gap: 6px; min-width: 0; }
   #players-table .arch-thumb { flex: 0 0 auto; width: 20px; height: 28px; }
   #players-table .archetype-link { display: block; flex: 1 1 auto; min-width: 0; line-height: 28px; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -138,9 +222,10 @@
   #rounds-table .r-round { grid-area: round; align-self: stretch; display: flex !important; align-items: center; padding-left: 8px !important; font-weight: 700; font-size: 14px; }
   #rounds-table .r-opp { grid-area: opp; font-size: 14px; }
   #rounds-table .r-opp a, #rounds-table .r-deck a { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  #rounds-table .r-opp a { line-height: 34px; }
+  #rounds-table .r-opp a { line-height: 32px; }
   #rounds-table .r-deck { grid-area: deck; font-size: 12px; }
-  #rounds-table .r-deck a { line-height: 30px; }
+  #rounds-table .r-deck a { line-height: 32px; }
+  #rounds-table tr.m-tint > td { animation: none; }
   #rounds-table .r-res { grid-area: res; text-align: right; }
   #rounds-table .r-table { grid-area: table; text-align: right; font-size: 12px; color: var(--ink-3); }
   #rounds-table .r-table::before { content: 'Table '; }
@@ -148,7 +233,7 @@
   #rounds-table .empty-row, #rounds-table .empty-row td { display: block; }
 
   #player-decklist .card-row { min-height: 44px; }
-  .player-page #player-stat-grid .stat-card { padding: 12px 8px; }
+  .player-page #player-stat-grid .stat-card { height: 58px; padding: 8px; }
   .player-page .decklist-head-controls { width: 100%; justify-content: space-between; }
   .player-page .decklist-head-actions { width: 100%; }
   .player-page .decklist-head-actions .btn { flex: 1 1 0; justify-content: center; }
@@ -160,13 +245,17 @@
   .people .page-title { font-size: 20px; line-height: 28px; margin: 0; }
   .people-bar .people-search, .people-filters .select, .people-sort .btn { min-height: 44px; height: 44px; }
   .people-bar .seg-toggle { min-height: 52px; }
-  .people-notice { flex-wrap: nowrap; font-size: 12px; line-height: 16px; gap: 8px; }
-  .people-notice .btn { flex: 0 0 auto; padding: 0 12px; font-size: 14px; }
-  .player-page #rounds-card, .player-page #decklist-card { padding: 12px; }
-  .player-page .page-title { font-size: 20px; line-height: 28px; }
+  .people-notice { font-size: 12px; line-height: 16px; gap: 4px; }
+  .ln-text { flex: 1 1 100%; min-height: 32px; }
+  .ln-acts { flex: 1 1 100%; justify-content: space-between; }
+  .people-notice .btn { padding: 0 12px; font-size: 14px; }
+  .player-page #rounds-card, .player-page #decklist-card, #run-card { padding: 12px; }
+  .player-head { gap: 12px; }
   .player-page .player-jumps { margin-top: 8px; }
-  .player-page #player-stat-grid .stat-label { font-size: 12px; letter-spacing: 0; text-transform: none; margin-bottom: 2px; }
-  .player-page #player-stat-grid .stat-value { font-size: 20px; }
+  .player-page #player-stat-grid .stat-label { font-size: 12px; line-height: 16px; letter-spacing: 0; text-transform: none; margin: 0; }
+  .player-page #player-stat-grid .stat-value { font-size: 20px; line-height: 24px; white-space: nowrap; }
+  .player-page #player-stat-grid .sk-stat { height: 40px; }
+  .player-page .page-title { font-size: 24px; line-height: 30px; margin: 0; }
 }
 
 /* ---------- Chips this page touches are 12px; record badges read as words ---------- */
@@ -201,3 +290,6 @@
 /* Player header: event, then division and deck. */
 #player-meta .pm-event:not(:empty) + .pm-rest::before { content: ' \00b7 '; }
 @media (max-width: 640px) { #player-meta .pm-event, #player-meta .pm-rest { display: block; } #player-meta .pm-event:not(:empty) + .pm-rest::before { content: none; } }
+
+/* Narrow desktop: the three numbers take the room, so the deck goes under the event. */
+@media (min-width: 1024px) and (max-width: 1279px) { #player-meta .pm-event, #player-meta .pm-rest { display: block; } #player-meta .pm-event:not(:empty) + .pm-rest::before { content: none; } }

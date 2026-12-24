@@ -1,0 +1,102 @@
+// Loading, one rule for the site. node scripts/check_loading.cjs <base>
+const { chromium } = require('playwright');
+const base = process.argv[2] || 'http://localhost:5000';
+let failed = 0;
+const check = (name, ok, got) => { if (!ok) failed++; console.log((ok ? 'PASS ' : 'FAIL ') + name + (ok ? '' : '  [' + JSON.stringify(got) + ']')); };
+const STATE = () => {
+  const seen = s => [...document.querySelectorAll(s)].filter(e => e.offsetWidth && e.offsetHeight);
+  return { cards: seen('.state-card--error').map(e => e.innerText.replace(/\s+/g, ' ')), page: !!document.getElementById('load-card'),
+    stale: seen('.is-stale').length, shapes: seen('main .skel-row, main .skeleton').length,
+    foot: (document.querySelector('#md-status.is-on') || {}).textContent || '', toasts: window.__toasts || [] };
+};
+(async () => {
+  const browser = await chromium.launch();
+  const open = async (path, width, rules) => {
+    const page = await browser.newPage({ viewport: { width, height: width < 700 ? 844 : 900 } });
+    page.errors = []; page.on('pageerror', e => page.errors.push(String(e)));
+    await page.addInitScript(() => {
+      window.__cls = 0; window.__toasts = [];
+      new PerformanceObserver(l => l.getEntries().forEach(e => { if (!e.hadRecentInput) window.__cls += e.value; })).observe({ type: 'layout-shift', buffered: true });
+      new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => { if (n.classList && n.classList.contains('toast')) window.__toasts.push(n.textContent); }))).observe(document, { childList: true, subtree: true });
+    });
+    if (rules) await page.route('**/api/**', rules);
+    await page.goto(base + path, { waitUntil: 'commit' });
+    return page;
+  };
+  const settle = page => page.waitForFunction(() => window.MetaScope && MetaScope.loads && !MetaScope.loads._open.size && !document.querySelector('main .is-stale') &&
+    ![...document.querySelectorAll('main .skel-row, main .skeleton')].some(e => e.offsetHeight), null, { timeout: 60000 }).catch(() => {});
+
+  // First frame has the shapes; the numbers land without moving the page.
+  for (const path of ['/', '/decks', '/decks/Dragapult', '/players', '/matches', '/compare', '/settings']) for (const width of [390, 1440]) {
+    const page = await open(path, width);
+    await settle(page); await page.waitForTimeout(800);
+    const cls = await page.evaluate(() => window.__cls), s = await page.evaluate(STATE);
+    check(path + ' ' + width + ' settles, shift under 0.05', cls < 0.05 && !s.shapes && !s.stale && !page.errors.length, { cls, s, e: page.errors });
+    await page.close();
+  }
+
+  // One failed call: one card that names it, no alarm, heals alone.
+  let down = true;
+  const boom = r => r.fulfill({ status: 500, contentType: 'application/json', body: '{"data":null,"error":"boom"}' });
+  let page = await open('/decks', 390, r => (down && /\/api\/decks\?/.test(r.request().url()) ? boom(r) : r.fallback()));
+  await page.waitForFunction(() => document.querySelector('.state-card--error'), null, { timeout: 20000 });
+  let s = await page.evaluate(STATE);
+  check('one failure, one card that says what', s.cards.length === 1 && /deck list for Masters/.test(s.cards[0]) && !s.foot, s);
+  down = false; await settle(page); await page.waitForTimeout(6000);
+  s = await page.evaluate(STATE);
+  check('it heals alone, without "Data updated"', !s.cards.length && !s.shapes && !s.toasts.some(t => /updated|not responding/i.test(t)), s);
+  await page.close();
+
+  // Three or more: one card for the page.
+  down = true;
+  page = await open('/', 1440, r => (down && !/tournaments-list/.test(r.request().url()) ? boom(r) : r.fallback()));
+  await page.waitForFunction(() => document.getElementById('load-card'), null, { timeout: 20000 });
+  s = await page.evaluate(STATE);
+  check('five failures, one card for the page', s.page && s.cards.length === 1, s);
+  down = false; await page.click('#load-card [data-retry]'); await settle(page); await page.waitForTimeout(500);
+  s = await page.evaluate(STATE);
+  check('one press brings all back', !s.cards.length && !s.shapes, s);
+  await page.close();
+
+  // Another scope that fails leaves nothing of the old one; offline says so.
+  page = await open('/decks/Dragapult', 1440); await settle(page); await page.waitForTimeout(500);
+  const before = await page.innerText('.dvh-center');
+  await page.context().setOffline(true); await page.waitForTimeout(300);
+  s = await page.evaluate(STATE);
+  check('offline: the foot line says so', /You are offline/.test(s.foot), s);
+  await page.click('#division-bar [data-division="juniors"]');
+  await page.waitForFunction(() => document.querySelector('.state-card--error'), null, { timeout: 20000 });
+  s = await page.evaluate(STATE);
+  const slab = await page.innerText('.dvh-center');
+  check('no Masters number under Juniors', /[\d,]+ players/.test(before) && !/players/.test(slab) && s.cards.length === 1 && /Juniors/.test(s.cards[0]) && /offline/.test(s.cards[0]), { slab, s });
+  await page.context().setOffline(false); await settle(page); await page.waitForTimeout(1500);
+  s = await page.evaluate(STATE);
+  check('back online: heals, says so once', !s.cards.length && s.toasts.filter(t => t === 'Back online').length === 1, s);
+  await page.close();
+
+  // Something on screen stays while a slow answer comes; after 8 s one sentence.
+  let slow = false;
+  page = await open('/compare', 1440, async r => { if (slow && /compare-divisions/.test(r.request().url())) await new Promise(d => setTimeout(d, 10000)); await r.fallback(); });
+  await settle(page); slow = true;
+  // "Show top" cuts in the page now; the other grouping is what asks the server again.
+  await page.click('.card-head [data-compare-mode] [data-mode="variant"]'); await page.waitForTimeout(400);
+  s = await page.evaluate(STATE);
+  check('old rows stay, dimmed', s.stale > 0 && !s.shapes && (await page.locator('#compare-tbody tr').count()) >= 25, s);
+  await page.waitForTimeout(8300); s = await page.evaluate(STATE);
+  check('after 8 s one sentence', /Still loading/.test(s.foot) && !s.cards.length, s);
+  await settle(page); await page.waitForTimeout(400); s = await page.evaluate(STATE);
+  check('then the numbers', !s.stale && !s.foot, s);
+  await page.close();
+
+  // A 503 that names a time is waited out, unseen.
+  let busy = 2;
+  page = await open('/players', 390, r => (/\/api\/players\?/.test(r.request().url()) && busy-- > 0
+    ? r.fulfill({ status: 503, headers: { 'Retry-After': '1' }, contentType: 'application/json', body: '{"error":"busy"}' }) : r.fallback()));
+  await settle(page); s = await page.evaluate(STATE);
+  check('busy is not broken', !s.cards.length && !s.shapes && busy < 0, { s, busy });
+  await page.close();
+
+  await browser.close();
+  console.log(failed ? failed + ' check(s) failed' : 'all loading checks passed');
+  process.exit(failed ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });

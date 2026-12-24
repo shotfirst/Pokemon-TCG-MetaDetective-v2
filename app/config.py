@@ -164,6 +164,18 @@ LATE_EVENT_RECHECK_HOURS = float(os.environ.get("LATE_EVENT_RECHECK_HOURS", "12"
 FAILED_LIST_RETRY_HOURS = float(os.environ.get("FAILED_LIST_RETRY_HOURS", "24"))
 FAILED_LIST_RETRY_BATCH = int(os.environ.get("FAILED_LIST_RETRY_BATCH", "150"))
 
+# ── Lists saved short ────────────────────────────────────────────────────────
+# Lists that do not add to 60 cards are read again in the background: this many
+# looked at and this many pages asked for per run, one run per interval.
+LIST_HEAL_INTERVAL_SECONDS = int(os.environ.get("LIST_HEAL_INTERVAL_SECONDS", "120"))
+LIST_HEAL_BATCH = int(os.environ.get("LIST_HEAL_BATCH", "40"))
+LIST_HEAL_FETCHES = int(os.environ.get("LIST_HEAL_FETCHES", "15"))
+LIST_HEAL_BATCH_SECONDS = int(os.environ.get("LIST_HEAL_BATCH_SECONDS", "60"))
+# Longer than one page with every retry, so a slow page never loses the lease.
+LIST_HEAL_LEASE_SECONDS = int(os.environ.get("LIST_HEAL_LEASE_SECONDS", "300"))
+LIST_HEAL_PAUSE_SECONDS = int(os.environ.get("LIST_HEAL_PAUSE_SECONDS", "1800"))
+LIST_HEAL_REPEAT_DAYS = float(os.environ.get("LIST_HEAL_REPEAT_DAYS", "7"))
+
 # ── Release 2 feature flags ──────────────────────────────────────────────────
 # A flag set to False hides its UI block and skips its compute; the API returns
 # the key as null and lists the flag under "disabled". field_stats must stay on.

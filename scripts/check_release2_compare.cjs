@@ -9,11 +9,8 @@ const check = (n, ok, v) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (v !== 
   await m.goto(base + '/compare', { waitUntil: 'networkidle' });
   await m.waitForSelector('.cmp-row');
   const i = await m.evaluate(() => {
-    const main = document.querySelector('main.page').getBoundingClientRect().top + scrollY;
-    const row = document.querySelector('.cmp-row').getBoundingClientRect();
     const vis = e => e && e.offsetParent !== null;
     return {
-      top: row.top + scrollY - main,
       cols: getComputedStyle(document.querySelector('.cmp-row')).gridTemplateColumns,
       pair: !!document.getElementById('compare-pair'),
       pairH: document.querySelector('#compare-pair .seg-btn').getBoundingClientRect().height,
@@ -23,7 +20,9 @@ const check = (n, ok, v) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (v !== 
     };
   });
   // v4: phone rows are name, three-mark track and the three numbers, the chosen two in bold.
-  check('mobile first row top <= 370', i.top <= 370, Math.round(i.top));
+  // The answer (pair, sentence, six bars) stands over the list, so the first row is lower: y 640 or less on the page.
+  const y = await m.$eval('.cmp-row', r => Math.round(r.getBoundingClientRect().top + scrollY));
+  check('answer on top: six bars, mobile first row at y 640 or less', y <= 640 && (await m.locator('.cmp-gaprow').count()) === 6, y);
   const shape = await m.$eval('.cmp-row', r => ({ marks: r.querySelectorAll('.cmp-track .mk').length,
     nums: r.querySelectorAll('.cmp-num').length, gap: r.querySelector('.cmp-gap').textContent,
     cut: r.querySelector('.cmp-deck').scrollWidth > r.querySelector('.cmp-deck').clientWidth + 1 }));

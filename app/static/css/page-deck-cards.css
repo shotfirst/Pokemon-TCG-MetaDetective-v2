@@ -1,0 +1,149 @@
+/* Card rows and card pictures of a list, on the deck page and on a player page.
+   Also: list sheet, card view, card sheet extras, Pick your version. */
+
+/* ---------- Card view: 4 a row on a phone, 80 px or wider ---------- */
+#individual-list .gallery-grid, #player-decklist .gallery-grid, #card-view-cards .gallery-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.gallery-thumb { border-radius: 6px; }
+.gallery-thumb img { border-radius: 6px; }
+/* The count: 24 px round, never more than 30% of the card, inside it. */
+.gallery-thumb .qty-badge { right: 3px; bottom: 3px; box-sizing: border-box; width: min(24px, 30%); aspect-ratio: 1; padding: 0; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 1.5px #fff; font-size: 12px; font-weight: 700; line-height: 1; letter-spacing: 0; }
+.gallery-thumb.card-hoverable { cursor: pointer; }
+@media (hover: hover) { .gallery-thumb.card-hoverable:hover { box-shadow: 0 4px 18px rgba(0,0,0,0.20); } }
+.gallery-thumb.card-hoverable:focus-visible { outline: 2px solid var(--blue-600); outline-offset: 2px; }
+.gallery-thumb.is-failed::after { font-size: 11px; padding-bottom: 24px; }
+@media (max-width: 374px) {
+  #individual-list .gallery-grid, #player-decklist .gallery-grid { gap: 4px; }
+  #list-sheet .sheet-body:has(.gallery-grid) { padding-left: 12px; padding-right: 12px; }
+  .player-page #decklist-card:has(.gallery-grid) { padding-left: 8px; padding-right: 8px; }
+}
+@media (min-width: 641px) { #individual-list .gallery-grid, #player-decklist .gallery-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+@media (min-width: 1024px) {
+  #player-decklist .gallery-grid, #card-view-cards .gallery-grid { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+  #card-view-cards .gallery-grid { gap: 8px; }
+  /* Eight cards of about 76 px, the width of the list column. */
+  #player-decklist .gallery-section { max-width: 660px; }
+}
+
+/* ---------- More and fewer than the core: fill and line, never hue ---------- */
+.diff-legend { margin: 0 0 8px; font-size: 12px; line-height: 20px; color: var(--ink-2); }
+.diff-key, .diff-badge, .diff-n { display: inline-block; box-sizing: border-box; min-width: 24px; height: 18px; padding: 0 4px; border: 1px solid var(--ink); border-radius: 4px; background: var(--ink); color: #fff; font-family: var(--sans); font-size: 12px; line-height: 16px; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; }
+.diff-key--cut, .gallery-thumb--cut .diff-badge, .diff-cut .diff-n { background: #fff; color: var(--ink); }
+.gallery-thumb .diff-badge { position: absolute; left: 6px; top: 4px; z-index: 1; }
+.gallery-thumb--add .diff-badge { box-shadow: 0 0 0 1px #fff; }
+
+/* ---------- Text rows of a list ---------- */
+.sheet .card-row { grid-template-columns: 44px minmax(0, 1fr) auto; min-height: 36px; }
+#individual-list .card-row[role="button"], #player-decklist .card-row[role="button"] { cursor: pointer; }
+@media (hover: hover) { #individual-list .card-row:hover, #player-decklist .card-row:hover { box-shadow: none; background: var(--fill-2); } }
+#individual-list .card-row:focus-visible, #player-decklist .card-row:focus-visible { outline: 2px solid var(--blue-600); outline-offset: -2px; box-shadow: none; }
+.sheet .has-diff .card-row { border-left: 3px solid transparent; padding-left: 4px; }
+.sheet .has-diff .card-row.diff-add { border-left: 3px solid var(--ink); }
+.sheet .has-diff .card-row.diff-cut { border-left: 3px dashed var(--ink); }
+@media (hover: none), (max-width: 640px) { .sheet .card-row { min-height: 44px; } }
+
+/* ---------- List sheet ---------- */
+.sheet-links { align-items: center; flex-wrap: wrap; gap: 0 14px; }
+.sheet-links a, .sheet-links .btn-link { position: relative; min-height: 32px; height: auto; display: inline-flex; align-items: center; cursor: pointer; }
+.sheet-links a::after { content: ''; position: absolute; inset: -6px 0; }
+#list-sheet .sheet-links { padding-top: 4px; padding-bottom: 4px; row-gap: 8px; }
+#individual-list-actions { flex-wrap: wrap; width: 100%; }
+#start-from-list { flex: 1 0 100%; justify-content: center; min-height: 44px; }
+#individual-card-view { display: none; }
+@media (min-width: 1024px) {
+  #individual-view-toggle { display: none; }
+  #individual-card-view { display: inline-flex; align-items: center; }
+}
+
+/* ---------- Card view on a wide screen: a popup of 960 px ---------- */
+.card-view-foot { display: flex; gap: 8px; align-items: center; justify-content: flex-end; }
+.card-view-foot .btn { min-height: 44px; }
+.card-view-links { margin-right: auto; padding: 0; }
+@media (min-width: 1024px) {
+  .sheet.card-view { inset: 24px 0 auto 0; margin: 0 auto; width: min(960px, calc(100vw - 32px)); height: auto; max-height: calc(100vh - 48px); border-radius: 12px; }
+  .sheet.card-view .sheet-body { padding: 0 24px 16px; }
+  .sheet.card-view .gallery-section { margin-top: 8px; }
+  .sheet.card-view .gallery-section h3 { margin: 8px 0; }
+  .sheet.card-view .diff-legend { margin: 8px 0 0; }
+  .sheet.card-view.is-open:not([data-enter="deeper"]):not([data-enter="back"]) { animation: m-pop var(--t-base) var(--e-out); }
+  body:has(#card-view-sheet.is-open) { overflow: hidden; }
+  body:has(#card-view-sheet.is-open) .sheet-backdrop:not([hidden]) { display: block; }
+}
+
+/* ---------- Card sheet: your count, copies bar, matchup rows ---------- */
+.cs-step { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; margin-top: 12px; padding: 4px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); font-size: 14px; font-weight: 600; }
+.cs-step-ctl { margin: 0; }
+.cs-copies h3 { margin: 16px 0 8px; font-size: 14px; line-height: 20px; }
+.cs-bar { display: flex; gap: 2px; height: 20px; border-radius: 4px; overflow: hidden; }
+.cs-bar i { flex: 0 1 auto; height: 100%; background: #9CA3AF; }
+.cs-bar i.is-usual, .cs-key i.is-usual { background: var(--primary); }
+.cs-bar i.is-none { flex: 1 1 0; }
+.cs-bar i.is-none, .cs-key i.is-none { background: var(--line); }
+.cs-key { list-style: none; margin: 8px 0 0; padding: 0; font-size: 12px; line-height: 20px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.cs-key li { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto; column-gap: 8px; align-items: center; }
+.cs-key i { width: 12px; height: 12px; border-radius: 3px; background: #9CA3AF; }
+.cs-key b { color: var(--ink); }
+.cs-mrow { display: grid; grid-template-columns: minmax(0, 1fr) 64px; align-items: center; column-gap: 4px; border-bottom: 1px solid var(--line); }
+#card-sheet .cs-mrow .signal-row { border-bottom: 0; }
+.cs-open { display: flex; align-items: center; justify-content: flex-end; min-height: 44px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+
+/* ---------- The picker: with or without the card ---------- */
+#picker-with { display: flex; margin-bottom: 8px; }
+#player-chips .chip[hidden] { display: none; }
+#picker-with[hidden] { display: none; }
+#picker-with .seg-btn { flex: 1 1 0; min-height: 44px; font-variant-numeric: tabular-nums; }
+.picker-wait { list-style: none; }
+
+/* ---------- Pick your version: one track per choice ---------- */
+#version-section .card-head:has(.section-title[hidden]) { display: none; }
+.version-note { margin: 0 0 2px; font-size: 12px; line-height: 16px; color: var(--ink-2); }
+.version-from { margin: 12px 0 4px; font-size: 14px; font-weight: 700; display: flex; align-items: center; gap: 6px; }
+#version-section .version-row { flex-direction: row; align-items: center; gap: 0; height: 44px; min-height: 44px; }
+div.version-row { cursor: default; }
+@media (hover: hover) { button.version-row:hover { background: var(--fill-2); } }
+.version-main { flex: 1 1 auto; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); row-gap: 2px; }
+.version-row .chev { flex: 0 0 20px; color: #4B5563; }
+.version-line { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; height: 20px; }
+.version-name { display: flex; min-width: 0; white-space: nowrap; }
+.version-card { overflow: hidden; text-overflow: ellipsis; }
+.version-share { flex: 0 0 auto; white-space: pre; }
+.vchip { font-size: 12px; background: var(--fill); color: var(--ink-2); flex: 0 0 auto; white-space: nowrap; }
+.vline { display: grid; grid-template-columns: 90px minmax(0, 1fr) 90px; column-gap: 6px; align-items: center; height: 16px; font-size: 12px; line-height: 16px; font-weight: 400; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+/* relative: keeps the hidden "with it" labels inside their row. Left loose,
+   the browser anchors its scroll on one and "Show more" moves the page. */
+.vend { position: relative; display: flex; flex-direction: column; min-width: 0; white-space: nowrap; }
+.vend--without { align-items: flex-end; }
+.vend-top { display: flex; align-items: center; gap: 4px; }
+.vend b { font-weight: 600; }
+.vend.is-best b { color: var(--ink); font-weight: 800; }
+.vline-unit, .vline-d2 { display: none; }
+.vkey { display: inline-block; flex: 0 0 8px; width: 8px; height: 8px; box-sizing: border-box; border: 1.5px solid var(--ink); border-radius: 50%; }
+.vkey--with { background: var(--ink); }
+.vend.is-best .vkey { border-color: var(--blue-600); }
+.vend--with.is-best .vkey { background: var(--blue-600); }
+.version-note .vkey { margin-right: 4px; }
+.vtrack { position: relative; height: 12px; margin: 0 5px; }
+.vtrack::before { content: ''; position: absolute; left: -5px; right: -5px; top: 5px; height: 2px; border-radius: 1px; background: var(--line); }
+.vtrack::after { content: ''; position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: var(--ink-3); }
+.vjoin { position: absolute; top: 5px; height: 2px; background: var(--ink-2); }
+.vdot { position: absolute; top: 2px; z-index: 1; width: 8px; height: 8px; margin-left: -4px; box-sizing: border-box; border: 2px solid var(--ink); border-radius: 50%; background: #fff; }
+.vdot--with { z-index: 2; background: var(--ink); box-shadow: 0 0 0 1px #fff; }
+.vdot.is-best { border-color: var(--blue-600); }
+.vdot--with.is-best { background: var(--blue-600); }
+/* A long card name steps down a size before it is cut. */
+@media (max-width: 640px) { .version-name.is-long { font-size: 12px; } }
+@media (max-width: 374px) {
+  .vline { grid-template-columns: 84px minmax(0, 1fr) 84px; column-gap: 4px; }
+  .vend-top { gap: 3px; }
+  .version-note { letter-spacing: -0.02em; }
+  .version-line { gap: 4px; letter-spacing: -0.02em; }
+  .version-line .vchip { font-size: 11px; padding: 0 6px; }
+}
+@media (min-width: 641px) {
+  #version-section .version-row { height: 56px; min-height: 56px; }
+  .version-main { row-gap: 0; }
+  .vline { grid-template-columns: 148px minmax(0, 1fr) 148px; column-gap: 12px; height: 32px; }
+  .vline-unit, .vline-d2 { display: inline; }
+  .vdot { top: 1px; width: 10px; height: 10px; margin-left: -5px; }
+  .vnote-unit { display: none; }
+}
+.cs-step .bd-pick { margin: 4px 0 0; }

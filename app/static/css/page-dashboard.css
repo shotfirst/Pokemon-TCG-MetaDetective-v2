@@ -10,6 +10,29 @@
 .saved-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0 0; padding: 6px 12px; border-radius: 8px; border: 1px solid #BFDBFE; background: #EFF6FF; color: var(--ink); font-size: 12px; line-height: 18px; width: fit-content; max-width: 100%; }
 .saved-line.is-failed { border-color: #FDBA74; background: #FFF7ED; }
 .saved-line .btn { min-height: 44px; background: #fff; }
+/* Wide screens: the title, what the page is and what was measured on one line. */
+@media (min-width: 1100px) {
+  body[data-page="dashboard"] .page { padding-top: 12px; gap: 16px; }
+  .page > .hero { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-content: center; align-items: baseline; column-gap: 16px; min-height: 48px; margin-bottom: -4px; padding: 0 4px; }
+  .page > .hero .page-title { margin: 0; font-size: 28px; line-height: 36px; }
+  .page > .hero .page-sub { margin: 0; white-space: nowrap; }
+  .page > .hero .measured-line { grid-column: 3; margin: 0; }
+  .page > .hero .saved-line { grid-column: 1 / -1; margin: 4px 0; }
+}
+@media (min-width: 1100px) and (max-width: 1279px) {
+  .page > .hero { grid-template-columns: minmax(0, 1fr) auto; }
+  .page > .hero .page-title, .page > .hero .page-sub { grid-column: 1; }
+  .page > .hero .measured-line { grid-column: 2; grid-row: 1 / span 2; align-self: end; }
+  .page > .hero .page-title { line-height: 32px; }
+  .page > .hero .page-sub { line-height: 18px; }
+}
+
+/* Wider than a phone the field card stands after the board and conversion. The
+   script moves it there; this puts it there already, if a frame is painted first. */
+@media (min-width: 641px) {
+  .page > .dash-row-3 { order: 1; }
+  .page > #archetype-summary-card, .page > #anti-meta-card { order: 2; }
+}
 
 /* ---------- Block states ---------- */
 .block-state:empty { display: none; }
@@ -18,19 +41,37 @@
 .card.is-state > .archetype-details { display: none; }
 .card:not(.is-state) > .block-state#field-state,
 .card:not(.is-state) > .block-state#summary-state { display: none; }
+.card.is-state > .fold-btn, #field-card.is-state { display: none; }
+#summary-state { margin: 12px; }
 .slow-note { list-style: none; margin: 0 0 8px; padding: 0; width: 100%; color: var(--ink-2); font-size: 13px; }
 #insights-carousel > .state-card { flex: 1 1 100%; }
 .sum-preview { display: block; margin-top: 2px; font-size: 12px; font-weight: 500; line-height: 16px; color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sum-preview:empty { display: none; }
 
 /* ---------- Insight cards ---------- */
-.insights-carousel-card .card-head { padding-bottom: 8px; }
-.card-head.between > .carousel-controls { flex: 0 0 auto; margin-left: auto; display: inline-flex; gap: 8px; }
+.insights-carousel-card { position: relative; }
+.insights-carousel-card .card-head { position: relative; align-items: center; min-height: 24px; margin-bottom: 4px; padding: 0; }
+.insights-carousel-card .card-head h2 { margin: 0; line-height: 24px; }
+/* Arrows and marks show only while some card is out of view. */
+.ic-head .carousel-controls { position: absolute; right: 0; top: 50%; transform: translateY(-50%); display: none; gap: 12px; }
+.insights-carousel-card.has-more .ic-head .carousel-controls { display: inline-flex; }
+.ic-head .carousel-controls .iconbtn { position: relative; min-height: 0; width: 32px; height: 28px; padding: 0; }
+.ic-head .carousel-controls .iconbtn::after { content: ''; position: absolute; inset: -8px -6px; }
+.ic-pos { display: flex; justify-content: center; align-items: center; min-height: 28px; visibility: hidden; }
+.insights-carousel-card.has-more .ic-pos { visibility: visible; }
+.insights-carousel-card #insights-dots { min-height: 0; padding: 0; }
+.ic-count { display: none; }
 .insights-carousel-viewport { overflow: hidden; width: 100%; position: relative; }
-.insights-carousel-track { display: flex; gap: 16px; transition: transform 240ms cubic-bezier(.2,.8,.2,1); }
+.insights-carousel-track { display: flex; gap: 16px; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scroll-behavior: smooth; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.insights-carousel-track::-webkit-scrollbar { display: none; }
 .insights-carousel-track > .insight-slide,
 .insight-slide--skeleton { flex: 0 0 calc((100% - 32px) / 3); min-width: 0; min-height: 360px; }
-.insights-carousel-track > .insight-slide { position: relative; perspective: 1000px; cursor: pointer; }
+.insights-carousel-track > .insight-slide { position: relative; perspective: 1000px; cursor: pointer; scroll-snap-align: start; transition: transform var(--t-fast) var(--e-out); }
+/* A 2 px lift under the pointer. The art does not zoom. */
+@media (hover: hover) {
+  .insights-carousel-track { padding-top: 2px; margin-top: -2px; }
+  .insights-carousel-track > .insight-slide[data-slide-idx]:hover { transform: translateY(-2px); }
+}
 .insight-slide--skeleton { border-radius: 12px; background: linear-gradient(90deg, #1E293B 25%, #263348 50%, #1E293B 75%); background-size: 200% 100%; animation: ui-shimmer 1.4s linear infinite; pointer-events: none; }
 /* Both faces share one cell, so the card is as tall as the fuller face and
    no fact is ever clipped. */
@@ -62,7 +103,8 @@
 .insight-open:hover { background: var(--blue-700); color: #fff; text-decoration: none; }
 .ic-flip, .ic-unflip { border: 1px solid rgba(255,255,255,0.4); background: rgba(255,255,255,0.08); color: #fff; }
 .ic-flip:hover, .ic-unflip:hover { background: rgba(255,255,255,0.18); }
-.insight-face :focus-visible { box-shadow: 0 0 0 2px #0F172A, 0 0 0 4px #fff; }
+/* On the dark face the ring is white. */
+.insight-slide .insight-face :focus-visible { outline: 2px solid #fff; outline-offset: 2px; box-shadow: 0 0 0 2px #0F172A; }
 
 .insight-back-content { flex: 1; display: flex; flex-direction: column; gap: 8px; padding: 16px; }
 .ic-back-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; }
@@ -83,7 +125,6 @@
 .chart-controls { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
 .chart-toggle { border: 1px solid var(--line); background: #fff; font-size: 13px; }
 .chart-toggle[aria-pressed="true"] { border-color: var(--blue-600); background: #EFF6FF; color: var(--blue-700); }
-.dash-row-3-grid { grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr); }
 .dash-row-3-grid .chart { min-height: 420px; }
 .chart-col { min-width: 0; }
 .chart-empty { padding: 16px; }
@@ -91,10 +132,23 @@
 .chart-legend .key { width: 10px; height: 10px; margin-left: 8px; border-radius: 50%; }
 .key--low { background: #93C5FD; } .key--mid { background: #3B82F6; } .key--high { background: #1E3A8A; }
 .field-list { display: none; }
+/* Wider than a phone: the chart takes the full width and the three picks stand
+   in one row under it. */
+@media (min-width: 641px) {
+  .dash-row-3-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .dash-row-3 .callout-stack { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  .callout-stack > .sk-callouts, .callout-stack > .callout-none { grid-column: 1 / -1; }
+  .callout-stack > .sk-callouts { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  .dash-row-3 .callout-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: start; column-gap: 8px; min-height: 116px; padding: 8px 12px; }
+  .dash-row-3 .callout-name { grid-area: 1 / 1; margin: 0; line-height: 20px; }
+  .dash-row-3 .callout-tag { grid-area: 1 / 2; align-self: center; margin: 0; }
+  .dash-row-3 .callout-stats, .dash-row-3 .callout-sample, .dash-row-3 .callout-tagline, .dash-row-3 .callout-empty { grid-column: 1 / -1; line-height: 18px; }
+  .dash-row-3 .callout-tagline { margin: 0; }
+}
 .field-note, .field-all { grid-column: 1 / -1; }
 .field-note:empty { display: none; }
 .callout-stack { gap: 8px; }
-.callout-card { flex: 1 0 auto; border-left-width: 3px; padding: 12px 16px; }
+.callout-card { flex: 1 0 auto; padding: 12px 16px; }
 .callout-name { margin-bottom: 4px; }
 .callout-stats .cs-lbl { font-size: 12px; }
 .callout-sample { margin-top: 2px; font-size: 12px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
@@ -132,19 +186,128 @@
   .insights-carousel-card { padding-top: 16px; padding-bottom: 12px; }
 }
 @media (min-width: 641px) and (max-width: 920px) {
-  .dash-row-3-grid { grid-template-columns: minmax(0, 1fr); }
   .insights-carousel-track > .insight-slide,
   .insight-slide--skeleton { flex-basis: calc((100% - 16px) / 2.3); min-height: 340px; }
 }
 
-/* ---------- Below 921px the cards scroll and snap natively ---------- */
-@media (max-width: 920px) {
-  .insights-carousel-track { overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
-  .insights-carousel-track::-webkit-scrollbar { display: none; }
-  .insights-carousel-track > .insight-slide { scroll-snap-align: start; }
+/* ---------- One card head for the whole page ---------- */
+@media (min-width: 641px) {
+  .page > .card:not(.fold-card, .amm-card) { padding-top: 12px; }
+  .page > .card > .card-head { min-height: 24px; margin-bottom: 8px; }
+  .page > .card > .card-head h2 { margin: 0; line-height: 24px; }
+  .page > .card > .card-head .muted { margin: 0; line-height: 20px; }
 }
-@media (max-width: 640px) {
-  #insights-prev, #insights-next, .insights-carousel-card .carousel-dots { display: none; }
+
+/* ---------- From 1100 px: four cards in one row, 200 px high ---------- */
+@media (min-width: 1100px) {
+  .insights-carousel-card { padding-top: 12px; padding-bottom: 8px; }
+  .page > .insights-carousel-card > .card-head { margin-bottom: 4px; }
+  .ic-pos { display: none; }
+  /* Three or four cards share the whole row; with more the row scrolls. */
+  .insights-carousel-track > .insight-slide,
+  .insight-slide--skeleton { flex: 1 0 calc((100% - 48px) / 4); min-height: 200px; }
+  .page .insight-slide-bg { background-position: center 16%; }
+  .page .insight-slide-overlay { background: linear-gradient(180deg, rgba(15,23,42,0) 45%, rgba(15,23,42,0.72) 57%, rgba(15,23,42,0.94) 72%, rgba(15,23,42,0.98) 100%); }
+  /* Front: words bottom left, the two buttons bottom right, never under each other. */
+  .insight-face-front .insight-slide-content { display: grid; grid-template-columns: minmax(0, 1fr) 96px; grid-template-rows: auto 1fr; column-gap: 8px; padding: 12px; }
+  .ic-tags { grid-column: 1 / -1; align-self: start; }
+  .ic-text { grid-area: 2 / 1; align-self: end; margin: 0; }
+  .insight-face-front .ic-actions { grid-area: 2 / 2; align-self: end; }
+  .ic-stat { font-size: 28px; line-height: 32px; }
+  .ic-unit { font-size: 12px; line-height: 16px; }
+  .ic-arch { margin: 0; font-size: 14px; line-height: 20px; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+  .insight-face .ic-actions { flex-direction: column; flex-wrap: nowrap; gap: 12px; }
+  .insight-face .ic-actions > * { position: relative; flex: none; width: 96px; height: 32px; min-height: 32px; padding: 0; font-size: 13px; }
+  /* 32 px to look at, 44 px to press: the hit areas meet and do not overlap. */
+  .insight-face .ic-actions > *::after { content: ''; position: absolute; inset: -6px 0; }
+  /* Back: name and Back on one line, facts 24 px a row. */
+  .insight-back-content { display: grid; grid-template-columns: minmax(0, 1fr) 96px; grid-template-areas: "head acts" "facts facts"; align-content: start; gap: 4px 8px; padding: 12px; }
+  .ic-back-head { grid-area: head; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; }
+  .ic-arch-back { font-size: 14px; line-height: 18px; }
+  .insight-back-content .ic-badge-back { padding: 0; background: none; line-height: 14px; color: rgba(255,255,255,0.72); }
+  .insight-back-content .ic-facts { grid-area: facts; }
+  .insight-back-content .ic-fact { flex: none; min-height: 24px; height: 24px; }
+  .insight-back-content .ic-fact dt { font-size: 12px; }
+  .insight-back-content .ic-fact dd { font-size: 14px; }
+  .insight-back-content .ic-actions { grid-area: acts; align-self: start; margin: 0; }
+}
+
+/* ---------- Field list: phones, and on its own card from 641 to 1099 px ---------- */
+@media (max-width: 1099px) {
+  .field-list { display: block; }
+  .field-head, .page .field-list .bar-row { display: grid; grid-template-columns: 28px minmax(0, 1fr) 60px 48px; column-gap: 8px; align-items: center; }
+  .field-head { padding-bottom: 4px; border-bottom: 1px solid var(--line); font-size: 12px; line-height: 16px; color: var(--ink-3); }
+  .field-head > span:nth-child(3), .field-head > span:nth-child(4) { text-align: right; white-space: nowrap; }
+  .field-head .field-hint { font-weight: 400; }
+  .field-head--2 { display: none; }
+  .page .field-list .bar-list { display: block; list-style: none; margin: 0; padding: 0; }
+  .page .field-list .bar-list > li.skel-row { height: 40px; margin-top: 4px; }
+  .page .field-list .bar-row { min-height: 44px; padding: 3px 0; border-bottom: 1px solid var(--fill); color: var(--ink); font-size: 14px; text-decoration: none; }
+  .page .field-list .bar-row:active { background: var(--fill-2); }
+  .page .field-list .bar-thumb { width: 28px; height: 36px; object-position: center 20%; border-radius: 4px; }
+  .bar-main { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+  .bar-title { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .page .field-list .bar-name { min-width: 0; line-height: 18px; }
+  .page .field-list .bar-track { height: 6px; border-radius: 3px; }
+  .page .field-list .bar-fill { background: var(--primary); }
+  .page .field-list .bar-share { display: flex; justify-content: flex-end; align-items: center; gap: 2px; color: var(--ink-2); }
+  .page .field-list .bar-trend { width: 12px; flex: none; color: var(--move); font-size: 12px; text-align: center; }
+  .page .field-list .bar-trend--flat { color: #9CA3AF; }
+  .page .field-list .bar-wr.is-few { display: flex; flex-direction: column; align-items: flex-end; line-height: 16px; color: var(--ink-3); font-weight: 500; }
+  .bar-wr.is-few small { font-size: 11px; line-height: 12px; }
+  .page .field-list .bar-row.is-mine { background: #FFF7ED; }
+  .bar-empty { padding: 12px 0; font-size: 14px; color: var(--ink-3); }
+  .field-move { margin: 0; padding-top: 4px; font-size: 12px; line-height: 20px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+  .field-move:empty { display: none; }
+  /* Its line is held while the rows are still grey. */
+  .field-list:has(.skel-row) .field-move:empty { display: block; height: 24px; }
+  .field-move span { white-space: nowrap; }
+  .field-move b { font-weight: 600; color: var(--ink); }
+}
+@media (min-width: 641px) and (max-width: 1099px) {
+  .field-heads { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 32px; }
+  .field-head--2 { display: grid; }
+  .page .field-list .bar-list { columns: 2; column-gap: 32px; }
+  .page .field-list .bar-list > li { break-inside: avoid; }
+  #field-card { padding-top: 16px; padding-bottom: 12px; }
+  #field-card .card-head { align-items: center; margin-bottom: 8px; }
+  #field-card h2 { margin: 0; line-height: 24px; }
+  .field-card-all { position: relative; font-size: 14px; font-weight: 600; color: var(--blue-700); }
+  .field-card-all::after { content: ''; position: absolute; inset: -12px -8px; }
+}
+
+/* ---------- One closed line: the top ten, and the Clefairy advice ---------- */
+.card.fold-card { position: relative; padding: 0; }
+#archetype-summary-card .archetype-details > summary.fold-line,
+#anti-meta-card .amm-details > summary.fold-line { display: flex; position: relative; box-sizing: border-box; align-items: center; gap: 12px; height: auto; min-height: 54px; padding: 4px 16px 4px 40px; list-style: none; cursor: pointer; font-size: 14px; font-weight: 400; }
+.fold-line::-webkit-details-marker { display: none; }
+#archetype-summary-card .archetype-details > summary.fold-line::after,
+#anti-meta-card .amm-details > summary.fold-line::after { content: ''; position: absolute; left: 18px; right: auto; top: 50%; width: 8px; height: 8px; margin-top: -6px; border-right: 2px solid var(--ink-3); border-bottom: 2px solid var(--ink-3); transform: rotate(45deg); }
+#archetype-summary-card .archetype-details[open] > summary.fold-line::after,
+#anti-meta-card .amm-details[open] > summary.fold-line::after { margin-top: -2px; transform: rotate(225deg); }
+.fold-text { min-width: 0; line-height: 20px; color: var(--ink); }
+.fold-text strong { font-weight: 700; }
+#archetype-summary-card .archetype-details > summary.fold-line { padding-right: 140px; }
+#archetype-summary-card .fold-btn { position: absolute; top: 5px; right: 12px; min-height: 44px; height: 44px; padding: 0 12px; font-size: 13px; white-space: nowrap; }
+.fold-line .sum-preview { display: inline; margin: 0; font-size: 14px; color: var(--ink-2); }
+.fold-line .sum-preview:empty { display: none; }
+.fold-line .sum-preview::before { content: ': '; }
+.fold-note { margin: 0; padding: 0 16px 8px; font-size: 13px; }
+#archetype-summary-card .table-wrap { padding: 0 12px 12px; }
+.amm-line-art { flex: 0 0 30px; height: 42px; border-radius: 3px; background: #1E293B url('https://images.pokemontcg.io/sv9/56.png') center / cover no-repeat; }
+.amm-details[open] > summary.amm-summary { border-bottom: 1px solid var(--line); }
+
+/* Under 1100 px the three picks are too narrow for one line of numbers: let them wrap. */
+@media (min-width: 641px) and (max-width: 1099px) {
+  .dash-row-3 .callout-stats .cs-pair { white-space: normal; }
+  .page .dash-row-3 .callout-stack > .sk-callouts { --sk-h: 155px; }
+}
+/* Narrowest phones: the column heading stays on one line. */
+@media (max-width: 374px) { .hint-long { display: none; } }
+
+/* ---------- Popups ---------- */
+@media (min-width: 1024px) {
+  #archetype-modal .modal-panel-fs { width: 95vw; max-width: 1040px; height: 86vh; max-height: 86vh; }
 }
 
 /* ---------- Phone ---------- */
@@ -152,43 +315,26 @@
   .only-wide, .card-head.between > .chart-controls.only-wide, .dash-row-3 .card-head .muted.only-wide { display: none; }
   .only-phone { display: inline; }
   /* Order on screen: the art cards, then the field list. Source order stays. */
-  .page { gap: 10px; }
-  .page > .hero { order: 0; padding-top: 0; }
+  .page { gap: 8px; }
+  .page > .hero { order: 0; margin: 0; padding: 0; }
   .page > .insights-carousel-card { order: 1; }
   .page > .dash-row-3 { order: 2; }
   .page > #matchup-matrix-section { order: 3; }
   .page > #conversion-card { order: 4; }
   .page > #archetype-summary-card { order: 5; }
   .page > #anti-meta-card { order: 6; }
-  .page .dash-row-3, .insights-carousel-card { padding: 12px; }
+  .page > .hero .page-title { margin: 0; line-height: 36px; }
+  .page > .hero .measured-line { margin: 0; line-height: 18px; }
+  .page .dash-row-3, .page > #matchup-matrix-section, .page > #conversion-card { padding: 8px 12px 12px; }
   .page .dash-row-3 .card-head { margin-bottom: 4px; }
+  .page .dash-row-3 .card-head h2 { line-height: 24px; }
 
   /* "Highlighted decks" and "All decks" share a row until it is opened. */
   .dash-row-3-grid { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; align-items: center; }
   .dash-row-3-grid > .field-list { grid-column: 1 / -1; }
   .dash-row-3 .callouts-details { grid-column: 1; min-width: 0; }
   .dash-row-3 .callouts-details[open] { grid-column: 1 / -1; }
-  .field-head .field-hint { font-weight: 400; }
   .dash-row-3 .chart-col { display: none; }
-  .field-list { display: block; }
-  .field-head, .page .dash-row-3 .bar-row { display: grid; grid-template-columns: 28px minmax(0, 1fr) 58px 52px; column-gap: 8px; align-items: center; }
-  .field-head { padding-bottom: 4px; border-bottom: 1px solid var(--line); font-size: 12px; line-height: 16px; color: var(--ink-3); }
-  .field-head > span:nth-child(3), .field-head > span:nth-child(4) { text-align: right; white-space: nowrap; }
-  .field-head > .field-share { padding-right: 14px; }
-  .page .dash-row-3 .bar-list { display: block; }
-  .page .dash-row-3 .bar-list > li.skel-row { height: 40px; margin-top: 4px; }
-  .page .dash-row-3 .bar-row { min-height: 44px; padding: 3px 0; border-bottom: 1px solid var(--fill); color: var(--ink); font-size: 14px; text-decoration: none; }
-  .page .dash-row-3 .bar-row:active { background: var(--fill-2); }
-  .page .dash-row-3 .bar-thumb { width: 28px; height: 36px; object-position: center 20%; border-radius: 4px; }
-  .bar-main { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
-  .bar-title { display: flex; align-items: center; gap: 6px; min-width: 0; }
-  .page .dash-row-3 .bar-name { min-width: 0; line-height: 18px; }
-  .page .dash-row-3 .bar-track { height: 6px; border-radius: 3px; }
-  .page .dash-row-3 .bar-fill { background: var(--primary); }
-  .page .dash-row-3 .bar-share { display: flex; justify-content: flex-end; align-items: center; gap: 2px; color: var(--ink-2); }
-  .page .dash-row-3 .bar-trend { width: 12px; flex: none; color: var(--move); font-size: 12px; text-align: center; }
-  .page .dash-row-3 .bar-trend--flat { color: #9CA3AF; }
-  .page .dash-row-3 .bar-row.is-mine { background: #FFF7ED; }
   .field-note .unknown-note { padding: 4px 12px; font-size: 12px; line-height: 16px; }
   .field-note { order: 4; }
   .dash-row-3 .callouts-details { order: 5; }
@@ -198,15 +344,24 @@
   .callouts-details[open] > summary { margin-bottom: 8px; }
 
   /* Chevrons: a closed section must look like it opens. */
-  .dash-row-3 .callouts-details > summary, #archetype-summary-card .archetype-details > summary, .amm-details > summary.amm-summary { position: relative; list-style: none; cursor: pointer; padding-right: 28px; }
-  .dash-row-3 .callouts-details > summary::-webkit-details-marker, #archetype-summary-card .archetype-details > summary::-webkit-details-marker, .amm-details > summary.amm-summary::-webkit-details-marker { display: none; }
-  .dash-row-3 .callouts-details > summary::after, #archetype-summary-card .archetype-details > summary::after, .amm-details > summary.amm-summary::after { content: ''; position: absolute; right: 6px; top: 50%; width: 8px; height: 8px; margin-top: -6px; border-right: 2px solid var(--ink-3); border-bottom: 2px solid var(--ink-3); transform: rotate(45deg); }
-  .dash-row-3 .callouts-details[open] > summary::after, #archetype-summary-card .archetype-details[open] > summary::after, .amm-details[open] > summary.amm-summary::after { margin-top: -2px; transform: rotate(225deg); }
+  .dash-row-3 .callouts-details > summary { position: relative; list-style: none; cursor: pointer; padding-right: 28px; }
+  .dash-row-3 .callouts-details > summary::-webkit-details-marker { display: none; }
+  .dash-row-3 .callouts-details > summary::after { content: ''; position: absolute; right: 6px; top: 50%; width: 8px; height: 8px; margin-top: -6px; border-right: 2px solid var(--ink-3); border-bottom: 2px solid var(--ink-3); transform: rotate(45deg); }
+  .dash-row-3 .callouts-details[open] > summary::after { margin-top: -2px; transform: rotate(225deg); }
 
-  /* Insight cards: card art at card proportions, next one peeking. */
-  .insights-carousel-track > .insight-slide, .insight-slide--skeleton { flex: 0 0 calc(73.3% - 6px); min-height: 0; aspect-ratio: 3 / 4; }
+  /* Art cards: 290 px high, the next one peeks. The heading row carries the place. */
+  .page > .insights-carousel-card { padding: 8px 12px 6px; }
+  .insights-carousel-card .card-head { margin-bottom: 0; }
+  .insights-carousel-card .card-head h2 { font-size: 16px; }
+  .ic-head .carousel-controls, .insights-carousel-card.has-more .ic-head .carousel-controls { display: none; }
+  .ic-pos { position: absolute; top: 9px; right: 13px; min-height: 0; height: 24px; gap: 6px; visibility: visible; }
+  .ic-count { display: inline; font-size: 12px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+  .insights-carousel-card .carousel-dots .dot { width: 12px; }
+  .insights-carousel-card .carousel-dots .dot::before { margin: 8px 2px; }
   .insights-carousel-track { gap: 8px; }
-  .insights-carousel-card .card-head { padding-bottom: 4px; margin-bottom: 4px; }
+  .page .insights-carousel-track > .insight-slide, .page .insight-slide--skeleton { flex: 0 0 calc(73.3% - 6px); height: 290px; min-height: 0; }
+  .page .insight-slide-bg { background-position: center 16%; }
+  .page .insight-slide-overlay { background: linear-gradient(180deg, rgba(15,23,42,0) 22%, rgba(15,23,42,0.72) 40%, rgba(15,23,42,0.95) 56%, rgba(15,23,42,0.98) 100%); }
   .insight-slide-content, .insight-back-content { padding: 12px; gap: 6px; }
   .ic-stat { font-size: 40px; line-height: 40px; }
   .ic-unit { font-size: 12px; line-height: 16px; }
@@ -216,24 +371,43 @@
   .ic-fact dd { font-size: 16px; }
   .ic-arch-back { font-size: 14px; line-height: 18px; }
 
-  #archetype-summary-card { padding: 12px; }
-  #archetype-summary-card .card-head.between { flex-wrap: nowrap; align-items: center; margin-bottom: 4px; }
-  #open-archetype-modal-btn { flex: 0 0 auto; font-size: 13px; padding-left: 12px; padding-right: 12px; white-space: nowrap; }
-  #open-archetype-modal-btn .btn-arrow { display: none; }
-  #archetype-summary-card .archetype-details > summary { display: block; min-height: 44px; padding-top: 6px; padding-bottom: 6px; }
-  #open-archetype-modal-btn { min-height: 44px; }
-  #archetype-table td:first-child, #archetype-modal-table td:first-child { max-width: 156px; white-space: normal; box-shadow: 1px 0 0 var(--line); }
-  #archetype-table .arch-name-cell, #archetype-modal-table .arch-name-cell { flex-wrap: nowrap; }
+  /* Closed lines: the names go under the title. */
+  .fold-line .sum-preview { display: block; font-size: 12px; line-height: 16px; color: var(--ink-3); }
+  .fold-line .sum-preview::before { content: none; }
+  #archetype-summary-card .archetype-details > summary.fold-line { padding-right: 132px; }
+  #archetype-summary-card .fold-text { overflow: hidden; }
+  #anti-meta-card .amm-details > summary.fold-line { line-height: 18px; padding-right: 12px; }
+  /* The ten most played fit the screen: no sideways scroll. */
+  #archetype-summary-card .table-wrap { padding: 0 8px 8px; }
+  #archetype-table { table-layout: fixed; width: 100%; min-width: 0; font-size: 13px; }
+  #archetype-table th, #archetype-table td { padding: 6px 4px; }
+  #archetype-table th { white-space: normal; letter-spacing: 0; }
+  #archetype-table th:nth-child(3) { width: 60px; }
+  #archetype-table th:nth-child(4) { width: 58px; }
+  #archetype-table th:nth-child(5) { width: 68px; }
+  #archetype-table td:first-child { white-space: normal; box-shadow: none; }
+  #archetype-table .arch-name-cell { flex-wrap: nowrap; gap: 6px; }
+  #archetype-table .arch-name-cell > span { min-width: 0; }
+  #archetype-table .arch-thumb { width: 24px; height: 33px; }
+  #archetype-table .band-chip { white-space: nowrap; }
+  #archetype-modal-table td:first-child { max-width: 156px; white-space: normal; box-shadow: 1px 0 0 var(--line); }
+  #archetype-modal-table .arch-name-cell { flex-wrap: nowrap; }
 
-  .amm-details > summary.amm-summary { display: block; height: auto; min-height: 44px; padding: 8px 36px 8px 16px; }
   #anti-meta-card .amm-pct-label { display: block; }
-  .amm-details > summary.amm-summary::after { right: 18px; }
-
-  /* Popups: close button stays on the title row. */
-  #archetype-modal .modal-head, #meta-chart-modal .modal-head { position: relative; padding-right: 60px; }
-  #archetype-modal .modal-toolbar [data-close], #meta-chart-modal .modal-toolbar [data-close] { position: absolute; top: 8px; right: 8px; width: 44px; height: 44px; }
-  #archetype-modal .seg-btn, #meta-chart-modal .seg-btn, #archetype-modal .input { min-height: 44px; }
+  #archetype-modal .input, #meta-chart-modal .seg-btn { min-height: 44px; }
   #archetype-modal .longtail-btn { min-height: 44px; }
+
+  /* All decks head, 132 px: title and close, Families and Versions, then search
+     and sort on one row. */
+  #archetype-modal .m-head { display: grid; grid-template-columns: minmax(0, 1fr) 44px; align-items: center; gap: 0; padding: 8px 8px 4px 16px; }
+  #archetype-modal .m-head .sheet-titles { grid-area: 1 / 1; }
+  #archetype-modal .m-head > [data-close] { grid-area: 1 / 2; margin: -2px 0; height: 40px; min-height: 40px; line-height: 40px; }
+  #archetype-modal .m-head > .modal-toolbar { grid-area: 2 / 1 / 3 / 3; display: grid; grid-template-columns: minmax(0, 1fr) 148px; gap: 4px 8px; padding: 0 8px 0 0; }
+  #archetype-modal .seg-toggle { grid-column: 1 / -1; justify-self: start; box-sizing: border-box; height: 32px; padding: 2px; }
+  #archetype-modal .seg-btn { position: relative; min-height: 0; height: 26px; padding: 0 16px; }
+  #archetype-modal .seg-btn::after { content: ''; position: absolute; inset: -9px 0; }
+  #archetype-modal .modal-toolbar .input { width: 100%; min-width: 0; height: 44px; }
+  #archetype-modal .am-sort span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 }
 
 /* Wide tables in popups: say that there is more to the right. */
@@ -253,6 +427,9 @@
   #anti-meta-card .amm-target-name { min-width: 0; white-space: normal; }
   #anti-meta-card .amm-row-stats .amm-col-cell, #anti-meta-card .amm-col-hdr { flex: 1 1 0; min-width: 88px; }
 }
+
+#archetype-summary-card .family-pill, #archetype-modal .family-pill { margin-left: 4px; padding: 0; border: 0; background: none; color: var(--ink-3); font-weight: 500; white-space: nowrap; }
+.unknown-checked { white-space: nowrap; }
 
 /* Phone, all-decks popup: each row is two lines, so share, win rate and cut
    show without a sideways swipe and nothing is dropped. */
@@ -274,18 +451,8 @@
   #archetype-modal-table td:nth-child(2)::after { content: ' players'; }
   #archetype-modal-table td:nth-child(6)::before { content: 'avg '; }
   #archetype-modal-table td:nth-child(7)::before { content: 'Day 2 '; }
-  #archetype-modal-table td:nth-child(8)::before { content: 'Cons. '; }
+  #archetype-modal-table td:nth-child(8)::before { content: 'Consistency '; }
   #archetype-modal-table td .badge { font-size: 12px; }
-}
-
-/* Phone insight card: still the big art, short enough that the field list starts above the fold. */
-@media (max-width: 640px) {
-  .page .insights-carousel-track > .insight-slide, .page .insight-slide--skeleton { aspect-ratio: auto; height: 290px; min-height: 0; }
-  .page .insight-slide-bg { background-position: center 16%; }
-  .page .insight-slide-overlay { background: linear-gradient(180deg, rgba(15,23,42,0) 22%, rgba(15,23,42,0.72) 40%, rgba(15,23,42,0.95) 56%, rgba(15,23,42,0.98) 100%); }
-  .page > .insights-carousel-card { padding: 8px 12px 8px; margin-bottom: 8px; }
-  .page .insights-carousel-card .card-head { padding-bottom: 0; margin-bottom: 4px; }
-  .page > .dash-row-3 { padding-top: 8px; }
 }
 
 /* Phone anti meta: the deck name wraps beside three narrow number columns. */
@@ -308,6 +475,18 @@
   #archetype-modal-table .badge, #archetype-modal-table .band-chip { white-space: nowrap; }
 }
 
+/* Narrowest phones: the small numbers stay on one line. */
+@media (max-width: 374px) {
+  #archetype-modal-table tr { column-gap: 3px; }
+  #archetype-modal-table td:nth-child(2), #archetype-modal-table td:nth-child(n+6) { padding-left: 0; padding-right: 0; }
+  #archetype-modal-table td:nth-child(8) .badge { min-width: 0; padding: 0 4px; }
+}
+
+/* Tablet chart popup: every tool on one row under the title. */
+@media (min-width: 641px) and (max-width: 1023px) {
+  #meta-chart-modal #meta-chart-search { flex: 1 1 120px; width: auto; min-width: 0; }
+}
+
 /* Narrowest phones: the popup drops its thumbnails so names and versions fit. */
 @media (max-width: 374px) { #archetype-modal-table .arch-name-cell .arch-thumb { display: none; } }
 
@@ -315,4 +494,10 @@
 @media (min-width: 641px) and (max-width: 1023px) {
   #archetype-table th, #archetype-table td { padding-left: 6px; padding-right: 6px; }
   #archetype-table .band-chip { white-space: nowrap; }
+}
+/* Phone popup: the select above sorts, so the heads are plain words on one line. */
+@media (max-width: 640px) {
+  #archetype-modal-table th { text-transform: none; white-space: nowrap; }
+  #archetype-modal-table th:not(.sort-asc):not(.sort-desc)::after { content: none; }
+  #archetype-modal-table .band-chip { font-size: 11px; padding: 0 5px; }
 }

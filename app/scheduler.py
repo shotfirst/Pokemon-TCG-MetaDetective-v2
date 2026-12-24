@@ -95,6 +95,14 @@ def _guarded_decklist_recovery() -> None:
         log.exception("Decklist recovery pass failed")
 
 
+def _heal_short_lists() -> None:
+    """Read a few lists again that were saved with fewer than 60 cards."""
+    try:
+        scraper.heal_short_lists()
+    except Exception:
+        log.exception("Short list pass failed; it goes on at the next run")
+
+
 def _check_stale_scrape() -> None:
     """Expire stalled or over-budget runs, never a healthy two-hour batch."""
     state = scrape_state.status()
@@ -200,6 +208,14 @@ def start_scheduler() -> None:
             seconds=config.DECKLIST_IMPORT_RECOVERY_INTERVAL_SECONDS
         ),
         id="decklist_recovery",
+        replace_existing=True,
+        max_instances=1,
+        coalesce=True,
+    )
+    sched.add_job(
+        _heal_short_lists,
+        trigger=IntervalTrigger(seconds=config.LIST_HEAL_INTERVAL_SECONDS),
+        id="short_list_heal",
         replace_existing=True,
         max_instances=1,
         coalesce=True,

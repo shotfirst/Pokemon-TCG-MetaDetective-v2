@@ -16,30 +16,34 @@ if __name__ == "__main__":
             "--worker-class=gthread",
             # workers=1 is intentional: in-process state (analytics cache,
             # APScheduler, scrape single-flight lock) would double if we
-            # ran multiple workers.  threads=4 gives enough concurrency
-            # for simultaneous dashboard API calls while keeping the peak
-            # SQLite page-cache footprint at 4 threads × 4 MB = 16 MB
-            # (was 8 × 4 = 32 MB with threads=8).
+            # ran multiple workers.  Eight threads, because most of them only
+            # wait: cold work runs two at a time (analytics.COLD_SLOTS), and
+            # whoever asks for the same answer waits for it. With four, a
+            # crowd's waiting calls would keep ready answers and the health
+            # check out. Page cache: 8 × 4 MB at most.
             # Default dashboard snapshots in SQLite allow a new worker whose
             # baseline RSS is over the cold-query gate to serve known results.
             "--workers=1",
-            "--threads=4",
+            "--threads=8",
             "--timeout=120",
             "--graceful-timeout=30",
-            # Proactive worker recycling: after ~1000 requests the worker
-            # is replaced.  This bounds heap growth from Python's allocator
-            # never returning freed memory to the OS.  The new worker fully
-            # boots before the old is killed so there is no downtime window.
-            "--max-requests=1000",
-            "--max-requests-jitter=100",
+            # Worker recycling bounds heap growth. The new worker starts only
+            # after the old one has ended; requests wait for it (0.3 to 0.8 s
+            # measured) and every result that is not a saved dashboard is
+            # worked out again, so it happens rarely. Memory is guarded by the
+            # RSS limit in app/pressure_recovery.py, not by this count.
+            "--max-requests=5000",
+            "--max-requests-jitter=500",
             f"--bind=0.0.0.0:{port}",
             "--log-level=info",
             "--access-logfile=-",
             "--error-logfile=-",
             "--forwarded-allow-ips=*",
-            # Allow the new process to bind even if the old one is still in
-            # TIME_WAIT — prevents "Address already in use" on crash-restart.
-            "--reuse-port",
+            # No --reuse-port: with it each worker opens the port itself, so
+            # nobody listens while a worker is replaced and calls are refused
+            # (measured over 80 restarts: none refused without the flag).
+            # The master keeps the port open and calls wait. A port in
+            # TIME_WAIT is no problem: gunicorn sets SO_REUSEADDR.
             # Reduce keep-alive from the default 5 s to 2 s so that
             # idle connections are released faster during post-scrape
             # warmup bursts, lowering the chance of thread exhaustion.

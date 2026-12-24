@@ -1,0 +1,89 @@
+/* Loading, one rule for the site (see MetaScope.loads in main.js).
+   Loads after ui.css and the page file. */
+/* 1. Something on screen: keep it, 45% strength, 120 ms. */
+.is-stale, .page .is-stale { opacity: 0.45; transition: opacity 120ms ease-out; pointer-events: none; }
+.is-stale .is-stale { opacity: 1; }
+/* 4. Data lands: 160 ms fade. */
+.is-landing { animation: md-land 160ms ease-out; }
+@keyframes md-land { from { opacity: 0.45; } }
+/* 3. After 8 s one calm sentence, above everything that scrolls, moving nothing. */
+#md-status { position: fixed; left: 50%; bottom: 16px; z-index: 60; max-width: min(560px, calc(100vw - 32px)); box-sizing: border-box; padding: 10px 16px; border: 1px solid var(--line); border-radius: 8px; background: #fff; box-shadow: var(--e2); color: var(--ink-2); font-size: 14px; line-height: 20px; text-align: center; opacity: 0; visibility: hidden; transform: translate(-50%, 8px); transition: opacity 160ms ease-out, transform 160ms ease-out, visibility 0s 160ms; pointer-events: none; width: max-content; }
+#md-status.is-on { opacity: 1; visibility: visible; transform: translate(-50%, 0); transition-delay: 0s; }
+@media (max-width: 640px) { #md-status { bottom: calc(73px + env(safe-area-inset-bottom)); } }
+#load-card { margin: 0 0 16px; }
+/* Blocks behind the page card: grey shapes that stand still. */
+.is-waiting .skel-row, .is-waiting .skeleton, .is-waiting .insight-slide--skeleton { animation: none; }
+.state-card .btn[disabled] { opacity: 0.6; }
+
+/* 2. Nothing on screen: grey shapes with the final sizes. Each block's list
+   fills one known height; its rows share it. Phone first, desktop below. */
+.sk { grid-auto-rows: 1fr; gap: 8px; height: var(--sk-h); }
+.sk-note { display: block; height: 44px; border-radius: 8px; }
+tr.skeleton-row > td { box-sizing: border-box; }
+tr.skeleton-row .skeleton { display: block; height: 12px; width: 70%; border-radius: 6px; }
+.measured-line { min-height: 18px; }
+.tm-wait { margin: 0; padding: 12px; color: var(--ink-2); font-size: 14px; }
+
+/* Dashboard */
+.sk-callouts { --sk-h: 288px; } .sk-mlist { --sk-h: 476px; } .sk-matrix { --sk-h: 682px; }
+.sk-conv { --sk-h: 311px; } .sk-amm { --sk-h: 402px; } .sk-chart { --sk-h: 420px; }
+.sk-chart, .sk-matrix { gap: 4px; }
+tr.sk-arch > td { height: 60px; }
+/* Decks: a picture and a name, then short numbers at the right. */
+#decks-table tr.skeleton-row > td { height: 52px; }
+#decks-table tr.skeleton-row > td:first-child .skeleton { position: relative; width: 130px; margin-left: 34px; overflow: visible; }
+#decks-table tr.skeleton-row > td:first-child .skeleton::before { content: ''; position: absolute; left: -34px; top: -11px; width: 24px; height: 34px; border-radius: 4px; background: #E5E7EB; }
+#decks-table tr.skeleton-row > td:not(:first-child) .skeleton { width: 44px; margin-left: auto; }
+#decks-table tr.skeleton-row > td:last-child .skeleton { visibility: hidden; }
+/* Deck page */
+.dvh-skel { width: 160px; height: 10px; margin: 3px 0; opacity: 0.35; }
+.div-cell-skel { width: 64px; height: 10px; }
+.division-strip .div-cell-text { min-width: 0; }
+#deck-summary, #deck-sample { min-height: 16px; }
+#rounds-strip:not([hidden]) { min-height: 99px; }
+.dnc-thumb:not([src]) { display: none; }
+.sk-signals { --sk-h: 780px; } .sk-version { --sk-h: 150px; } .sk-core { --sk-h: 826px; } .sk-lists { --sk-h: 448px; }
+#matchup-signals > .card-head, #featured-lists > .card-head { min-height: 64px; }
+#build-section > .card-head, #version-section > .card-head { min-height: 42px; }
+/* Players and matches */
+.sk-people { --sk-h: 3000px; gap: 12px; }
+#matches-notice > span.btn { visibility: hidden; min-height: 44px; }
+/* One player */
+.sk-line { width: 200px; height: 12px; margin: 4px 0; } .sk-stat { width: 60%; height: 40px; }
+.stat-card .sk-stat { margin: 0 auto; }
+tr.sk-round > td { height: 69px; }
+.sk-list { --sk-h: 480px; }
+.sk-strip { --sk-h: 156px; } .sk-strip--one { --sk-h: 88px; }
+/* Compare */
+.sk-cmpm { --sk-h: 2025px; gap: 0; } .sk-cmpm .skel-row { border-radius: 0; border-bottom: 1px solid #fff; }
+tr.sk-cmp > td { height: 56px; }
+
+@media (min-width: 641px) {
+  .measured-line { min-height: 20px; }
+  #insights-dots { min-height: 28px; }
+  .sk-callouts { --sk-h: 116px; } .sk-conv { --sk-h: 363px; }
+  .sk-signals { --sk-h: 828px; } .sk-version { --sk-h: 186px; } .sk-core { --sk-h: 694px; }
+  .page .deck-columns .card > .card-head { min-height: 48px; }
+  .page #matchup-signals > .card-head, .page #featured-lists > .card-head { min-height: 48px; }
+  tr.sk-round > td { height: 43px; }
+}
+@media (max-width: 640px) {
+  .page #mobile-matchup-list .sk { gap: 6px; }
+  /* Rows are cards here: one picture, one name line, one short number. */
+  #decks-table tr.skeleton-row, #rounds-table tr.skeleton-row { display: block; position: relative; height: 56px; box-sizing: border-box; padding: 0; }
+  #decks-table tr.skeleton-row { height: 64px; }
+  #decks-table tr.skeleton-row > td, #rounds-table tr.skeleton-row > td { display: none; }
+  #decks-table tr.skeleton-row > td:first-child, #rounds-table tr.skeleton-row > td:first-child { display: flex; align-items: center; height: 55px; padding: 0 4px; border: 0; }
+  #decks-table tr.skeleton-row > td:first-child { height: 63px; }
+  #rounds-table tr.skeleton-row { height: 69px; }
+  #rounds-table tr.skeleton-row > td:first-child { height: 68px; }
+  #rounds-table tr.skeleton-row .skeleton { width: 180px; }
+}
+/* Settings */
+.sk-health { --sk-h: 1055px; }
+@media (min-width: 641px) { .sk-health { --sk-h: 515px; } }
+
+/* Wide screens: the strip carries the deck pictures, the round rows are shorter. */
+@media (min-width: 1024px) { .sk-strip { --sk-h: 136px; } .sk-strip--one { --sk-h: 108px; } }
+@media (min-width: 1280px) { .sk-strip { --sk-h: 108px; } }
+@media (min-width: 1280px) { tr.sk-round > td { height: 36px; } }

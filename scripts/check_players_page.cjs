@@ -71,8 +71,11 @@ function check(name, ok, detail) {
   await page.waitForFunction(() => document.getElementById('filter-archetype').value === 'Dragapult', null, { timeout: 30000 });
   check('matches?archetype= applies', true);
   await page.goto(base + '/compare?archetype=Dragapult', { waitUntil: 'domcontentloaded' });
+  // The deck's own row opens and the whole list stays (loop 1, package G).
+  await page.waitForFunction(() => document.querySelectorAll('#compare-tbody tr').length > 3, null, { timeout: 30000 });
   await page.waitForTimeout(500);
-  check('compare?archetype= applies', (await page.inputValue('#compare-search')) === 'Dragapult');
+  check('compare?archetype= applies', await page.evaluate(() => (document.getElementById('compare-search').value === '') &&
+    [...document.querySelectorAll('[aria-expanded="true"]')].some(b => /Dragapult/.test((b.closest('tr, li, .cmp-row') || b).textContent))));
 
   // Decks list tooltip and dashboard link.
   await page.setViewportSize({ width: 1440, height: 900 }); // Consistency column is hidden on phones by design

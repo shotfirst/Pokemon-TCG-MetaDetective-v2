@@ -42,9 +42,10 @@
   // and below it. A spot is kept when its label covers no label, dot or leader
   // line, and its own line crosses neither. Failing that, only labels and
   // labelled dots count; with no spot at all the name is left to the tooltip.
-  function _placeLabels(want, dots, plotW, plotH) {
+  // `blocked` are boxes that hold words already (the four corner names).
+  function _placeLabels(want, dots, plotW, plotH, blocked) {
     const boxOf = p => ({ x0: p.px - p.r, x1: p.px + p.r, y0: p.py - p.r, y1: p.py + p.r });
-    const taken = want.map(boxOf), others = dots.map(boxOf), lines = [];
+    const taken = want.map(boxOf).concat(blocked || []), others = dots.map(boxOf), lines = [];
     const hits = (t, b) => b.x0 < t.x1 && b.x1 > t.x0 && b.y0 < t.y1 && b.y1 > t.y0;
     const touches = (list, b) => list.some(t => hits(t, b));
     // Does the line from a to b pass through the box? Sampled every 3 px or so.
@@ -61,9 +62,9 @@
       side(b.ax, b.ay, b.bx, b.by, a.ax, a.ay) !== side(b.ax, b.ay, b.bx, b.by, a.bx, a.by);
     const out = [];
     want.forEach((p, n) => {
-      const w = _measure(p.text) + 6, h = 16;
+      const w = _measure(p.text) + (p.bold ? 12 : 6), h = 16;
       const spots = [];
-      [8, 24, 44, 66, 90, 116].forEach(d => {
+      [8, 24, 44, 66, 90, 116, 144, 176].forEach(d => {
         [-90, 90, 0, 180, -45, -135, 45, 135].forEach(deg => {
           const c = Math.cos(deg * Math.PI / 180), v = Math.sin(deg * Math.PI / 180);
           const reach = p.r + d;
@@ -72,19 +73,24 @@
         });
       });
       const ownDots = want.filter((_, i) => i !== n).map(boxOf);
-      for (const strict of [true, false]) {
+      // 2: clear of everything. 1: the name covers no dot, its line may cross. 0: names only.
+      // A short line with a crossing beats a long clean one: near spots go first.
+      const near = spots.slice(0, 40);
+      for (const [level, list] of [[2, near], [1, near], [2, spots], [1, spots], [0, spots]]) {
         let line = null, box = null;
-        const found = spots.find(([dx, dy]) => {
+        const found = list.find(([dx, dy]) => {
           const x = p.px + dx, y = p.py + dy;
           box = { x0: x - w / 2, x1: x + w / 2, y0: y - h / 2, y1: y + h / 2 };
           const air = { x0: box.x0 - 3, x1: box.x1 + 3, y0: box.y0 - 2, y1: box.y1 + 2 };
           if (box.x0 < 0 || box.x1 > plotW || box.y0 < 0 || box.y1 > plotH) return false;
           if (touches(taken, air)) return false;
           line = { ax: p.px, ay: p.py, bx: x, by: y };
-          if (!strict) return true;
-          if (touches(others, box) || lines.some(l => through(l, air) || cross(l, line))) return false;
+          if (!level) return true;
+          if (touches(others, box)) return false;
+          if (level === 1) return true;
+          if (lines.some(l => through(l, air) || cross(l, line))) return false;
           // Its own line must not run over another name or another labelled dot.
-          return !taken.slice(want.length).concat(ownDots.filter(t => !hits(t, boxOf(p))))
+          return !taken.slice(want.length + (blocked || []).length).concat(ownDots.filter(t => !hits(t, boxOf(p))))
             .some(t => through(line, t));
         });
         if (found) {
@@ -150,10 +156,10 @@
       'Share: ' + s.usage_share.toFixed(1) + '%<br>' +
       'Win rate: ' + s.win_rate.toFixed(1) + '%<br>' +
       'Players: ' + num(s.player_count) + ' (' + num(s.games) + ' games)<br>' +
-      'Avg placing: ' + (s.avg_placing != null ? s.avg_placing.toFixed(1) : '—') + '<br>' +
+      'Average place: ' + (s.avg_placing != null ? MetaScope.ui.place(s.avg_placing) : '—') + '<br>' +
       (window.MetaScope && MetaScope.getDay() === '2' ? '' : 'Day 2 rate: ' + (s.day2_conversion != null ? s.day2_conversion.toFixed(0) + '%' : '—') + '<br>') +
       'Consistency: ' + (s.consistency_score != null ? s.consistency_score.toFixed(0) + '/100' : '—') +
-      (s.variant_count && s.variant_count > 1 ? '<br>Variants merged: ' + s.variant_count : '');
+      (s.variant_count && s.variant_count > 1 ? '<br>Versions merged: ' + s.variant_count : '');
 
     const trace = {
       x: drawn.map(s => Math.max(0.01, s.usage_share)),
@@ -173,24 +179,44 @@
       },
     };
 
-    // Labels: matches and your deck first, then the most played.
+    // The picks of the cards under the chart, ringed and named with their word.
+    const wordOf = new Map((opts.picks || []).map(p => [p.archetype, p.word]));
+    const picked = q ? [] : rows.filter(s => wordOf.has(s.archetype));
+
+    // Labels: matches and your deck first, then the picks, then the most played:
+    // the first labelTopN, or with labelOver every deck above that share.
     const labelled = [];
     rows.filter(s => isMine(s) || isMatch(s)).slice(0, 12).forEach(s => labelled.push(s));
-    if (!q) rows.slice(0, opts.labelTopN != null ? opts.labelTopN : 8).forEach(s => { if (!labelled.includes(s)) labelled.push(s); });
+    picked.forEach(s => { if (!labelled.includes(s)) labelled.push(s); });
+    const wanted = opts.labelOver != null ? rows.filter(s => s.usage_share > opts.labelOver)
+      : rows.slice(0, opts.labelTopN != null ? opts.labelTopN : 8);
+    if (!q) wanted.forEach(s => { if (!labelled.includes(s)) labelled.push(s); });
     const px = s => (Math.log10(Math.max(0.01, s.usage_share)) - lo) / (hi - lo) * plotW;
     const py = s => (yMax - clampY(s.win_rate)) / (yMax - yMin) * plotH;
-    const dot = s => ({ s, text: name(s), px: px(s), py: py(s), r: size(s) / 2 });
-    const placed = _placeLabels(labelled.map(dot), rows.filter(s => !labelled.includes(s)).map(dot), plotW, plotH);
+    const ringed = s => picked.includes(s);
+    const dot = s => {
+      const word = !q && wordOf.get(s.archetype);
+      return { s, text: (word ? word + ': ' : '') + name(s), html: (word ? '<b>' + esc(word) + ':</b> ' : '') + esc(name(s)),
+        bold: !!word, px: px(s), py: py(s), r: size(s) / 2 + (ringed(s) ? 5 : 0) };
+    };
 
     const corner = (x, y, xa, ya, text) => ({ xref: 'paper', yref: 'paper', x, y, xanchor: xa, yanchor: ya,
       text, showarrow: false, font: { size: 12, color: PALETTE.muted } });
-    const annotations = [
+    const corners = [
       corner(0.008, 0.99, 'left', 'top', 'Sleeper: rarely played, winning'),
       corner(0.992, 0.99, 'right', 'top', 'Meta Staple: popular, winning'),
       corner(0.008, 0.01, 'left', 'bottom', 'Fringe: rarely played, losing'),
       corner(0.992, 0.01, 'right', 'bottom', 'Overplayed: popular, losing'),
-    ].concat(placed.map(l => ({
-      x: Math.log10(Math.max(0.01, l.p.s.usage_share)), y: clampY(l.p.s.win_rate), text: esc(l.p.text),
+    ];
+    // Deck names keep clear of the corner names.
+    const blocked = corners.map(c => {
+      const w = _measure(c.text) + 8, x = c.x * plotW, y = (1 - c.y) * plotH;
+      return { x0: c.xanchor === 'left' ? x : x - w, x1: c.xanchor === 'left' ? x + w : x,
+        y0: c.yanchor === 'top' ? y : y - 18, y1: c.yanchor === 'top' ? y + 18 : y };
+    });
+    const placed = _placeLabels(labelled.map(dot), rows.filter(s => !labelled.includes(s)).map(dot), plotW, plotH, blocked);
+    const annotations = corners.concat(placed.map(l => ({
+      x: Math.log10(Math.max(0.01, l.p.s.usage_share)), y: clampY(l.p.s.win_rate), text: l.p.html,
       ax: l.dx, ay: l.dy, showarrow: true, arrowhead: 0, arrowwidth: 1, arrowcolor: '#9CA3AF',
       standoff: l.p.r + 1, font: { size: 12, color: PALETTE.text }, borderpad: 1,
     })));
@@ -218,15 +244,21 @@
       showlegend: false, font: { family: 'Inter' }, dragmode: false,
     };
 
+    const rings = {
+      x: picked.map(s => Math.max(0.01, s.usage_share)), y: picked.map(s => clampY(s.win_rate)),
+      mode: 'markers', type: 'scatter', hoverinfo: 'skip', cliponaxis: false,
+      marker: { symbol: 'circle-open', size: picked.map(s => size(s) + 10), color: '#111827', line: { width: 2 } },
+    };
+
     // Drop a loading placeholder, but keep a live plot so newPlot can reuse it.
     host.classList.remove('is-empty');
     if (!host.classList.contains('js-plotly-plot')) host.innerHTML = '';
-    window.Plotly.newPlot(host, [trace], layout, Object.assign({}, PLOTLY_CONFIG, { displayModeBar: false }));
+    window.Plotly.newPlot(host, [rings, trace], layout, Object.assign({}, PLOTLY_CONFIG, { displayModeBar: false }));
     if (host.removeAllListeners) host.removeAllListeners('plotly_click');
     host.on && host.on('plotly_click', (ev) => {
       const pt = ev.points && ev.points[0];
       if (pt && pt.customdata) {
-        window.location.href = '/decks/' + encodeURIComponent(pt.customdata);
+        window.MetaScope.go('/decks/' + encodeURIComponent(pt.customdata));
       }
     });
   }
@@ -251,6 +283,11 @@
   // Under MX_RATE games a cell shows only its count; under MX_BAND it shows a
   // grey rate with no band colour.
   const MX_RATE = 10, MX_BAND = 20;
+  // From this width the grid is the field board: the field list and the matrix
+  // in one table. Under it the grid is the matrix alone.
+  const MX_WIDE = window.matchMedia('(min-width: 1100px)');
+  let _mxRow = null;       // deck whose line is open under its row, kept across repaints
+  let _mxData = null, _mxId = '';
 
   function mxEl(tag, cls, text) {
     const e = document.createElement(tag);
@@ -313,28 +350,113 @@
     return mxEl('span', 'arch-cat-badge badge-cat-' + (known[category.toLowerCase()] || 'other'), category);
   }
 
+  const mxNames = list => (list.length < 2 ? list.join('') : list.slice(0, -1).join(', ') + ' and ' + list[list.length - 1]);
+
+  // One sentence over the board: the pinned deck, else the most played one, and
+  // the opponents that cost it the most. The server picks and orders them
+  // (matchup_calls), the same way as for the deck page's own headline.
+  function mxHeadline(arches) {
+    const ui = MetaScope.ui;
+    const a = arches.find(x => ui.myDeck.is(x.name)) || arches[0];
+    if (!a || a.opp_share == null || !a.calls) return '';
+    const share = a.opp_share >= 1 ? Math.round(a.opp_share) : a.opp_share.toFixed(1);
+    const lost = a.calls.losses || [];
+    const head = (a.display_name || a.name) + ' is ' + share + '% of the field';
+    return lost.length ? head + '. It loses most to ' + mxNames(lost.map(l => l.display_name || l.name)) + '.'
+      : head + ' and has no clear losing matchup here.';
+  }
+
+  function mxAllLabel() {
+    // The count waits for the deck numbers of the same scope.
+    const dash = MetaScope.dashboard;
+    const s = (dash && dash._has.meta === dash._scopeKey() && dash.state.stats) || [];
+    const n = MetaScope.ui.splitKnown(s).known.length;
+    return n ? 'All ' + n + ' decks' : 'All decks';
+  }
+
+  function mxEmpty(host, note) {
+    const ui = window.MetaScope && MetaScope.ui;
+    host.innerHTML = ui && MetaScope.dashboard && MetaScope.dashboard._noLists()
+      ? '<div class="mx-empty">' + ui.unpublishedState('Matchups appear here once lists are published.') + '</div>'
+      : '<p class="muted mx-empty">No matchups with ' + MX_BAND + ' games in this scope.</p>' +
+        (note ? '<p class="muted mx-hidden-note">' + note + '</p>' : '');
+  }
+
+  // The deck numbers come by their own call, often after the grid. They fill
+  // places that are already there, so nothing moves.
+  function mxStats() {
+    const dash = window.MetaScope && MetaScope.dashboard, host = document.getElementById(_mxId);
+    if (!dash || !host || !_mxData) return;
+    if (host.querySelector('.mx-empty')) { if (dash._noLists()) mxEmpty(host); return; }
+    const all = host.querySelector('[data-mx-all]');
+    if (all) all.textContent = mxAllLabel();
+    // Never the deck numbers of one scope beside the matchups of another.
+    if (dash._has.meta !== dash._has.matrix) return;
+    const ui = MetaScope.ui, by = new Map((dash.state.stats || []).map(r => [r.archetype, r]));
+    host.querySelectorAll('.mx-row[data-deck]').forEach(row => {
+      const r = by.get(row.dataset.deck), tick = row.querySelector('.mx-share u'), wr = row.querySelector('.mx-stat--wr');
+      if (!r || !tick || !wr) return;
+      const t = r.trend, max = Number(tick.dataset.max);
+      // A trend needs two events: with one it only repeats the share.
+      if (t && t.recent_events >= 2 && t.recent_share != null && max) {
+        tick.style.left = Math.min(100, t.recent_share / max * 100).toFixed(1) + '%';
+        tick.hidden = false;
+        tick.parentNode.parentNode.title = t.recent_share.toFixed(1) + '% share in the last 3 events';
+      }
+      const few = !ui.rankable(r);
+      wr.classList.toggle('is-few', few);
+      wr.querySelector('small').textContent = few ? 'few' : '';
+      wr.title = few ? 'Few: under 30 players or 100 games' : '';
+    });
+    const word = host.querySelector('.mx-howtick');
+    if (word) word.hidden = !host.querySelector('.mx-share u:not([hidden])');
+  }
+
+  // The cell of the pair in the side panel keeps a ring, and both names stay lit.
+  function mxMark() {
+    const host = document.getElementById(_mxId), sheet = document.getElementById('pair-sheet');
+    if (!host) return;
+    host.querySelectorAll('.is-pair').forEach(e => e.classList.remove('is-pair'));
+    if (!sheet) return;
+    if (!sheet._mxSeen) {
+      sheet._mxSeen = true;
+      new MutationObserver(mxMark).observe(sheet, { attributes: true, attributeFilter: ['class', 'hidden'] });
+    }
+    const o = MetaScope.pairSheet._o;
+    if (!o || sheet.hidden || !sheet.classList.contains('is-open')) return;
+    const row = host.querySelector('.mx-row[data-deck="' + CSS.escape(o.deck) + '"]');
+    const col = host.querySelector('[data-col][data-name="' + CSS.escape(o.opponent) + '"]');
+    if (!row || !col) return;
+    const cell = row.querySelector('.matrix-cell[data-j="' + col.dataset.col + '"]');
+    if (!cell) return;
+    cell.classList.add('is-pair');
+    col.classList.add('is-pair');
+    row.querySelector('.matrix-axis-label').classList.add('is-pair');
+  }
+
   function matrix(divId, data) {
     const host = document.getElementById(divId);
     if (!host) return;
     mxHideTip();
     const ui = window.MetaScope && MetaScope.ui;
+    const board = MX_WIDE.matches;
+    const fresh = !!_mxData && data !== _mxData;
+    _mxId = divId;
+    _mxData = data;
     const all = ((data && data.archetypes) || []).map((a, i) => ({
       a: (a && typeof a === 'object') ? a : { name: a }, i,
     }));
     const kept = ui ? all.filter(x => !ui.isUnknown(x.a.name)) : all;
     if (ui) ui.stale(host, false);
-    if (!kept.length) {
-      host.innerHTML = ui && (MetaScope.state.unpublished || []).length
-        ? ui.unpublishedState('Matchups appear here once lists are published.')
-        : '<div class="muted" style="padding:14px">Not enough match data yet for a matchup matrix.</div>';
-      return;
-    }
+    const headline = document.getElementById('mx-headline');
+    if (headline) headline.textContent = '';
     // A deck with no matchup of MX_BAND games has nothing to compare.
     const solid = kept.filter(r => kept.some(c => c.i !== r.i && ((data.matrix[r.i][c.i] || {}).games || 0) >= MX_BAND));
     const hidden = kept.length - solid.length;
     const note = hidden ? hidden + (hidden === 1 ? ' deck is' : ' decks are') + ' hidden: no matchup with ' + MX_BAND + ' games yet.' : '';
     if (!solid.length) {
-      host.innerHTML = '<div class="muted mx-hidden-note">' + note + '</div>';
+      mxEmpty(host, note);
+      if (window.MetaScope && MetaScope.sheet && MetaScope.sheet.isLive(document.getElementById('pair-sheet')) && fresh) MetaScope.sheet.close();
       return;
     }
     const arches = solid.map(x => x.a);
@@ -342,10 +464,13 @@
     const n = arches.length;
     const label = a => a.display_name || a.name;
     const pinned = a => ui.myDeck.is(a.name);
+    const state = (window.MetaScope && MetaScope.dashboard && MetaScope.dashboard.state) || {};
+    const most = Math.max(...arches.map(a => a.opp_share || 0));
     let focused = -1;
+    if (headline) headline.textContent = mxHeadline(arches);
 
     const scroll = mxEl('div', 'mx-scroll');
-    const grid = mxEl('div', 'matrix-grid');
+    const grid = mxEl('div', 'matrix-grid' + (board ? ' mx-board' : ''));
     grid.style.setProperty('--mx-n', n);
     grid.setAttribute('role', 'grid');
     grid.setAttribute('aria-label', 'Row deck win rate against column deck');
@@ -357,20 +482,38 @@
     const headRow = row();
     const corner = mxEl('div', 'mx-corner');
     corner.setAttribute('role', 'columnheader');
-    corner.innerHTML = '<span>Row deck</span><span>against column</span>';
+    corner.innerHTML = board ? '<span>Deck</span>' : '<span>Row deck</span><span>against column</span>';
     headRow.appendChild(corner);
+    if (board) {
+      [['share', 'Share'], ['wr', 'Win rate']].forEach(([cls, text]) => {
+        const h = mxEl('div', 'mx-stat-head mx-stat-head--' + cls, text);
+        h.setAttribute('role', 'columnheader');
+        headRow.appendChild(h);
+      });
+    }
     arches.forEach((a, j) => {
       const wrap = mxEl('div', 'matrix-col-label-wrap');
       wrap.setAttribute('role', 'columnheader');
       wrap.dataset.col = j;
+      wrap.dataset.name = a.name;
       wrap.title = label(a);
-      wrap.appendChild(matrixThumb(a, 'matrix-col-thumb'));
-      wrap.appendChild(mxEl('span', 'matrix-col-text', label(a)));
-      const share = mxEl('span', 'mx-col-share', a.opp_share != null ? a.opp_share.toFixed(1) + '%' : '');
-      share.title = 'Share of the field';
-      wrap.appendChild(share);
-      const badge = matrixCatBadge(a.card_category);
-      if (badge) wrap.appendChild(badge);
+      if (board) {
+        const b = mxEl('button', 'mx-colbtn');
+        b.type = 'button';
+        b.appendChild(matrixThumb(a, 'matrix-col-thumb'));
+        b.appendChild(mxEl('span', 'mx-colname', label(a)));
+        b.setAttribute('aria-label', 'Sort decks by win rate against ' + label(a));
+        b.addEventListener('click', () => sortBy(j));
+        wrap.appendChild(b);
+      } else {
+        wrap.appendChild(matrixThumb(a, 'matrix-col-thumb'));
+        wrap.appendChild(mxEl('span', 'matrix-col-text', label(a)));
+        const share = mxEl('span', 'mx-col-share', a.opp_share != null ? a.opp_share.toFixed(1) + '%' : '');
+        share.title = 'Share of the field';
+        wrap.appendChild(share);
+        const badge = matrixCatBadge(a.card_category);
+        if (badge) wrap.appendChild(badge);
+      }
       headRow.appendChild(wrap);
     });
 
@@ -379,15 +522,18 @@
       return { a: label(arches[i]), b: label(arches[j]), rate: m.win_rate, games: m.games || 0,
         wins: m.wins || 0, losses: m.losses || 0, ties: m.ties || 0 };
     };
-    const openPair = (i, j) => {
+    const openPair = (i, j, from) => {
       if (window.MetaScope && MetaScope.dashboard && MetaScope.dashboard.openMatchupModal) {
-        MetaScope.dashboard.openMatchupModal(arches[i].name, arches[j].name);
+        MetaScope.dashboard.openMatchupModal(arches[i].name, arches[j].name, from);
       }
     };
 
-    let firstCell = true;
+    const rowEls = [];
     arches.forEach((a, i) => {
       const r = row();
+      r.dataset.deck = a.name;
+      r.dataset.i = i;
+      rowEls.push(r);
       const head = mxEl('div', 'matrix-axis-label');
       head.setAttribute('role', 'rowheader');
       head.dataset.row = i;
@@ -406,6 +552,18 @@
       head.appendChild(btn);
       r.appendChild(head);
 
+      if (board) {
+        const share = mxEl('div', 'mx-stat mx-stat--share');
+        share.setAttribute('role', 'gridcell');
+        share.innerHTML = '<span class="mx-share" aria-hidden="true"><i style="width:' +
+          (most ? ((a.opp_share || 0) / most * 100).toFixed(1) : 0) + '%"></i><u data-max="' + most + '" hidden></u></span>' +
+          '<b>' + (a.opp_share != null ? a.opp_share.toFixed(1) + '%' : '') + '</b>';
+        const wr = mxEl('div', 'mx-stat mx-stat--wr');
+        wr.setAttribute('role', 'gridcell');
+        wr.innerHTML = '<b>' + (a.win_rate != null ? a.win_rate.toFixed(1) + '%' : '') + '</b><small></small>';
+        r.append(share, wr);
+      }
+
       arches.forEach((b, j) => {
         const gc = mxEl('div', 'mx-gc');
         gc.setAttribute('role', 'gridcell');
@@ -421,8 +579,7 @@
         const c = mxEl('button', 'matrix-cell');
         c.type = 'button';
         c.dataset.i = i; c.dataset.j = j;
-        c.tabIndex = firstCell ? 0 : -1;
-        firstCell = false;
+        c.tabIndex = -1;
         if (x.rate == null || x.games < MX_RATE) {
           c.classList.add('empty');
           c.setAttribute('aria-disabled', 'true');
@@ -433,7 +590,7 @@
           c.appendChild(mxEl('span', 'wr', x.rate.toFixed(0) + '%'));
           c.appendChild(mxEl('span', 'rec', 'n=' + x.games));
           c.setAttribute('aria-label', x.a + ' against ' + x.b + ': ' + x.rate.toFixed(1) + '% win rate from only ' + x.games + ' games. Show matches.');
-          c.addEventListener('click', () => { mxHideTip(); openPair(i, j); });
+          c.addEventListener('click', () => { mxHideTip(); openPair(i, j, c); });
         } else {
           const thin = x.games < ui.THIN_GAMES;
           const step = ui.step(Math.round(x.rate)); // the colour follows the number shown
@@ -445,9 +602,11 @@
           if (thin) c.appendChild(mxEl('span', 'rec', 'n=' + x.games));
           c.setAttribute('aria-label', x.a + ' against ' + x.b + ': ' + x.rate.toFixed(1) + '% win rate, ' +
             x.wins + ' wins, ' + x.losses + ' losses, ' + x.ties + ' ties, ' + x.games + ' games. Show matches.');
-          c.addEventListener('click', () => { mxHideTip(); openPair(i, j); });
+          c.addEventListener('click', () => { mxHideTip(); openPair(i, j, c); });
         }
-        c.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') { light(i, j); mxShowTip(c, x); } });
+        // Only when the mouse moved: the board narrows beside the panel, and a cell
+        // that slides under a resting mouse was not asked for.
+        c.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse' && (e.movementX || e.movementY)) { light(i, j); mxShowTip(c, x); } });
         c.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') { light(-1, -1); mxHideTip(); } });
         c.addEventListener('focus', () => {
           grid.querySelectorAll('button.matrix-cell[tabindex="0"]').forEach(o => { o.tabIndex = -1; });
@@ -457,6 +616,8 @@
         c.addEventListener('blur', () => { light(-1, -1); mxHideTip(); });
         gc.appendChild(c);
       });
+      // The pinned deck stands first, under its own line.
+      if (board && pinned(a)) r.appendChild(mxEl('div', 'mx-pinline'));
     });
 
     function light(i, j) {
@@ -471,10 +632,130 @@
       if (ch) ch.classList.add('is-lit');
     }
 
-    function setFocus(i, scrollTo) {
+    // Board rows: pinned first, then share order, or best first against the
+    // column whose head was pressed. Thin samples never lead; the deck itself
+    // has no rate against itself and closes the list. Columns never move.
+    function order(scope) {
+      const list = arches.map((_, i) => i);
+      const j = board ? arches.findIndex(a => a.name === state.mxSort) : -1;
+      if (j >= 0) {
+        const tier = i => {
+          const c = cells[i][j] || {};
+          return i === j ? 3 : c.win_rate == null || c.games < MX_RATE ? 2 : c.games < ui.FEW_GAMES ? 1 : 0;
+        };
+        list.sort((p, q) => tier(p) - tier(q) || (tier(p) < 2 ? cells[q][j].win_rate - cells[p][j].win_rate : 0));
+      }
+      const pin = board ? list.findIndex(i => pinned(arches[i])) : -1;
+      if (pin > 0) list.unshift(list.splice(pin, 1)[0]);
+      list.forEach(i => scope.appendChild(rowEls[i]));
+      grid.querySelectorAll('[data-col]').forEach(h => {
+        const on = +h.dataset.col === j;
+        h.classList.toggle('is-sorted', on);
+        if (on) h.setAttribute('aria-sort', 'descending'); else h.removeAttribute('aria-sort');
+        const b = h.querySelector('.mx-colbtn');
+        if (b) b.setAttribute('aria-pressed', String(on));
+      });
+      grid.querySelectorAll('.matrix-cell').forEach(c => c.classList.toggle('is-colsort', +c.dataset.j === j));
+      // One cell takes Tab: the first of the first row.
+      grid.querySelectorAll('button.matrix-cell[tabindex="0"]').forEach(o => { o.tabIndex = -1; });
+      const first = rowEls[list[0]].querySelector('button.matrix-cell');
+      if (first) first.tabIndex = 0;
+    }
+
+    function sortBy(j) {
+      const name = arches[j].name;
+      state.mxSort = state.mxSort === name ? null : name;
+      const move = () => order(grid);
+      mxHideTip();
+      if (MetaScope.motion) MetaScope.motion.flip(grid, move, '.matrix-axis-label, .mx-stat, .mx-gc > *, .mx-line, .mx-pinline');
+      else move();
+    }
+
+    // What the deck beats and loses to, biggest effect on its results first:
+    // the server's pick, so the headline, this line and the deck page agree.
+    const ends = i => [['Beats', (arches[i].calls || {}).wins || []], ['Loses most to', (arches[i].calls || {}).losses || []]];
+    const openCall = (i, o, btn) => {
+      const j = arches.findIndex(x => x.name === o.name);
+      if (j >= 0) openPair(i, j, btn); else MetaScope.dashboard._openCallSheet(arches[i], o, btn);
+    };
+    const NO_CALL = 'No clear win or loss yet.';
+    const facts = a => (a.opp_share != null ? a.opp_share.toFixed(1) + '% of the field' : '') +
+      (a.win_rate != null ? ', ' + a.win_rate.toFixed(1) + '% win rate' : '');
+    function clearFocus(i) {
+      setFocus(-1);
+      grid.querySelector('[data-row="' + i + '"] button').focus();
+    }
+
+    // Board: one line under the row.
+    function line(i) {
+      const a = arches[i], calls = ends(i);
+      const box = mxEl('div', 'mx-line');
+      box.setAttribute('role', 'gridcell');
+      const text = mxEl('p', 'mx-line-text', facts(a) + '. ');
+      calls.forEach(([title, list]) => {
+        if (!list.length) return;
+        text.append(title + ' ');
+        list.forEach((o, k) => {
+          const name = o.display_name || o.name, b = mxEl('button', 'mx-line-opp');
+          b.type = 'button';
+          b.append(name + ' ', mxEl('b', 'is-' + ui.bucket(o.rate), o.rate.toFixed(0) + '%'));
+          b.setAttribute('aria-label', name + ', ' + o.rate.toFixed(1) + '% win rate, ' + ui.num(o.games) + ' games. Show matches.');
+          b.addEventListener('click', () => { mxHideTip(); openCall(i, o, b); });
+          text.append(b, k < list.length - 1 ? ', ' : '. ');
+        });
+      });
+      if (!calls.some(c => c[1].length)) text.append(NO_CALL);
+      const open = mxEl('a', 'btn btn-ghost', 'Open deck');
+      open.href = '/decks/' + encodeURIComponent(a.name);
+      const clear = mxEl('button', 'btn btn-ghost', 'Clear');
+      clear.type = 'button';
+      clear.addEventListener('click', () => clearFocus(i));
+      box.append(text, open, clear);
+      return box;
+    }
+
+    // Narrower: the panel under the grid.
+    function fillPanel(i) {
+      const a = arches[i];
+      const top = mxEl('div', 'mx-focus-head');
+      top.appendChild(mxEl('h3', null, label(a)));
+      top.appendChild(mxEl('span', 'mx-focus-meta', facts(a)));
+      const open = mxEl('a', 'btn btn-ghost', 'Open deck');
+      open.href = '/decks/' + encodeURIComponent(a.name);
+      const clear = mxEl('button', 'btn btn-ghost', 'Clear focus');
+      clear.type = 'button';
+      clear.addEventListener('click', () => clearFocus(i));
+      top.appendChild(open);
+      top.appendChild(clear);
+      panel.appendChild(top);
+      const calls = ends(i), any = calls.some(c => c[1].length);
+      const cols = mxEl('div', 'mx-focus-cols');
+      calls.forEach(([title, list]) => {
+        if (!list.length) return;
+        const col = mxEl('div');
+        col.appendChild(mxEl('h4', null, title));
+        list.forEach(o => {
+          const b = mxEl('button', 'mx-focus-row');
+          b.type = 'button';
+          b.appendChild(mxEl('span', 'mx-sw mx-' + ui.step(Math.round(o.rate)), o.rate.toFixed(0) + '%'));
+          b.appendChild(mxEl('span', 'mx-focus-name', o.display_name || o.name));
+          b.appendChild(mxEl('span', 'mx-focus-games', ui.num(o.games) + ' games'));
+          b.addEventListener('click', () => openCall(i, o, b));
+          col.appendChild(b);
+        });
+        cols.appendChild(col);
+      });
+      if (!any) cols.appendChild(mxEl('p', 'muted', NO_CALL));
+      panel.appendChild(cols);
+      if (any) panel.appendChild(mxEl('p', 'mx-focus-note', 'Biggest effect on results first: how often it comes up times how far from 50%.'));
+    }
+
+    function setFocus(i, scrollTo, quiet) {
       focused = i;
+      _mxRow = i < 0 ? null : arches[i].name;
       grid.classList.toggle('has-focus', i >= 0);
       grid.querySelectorAll('.matrix-cell').forEach(e => e.classList.toggle('is-dim', i >= 0 && +e.dataset.i !== i));
+      grid.querySelectorAll('.mx-stat').forEach(e => e.classList.toggle('is-dim', i >= 0 && +e.closest('.mx-row').dataset.i !== i));
       grid.querySelectorAll('.matrix-axis-label').forEach(e => {
         const on = +e.dataset.row === i;
         e.classList.toggle('is-focus', on);
@@ -483,93 +764,95 @@
         b.setAttribute('aria-pressed', String(on));
         b.title = (on ? 'Clear focus on ' : 'Focus ') + label(arches[+e.dataset.row]);
       });
+      const mo = window.MetaScope && MetaScope.motion;
+      if (board) {
+        // The old line folds away while the new one opens.
+        grid.querySelectorAll('.mx-line').forEach(el => {
+          if (el.dataset.gone) return;
+          el.dataset.gone = '1';
+          if (mo && !quiet) mo.fold(el, false, () => el.remove()); else el.remove();
+        });
+        if (i < 0) return;
+        const box = line(i);
+        const at = rowEls[i];
+        at.insertBefore(box, at.querySelector('.mx-pinline'));
+        const see = () => { if (scrollTo && box.getBoundingClientRect().bottom > window.innerHeight) box.scrollIntoView({ block: 'nearest' }); };
+        if (mo && !quiet) { box.hidden = true; mo.fold(box, true, see); } else see();
+        return;
+      }
       panel.textContent = '';
       panel.hidden = i < 0;
       if (i < 0) return;
-      const a = arches[i];
-      const top = mxEl('div', 'mx-focus-head');
-      const t = mxEl('h3', null, label(a));
-      top.appendChild(t);
-      top.appendChild(mxEl('span', 'mx-focus-meta',
-        (a.opp_share != null ? a.opp_share.toFixed(1) + '% of the field' : '') +
-        (a.win_rate != null ? ', ' + a.win_rate.toFixed(1) + '% win rate' : '')));
-      const open = mxEl('a', 'btn btn-ghost', 'Open deck');
-      open.href = '/decks/' + encodeURIComponent(a.name);
-      const clear = mxEl('button', 'btn btn-ghost', 'Clear focus');
-      clear.type = 'button';
-      clear.addEventListener('click', () => {
-        setFocus(-1);
-        grid.querySelector('[data-row="' + i + '"] button').focus();
-      });
-      top.appendChild(open);
-      top.appendChild(clear);
-      panel.appendChild(top);
-
-      const rated = arches.map((b, j) => ({ j, x: info(i, j) }))
-        .filter(o => o.j !== i && o.x.rate != null && o.x.games >= ui.FEW_GAMES)
-        .sort((p, q) => q.x.rate - p.x.rate);
-      // Never the same opponent in both lists.
-      const k = rated.length < 2 ? rated.length : Math.min(3, Math.floor(rated.length / 2));
-      const cols = mxEl('div', 'mx-focus-cols');
-      const word = ['', 'one', 'two', 'three'][k] || '';
-      [['Best ' + word, rated.slice(0, k)], ['Worst ' + word, rated.length < 2 ? [] : rated.slice(rated.length - k).reverse()]].forEach(([title, list]) => {
-        if (!list.length) return;
-        const col = mxEl('div');
-        col.appendChild(mxEl('h4', null, title));
-        list.forEach(o => {
-          const b = mxEl('button', 'mx-focus-row');
-          b.type = 'button';
-          b.appendChild(mxEl('span', 'mx-sw mx-' + ui.step(Math.round(o.x.rate)), o.x.rate.toFixed(0) + '%'));
-          b.appendChild(mxEl('span', 'mx-focus-name', o.x.b));
-          b.appendChild(mxEl('span', 'mx-focus-games', ui.num(o.x.games) + ' games' + (o.x.games < ui.THIN_GAMES ? ', few' : '')));
-          b.addEventListener('click', () => openPair(i, o.j));
-          col.appendChild(b);
-        });
-        cols.appendChild(col);
-      });
-      if (!rated.length) cols.appendChild(mxEl('p', 'muted', 'No opponent has 30 games against this deck yet.'));
-      panel.appendChild(cols);
-      if (rated.length) panel.appendChild(mxEl('p', 'mx-focus-note', 'Opponents with 30 games or more.'));
+      fillPanel(i);
       if (scrollTo && panel.scrollIntoView) {
         const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         panel.scrollIntoView({ block: 'nearest', behavior: reduce ? 'auto' : 'smooth' });
       }
     }
 
-    // Arrow keys walk the grid; Left from the first column reaches the deck name.
+    // Arrow keys walk the grid as it stands on screen; Left from the first
+    // column reaches the deck name, Up from the first row the column head.
     grid.addEventListener('keydown', e => {
       const step = { ArrowLeft: [0, -1], ArrowRight: [0, 1], ArrowUp: [-1, 0], ArrowDown: [1, 0] }[e.key];
       if (!step) return;
       const cell = e.target.closest('button.matrix-cell');
       const rowBtn = e.target.closest('.mx-rowbtn');
-      let i, j;
-      if (cell) { i = +cell.dataset.i; j = +cell.dataset.j; }
-      else if (rowBtn) { i = +rowBtn.parentNode.dataset.row; j = -1; }
-      else return;
+      const colBtn = e.target.closest('.mx-colbtn');
+      if (!cell && !rowBtn && !colBtn) return;
       e.preventDefault();
+      const rows = Array.from(grid.querySelectorAll('.mx-row[data-deck]'));
+      let at = colBtn ? -1 : rows.indexOf(e.target.closest('.mx-row'));
+      let j = cell ? +cell.dataset.j : colBtn ? +colBtn.parentNode.dataset.col : -1;
       for (;;) {
-        i += step[0]; j += step[1];
-        if (i < 0 || i >= n || j < -1 || j >= n) return;
-        const next = j < 0 ? grid.querySelector('[data-row="' + i + '"] button')
-          : grid.querySelector('button.matrix-cell[data-i="' + i + '"][data-j="' + j + '"]');
+        at += step[0]; j += step[1];
+        if (at >= rows.length || j >= n || j < (at < 0 ? 0 : -1) || at < -1) return;
+        const next = at < 0 ? grid.querySelector('[data-col="' + j + '"] .mx-colbtn')
+          : j < 0 ? rows[at].querySelector('.mx-rowbtn') : rows[at].querySelector('button.matrix-cell[data-j="' + j + '"]');
         if (next) { next.focus(); return; }
+        if (at < 0) return;
       }
     });
     host.onkeydown = e => {
       if (e.key !== 'Escape') return;
-      if (_mxTip && !_mxTip.hidden) { mxHideTip(); return; }
-      if (focused >= 0) {
-        const i = focused;
-        setFocus(-1);
-        grid.querySelector('[data-row="' + i + '"] button').focus();
-      }
+      if (_mxTip && !_mxTip.hidden) { mxHideTip(); if (!document.querySelector('#pair-sheet.is-open')) return; }
+      // The side panel is the last thing opened: Escape is its turn first.
+      if (document.querySelector('#pair-sheet.is-open')) return;
+      if (focused >= 0) clearFocus(focused);
     };
 
+    order(grid);
     scroll.appendChild(grid);
     host.textContent = '';
     host.appendChild(scroll);
     host.appendChild(panel);
-    if (note) host.appendChild(mxEl('p', 'muted mx-hidden-note', note));
+    if (board) {
+      const foot = mxEl('div', 'mx-foot');
+      const words = mxEl('div', 'mx-foot-words');
+      words.appendChild(mxEl('p', 'mx-howto', 'Row deck’s win rate against the column deck. Colour starts at ' + MX_BAND +
+        ' games; dashed cells have under ' + ui.THIN_GAMES + '. Press a cell for its matches, a deck name for what it beats and loses to, a column to sort.'));
+      // Said only once a tick is drawn: some scopes have no trend to mark.
+      const tickWord = mxEl('span', 'mx-howtick', ' Share tick: the last 3 events.');
+      tickWord.hidden = true;
+      words.lastChild.appendChild(tickWord);
+      if (note) words.appendChild(mxEl('p', 'mx-hidden-note', note));
+      const more = mxEl('button', 'btn btn-secondary', mxAllLabel());
+      more.type = 'button';
+      more.dataset.mxAll = '1';
+      more.addEventListener('click', () => MetaScope.dashboard.openArchetypeModal());
+      foot.append(words, more);
+      host.appendChild(foot);
+    } else if (note) host.appendChild(mxEl('p', 'muted mx-hidden-note', note));
+    const was = arches.findIndex(a => a.name === _mxRow);
+    if (was >= 0) setFocus(was, false, true);
+    queueMicrotask(mxStats);
+    // A panel beside the board never keeps the numbers of an older answer.
+    const sheet = document.getElementById('pair-sheet'), o = window.MetaScope && MetaScope.pairSheet && MetaScope.pairSheet._o;
+    if (fresh && o && sheet && sheet.classList.contains('is-open') && MetaScope.sheet.isLive(sheet)) {
+      const i = arches.findIndex(a => a.name === o.deck), j = arches.findIndex(a => a.name === o.opponent);
+      if (i >= 0 && j >= 0 && cells[i][j] && cells[i][j].win_rate != null) openPair(i, j, rowEls[i].querySelector('.matrix-cell[data-j="' + j + '"]'));
+      else MetaScope.sheet.close();
+    }
+    mxMark();
     if (!_mxBound) {
       _mxBound = true;
       window.addEventListener('scroll', mxHideTip, { passive: true, capture: true });
@@ -577,8 +860,17 @@
         const s = window.MetaScope && MetaScope.dashboard && MetaScope.dashboard.state;
         if (s && s.matrix) { matrix(divId, s.matrix); MetaScope.dashboard.renderMobileMatchupList(); }
       });
+      MX_WIDE.addEventListener('change', () => {
+        const at = document.getElementById(_mxId);
+        if (!at || !at.querySelector('.matrix-grid')) return;
+        const old = at.classList.contains('is-stale');
+        matrix(_mxId, _mxData);
+        if (old) MetaScope.ui.stale(at, true);
+      });
     }
   }
+  matrix.stats = mxStats;
+  matrix.mark = mxMark;
 
   // ---------- One average 60-card deck as a bar (deck page) ----------
   // items: [{label, value}] summed over every list; the bar shows the split.

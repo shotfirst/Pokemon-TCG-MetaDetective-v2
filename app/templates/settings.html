@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/page-settings.css') }}?v={{ static_v }}" />{% endblock %}
 {% block content %}
+{% import '_skeleton.html' as sk %}
 <section class="hero">
   <h1 class="page-title">Settings</h1>
   <p class="page-sub">What the numbers are built from, and how fresh they are.</p>
@@ -10,10 +11,10 @@
   <div class="card-head between">
     <h2>Data Summary</h2>
     <div class="row gap" style="align-items:center">
-      <span class="muted" id="refresh-last-updated"></span>
+      <span class="muted" id="refresh-last-updated">Last updated: checking the server</span>
     </div>
   </div>
-  <div class="grid-4 stat-grid" id="data-summary"></div>
+  <div class="grid-4 stat-grid" id="data-summary">{% for _ in range(4) %}<div class="stat-card"><span class="skeleton sk-stat"></span></div>{% endfor %}</div>
 </section>
 
 <section class="card" id="data-health-card">
@@ -24,7 +25,7 @@
     </div>
     <button id="settings-unlock-btn" class="btn btn-ghost" type="button">🔒 Unlock tools</button>
   </div>
-  <div id="data-health"></div>
+  <div id="data-health">{{ sk.rows(12, 'sk-health') }}</div>
 </section>
 
 <details class="operator-tools" id="operator-tools">

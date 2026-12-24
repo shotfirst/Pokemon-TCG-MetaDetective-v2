@@ -30,6 +30,7 @@ const check = (n, ok, v) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (v !== 
       check('open deck shows up to 8 rows', rows >= 1 && rows <= 8, rows);
       check('no row under 5 games', bad === 0, bad);
       await page.click('details.matrix-deck[open] summary');
+      await page.waitForFunction(() => !document.querySelector('details.matrix-deck[open]')); // closes in 200 ms
       const h = await page.evaluate(() => document.documentElement.scrollHeight);
       check('dashboard height <= 2600', h <= 2600, h);
       const amm = await page.$eval('#amm-details', e => e.open);
@@ -42,7 +43,7 @@ const check = (n, ok, v) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (v !== 
       const thin = await page.$$eval('.matrix-cell-thin', e => e.map(x => getComputedStyle(x).opacity));
       check('desktop thin cells opacity 0.55', thin.every(o => o === '0.55'), thin.length + ' cells');
       const amm = await page.$eval('#amm-details', e => e.open);
-      check('anti meta open on desktop', amm === true);
+      check('anti meta closed on desktop', amm === false);
       const cut = await page.$$eval('#archetype-table tbody tr td.col-cut', e => e.length);
       check('desktop summary has cut cells', cut === 10, cut);
     }
