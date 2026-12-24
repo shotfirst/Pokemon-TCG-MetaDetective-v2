@@ -114,6 +114,8 @@ const SAID = /^(No connection|Still loading)\. Saved \d{1,2}:\d\d [AP]M\.$/;
   check('and it opens the page itself when the network returns', await until(() => page.evaluate(() => !!document.getElementById('player-page'))));
 
   // 5. The line goes and the numbers are asked for again, in place
+  // An answer of the last minute is the browser's own and is not old (max-age=60): without this there may be nothing to ask again.
+  await cdp.send('Network.clearBrowserCache');
   await cut(ctx, true); await go(page, '/decks'); await page.waitForTimeout(500);
   await page.evaluate(() => { window.__same = 1; }); net.log = [];
   await cut(ctx, false);

@@ -159,7 +159,9 @@ class Season(unittest.TestCase):
         analytics.invalidate_analytics_cache()
         cls._no_images.stop()
         cls._patch.stop()
-        cls.conn.close()
+        # Not closed by hand: a job of another name may still hold it, and closing under a reader crashes SQLite.
+        # It goes when the last one lets go.
+        cls.conn = None
 
     def get(self, url):
         res = self.client.get(url)

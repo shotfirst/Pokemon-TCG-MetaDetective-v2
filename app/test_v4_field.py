@@ -926,6 +926,30 @@ class LateEventTests(SyntheticDatabase):
         self.players = full
         self.assertEqual(self.one("SELECT COUNT(*) FROM tournaments WHERE scrape_status='ok'"), 6)
 
+    def test_new_ids_same_names_and_a_line_listed_twice(self):
+        """Seen on Replit, 24 Dec 2026, event 19: the re-check met the unique index and was lost."""
+        masters = [p for p in self.players if p["division"] == "masters"]
+        moved, twin = masters[5], masters[6]
+        moved["external_player_id"] = "777001"           # the source gave a new id to the same person
+        self.players.append(dict(twin))                  # one line twice
+        # A saved person nobody claims stands where another of that name now stands.
+        ghost, now_there = masters[8], masters[9]
+        with db.db_cursor(commit=True) as cur:
+            cur.execute("UPDATE players SET name = ? WHERE tournament_id = ? AND external_player_id = ?",
+                        (now_there["name"], LATE, ghost["external_player_id"]))
+        now_there["final_standing"], ghost_place = ghost["final_standing"], now_there["final_standing"]
+        self.players.remove(ghost)
+        outcome, _ = self._run()
+        self.assertEqual(outcome, "lists")
+        rows, _ = scraper._load_saved_players(LATE)
+        self.assertEqual([r["external_player_id"] for r in rows if r["name"] == moved["name"]], ["777001"])
+        self.assertEqual(sum(r["name"] == twin["name"] for r in rows), 1)
+        there = [r for r in rows if r["name"] == now_there["name"]]
+        self.assertEqual({r["external_player_id"]: r["final_standing"] for r in there},
+                         {now_there["external_player_id"]: ghost["final_standing"],
+                          ghost["external_player_id"]: None})
+        self.assertNotEqual(ghost_place, ghost["final_standing"])
+
     def test_nothing_new_writes_nothing(self):
         self.players = [dict(p) for p in self.saved]
         before = self._dump()

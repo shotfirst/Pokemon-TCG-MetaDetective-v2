@@ -1119,8 +1119,9 @@ def backfill_set_codes(
                 continue
             key = (c["card_name"].lower(), (c.get("card_type") or "").lower())
             # A card in several prints: the row without a print is the larger one.
-            if key not in lookup or c["quantity"] > lookup[key][2]:
-                lookup[key] = (set_code, card_number, c["quantity"])
+            copies = c.get("quantity") or 0
+            if key not in lookup or copies > lookup[key][2]:
+                lookup[key] = (set_code, card_number, copies)
 
         with db.db_cursor(commit=True) as cur:
             cur.execute(
@@ -3020,6 +3021,13 @@ def _apply_event_update(
             old = same[0] if len(same) == 1 and (
                 ext is None or same[0].get("external_player_id") is None) else None
         if old is None or old["id"] in matched:
+            # The source may give a person a new id, or two people share a name:
+            # the same name at the same place is the same person.
+            place = new.get("final_standing")
+            old = next((p for p in names.get((div, new["name"].lower()), [])
+                        if place is not None and p["id"] not in matched
+                        and p.get("final_standing") == place), None)
+        if old is None:
             fresh.append(new)
             continue
         matched.add(old["id"])
@@ -3033,6 +3041,28 @@ def _apply_event_update(
                   "external_player_id"):
             if new.get(k) is not None:
                 old[k] = str(new[k]) if k == "external_player_id" else new[k]
+
+    # One place per name and division (idx_players_uniq). What was read just now
+    # counts first; a saved row nobody claimed gives its place up, a line that
+    # the source lists twice is written once.
+    taken = set()
+
+    def claim(p: dict) -> bool:
+        key = (p.get("division") or "", p["name"], p.get("final_standing"))
+        if key[2] is None:
+            return True
+        if key in taken:
+            return False
+        taken.add(key)
+        return True
+
+    for p in [p for p in saved if p["id"] in matched]:
+        if not claim(p):
+            p["final_standing"] = None
+    fresh = [p for p in fresh if claim(p)]
+    for p in [p for p in saved if p["id"] not in matched]:
+        if not claim(p):
+            p["final_standing"] = None
 
     now = datetime.now(timezone.utc).isoformat(timespec="seconds")
     with db.db_cursor(commit=True) as cur:
