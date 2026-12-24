@@ -296,9 +296,14 @@ html[data-art-dir="next"] { --art-dir: 1; } html[data-art-dir="prev"] { --art-di
   --w: max(calc(118cqw + var(--pad, 0px)), calc((var(--cover, 100) * 1cqh + 2 * var(--pad, 0px)) / ((.475 - var(--ft, .115)) * 1.395)));
   position: absolute; width: var(--w); height: auto; max-width: none; margin: 0; aspect-ratio: 734 / 1024; object-fit: fill; border-radius: 0; transform: none;
   left: clamp(calc(100cqw - var(--w) * .92 + var(--pad, 0px)), calc(var(--face-x, 50) * 1cqw - var(--w) * var(--fx, .5)), calc(var(--w) * -.08 - var(--pad, 0px)));
-  top: clamp(calc(var(--cover, 100) * 1cqh - var(--w) * .6626 + var(--pad, 0px)), calc(var(--face-y, 46) * 1cqh - var(--w) * 1.395 * var(--fy, .28)), calc(var(--w) * -1.395 * var(--ft, .115) - var(--pad, 0px)));
+  top: clamp(calc(var(--foot-at, var(--cover, 100)) * 1cqh - var(--w) * .6626 + var(--pad, 0px)), calc(var(--face-y, 46) * 1cqh - var(--w) * 1.395 * var(--fy, .28)), calc(var(--w) * -1.395 * var(--ft, .115) - var(--pad, 0px)));
 }
-.scene { --face-y: 30; } .scene-art { --pad: 10px; }   /* room for the drift of life.css */
+.scene { --face-y: 37; } .scene-art { --pad: 10px; }   /* room for the drift of life.css */
+/* A face low on its card stood behind the words: the picture had to reach the foot of the box. Where the words stand at the foot the ground covers
+   the art there anyway, so the picture may end at --foot-at and melts into the ground before the card's text begins. High faces do not move. */
+@media (max-width: 1023.98px) { .scene-art { --foot-at: 82; } .scene-art > img { -webkit-mask-image: var(--melt); mask-image: var(--melt); } }
+@media (min-width: 1024px) { #insights-carousel > .insight-slide:not(:first-child) .scene-art { --foot-at: 82; } #insights-carousel > .insight-slide:not(:first-child) .scene-art > img { -webkit-mask-image: var(--melt); mask-image: var(--melt); } }
+:is(.scene-art, .art-scene) { --melt: linear-gradient(180deg, #000 40%, transparent 47%); }
 
 /* =====================================================================================================
    Wave 4: one hero shape, one world.
@@ -336,7 +341,7 @@ html[data-art-dir="next"] { --art-dir: 1; } html[data-art-dir="prev"] { --art-di
 
 /* ---------- N Side cards beside a lead (dashboard): small scenes. Art full bleed, the type's ground rising from the foot, white words bottom left ---------- */
 @media (min-width: 1024px) {
-  #insights-carousel > .insight-slide:not(:first-child) .insight-face-front.scene { --fade-a: 6%; --fade-b: 52%; --face-y: 22; }
+  #insights-carousel > .insight-slide:not(:first-child) .insight-face-front.scene { --fade-a: 6%; --fade-b: 52%; --face-y: 32; }
   #insights-carousel > .insight-slide:not(:first-child) .insight-face-front .ic-text.scene-text { inset: auto var(--s-4, 16px) var(--s-4, 16px) var(--s-4, 16px); }
   #insights-carousel > .insight-slide:not(:first-child) .insight-face-front .ic-arch { font-size: var(--fs-body); line-height: var(--lh-body); font-weight: var(--w-semi, 600); }
   #insights-carousel > .insight-slide:not(:first-child) .insight-face-front .ic-arch > .row-chev { width: 16px; height: 16px; -webkit-mask-size: 16px 16px; mask-size: 16px 16px; }

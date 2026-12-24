@@ -154,6 +154,18 @@ def fetch(url: str, force: bool = False) -> Optional[str]:
     return None
 
 
+def _fetch_list(url: str, force: bool = False) -> tuple[Optional[str], list[dict]]:
+    """A list page and its cards. A page saved before the list was published
+    holds none, so an empty saved copy is asked for once more."""
+    saved = not force and os.path.exists(_cache_path(url))
+    html = fetch(url, force=force)
+    cards = parse_decklist(html) if html else []
+    if saved and not cards:
+        html = fetch(url, force=True)
+        cards = parse_decklist(html) if html else []
+    return html, cards
+
+
 # ---------- date helpers ----------
 DATE_FORMATS = [
     "%B %d, %Y", "%b %d, %Y", "%d %B %Y", "%d %b %Y",
@@ -1570,10 +1582,9 @@ def _legacy_backfill_missing_decklists(tournament_id: int | None = None) -> dict
                     )
                     if chk.fetchone():
                         return pid, None, "already_done"
-                html = fetch(url)
+                html, cards = _fetch_list(url)
                 if not html:
                     return pid, None, "no_html"
-                cards = parse_decklist(html)
                 if not cards:
                     return pid, None, "parse_fail"
                 return pid, cards, "ok"
@@ -2661,10 +2672,7 @@ def scrape_tournament(
 
             def _fetch_parse(item: dict, _force: bool = force):
                 pid, url = item["player_id"], item["effective_url"]
-                html = fetch(url, force=_force)
-                if not html:
-                    return None
-                cards = parse_decklist(html)
+                _, cards = _fetch_list(url, force=_force)
                 return (pid, cards) if cards else None
 
             div_inserted = 0

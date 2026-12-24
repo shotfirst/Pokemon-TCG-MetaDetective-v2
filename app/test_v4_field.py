@@ -926,6 +926,22 @@ class LateEventTests(SyntheticDatabase):
         self.players = full
         self.assertEqual(self.one("SELECT COUNT(*) FROM tournaments WHERE scrape_status='ok'"), 6)
 
+    def test_an_empty_saved_list_page_is_asked_for_again(self):
+        """A restart midway trusted pages saved before the lists were out (Replit, 24 Dec 2026)."""
+        asked = []
+
+        def page(url, force=False):
+            asked.append(force)
+            return "full" if force else "empty"
+        with patch.object(scraper, "fetch", side_effect=page), \
+                patch.object(scraper, "parse_decklist", side_effect=lambda h: [{"card_name": "Pikachu"}] if h == "full" else []), \
+                patch.object(scraper.os.path, "exists", return_value=True):
+            self.assertEqual(scraper._fetch_list("https://x/list"), ("full", [{"card_name": "Pikachu"}]))
+            self.assertEqual(asked, [False, True])
+            asked.clear()
+            scraper._fetch_list("https://x/list", force=True)
+            self.assertEqual(asked, [True])  # fresh already: no second request
+
     def test_new_ids_same_names_and_a_line_listed_twice(self):
         """Seen on Replit, 24 Dec 2026, event 19: the re-check met the unique index and was lost."""
         masters = [p for p in self.players if p["division"] == "masters"]

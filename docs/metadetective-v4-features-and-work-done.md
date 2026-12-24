@@ -71,7 +71,7 @@
 
 | Check | Result |
 |---|---|
-| Unit tests | 349 pass |
+| Unit tests | 350 pass |
 | Page scripts | 27 of 29 pass. One is over its size limits. One cannot prove a point with the invented names |
 | Numbers | 43 read off the pages and compared with the build before the redesign: 42 equal, 1 with a known reason |
 | Copied lists | Four places read by a parser: 60 cards each, valid |
