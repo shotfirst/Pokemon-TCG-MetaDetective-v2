@@ -17,40 +17,38 @@ const check = (n, ok, v) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (v !== 
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, args: ['--no-sandbox'] });
   const p = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
   await p.goto(base + '/decks/Dragapult', { waitUntil: 'networkidle' });
-  await p.waitForSelector('.version-row');
+  // Wave 2: a version is a Row M that opens in place; the lists stand behind "See the lists".
+  await p.waitForSelector('#version-body .row-m'); await p.waitForTimeout(600);
   const i = await p.evaluate(() => ({
-    rows: [...document.querySelectorAll('.version-row')].map(e => Math.round(e.getBoundingClientRect().height)),
-    chip: Math.round(document.querySelector('.vchip').getBoundingClientRect().height),
-    block: Math.round(document.getElementById('version-section').getBoundingClientRect().height),
-    pills: document.querySelectorAll('.flex-row .trend-pill').length,
-    page: document.documentElement.scrollHeight,
-    order: [...document.querySelectorAll('#build-section, #version-section')].sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top).map(x => x.id).join(','),
+    rows: [...document.querySelectorAll('#version-body .row-m > summary')].map(e => Math.round(e.getBoundingClientRect().height)),
+    order: ['build-section', 'best-lists', 'version-section'].map(id => Math.round(document.getElementById(id).getBoundingClientRect().top)),
   }));
-  // A tile per choice, 44 px or more: a long card name takes a second line, it is never cut.
-  check('version rows 44 px or more on a phone', i.rows.length >= 1 && i.rows.every(h => h >= 44 && h <= 72), i.rows.join(','));
-  check('chips 20 px', i.chip === 20, i.chip);
-  check('Pick your version <= 310 px', i.block <= 310, i.block);
-  check('Pick your version card follows Start your list', i.order === 'build-section,version-section', i.order);
-  check('deck page <= 3660 px', i.page <= 3660, i.page);
-  await p.click('.version-row');
+  check('version rows: 1 to 3 Row M, 44 px or more', i.rows.length >= 1 && i.rows.length <= 3 && i.rows.every(h => h >= 44 && h <= 96), i.rows.join(','));
+  check('order: the list, best lists, versions', i.order[0] < i.order[1] && i.order[1] < i.order[2], i.order.join(','));
+  await p.click('#version-body .row-m > summary');
+  await p.click('#version-body .row-m[open] [data-version]');
   await p.waitForFunction(() => !document.getElementById('player-sheet').hidden);
   const t = await p.$eval('#player-sheet-title', e => e.textContent);
   check('version row opens picker with title', /^Day 2 lists that run /.test(t), t);
-  await p.keyboard.press('Escape');
-  await p.click('.flex-row[data-card-key]');
+  await p.keyboard.press('Escape'); await p.waitForTimeout(400);
+  // The cards you choose stand open in the list editor (?view=edit).
+  await p.goto(base + '/decks/Dragapult?view=edit', { waitUntil: 'networkidle' });
+  await p.waitForSelector('.bd-row[data-card-key], .flex-row[data-card-key]');
+  await p.locator('.bd-row[data-card-key] .wall-open, .bd-row[data-card-key] img, .flex-row[data-card-key]').first().click();
   await p.waitForFunction(() => !document.getElementById('card-sheet').hidden);
   const c = await p.evaluate(() => ({ t: document.getElementById('card-sheet-title').textContent, s: document.getElementById('card-sheet-sub').textContent,
     labels: [...document.querySelectorAll('#card-sheet-body .signal-group-label')].map(x => x.textContent), foot: (document.querySelector('.card-sheet-foot') || {}).textContent || '', none: (document.querySelector('#card-sheet-body .signal-empty') || {}).textContent || '' }));
   check('card sheet head', /^.+ in Dragapult$/.test(c.t), c.t);
   check('card sheet sub', /^Run by \d+% of lists/.test(c.s), c.s);
   // RS-16: a card with no effect at all says so in one line, without empty headings.
-  check('card sheet labels', (!c.labels.length && c.none === 'No matchup effect seen yet.') || c.labels.join('|') === 'Answers|Hurts against' && /^No clear effect against \d+ other decks$/.test(c.foot), c.labels.join('|') + ' / ' + c.foot);
-  await p.keyboard.press('Escape');
-  await p.click('#matchups-see-all');
-  await p.waitForSelector('#matchup-table .cards-link');
-  const h = await p.$eval('#matchup-table .cards-link', e => Math.round(e.getBoundingClientRect().height));
-  check('reverse cards link 44 px', h >= 44, h);
-  await p.click('#matchup-table .cards-link');
+  check('card sheet labels', (!c.labels.length && c.none === 'No matchup effect seen yet.') || c.labels.join('|') === 'Helps against|Hurts against' && /^No clear effect against \d+ other decks$/.test(c.foot), c.labels.join('|') + ' / ' + c.foot);
+  await p.keyboard.press('Escape'); await p.waitForTimeout(400);
+  await p.goto(base + '/decks/Dragapult?view=matchups', { waitUntil: 'networkidle' });
+  await p.waitForSelector('#vm-rows .row-m');
+  await p.click('#vm-rows .row-m > summary');
+  const h = await p.$eval('#vm-rows .row-m[open] [data-p1-cards]', e => Math.round(e.getBoundingClientRect().height));
+  check('reverse cards button 44 px', h >= 44, h);
+  await p.click('#vm-rows .row-m[open] [data-p1-cards]');
   await p.waitForFunction(() => !document.getElementById('card-sheet').hidden);
   const rt = await p.$eval('#card-sheet-title', e => e.textContent);
   check('reverse view title', /^Cards against /.test(rt), rt);

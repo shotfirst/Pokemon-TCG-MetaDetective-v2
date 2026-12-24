@@ -7,7 +7,7 @@ import math
 from collections import Counter
 
 from .chance import beats_chance, share_gap
-from .field_math import field_rate
+from .field_math import field_rate, round1
 
 FAVORABLE_AT = 53.0
 UNFAVORABLE_AT = 47.0
@@ -202,10 +202,10 @@ def build_signals(matchups, mirror_names, shares, rounds=None) -> dict:
             share_source = "games"
         row = {
             "opponent": name,
-            "win_rate": round(rate, 1),
+            "win_rate": round1(rate),
             "wins": m["wins"], "losses": m["losses"], "ties": m["ties"],
             "games": games,
-            "opp_share": round(share, 1),
+            "opp_share": round1(share),
             "rounds_of_9": round(share * 9 / 100, 1),
             "thin": games < THIN_GAMES,
             "bucket": bucket_for(rate) if eligible else "below_floor",
@@ -524,20 +524,20 @@ def round_projection(opponents, rates, mirror_names, fw, floor, rounds) -> dict:
         "expected_wins": round(expected, 1),
         "low": round(low, 1), "high": round(high, 1),
         **spread,
-        "field_rate": round(fallback, 1),
+        "field_rate": round1(fallback),
         "coverage": round(coverage, 1),
         "rows": [{
-            "opponent": i["opponent"], "share": round(i["share"], 1),
+            "opponent": i["opponent"], "share": round1(i["share"]),
             "expected_faces": expected_faces(i["share"], rounds),
             "bucket": "even" if i["mirror"] else bucket_for(i["rate"]) if i["eligible"] else "below_floor",
-            "win_rate": round(i["rate"], 1),
+            "win_rate": round1(i["rate"]),
             "games": i["games"], "eligible": i["eligible"], "estimated": i["estimated"],
             "mirror": i["mirror"], "thin": i["games"] < THIN_GAMES,
         } for i in shown],
         "everyone_else": {
-            "share": round(rest_share, 1),
+            "share": round1(rest_share),
             "expected_faces": round(rest_faces, 4),
-            "win_rate": round(rest_wr, 1),
+            "win_rate": round1(rest_wr),
         },
         "floor_games": floor,
     }

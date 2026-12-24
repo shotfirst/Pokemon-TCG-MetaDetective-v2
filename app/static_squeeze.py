@@ -74,7 +74,7 @@ _joins: dict[tuple, dict | None] = {}     # the sets of files our own pages ask 
 def _join(folder: Path, names: tuple[str, ...]) -> str | None:
     if not names or len(set(names)) != len(names):
         return None
-    known = {p.stem: p for p in folder.glob("*.css")}
+    known = {p.relative_to(folder).with_suffix("").as_posix(): p for p in (*folder.glob("*.css"), *folder.glob("pages/*.css"))}
     if not set(names) <= set(known):
         return None
     return "\n".join(known[name].read_text(encoding="utf-8") for name in names)

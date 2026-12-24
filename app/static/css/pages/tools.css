@@ -1,0 +1,75 @@
+/* pages/tools.css (P8): settings, what is new, not found, server error, offline. One column on the page's left edge; 8 of 12 columns on a wide screen.
+   Composition only: rows, folds, buttons, fields and type come from the kit and space.css. */
+.tools { min-width: 0; } @media (min-width: 1024px) { .tools { width: calc((100% - 11 * var(--gutter)) * 2 / 3 + 7 * var(--gutter)); } }
+.page:has(> .tools) { display: block; } @media (min-width: 1024px) { .page:has(> .tools) { padding-top: var(--s-7); } }
+.tools > .mod { margin-top: var(--gap-mod); } .tools > .t-title + .mod { margin-top: var(--s-5); } @media (min-width: 1024px) { .tools > .mod { margin-top: var(--s-8); } }
+.tools > .tools-say { max-width: var(--text-max); margin-top: var(--s-3); } .tools > .tools-act { margin-top: var(--s-5); } @media (max-width: 640px) { .tools > .tools-act { width: 100%; } }
+
+/* ---------- Settings: the answer as a number, three counts, the events that wait, then folds ---------- */
+.health-verdict { min-height: calc(var(--lh-number) + var(--lh-body)); } .health-wait { display: block; width: 240px; height: var(--lh-number); }
+.tools-facts { display: flex; flex-wrap: wrap; gap: var(--s-3) var(--s-5); min-height: calc(var(--lh-heading) + var(--lh-label)); margin: var(--s-5) 0 0; }
+.tools .tools-facts > .fact { flex: none; justify-content: flex-start; text-align: left; min-height: 0; margin: 0; padding: 0; border: 0; cursor: default; } .tools-facts > .fact > .ds-skel { width: 82px; height: var(--lh-heading); }
+@media (min-width: 1024px) { .tools-facts { gap: var(--s-6); } }
+.tools .tools-lead > #refresh-last-updated { min-height: calc(2 * var(--lh-label)); margin-top: var(--s-4); }
+.health-list { --art-w: 0px; } .health-list > li > .row-m { --art-w: 0px; } .health-list .row-more { padding-left: var(--rows-out, 0px); } .tools .rows .item-content { gap: 0; } .tools .rows .item-desc { margin-top: 0; }
+.fold-body > .health-list { box-shadow: none; } .fold-body:has(> .health-list) { padding: 0; } .fold-body > .health-list > li:first-child { border-top: 1px solid var(--hair); }
+@media (max-width: 1023px) { .fold-body > .health-list { margin-inline: 0; } }
+.tools-folds > #health-folds > * + *, .tools-folds > #health-folds:not(:empty) + * { border-top: 1px solid var(--hair); }
+.health-old { display: grid; margin: 0; padding: 0; list-style: none; } .health-old > li { padding: var(--s-3) 0; border-top: 1px solid var(--hair); } .health-old > li > p { margin: 0; overflow-wrap: anywhere; }
+@media (min-width: 1024px) { .health-old { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--gutter); } }
+:root .btn.tools-unlock { margin-top: var(--s-5); } @media (min-width: 641px) { :root .btn.btn-block.tools-unlock { width: auto; min-width: 240px; } }
+
+/* ---------- Tools for the owner: one section after the other, 32 apart ---------- */
+.tools-body { display: grid; gap: var(--s-6); padding-top: var(--s-2); } .tools-body > *, .operator-open, #operator-unlocked { min-width: 0; } .operator-open, #operator-unlocked { display: grid; gap: var(--s-6); } #operator-unlocked[hidden], .tools-body > [hidden] { display: none; } .operator-locked { margin: 0; }
+.tool { min-width: 0; } .tool-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-3); margin-bottom: var(--s-3); } .tool-head > div { flex: 1 1 200px; min-width: 0; } .tool-head p { max-width: var(--text-max); margin: var(--s-1) 0 0; }
+.sources-cache { margin: var(--s-3) 0 0; }
+.tool .log-viewer { box-sizing: border-box; width: 100%; max-height: 240px; margin: 0; padding: var(--s-3); border: 0; border-radius: var(--r-pic); background: var(--color-neutral-100); color: var(--color-text-secondary); font-size: var(--fs-label); line-height: var(--lh-label); overflow: auto; overflow-wrap: anywhere; }
+.tool .add-row, .discovery-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3); margin: 0 0 var(--s-4); padding: 0; } .tool .add-row > .input { flex: 1 1 240px; } .discovery-row > .t-label { flex: 1 1 200px; }
+.export-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--s-5); } .export-one { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-2); } .export-one p { margin: 0 0 auto; }
+#tournaments-table td { overflow-wrap: anywhere; } #backup-status-line { min-height: var(--lh-label); }
+@media (max-width: 640px) {
+  /* One block per event: no sideways scrolling, every button kept. */
+  #tournaments-table, #tournaments-table tbody, #tournaments-table tr, #tournaments-table td { display: block; box-sizing: border-box; width: 100%; min-width: 0; } #tournaments-table thead { display: none; }
+  #tournaments-table tr { padding: var(--s-3) 0; border-bottom: 1px solid var(--hair); } #tournaments-table td { padding: 2px 0; border: 0; white-space: normal; text-align: left; } #tournaments-table td:last-child { padding-top: var(--s-2); }
+  #tournaments-table tr:has(td:nth-child(7)) td:nth-child(2) { font-weight: var(--w-semi); } #tournaments-table tr:has(td:nth-child(7)) td:nth-child(3)::before { content: 'Date: '; } #tournaments-table tr:has(td:nth-child(7)) td:nth-child(5)::before { content: 'Last checked: '; }
+}
+.unlock-form .t-label { margin-bottom: var(--s-2); } .unlock-form .input { width: 100%; }
+
+/* ---------- What is new: the newest version open, the rest as folds ---------- */
+.changelog-entry { scroll-margin-top: var(--s-8); } .changelog-entry > .t-label { margin-bottom: var(--s-1); }
+.tools :is(.cl-lead, .cl-list) { display: grid; gap: var(--s-3); max-width: var(--text-max); margin: var(--s-4) 0 var(--s-5); padding: 0; list-style: none; font-size: var(--fs-body); line-height: var(--lh-body); color: var(--ink); overflow-wrap: anywhere; }
+.tools :is(.cl-lead, .cl-list) > li { margin: 0; padding: 0; } .tools :is(.cl-lead, .cl-list) strong { font-weight: var(--w-semi); } 
+/* a link in a sentence: the sentence's own type, it breaks with the line */
+.tools :is(p, li) .btn.btn-link { display: inline; font: inherit; white-space: normal; text-align: left; }
+.health-old > li { padding: var(--s-1) 0 var(--s-3); } .tools .health-old .btn.btn-link { display: inline-flex; align-items: center; min-height: 44px; }
+.fold-body > .t-strong { max-width: var(--text-max); } .cl-more > .fold-body > .cl-list { margin-top: 0; }
+
+/* ---------- Not found, server error, offline ---------- */
+.find-deck { display: flex; gap: var(--s-3); max-width: var(--text-max); margin-top: var(--s-5); } .find-deck > .input-wrap { flex: 1 1 auto; min-width: 0; }
+.tile-wait { aspect-ratio: 169 / 220; border-radius: var(--r-tile); } @media (min-width: 1024px) { .most-played-list.tiles-2 { grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: var(--gutter); } }
+
+/* ---------- Wide screens (wave 3, law 2; tool: tools/holes.py): the whole 12 columns, no empty right third ----------
+   A title and its one control stand on one line; two things side by side start at one line; rows stand in two columns and an opened one takes the row.
+   Text amounts are as before; the phone is untouched. */
+@media (min-width: 1024px) {
+  .tools { width: auto; }
+  /* rows and folds in two columns */
+  .tools .tools-folds > #health-folds { display: contents; }   /* its folds stand in the same two columns as the fold beside them */
+  .tools :is(.health-list, .places, .closest-decks, .folds):not(.fold-body *) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--gutter); align-items: start; }
+  .tools .folds > details[open], .tools #health-folds > details[open], .tools .health-list > li:has(> details[open]) { grid-column: 1 / -1; }
+  .tools .folds > details:only-child { grid-column: 1 / -1; }
+  /* an opened release: its lines in two columns, a line is never cut */
+  .tools .fold-body > :is(.cl-lead, .cl-list) { display: block; max-width: none; margin-bottom: 0; columns: 2; column-gap: var(--gutter); } .tools .fold-body > :is(.cl-lead, .cl-list) > li { break-inside: avoid; margin-bottom: var(--s-3); }
+  /* Settings: the answer left, its three counts beside it on the same top line */
+  .tools-lead { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--gutter); align-items: start; }
+  .tools-lead > .health-verdict { grid-column: 1 / span 5; grid-row: 1 / span 2; } .tools-lead > .tools-facts { grid-column: 6 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: var(--gutter); margin-top: var(--s-3); } .tools .tools-lead > #refresh-last-updated { grid-column: 6 / -1; margin-top: var(--s-3); }
+  /* What is new: the release's name left, what it brings right */
+  .tools > article.changelog-entry { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--gutter); align-items: start; }
+  .tools > article.changelog-entry > * { grid-column: 1 / -1; }
+  .tools > article.changelog-entry > :is(.t-label, .t-heading) { grid-column: 1 / span 5; }
+  .tools > article.changelog-entry > .cl-lead { grid-column: 6 / -1; grid-row: 1 / span 3; margin-top: 0; }
+  /* Wrong address: the sentence and the field on one line */
+  .tools:has(> .find-deck) { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--gutter); align-items: end; }
+  .tools:has(> .find-deck) > * { grid-column: 1 / -1; } .tools:has(> .find-deck) > .t-title { grid-column: span 7; }
+  .tools:has(> .find-deck) > .find-deck { grid-column: span 5; max-width: none; margin: 0 0 var(--s-2); }
+}

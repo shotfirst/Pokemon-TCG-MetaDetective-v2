@@ -1,4 +1,4 @@
-/* Release 2 package D: dashboard order, signal cards, matrix list, height. */
+/* Release 2 package D: dashboard order, slides, matrix list, first screen. */
 const { chromium } = require('playwright');
 const base = process.argv[2] || 'http://127.0.0.1:5001';
 let failures = 0;
@@ -10,18 +10,86 @@ const check = (n, ok, v) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (v !== 
     const page = await (await browser.newContext({ viewport: vp })).newPage();
     page.on('pageerror', e => errors.push(label + ' ' + e.message));
     await page.goto(base + '/', { waitUntil: 'networkidle' });
-    await page.waitForSelector('.insight-slide[data-archetype]', { timeout: 20000 });
+    await page.waitForSelector('.insight-slide[data-archetype]', { timeout: 30000 });
     await page.waitForTimeout(1500);
-    const order = await page.$$eval('main section', s => s.map(x => x.id || x.className.split(' ').find(c => /hero|insights-carousel-card|dash-row-3/.test(c)) || '?'));
-    // Reading order follows the screen: the field list is third on phones.
-    const want = label === 'mobile'
-      ? ['hero', 'insights-carousel-card', 'dash-row-3', 'matchup-matrix-section', 'conversion-card', 'archetype-summary-card', 'anti-meta-card']
-      : ['hero', 'insights-carousel-card', 'matchup-matrix-section', 'conversion-card', 'dash-row-3', 'archetype-summary-card', 'anti-meta-card'];
-    check(label + ' section order', order.join() === want.join(), order.join());
-    const cards = await page.$$eval('.insight-slide[data-archetype]', e => e.length);
-    const links = await page.$$eval('.insight-slide a.insight-open', e => e.length);
-    check(label + ' signal cards 3 to 7 with links', cards >= 3 && cards <= 7 && links === cards, cards + '/' + links);
     if (label === 'mobile') {
+      // 40 words on the first screen, instead of a height cap. Counted before anything scrolls.
+      const words = await page.evaluate(() => {
+        const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); let n = 0, t;
+        while ((t = w.nextNode())) {
+          const e = t.parentElement;
+          if (!e.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }) || e.closest('script, style, .sr-only, [inert]')) continue;
+          const g = document.createRange(); g.selectNodeContents(t);
+          if ([...g.getClientRects()].some(r => r.width > 1 && r.height > 1 && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth))
+            n += t.textContent.split(/\s+/).filter(x => /[\p{L}\p{N}]/u.test(x)).length;
+        }
+        return n;
+      });
+      check('40 words on the first screen at most', words <= 40, words);
+    }
+    // Modules draw as they come near the screen: go down once, then back.
+    const height = await page.evaluate(() => document.documentElement.scrollHeight);
+    for (let y = 0; y < height + 900; y += 600) { await page.evaluate(v => window.scrollTo(0, v), y); await page.waitForTimeout(150); }
+    await page.waitForLoadState('networkidle'); await page.waitForTimeout(800);
+    await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(300);
+    const parts = { slides: '.insights-carousel-card', field: '#field-card', board: '#matchup-matrix-section', pairs: '#pairs-section', day2: '#conversion-card',
+      highlighted: '.picks-card', podium: '#podium-section', map: '.chart-card', folds: '#dash-folds' };
+    const box = await page.evaluate(sel => Object.fromEntries(Object.entries(sel).map(([k, s]) => {
+      const e = document.querySelector(s), r = e && e.getBoundingClientRect();
+      return [k, r && r.width > 1 && r.height > 1 && e.checkVisibility() ? { x: Math.round(r.left), y: Math.round(r.top + scrollY), w: Math.round(r.width) } : null];
+    })), parts);
+    const want = label === 'mobile'
+      ? [['slides'], ['field'], ['pairs'], ['day2'], ['highlighted'], ['podium'], ['folds']]
+      : [['slides'], ['board'], ['day2', 'podium'], ['map', 'highlighted'], ['folds']];
+    const flat = want.flat(), gone = flat.filter(k => !box[k]);
+    check(label + ' every section of the page is shown', !gone.length, gone.join() || flat.length);
+    let ordered = !gone.length;
+    want.forEach((row, i) => {
+      if (!ordered) return;
+      if (row.length > 1) ordered = Math.abs(box[row[0]].y - box[row[1]].y) <= 24 && box[row[1]].x > box[row[0]].x; // side by side
+      if (i && ordered) ordered = row.every(k => want[i - 1].every(j => box[k].y > box[j].y));
+    });
+    check(label + ' section order', ordered, flat.filter(k => box[k]).sort((a, b) => box[a].y - box[b].y || box[a].x - box[b].x).join());
+    const cards = await page.$$eval('.insight-slide[data-archetype]', e => e.length);
+    const links = await page.$$eval('.insight-slide[data-archetype] a.insight-open[href^="/decks/"]', e => e.length);
+    check(label + ' slides 1 to 7, each with its deck link', cards >= 1 && cards <= 7 && links === cards, cards + '/' + links);
+    if (label === 'desktop' && cards >= 3) {
+      const t = await page.$$eval('.insight-slide[data-archetype]', e => e.slice(0, 3).map(x => { const r = x.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width }; }));
+      check('desktop slides: a lead and two tiles stacked beside it', t[0].w > t[1].w * 1.5 && t[1].x > t[0].x && Math.abs(t[1].x - t[2].x) < 2 && t[2].y > t[1].y,
+        t.map(r => Math.round(r.x) + ',' + Math.round(r.y) + ' ' + Math.round(r.w)).join('; '));
+    }
+    // Why opens a sheet, the slide itself opens its deck.
+    await page.locator('.insight-slide[data-archetype]').first().getByRole('button', { name: /^Why/ }).first().click();
+    await page.waitForTimeout(500);
+    const sheets = await page.locator('dialog[open]:visible, [role="dialog"]:visible').count();
+    check(label + ' Why opens the sheet', sheets > 0, sheets);
+    if (sheets) { await page.keyboard.press('Escape'); await page.waitForTimeout(400); }
+    else await page.goto(base + '/', { waitUntil: 'networkidle' });
+    await page.waitForSelector('.insight-slide[data-archetype]', { timeout: 30000 });
+    await page.locator('.insight-slide[data-archetype]').first().click({ position: { x: 24, y: 24 } });
+    const opened = await page.waitForURL(/\/decks\//, { timeout: 8000 }).then(() => true, () => false);
+    check(label + ' whole slide opens the deck', opened, page.url().replace(base, ''));
+    await page.goto(base + '/', { waitUntil: 'networkidle' });
+    await page.waitForSelector('.insight-slide[data-archetype]', { timeout: 30000 });
+    const amm = await page.$eval('#amm-details', e => e.open);
+    check('anti meta closed on ' + label, amm === false);
+    if (label === 'mobile') {
+      // The teaser: five tall rows, then the way to all of them.
+      await page.waitForSelector('#scatter-bar-list li:not(.skel-row)', { timeout: 30000 });
+      const barRows = await page.$$eval('#scatter-bar-list > li', e => e.length);
+      check('field list 5 rows', barRows === 5, barRows);
+      check('then See all', await page.$$eval('#field-card .field-all', e => e.some(x => x.checkVisibility() && /^(See all|All) /.test(x.textContent.trim()))));
+      const sw = await page.evaluate(() => document.documentElement.scrollWidth);
+      check('no horizontal page scroll', sw <= 390, sw);
+      // The list of all matchups is a view with its own address.
+      await page.goto(base + '/?view=matchups', { waitUntil: 'networkidle' });
+      await page.waitForTimeout(1500);
+      const seen = await page.locator('details.matrix-deck summary').first().isVisible().catch(() => false);
+      check('/?view=matchups shows the decks', seen);
+      if (!seen) { // the facts below are still checked where the list is kept
+        await page.evaluate(() => { const f = document.getElementById('mm-fold'); if (f) { f.scrollIntoView(); f.open = true; } });
+      }
+      await page.waitForSelector('details.matrix-deck', { timeout: 30000 });
       const det = await page.$$eval('details.matrix-deck', e => e.length);
       check('matrix list 12 details.matrix-deck', det === 12, det);
       // Two decks may stand open at once, to be read against each other.
@@ -35,48 +103,101 @@ const check = (n, ok, v) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (v !== 
       await page.click('details.matrix-deck summary');
       const rows = await page.$$eval('details.matrix-deck[open] a.signal-row', e => e.length);
       const bad = await page.$$eval('details.matrix-deck a.signal-row .signal-meta span:first-child', e => e.filter(x => parseInt(x.textContent) < 5).length);
-      check('open deck shows up to 8 rows', rows >= 1 && rows <= 8, rows);
+      check('open deck shows 1 to 8 rows', rows >= 1 && rows <= 8, rows);
       check('no row under 5 games', bad === 0, bad);
       await page.click('details.matrix-deck[open] summary');
       await page.waitForFunction(() => !document.querySelector('details.matrix-deck[open]')); // closes in 200 ms
-      const h = await page.evaluate(() => document.documentElement.scrollHeight);
-      check('dashboard height <= 2600', h <= 2600, h);
-      const amm = await page.$eval('#amm-details', e => e.open);
-      check('anti meta closed on mobile', amm === false);
-      const barRows = await page.$$eval('.bar-row', e => e.length);
-      check('bar list 8 rows', barRows === 8, barRows);
-      const sw = await page.evaluate(() => document.documentElement.scrollWidth);
-      check('no horizontal page scroll', sw <= 390, sw);
     } else {
-      const thin = await page.$$eval('.matrix-cell-thin', e => e.map(x => getComputedStyle(x).opacity));
-      check('desktop thin cells opacity 0.55', thin.every(o => o === '0.55'), thin.length + ' cells');
-      const amm = await page.$eval('#amm-details', e => e.open);
-      check('anti meta closed on desktop', amm === false);
-      const cut = await page.$$eval('#archetype-table tbody tr td.col-cut', e => e.length);
-      check('desktop summary has cut cells', cut === 10, cut);
+      // Thin cells are dashed, and their text still reads at 4.5 to 1.
+      await page.locator('#matchup-matrix-section').scrollIntoViewIfNeeded();
+      await page.waitForSelector('#matchup-matrix .matrix-cell', { timeout: 30000 });
+      const thin = await page.$$eval('#matchup-matrix .matrix-cell--thin', cells => {
+        const rgb = v => { const m = (v.match(/[\d.]+/g) || []).map(Number); return m.length < 3 ? null : { c: m.slice(0, 3), a: m.length > 3 ? m[3] : 1 }; };
+        const mix = (top, under) => top.c.map((v, i) => v * top.a + under[i] * (1 - top.a));
+        const lum = c => c.map(v => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
+        let dashed = 0, worst = 21;
+        cells.forEach(cell => {
+          const cs = getComputedStyle(cell);
+          if (cs.borderTopStyle === 'dashed' || cs.outlineStyle === 'dashed') dashed++;
+          let ground = [255, 255, 255];
+          const own = rgb(cs.backgroundColor); if (own) ground = mix(own, ground);
+          const fill = cell.querySelector('.matrix-fill');
+          if (fill) { const f = rgb(getComputedStyle(fill).backgroundColor); if (f) ground = mix({ c: f.c, a: f.a * +getComputedStyle(fill).opacity }, ground); }
+          [cell, ...cell.querySelectorAll('*')].filter(e => [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()) && e.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })).forEach(e => {
+            const ink = rgb(getComputedStyle(e).color); if (!ink) return;
+            let alpha = ink.a; for (let p = e; p && p !== cell.parentElement; p = p.parentElement) alpha *= +getComputedStyle(p).opacity;
+            const a = lum(mix({ c: ink.c, a: alpha }, ground)), b = lum(ground);
+            worst = Math.min(worst, (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05));
+          });
+        });
+        return { n: cells.length, dashed, worst: Math.round(worst * 100) / 100 };
+      });
+      check('desktop thin cells dashed', thin.dashed === thin.n, thin.dashed + ' of ' + thin.n);
+      check('desktop thin cells: text 4.5 to 1', !thin.n || thin.worst >= 4.5, thin.worst);
+      // The cut cells stand in the Top 10 fold.
+      await page.locator('#archetype-details > summary').click();
+      await page.waitForSelector('#archetype-table tbody tr td.col-cut', { timeout: 30000 });
+      const cut = await page.$$eval('#archetype-details #archetype-table tbody tr td.col-cut', e => e.length);
+      check('Top 10 fold has cut cells on ten rows', cut === 10, cut);
     }
   }
   // One answer to one question, on every page and every width.
   const one = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
   await one.goto(base + '/', { waitUntil: 'networkidle' });
-  await one.waitForSelector('.unknown-note-text', { timeout: 20000 });
-  const line = await one.evaluate(() => ({ where: (/\([^)]*\)/.exec(document.querySelector('.unknown-note-text').textContent) || [''])[0], move: document.getElementById('field-move').textContent,
-    tech: document.querySelector('.amm-summary').innerText, rows: [...document.querySelectorAll('#scatter-bar-list .bar-name')].map(e => e.textContent), key: document.querySelector('.cv-narrow') && document.querySelector('.cv-foot .cv-narrow') ? [document.querySelector('.cv-foot .cv-narrow').textContent, document.querySelector('.cv-note').textContent] : null }));
+  await one.waitForSelector('.unknown-note-text', { state: 'attached', timeout: 30000 });
+  await one.evaluate(() => { const f = document.getElementById('numbers-fold'); if (f) f.open = true; });
+  const line = await one.evaluate(() => { const move = document.getElementById('field-move'), sum = document.querySelector('#amm-details > summary');
+    return { where: (/\([^)]*\)/.exec(document.querySelector('.unknown-note-text').textContent) || [''])[0],
+      move: move && move.textContent, moved: !move || !move.textContent.trim() || !!move.closest('#numbers-fold'),
+      way: !!document.querySelector('#numbers-fold a[href^="/decks/Unknown"]'), tech: sum ? sum.innerText : '' }; });
   check('closed tech card says what it is and a line', /^Tech card check: .+\n.+/.test(line.tech), line.tech.replace(/\n/g, ' / '));
-  check('the move line speaks of the rows above it', !line.move || /among these: /.test(line.move), line.move);
-  check('Day 2 key: a wide screen says what a phone says', !line.key || line.key[1].endsWith(line.key[0]), line.key && line.key[1]);
+  check('the move line stands in The numbers', line.moved);
+  check('the move line says which decks it speaks of', !line.move || !line.move.trim() || /among these: /.test(line.move), line.move);
+  check('The numbers leads to the players without a list', line.way);
+  // The key of Day 2: one sheet, the same words on a phone and on a wide screen.
+  const keys = [];
+  for (const vp of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
+    await one.setViewportSize(vp); await one.goto(base + '/', { waitUntil: 'networkidle' });
+    await one.locator('.mod-why[data-why="day2"]').scrollIntoViewIfNeeded(); await one.waitForTimeout(800);
+    await one.locator('.mod-why[data-why="day2"]').click(); await one.waitForTimeout(500);
+    keys.push((await one.locator('[data-why-part="day2"]').innerText().catch(() => '')).trim());
+    await one.keyboard.press('Escape'); await one.waitForTimeout(400);
+  }
+  check('Day 2 key: a wide screen says what a phone says', keys[0].length > 0 && keys[0] === keys[1], keys[1].replace(/\n/g, ' ').slice(0, 120));
+  await one.setViewportSize({ width: 390, height: 844 });
   await one.goto(base + '/decks/Unknown', { waitUntil: 'networkidle' });
   await one.waitForTimeout(800);
   const none = await one.evaluate(() => ({ h1: document.querySelector('h1').textContent.trim(), p: document.querySelector('#unknown-deck-note p').textContent }));
   check('players without a list: same place as on the dashboard', none.h1 === 'Players without a list' && (!line.where || none.p.includes(line.where)), none.h1 + ' ' + line.where);
-  // Filter chips end before the i button, at the narrowest phone.
+  // Headline and colour agree: an orange cell in the first row is named.
+  await one.setViewportSize({ width: 1440, height: 900 });
+  for (const d of ['masters', 'seniors', 'juniors']) {
+    await one.goto(base + '/?day=2&division=' + d, { waitUntil: 'networkidle' }); await one.waitForSelector('#matchup-matrix .mx-row[data-deck]', { timeout: 30000 });
+    const h = await one.evaluate(() => { const m = MetaScope.dashboard.state.matrix; return { text: document.getElementById('mx-headline').innerText,
+      low: m.matrix[0].some((c, j) => j && c && c.games >= 20 && c.win_rate <= 47) }; });
+    check(d + ' Day 2 headline hides no orange cell', !h.low || !/no clear losing/.test(h.text), h.text.replace(/\n/g, ' / '));
+  }
+  // Sentence case in the headings of every main page; names of products and decks keep theirs.
+  const loud = [];
+  for (const u of ['/', '/settings', '/compare', '/top']) { await one.goto(base + u, { waitUntil: 'networkidle' });
+    loud.push(...await one.$$eval('main :is(h1, h2)', e => e.filter(x => !x.querySelector('a, .headline')).map(x => x.textContent.trim()).filter(t => /^(Meta|Key|Data|Popularity|Round|Scrape|Unmapped|Card|Database|Day 1)\b/.test(t) && /[a-z.] (?!Day )[A-Z]/.test(t)))); }
+  check('headings are in sentence case', !loud.length, loud.join(' | '));
+  await one.setViewportSize({ width: 390, height: 844 }); await one.goto(base + '/', { waitUntil: 'networkidle' });
+  await one.evaluate(() => document.getElementById('conversion-card').scrollIntoView()); await one.waitForSelector('#conversion-grid .cv-face', { timeout: 30000 });
+  await one.locator('#conversion-grid .cv-face > summary').first().click(); await one.waitForTimeout(400);
+  const pair = await one.$$eval('#conversion-grid .cv-face[open] dt', e => e.filter(x => x.checkVisibility()).map(x => x.textContent));
+  check('phone: the pair of win rates has its label', pair.some(t => /Win rate, Day 1/.test(t)), pair.join(' | '));
+  // Sort and Filters fit the line, at the narrowest phone.
   await one.setViewportSize({ width: 360, height: 780 });
   await one.goto(base + '/decks?division=juniors', { waitUntil: 'networkidle' });
-  const row = await one.$eval('#decks-chips', e => [e.scrollWidth, e.clientWidth]);
-  check('deck filters fit at 360', row[0] <= row[1], row.join(' in '));
+  await one.waitForSelector('#decks-filters', { timeout: 30000 });
+  const fit = await one.evaluate(() => ({ page: document.documentElement.scrollWidth,
+    right: ['#decks-sort', '#decks-filters'].map(s => { const e = document.querySelector(s); return e && e.checkVisibility() ? Math.round(e.getBoundingClientRect().right) : 999; }) }));
+  check('deck filters fit at 360', fit.page <= 360 && fit.right.every(x => x <= 360), fit.right.join() + ' page ' + fit.page);
   await one.goto(base + '/quiz/result?a=1111111111', { waitUntil: 'networkidle' });
-  const bars = await one.$$eval('.qr-div-bar-fill', e => e.map(x => x.offsetWidth));
-  check('quiz: division bars drawn before they are scrolled to', bars.length === 3 && bars.every(w => w > 0), bars.join());
+  await one.waitForSelector('#qr-divisions table', { state: 'attached', timeout: 30000 });
+  const divs = await one.$$eval('#qr-divisions tbody tr:first-child td', e => e.map(x => x.textContent.trim()));
+  check('quiz: the three divisions have their numbers before they are scrolled to', divs.length === 3 && divs.every(t => /\d/.test(t)), divs.join());
   check('no page errors', errors.length === 0, errors.join('|'));
   await browser.close();
   process.exit(failures ? 1 : 0);

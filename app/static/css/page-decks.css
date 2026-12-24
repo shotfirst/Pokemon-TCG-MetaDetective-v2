@@ -1,337 +1,28 @@
-/* Decks list. Layout only; the parts are in system.css. */
-.trend-flat { color: var(--ink-3); }
-#decks-table .th-short, #decks-table .th-lead, #decks-table .deck-barline, #decks-table .m-hint,
-#decks-table .lead-main, #decks-table .lead-sub { display: none; }
-
-/* Head: the title and the list's three controls share a line, what is measured runs under both. */
-.decks-head { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "title tools" "measured measured" "sub sub"; align-items: center; column-gap: var(--s-5); row-gap: 0; margin-bottom: 0; }
-.decks-head > div:first-child { display: contents; }
-.decks-head h1 { grid-area: title; } .decks-head .measured-line { grid-area: measured; } .decks-head .page-sub { grid-area: sub; }
-.decks-tools { grid-area: tools; justify-self: end; }
-@media (min-width: 1200px) { .decks-head { display: flex; } .decks-head > div:first-child { display: block; } } /* the shared head: title over its two lines, the controls beside them */
-.decks-find { width: 240px; flex: 0 0 auto !important; } /* ds-ok: beats .ds-grow on wide screens, one search width */
-.decks-find > .input { min-width: 0; }
-.decks-sort-wrap { display: flex; align-items: center; gap: var(--s-2); font-size: var(--fs-1); line-height: var(--lh-1); color: var(--ink-3); white-space: nowrap; }
-.decks-sort-wrap .select { width: 14rem; }
-/* The chips on one line, the key to the columns at its right end. */
-.decks-bar { display: flex; align-items: center; justify-content: space-between; gap: var(--s-4); margin-bottom: var(--s-2); }
-.decks-h2 { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.decks-bar .chip-row { flex: 0 1 auto; min-width: 0; margin: 0; padding: 0; }
-/* The line that says what the chip shows stands beside the chips. */
-.decks-bar .decks-rule { flex: 1 1 0; min-width: 0; margin: 0; }
-.decks-bar .help-btn { flex: 0 0 auto; margin: 0 calc(var(--s-3) * -1) 0 auto; } /* its words end on the card's edge */
-@media (min-width: 641px) and (max-width: 1279px) { .decks-bar { flex-wrap: wrap; } .decks-bar .decks-rule { order: 3; flex-basis: 100%; } }
-.help-i { display: none; }
-
-.decks-rule { margin: 0 0 var(--s-2); font-size: var(--fs-1); line-height: var(--lh-1); color: var(--ink-3); }
+/* page-decks.css: what is left of the old Decks sheet after wave 2 (P3). The list, its bar, chips, table and row detail went to
+   pages/p3.css on the kit. Here stay: the bar of two picked decks, the Side by side sheet's table, the map's box, the help text. */
 .decks-saved { margin: 0 0 var(--s-2); }
-.decks-saved .btn { min-height: var(--h-lg); }
-/* While newer numbers are on the way the line stands in for the rule line, so nothing moves. */
 .decks-saved:not(.is-failed) { font-size: var(--fs-1); line-height: var(--lh-1); color: var(--ink-3); }
-.decks-card:has(> .decks-saved:not([hidden], .is-failed)) .decks-rule { display: none; }
-.decks-rule:empty { display: none; }
-.decks-mine-sort { margin-left: var(--s-2); padding: 0; border: 0; background: none; font: inherit; font-weight: var(--w-strong); color: var(--act); cursor: pointer; position: relative; }
-.decks-mine-sort::after { content: ''; position: absolute; inset: -14px -4px; }
 .decks-unknown { margin-top: var(--s-2); }
 .decks-unknown:empty { display: none; }
 .other-note { display: flex; align-items: center; min-height: var(--h-lg); padding: 0 var(--s-3); font-size: var(--fs-2); color: var(--ink-2); }
-.decks-empty .ds-empty { align-items: center; text-align: center; min-height: 160px; white-space: normal; }
-
-/* Usage: the bar is the share of all players, the tick the share in the last 3 events.
-   It takes the width of its column: it is what the eye reads first. */
-#decks-table .usage-main { display: flex; align-items: center; justify-content: flex-end; gap: var(--s-2); }
-#decks-table .usage-bar { position: relative; flex: 1 1 0; min-width: 0; }
-#decks-table .usage-bar .share-bar { display: block; width: 100%; }
-#decks-table .usage-main > span:last-child { flex: 0 0 2.75rem; }
-#decks-table .usage-tick { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--ink); }
-#decks-table .usage-arrow { flex: 0 0 12px; font-size: var(--fs-1); line-height: var(--lh-1); text-align: center; }
-#decks-table .usage-trend, #decks-table .wr-games { display: block; font-size: var(--fs-1); color: var(--ink-3); white-space: nowrap; margin: 0; }
-#decks-table .deck-mine { display: block; margin-top: 2px; }
-#decks-table .deck-yours { font-size: var(--fs-1); line-height: 1.125rem; color: var(--ink-2); white-space: nowrap; }
-#decks-table .deck-yours b { font-size: var(--fs-2); font-weight: 700; color: var(--ink); }
-#decks-table .deck-yours--favorable b, #decks-table .lead-main.is-favorable { color: var(--fav-text); }
-#decks-table .deck-yours--unfavorable b, #decks-table .lead-main.is-unfavorable { color: var(--unfav-text); }
-#decks-table .deck-yours--even b, #decks-table .lead-main.is-even { color: var(--even); }
-/* My deck and a ticked deck are chosen rows: the one look for chosen. */
-#decks-table tr.deck-row:is(.is-mine, .is-picked) { background: var(--sel-bg); }
-#decks-table .band-chip { font-size: var(--fs-1); }
-#decks-table thead .info-tip { vertical-align: text-bottom; }
-/* The number ends on one line in every row; the grade starts on the next one. */
-@media (min-width: 1280px) { #decks-table .cut-cell .band-slot { display: inline-block; width: 3.25rem; margin-left: 6px; text-align: left; } #decks-table .cut-cell .band-chip { margin: 0; padding: 0 5px; } }
-#decks-table .band-chip.band-thin { white-space: nowrap; font-style: normal; text-transform: none; }
-#decks-table .cut-cell { white-space: nowrap; }
-#decks-table.no-field .col-field { display: none; }
-#decks-table .col-field .info-tip::after, #decks-table .col-cut .info-tip::after { font-weight: 400; }
-#decks-table .row-expand { display: inline-flex; align-items: center; justify-content: center; color: var(--ink-3); padding: 0; }
-#decks-table .badge.muted { background: var(--fill); color: var(--ink-2); }
-#decks-table .deck-name-wrap { flex: 1 1 auto; min-width: 0; }
-#decks-table .wg-short { display: none; }
-
-/* Too few games to rank: after the others, under one line, rates grey. */
-#decks-table tr.decks-few > td { height: 28px; padding: 0 var(--s-2); background: var(--fill); border-bottom: 1px solid var(--line); font-size: var(--fs-1); font-weight: 600; line-height: var(--lh-1); color: var(--ink-2); white-space: nowrap; }
-#decks-table tr.deck-row.is-few :is(.wr-main, .cut-main, .col-field, .col-day2, .col-avg) { color: var(--ink-3); font-weight: 400; }
-#decks-table tr.deck-row.is-few .col-cons .badge { background: var(--fill); color: var(--ink-3); }
-
-/* The end of the list: more decks, what the grades mean, the map, who is not ranked. */
-.longtail-disclosure { display: flex; gap: var(--s-2); margin-top: var(--s-3); }
-.longtail-disclosure[hidden] { display: none; }
-.longtail-disclosure .longtail-btn { flex: 1 1 0; min-width: 0; margin: 0; }
-.longtail-disclosure .longtail-btn::before { content: none; }
-.longtail-disclosure:has(#decks-longtail-all:not([hidden])) .longtail-hide { flex: 0 0 6rem; }
-.longtail-disclosure.is-open { position: sticky; bottom: 0; z-index: 4; padding: var(--s-2) 0; background: var(--card); }
-.longtail-btn[hidden] { display: none !important; } /* ds-ok: hidden stays hidden */
-.decks-key { margin: var(--s-2) 0 var(--s-2); font-size: var(--fs-1); line-height: var(--lh-1); color: var(--ink-3); }
-.decks-map { border-top: 1px solid var(--line); }
 .decks-map[hidden] { display: none; }
-
-@media (min-width: 641px) {
-  .help-label { display: inline; }
-  /* The list is by share, so the bar has a quarter of the width and the pictures step back: names
-     need no more than a fifth, and what they left empty was a hole between the name and its numbers. */
-  #decks-table { table-layout: fixed; }
-  #decks-table th.col-deck { width: 20%; }
-  #decks-table th.col-usage { width: 21.5%; }
-  #decks-table th.col-cons { width: 8.5%; }
-  #decks-table .deck-cell .arch-thumb { width: 20px; height: 28px; flex: 0 0 20px; }
-  #decks-table th, #decks-table td { padding-left: var(--s-2); padding-right: var(--s-2); }
-  #decks-table thead th { vertical-align: middle; height: var(--h-md); white-space: normal; line-height: var(--lh-1); padding-left: 0; }
-  #decks-table thead th.col-deck { padding-left: var(--s-2); }
-  /* The arrow is on the sorted column only: seven pairs of arrows were seven things to read. */
-  #decks-table thead th[data-sort]:not(.sort-asc, .sort-desc)::after { content: none; }
-  #decks-table tr.deck-row:is(.is-mine, .is-pinned, .is-picked) > td { background-color: var(--sel-bg); }
-  #decks-table tr.deck-row > td { height: 52px; padding-top: 6px; padding-bottom: 6px; line-height: 1.125rem; }
-  #decks-table .usage-trend, #decks-table .wr-games { line-height: var(--lh-1); }
-  #decks-table tr.deck-row.is-mine > td { padding-top: var(--s-1); padding-bottom: var(--s-1); }
-  #decks-table .deck-mine { margin: 0; }
-  .decks-list-wrap.is-fit { overflow: visible; }
-  .decks-list-wrap.is-fit #decks-table thead th { top: calc(var(--topbar-h, 64px) + var(--md-filters-h, 0px)); z-index: 5; background: var(--card); }
-  .decks-list-wrap:not(.is-fit) #decks-table .col-deck,
-  .decks-list-wrap:not(.is-fit) #decks-table .deck-cell { position: sticky; left: 0; background: var(--card); z-index: 2; }
-  .decks-list-wrap:not(.is-fit) #decks-table tr.deck-row:is(.is-mine, .is-pinned, .is-picked) > .deck-cell { background: var(--sel-bg); }
-  /* A head's tip opens inward, so the table is never wider than its card. */
-  #decks-table thead .info-tip::after { left: auto; right: -4px; transform: none; }
-  #decks-table thead .info-tip::before { inset: -14px -8px; }
-}
-/* Under 1280 px twelfths are narrow: the cut grade stands under its number, the last head gets more room. */
-@media (min-width: 641px) and (max-width: 1279px) {
-  #decks-table .cut-main { display: block; }
-  #decks-table .cut-cell .band-chip { margin: 0; }
-  #decks-table .wg-full { display: none; }
-  #decks-table .wg-short { display: inline; }
-  #decks-table th.col-cons { width: 10.5%; }
-  #decks-table th.col-wr { width: 9.5%; }
-  #decks-table th.col-usage { width: 18%; }
-  #decks-table th.col-deck { width: 20%; }
-  #decks-table thead th { height: 48px; } /* two lines from the first frame */
-}
-/* Under 1200 px the search takes what the title leaves. */
-@media (min-width: 641px) and (max-width: 1199px) {
-  .decks-tools { justify-self: stretch; }
-  .decks-find { flex: 1 1 0 !important; width: auto; } /* ds-ok: the search gives way */
-  .decks-sort-wrap > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-  .decks-sort-wrap .select { width: 12rem; }
-}
-@media (min-width: 641px) and (max-width: 1100px) {
-  #decks-table .deck-cell .family-pill { display: none; }
-}
-/* Tablets: deck, usage, win rate, field and cut. The rest is in the row. */
-@media (min-width: 641px) and (max-width: 900px) {
-  #decks-table th:is(.col-players, .col-avg, .col-day2, .col-cons), #decks-table td:is(.col-players, .col-avg, .col-day2, .col-cons) { display: none; }
-  #decks-table th.col-deck { width: 27%; }
-  #decks-table th.col-usage { width: 31%; }
-  #decks-table th.col-more, #decks-table td.more-cell { display: table-cell; width: 44px; padding: 0; text-align: center; }
-  #decks-table thead th { letter-spacing: 0; }
-  #decks-table thead .info-tip { display: none; }
-  #decks-table .row-expand { width: 44px; height: 44px; margin: -4px 0; border: 0; background: none; cursor: pointer; }
-  #decks-table .row-expand[aria-expanded="true"] { transform: rotate(180deg); }
-  #decks-table tr.deck-row-detail:not([hidden]) { display: table-row; }
-  #decks-table tr.deck-row-detail > td { background: var(--fill-2); padding: var(--s-3) var(--s-4); }
-  #decks-table .deck-detail-grid { display: flex; flex-wrap: wrap; gap: var(--s-2) 40px; margin: 0; }
-  #decks-table .deck-detail-grid .in-table { display: none; }
-  #decks-table .deck-detail-grid dt { font-size: var(--fs-1); color: var(--ink-3); }
-  #decks-table .deck-detail-grid dd { margin: 0; font-size: var(--fs-2); font-weight: 700; }
-}
-@media (min-width: 901px) { #decks-table tr.deck-row-detail { display: none !important; } } /* ds-ok: the phone's open row never shows here */
-
-@media (max-width: 640px) {
-  body[data-page="decks"] .decks-card { padding: var(--s-2); }
-  /* Families or Versions beside the title; the search and the sort share a line. */
-  /* Lines that wrap: with large text a control goes to the next line instead of over its neighbour. */
-  .decks-head { display: flex; flex-flow: row wrap; align-items: center; gap: var(--s-1) var(--s-2); margin-bottom: var(--s-2); }
-  .decks-head h1 { flex: 1 1 auto; } .decks-head .measured-line { order: 2; flex: 1 1 100%; }
-  .decks-head .decks-tools { display: contents; }
-  .decks-tools .seg-toggle { order: 1; flex: 0 1 auto; width: auto; }
-  .decks-tools .seg-btn { flex: 1 1 0; padding: 0 var(--s-3); }
-  .decks-tools .decks-find { order: 3; flex: 1 1 8.75rem !important; width: auto; margin-top: var(--s-1); } /* ds-ok */
-  .decks-sort-wrap { order: 4; flex: 1 0 11.25rem; margin-top: var(--s-1); }
-  .decks-sort-wrap > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-  .decks-sort-wrap .select { width: 100%; }
-  body[data-page="decks"] .measured-line { min-height: 16px; }
-
-  /* Chips on one line that fills it. */
-  .decks-bar { gap: var(--s-2); margin-bottom: var(--s-1); }
-  .decks-bar { flex-wrap: wrap; row-gap: var(--s-1); }
-  .decks-bar .decks-rule { order: 3; flex-basis: 100%; }
-  body[data-page="decks"] .chip-row--wrap { flex: 1 1 0; min-width: 0; display: flex; flex-wrap: nowrap; gap: 6px; margin: 0; padding: 0; overflow-x: auto; scrollbar-width: none; }
-  body[data-page="decks"] .chip-row--wrap .chip { flex: 1 0 auto; min-height: var(--h-lg); padding: 0 var(--s-1); font-size: var(--fs-1); }
-  /* Six of them run on to the side; the fade says there is more. */
-  body[data-page="decks"] #decks-chips:has(.chip--mine:not([hidden])) { padding-right: var(--s-5);
-    -webkit-mask-image: linear-gradient(90deg, var(--g-900) calc(100% - 28px), transparent); mask-image: linear-gradient(90deg, var(--g-900) calc(100% - 28px), transparent); } /* ds-ok: more to the side */
-  #decks-chips::-webkit-scrollbar { display: none; }
-  body[data-page="decks"] #decks-chips:has(.chip--mine:not([hidden])) .chip { flex: 0 0 auto; padding: 0 var(--s-3); }
-  .chip-n { font-weight: 400; }
-  .chip-long { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; } /* the line under the chips says share */
-  .decks-bar .help-btn { margin-right: 0; width: var(--h-lg); min-height: var(--h-lg); padding: 0; border-color: var(--line-2); background: var(--card); color: var(--ink-2); }
-  .help-i { display: inline; }
-  .help-label, .decks-mine-sort { display: none; }
-  /* The grade steps are one tap away, under "i". */
-  .decks-key { display: none; }
-
-  /* Header sizes itself and stays with the list. */
-  #decks-table thead { position: sticky; top: calc(var(--topbar-h, 52px) + 53px); z-index: 5; background: var(--card); }
-  #filters-bar.filters-bar-hidden ~ main #decks-table thead { top: 0; }
-  #decks-table thead tr, #decks-table tr.deck-row { grid-template-columns: minmax(0, 1fr) min(4.625rem, 20.6vw) min(3.75rem, 16.7vw) min(2rem, 8.9vw); } /* large text: the numbers take no more of the row, the name keeps its place */
-  #decks-table thead tr { height: auto; min-height: 44px; border-bottom: 1px solid var(--line); }
-  #decks-table thead th { position: static; border: 0; background: transparent; font-size: var(--fs-1); white-space: nowrap; min-height: 44px; display: flex; align-items: center; }
-  #decks-table thead th.col-wr, #decks-table thead th.col-cut { justify-content: center; }
-  #decks-table thead th.col-more { display: block; }
-  #decks-table thead th[data-sort]::after { content: none; }
-  /* The arrow in the head says which way the list runs. */
-  #decks-table thead th:is(.col-wr, .col-cut):is(.sort-asc, .lead-asc)::after { content: ' \2191'; color: var(--blue-600); white-space: pre; }
-  #decks-table thead th:is(.col-wr, .col-cut):is(.sort-desc, .lead-desc)::after { content: ' \2193'; color: var(--blue-600); white-space: pre; }
-  #decks-table thead th.col-deck.sort-asc .th-name::after { content: ' \2191'; color: var(--blue-600); }
-  #decks-table thead th.col-deck.sort-desc .th-name::after { content: ' \2193'; color: var(--blue-600); }
-  #decks-table thead th:is(.sort-asc, .sort-desc, .lead-asc, .lead-desc) { color: var(--ink); text-decoration: none; }
-  #decks-table .m-sort { min-height: 44px; min-width: 56px; font-size: var(--fs-1); white-space: nowrap; }
-  #decks-table .m-sort.is-sorted { text-decoration: none; color: var(--ink); font-weight: 700; }
-  #decks-table .m-sort.is-sorted::after { content: ' \2193'; color: var(--blue-600); }
-  #decks-table .m-sort.is-sorted[data-dir="asc"]::after { content: ' \2191'; }
-  #decks-table .th-long { display: none; }
-  #decks-table .th-short { display: inline; }
-  #decks-table.phone-lead .col-wr .th-short { display: none; }
-  #decks-table.phone-lead .col-wr .th-lead { display: inline; }
-  #decks-table thead th .info-tip { display: none; }
-  #decks-table th.col-field, #decks-table td.col-field { display: none; }
-
-  #decks-table tbody tr:not(.deck-row, .deck-row-detail, .decks-few), #decks-table td.decks-empty { display: block; }
-  #decks-table tr.deck-row { height: auto; min-height: 64px; align-items: stretch; }
-  /* Every cell is the height of its row, so a lit row is one shape. */
-  #decks-table tr.deck-row > :is(.deck-cell, .wr-cell, .cut-cell, .more-cell) { display: flex; flex-direction: column; justify-content: center; }
-  #decks-table tr.deck-row > :is(.wr-cell, .cut-cell, .more-cell) { align-items: center; }
-  #decks-table .arch-name-cell { gap: 8px; min-width: 0; padding: 4px 0; }
-  #decks-table tr.deck-row:has(.deck-mine) .arch-name-cell { padding: 5px 0; }
-  #decks-table .arch-thumb { width: 20px; height: 28px; flex: 0 0 20px; }
-  #decks-table .deck-name { white-space: normal; overflow: visible; line-height: 1.0625rem; }
-  /* One line at the usual text size; with larger text it wraps between words and never runs into the numbers. */
-  #decks-table .deck-sub { font-size: var(--fs-1); line-height: 0.9375rem; white-space: normal; overflow: visible; letter-spacing: -.02em; }
-  #decks-table .ds-share { white-space: nowrap; }
-  #decks-table .deck-barline { display: block; margin-top: 3px; }
-  #decks-table .deck-mine { margin-top: 0; }
-  #decks-table .deck-mine .my-deck-tag { line-height: 0.875rem; }
-  #decks-table .wr-cell { padding: 0 2px; } #decks-table .wr-games { white-space: normal; text-align: center; font-size: var(--fs-1); line-height: 0.875rem; letter-spacing: -.01em; }
-  #decks-table .arch-name-cell > :last-child { flex: 1 1 auto; min-width: 0; }
-  #decks-table td { border: 0; }
-  #decks-table .wr-cell, #decks-table .cut-cell { padding: 0; }
-  #decks-table tr.deck-row:is(.is-mine, .is-pinned, .is-picked) { background: var(--sel-bg); }
-  #decks-table tr.deck-row.is-mine > td { background: transparent; }
-  #decks-table tr.decks-few { display: block; }
-  #decks-table tr.decks-few > td { display: flex; align-items: center; height: 28px; }
-  #decks-table .wg-full { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-  #decks-table .wg-short { display: inline; }
-  #decks-table .wr-cell { position: relative; }
-
-  /* Sorted by something else: that value leads, the win rate goes small. */
-  #decks-table .lead-main { display: block; font-size: var(--fs-3); line-height: var(--lh-2); font-weight: 700; color: var(--ink); white-space: nowrap; }
-  #decks-table .lead-sub { display: block; font-size: var(--fs-1); line-height: 0.875rem; color: var(--ink-3); white-space: nowrap; }
-  #decks-table.phone-lead :is(.wr-main, .wr-games) { display: none; }
-  #decks-table tr.deck-row.is-few .lead-main { color: var(--ink-3); font-weight: 400; }
-  #decks-table.sorted-win_rate .wr-main, #decks-table.sorted-cut_index .cut-main { font-size: var(--fs-3); line-height: var(--lh-2); }
-
-  #decks-table tr.deck-row-detail:not([hidden]) { height: auto; min-height: 96px; }
-  #decks-table .deck-detail-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 12px; }
-  #decks-table .deck-detail-grid > div { display: block; }
-  #decks-table .deck-detail-grid dt, #decks-table .deck-detail-grid dd { margin: 0; font-size: var(--fs-1); }
-  #decks-table .deck-detail-grid dd { font-size: var(--fs-2); }
-  .longtail-disclosure.is-open { bottom: calc(61px + env(safe-area-inset-bottom)); }
-  .longtail-disclosure:not([hidden]) { display: flex; } /* it stays over the list: one line, also with Hide */
-  .longtail-disclosure:has(#decks-longtail-all:not([hidden])) .longtail-hide { flex-basis: 4rem; }
-}
-/* The head hint takes the place of the words on every row. */
-@media (max-width: 389px) {
-  #decks-table .m-hint { display: inline; font-weight: 400; color: var(--ink-3); }
-  #decks-table .ds-last { display: none; }
-  #decks-table .th-name { display: none; }
-  #decks-table .th-name:only-child { display: inline; }
-}
-/* So it does at every phone width when the row holds two shares: "0.0% before, 4.2%". */
-@media (max-width: 640px) {
-  #decks-table.sorted-trend_delta .m-hint { display: inline; font-weight: 400; color: var(--ink-3); }
-  #decks-table.sorted-trend_delta .ds-last { display: none; }
-}
-/* The measured line stays on one line down to 360 px. */
-@media (max-width: 379px) { body[data-page="decks"] .measured-line { letter-spacing: -.025em; } }
-
 .help-body h4 { margin: 16px 0 4px; font-size: var(--fs-2); line-height: var(--lh-2); }
 .help-body h4:first-child { margin-top: 0; }
 .help-body p { margin: 0 0 8px; font-size: var(--fs-2); line-height: var(--lh-2); color: var(--ink-2); }
-.help-grades { width: 100%; border-collapse: collapse; margin: 0 0 8px; font-size: var(--fs-2); }
-.help-grades th, .help-grades td { padding: 8px 0; border-bottom: 1px solid var(--line); text-align: left; }
-.help-grades th { width: 40px; }
-
-/* "Good for me" and "Bad for me" wait for a pinned deck. */
-#decks-chips .chip--mine[hidden] { display: none; }
-
-/* ---------- Two decks: the ticks ---------- */
-.deck-pick-box { appearance: none; -webkit-appearance: none; flex: 0 0 18px; width: 18px; height: 18px; margin: 0; border: 2px solid var(--line-2); border-radius: var(--r-art); background: var(--card); cursor: pointer; }
-.deck-pick-box:hover { border-color: var(--blue-600); }
-.deck-pick-box:checked { border-color: var(--blue-600); background: var(--blue-600) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M2.5 7.5l3 3 6-7' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 14px no-repeat; }
-.deck-pick-box:disabled { opacity: .4; cursor: default; }
-.deck-pick-box:disabled:hover { border-color: var(--line-2); }
-.deck-pick-box:focus-visible { outline: 2px solid var(--blue-600); outline-offset: 2px; }
-/* At the start of the row: 30 by 44 to hit, 18 to see. */
-#decks-table .deck-pick--row { display: flex; flex: 0 0 30px; align-items: center; justify-content: center; align-self: center; height: 44px; margin: -5px -6px -5px -8px; cursor: pointer; }
-#decks-table .deck-pick--detail { display: none; }
-@media (max-width: 900px) {
-  #decks-table .deck-pick--row { display: none; }
-  #decks-table .deck-pick--detail { display: flex; align-items: center; gap: 10px; min-height: 44px; margin: 10px 0 0; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--r-ctl); background: var(--card); font-size: var(--fs-2); font-weight: 600; color: var(--ink); cursor: pointer; }
-  #decks-table .deck-pick--detail:has(:checked) { border-color: var(--blue-600); }
-  #decks-table .deck-pick--detail:has(:disabled) { color: var(--ink-3); cursor: default; }
-  /* A picked row keeps its mark when its detail is closed. */
-  #decks-table tr.deck-row.is-picked .deck-cell .arch-thumb { outline: 2px solid var(--blue-600); outline-offset: 1px; }
-}
-
-/* ---------- Two decks: the bar ---------- */
 .pick-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 45; display: flex; justify-content: center; align-items: flex-start; padding: 0 12px 12px; pointer-events: none; }
 .pick-bar[hidden] { display: none; }
 .pick-inner { display: flex; align-items: center; gap: 8px; box-sizing: border-box; max-width: 640px; padding: 8px 8px 8px 16px; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--card); box-shadow: var(--el-3); pointer-events: auto; }
 .pick-names { flex: 1 1 auto; min-width: 0; margin: 0 var(--s-2) 0 0; font-size: var(--fs-2); font-weight: 700; line-height: 1.125rem; color: var(--ink); }
-.pick-btns { flex: 0 0 auto; }
-.pick-btns > .btn { flex: 0 0 auto; white-space: nowrap; padding: 0 var(--s-4); }
-.pick-inner.is-long { flex-wrap: wrap; }
-.pick-inner.is-long .pick-names { flex-basis: 100%; }
-.pick-inner.is-long .pick-btns { flex: 1 1 100%; }
-.pick-inner.is-long .pick-btns > .btn { flex: 1 1 0; }
-.pick-inner.is-long .pick-btns > #pick-go { flex-grow: 2; }
 @media (max-width: 700px) {
   .pick-bar { bottom: calc(61px + env(safe-area-inset-bottom)); padding: 0 8px 8px; }
-  /* On a phone the names have their line and the two buttons fill the next. */
   .pick-inner { width: 100%; flex-wrap: wrap; padding-left: var(--s-2); }
-  .pick-inner .pick-names { flex-basis: 100%; margin: 0; }
-  .pick-inner .pick-btns { flex: 1 1 100%; flex-wrap: nowrap; }
-  .pick-inner .pick-btns > .btn { flex: 1 1 0; }
-  .pick-inner .pick-btns > #pick-go { flex: 2 1 0; }
-  body.has-picks .longtail-disclosure.is-open { bottom: calc(61px + var(--pick-h, 68px) + env(safe-area-inset-bottom)); }
   body.has-picks .toast-host { bottom: calc(69px + var(--pick-h, 68px) + env(safe-area-inset-bottom)); }
   body.has-picks #md-status { bottom: calc(73px + var(--pick-h, 68px) + env(safe-area-inset-bottom)); }
 }
 @media (min-width: 701px) {
-  body.has-picks .longtail-disclosure.is-open { bottom: 80px; }
   body.has-picks #md-status { bottom: 84px; }
 }
-/* The end of the page stays reachable under the bar. */
 body[data-page="decks"].has-picks .footer { padding-bottom: calc(72px + 61px + env(safe-area-inset-bottom)); }
-
-/* ---------- Two decks: the sheet ---------- */
 .two-h { margin: 16px 0 6px; font-size: var(--fs-2); font-weight: 700; color: var(--ink); }
 .two-match .two-h { margin-top: 0; }
 .two-match .pair-bar { margin-bottom: -8px; }
@@ -356,33 +47,10 @@ body[data-page="decks"].has-picks .footer { padding-bottom: calc(72px + 61px + e
 .two-weak td .two-lose { font-weight: 700; color: var(--unfav-text); }
 .two-sr { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .two-sheet .sheet-title { flex-wrap: wrap; row-gap: 4px; }
-
-/* ---------- The quick look (mouse and keyboard only) ---------- */
-.deck-hover { position: fixed; z-index: var(--z-pop); box-sizing: border-box; width: 280px; max-height: calc(100vh - 16px); overflow: auto; padding: 12px; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--card); box-shadow: var(--el-3); font-variant-numeric: tabular-nums; }
-.deck-hover[hidden] { display: none; }
-.dh-name { margin: 0; font-size: var(--fs-2); font-weight: 700; line-height: var(--lh-2); color: var(--ink); }
-.dh-line { margin: 0 0 4px; font-size: var(--fs-1); line-height: var(--lh-1); color: var(--ink-3); }
-.dh-h { margin: 8px 0 2px; font-size: var(--fs-1); font-weight: 700; color: var(--ink-2); }
-.deck-hover ul { list-style: none; margin: 0; padding: 0; }
-.deck-hover li { display: flex; justify-content: space-between; gap: 12px; font-size: var(--fs-2); line-height: 1.375rem; color: var(--ink); }
-.deck-hover li span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.deck-hover li b { font-weight: 700; }
-.dh-win { color: var(--fav-text); }
-.dh-lose { color: var(--unfav-text); }
-.dh-none { margin: 4px 0 0; font-size: var(--fs-1); line-height: var(--lh-1); color: var(--ink-3); }
-.dh-body { min-height: 176px; }
-.deck-hover .dh-open { display: flex; justify-content: center; margin-top: 10px; border: 1px solid var(--line); }
-
-/* ---------- The map: one closed line under the list ---------- */
-.decks-map .chart { height: 420px; } .decks-map .chart > .plot-container { animation: m-fade var(--t-fast) var(--e-out); }
+.decks-map .chart { height: 420px; }
+.decks-map .chart > .plot-container { animation: m-fade var(--t-fast) var(--e-out); }
 .decks-map .chart .nsewdrag { cursor: pointer; }
 .decks-map-key { margin: 4px 0 0; font-size: var(--fs-1); line-height: var(--lh-1); color: var(--ink-3); }
-
-/* What a dot on the map answers. */
 .map-pick { margin-top: 8px; padding: 8px 12px; border-radius: var(--r-ctl); background: var(--fill-2); }
-.map-pick-name { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; margin: 0; font-size: var(--fs-1); line-height: var(--lh-2); color: var(--ink-2); }
-.map-pick-deck { font-size: var(--fs-3); font-weight: 700; color: var(--ink); }
-.map-pick-acts { display: flex; flex-wrap: wrap; margin-left: -10px; }
-.deck-hover .deck-acts { display: flex; justify-content: center; }
 .two-go { min-width: var(--h-lg); min-height: var(--h-md); padding: 0; border: 0; background: none; font: inherit; font-weight: 700; text-align: right; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: transparent; }
 .two-go:hover { text-decoration-color: currentColor; }

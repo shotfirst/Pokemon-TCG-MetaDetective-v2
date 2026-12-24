@@ -1,0 +1,104 @@
+/* pages/p3.css: Decks and Compare (wave 2, package P3). COMPOSITION ONLY: grid, gap, order, what shows at which width.
+   No colour, size, shadow or radius is typed here: tokens of space.css and parts of the kit (ui-kit.css), the ground (space.css) and art.css.
+   Law: study/COMPONENT-LOGIC.md. Parts used: .t-title .t-heading .t-label, .mod, .g12, .rows .row-l .row-m .item, .bar, .field-strip, .tile .tiles-2,
+   .fold, .act-tiles .act-tile, .acts, .btn, .seg-toggle, .select, .input-wrap, .tag, .menu-item, .sheet, .empty. */
+
+/* ---------- the page ---------- */
+body[data-page="decks"] .page:has(> .p3), body[data-page="compare"] .page:has(> .p3) { display: block; padding: var(--s-4) 0 var(--s-7); max-width: none; }
+.p3-titleline { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); }
+.p3-titleline > .t-title { margin: 0; min-width: 0; }
+.p3-titleline > .btn { flex: none; }
+:root .p3 .input-wrap, :root .p3-sheet .input-wrap, :root .p3 .select, :root .p3-sheet .select { min-height: var(--h-lg); }   /* 44 on the phone (law, section 2); the kit has no -lg field yet */
+:root .p3 .input-wrap > input, :root .p3-sheet .input-wrap > input { min-height: var(--h-lg); }
+:root .p3 .p3-wide { display: none; }
+
+/* ---------- the bar: search full width, under it sort and Filters as halves ---------- */
+.p3-tools { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap-sib); margin-top: var(--gap-head); }
+.p3-tools > .p3-find, .p3-tools > .p3-full { grid-column: 1 / -1; }
+.p3-tools > * { min-width: 0; }
+.p3-tools .select, .p3-tools .btn { width: 100%; }
+.p3-sheet { display: grid; grid-auto-rows: max-content; gap: var(--gap-head); }
+:root .p3-sheet .p3-menu { display: grid; width: 100%; max-width: none; }
+:root .p3-menu > .menu-item { min-height: var(--h-lg); }
+:root .p3-sheet .seg-toggle { display: flex; width: 100%; }
+:root .p3-sheet .seg-toggle > .seg-btn { flex: 1 1 0; min-height: var(--h-lg); }
+
+/* ---------- Decks: the field strip, the list ---------- */
+.p3-main > .p3-field, .p3-main > .p3-grid { margin-top: var(--gap-strip); }
+.p3-field > .mod-line { margin-top: var(--s-2); }
+.p3-list > .t-label { margin: 0 0 var(--s-2); }
+.p3-skel { display: flex; align-items: center; min-height: var(--row-l); padding-inline: var(--rows-out); }
+.p3-skel > .skeleton { display: block; width: 100%; height: var(--art-l-h); }
+.rows > .decks-few { padding: var(--s-3) var(--rows-out) var(--s-2); }
+.rows > .p3-none { padding: var(--s-5) var(--rows-out); }
+.row-more > .act-tiles { margin-top: var(--s-4); }
+:root .p3 .p3-more { margin-top: var(--gap-head); }
+.p3-more > [hidden] { display: none; }
+.p3-more > .btn:only-child, .p3-more > .btn:not([hidden]):first-child:nth-last-child(n) { min-width: 0; }
+.p3-folds .decks-unknown { margin-top: var(--gap-head); }
+.map-pick > .acts { margin-top: var(--gap-sib); }
+.pick-inner { display: grid; gap: var(--gap-sib); }
+.pick-btns { display: flex; gap: var(--gap-sib); }
+.pick-btns > #pick-go { flex: 1 1 auto; }
+.pick-inner > .pick-names { margin: 0; }
+
+/* The strip's picture fills its slice at every width: a wide slice (the most played deck on a wide screen) is cropped to the art window,
+   never letterboxed on its ground. For the keeper: this belongs in art.css with the part. */
+
+/* ---------- Compare ---------- */
+.p3-pair { margin-top: var(--gap-head); }
+.p3-side { margin: var(--s-2) 0 0; }
+.p3-track { position: relative; display: block; }
+.p3-shares { margin-top: var(--s-4); }
+
+@media (min-width: 1024px) {
+  :root .p3 .p3-wide { display: revert; }
+  :root .p3 .p3-narrow { display: none; }
+  .p3-tools { grid-template-columns: minmax(0, 1fr) auto minmax(0, calc(2 * var(--s-9))) auto; align-items: center; column-gap: var(--s-4); }   /* one line: search, filter, sort, Decks or Versions */
+  .p3-field > .field-strip.bleed { margin-inline: 0; border-radius: var(--r-tile); }
+  .p3-tools > .p3-find { grid-column: auto; }
+  :root .p3 .p3-tools > .p3-filters { display: none; }
+  :root .p3 .p3-tools > .seg-toggle { display: inline-flex; justify-self: end; }
+  :root .p3 .p3-tools > .p3-tags { display: inline-flex; justify-self: start; }
+  :root .p3 .p3-cols { display: grid; grid-template-columns: minmax(0, 1fr) calc(var(--s-9) + var(--s-5)) calc(var(--s-9) + var(--s-5)) var(--s-5); column-gap: var(--s-4); padding-bottom: var(--s-2); }
+  .p3-cols > span + span { text-align: right; }
+  .p3-list .item-actions { gap: var(--s-4); }
+  .p3-list .row-l .item-actions > .row-num { width: calc(var(--s-9) + var(--s-5)); }
+  .p3-list .row-m .item-actions > .row-num { width: var(--s-9); }
+  :root .p3 .row-l .row-num.p3-num-b { font-size: var(--fs-body); line-height: var(--lh-body); font-weight: var(--w-semi); }   /* the second number is the quiet one: Body, as in Row M */
+  :root .p3 .p3-list .deck-row.is-open > .item { background: var(--tint); box-shadow: calc(-1 * var(--s-4)) 0 0 var(--tint), var(--s-4) 0 0 var(--tint); }   /* the picked deck: its own tint */
+  .p3-rail { position: sticky; top: var(--s-9); }
+  .p3-picked { display: grid; gap: var(--gap-sib); }
+  .p3-picked > .t-heading { margin: var(--s-2) 0 0; }
+  .p3-picked > .act-tiles { margin-top: var(--s-2); }
+  .p3-headline > .btn { flex: 0 0 auto; }
+  :root .p3 #compare-all { display: inline-flex; width: auto; }
+  :root .p3 .p3-more.acts { display: inline-grid; grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }   /* natural width, both the same */
+  .p3-main > .p3-field, .p3-main > .p3-grid { margin-top: var(--s-6); }   /* the strip stands 32 from the controls and 32 from the list */
+  .p3-rail { align-self: start; }
+}
+
+/* ---------- Compare, the list: Row M with the track in place of the bar ---------- */
+.p3-skel--m { min-height: var(--row-m); }
+.p3-skel--m > .skeleton { height: var(--art-m-h); }
+.rows > p.decks-few { margin: 0; }
+.rows > .p3-none > .empty { margin-inline: auto; }
+.p3-list > .p3-tools + .rows, .p3-list > .p3-tools + .p3-cols { margin-top: var(--gap-head); }
+@media (min-width: 1024px) {
+  .p3-list .p3-tools > .p3-full { grid-column: span 1; }
+}
+
+/* ---------- round two ---------- */
+.p3-headline { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--gap-sib) var(--s-4); }
+.p3-headline > .t-heading { margin: 0; min-width: 0; }
+.p3-headline > .btn { flex: 1 1 100%; }
+.p3-headline + .rows, .p3-headline + .p3-cols { margin-top: var(--gap-head); }
+.p3-unknown { display: contents; }
+.folds > * + .p3-unknown > a, .p3-unknown > a + a { border-top: 1px solid var(--hair); }
+.p3-rest { --rows-out: 0px; margin-top: var(--s-2); }
+.p3-rest > .item { display: flex; align-items: center; justify-content: space-between; min-height: var(--h-lg); padding-inline: 0; cursor: pointer; }
+.p3-rest > .fold-body { padding-inline: 0; }
+.p3-acts { margin-top: var(--s-2); }
+@media (min-width: 1024px) { .p3-headline > .btn { flex: 0 0 auto; } }
+/* a deck's name stands whole, on two lines when it must (large text, 360) */
+:root .p3 .rows .item-title { white-space: normal; overflow: visible; overflow-wrap: break-word; hyphens: auto; }

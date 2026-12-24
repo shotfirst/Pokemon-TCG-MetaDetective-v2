@@ -2315,10 +2315,8 @@ def _queue_card_image_hints(analytics, card_image) -> None:
             if not archetypes:
                 continue
             div_arg = None if div == "all" else div
-            hints = [
-                analytics._headline_card_for_archetype(arch, division=div_arg)
-                for arch in archetypes
-            ]
+            by_deck = analytics.headline_cards(archetypes, div_arg)
+            hints = [by_deck[arch] for arch in archetypes]
             # De-duplicate by cache key so we never fire duplicate API requests.
             seen: dict[str, None] = {}
             unique_hints = []

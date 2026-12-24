@@ -1,114 +1,125 @@
 {% extends "base.html" %}
+{% from "_icons.html" import icon %}
 {% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/page-decks.css') }}?v={{ static_v }}" />{% endblock %}
 {% block content %}
-{% import '_skeleton.html' as sk %}
-<section class="hero ds-pagehead decks-head">
-  <div>
-    <h1 class="page-title">Decks</h1>
-    <p class="measured-line" data-measured>&nbsp;</p>
-    <p class="page-sub">Every deck by share of players and results. Open one for matchups and cards.</p>
-  </div>
-  <div class="ds-bar decks-tools">
-    <label class="ds-search ds-grow decks-find"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></svg><input type="text" id="decks-search" class="input" placeholder="Filter decks" aria-label="Filter decks" /></label>
-    <label class="decks-sort-wrap"><span>Sort by</span><select id="decks-sort" class="select"><option value="usage_share">Usage share</option></select></label>
-    <div class="seg-toggle" data-decks-mode role="group" aria-label="Variant grouping">
-      <button type="button" data-mode="family" class="seg-btn is-active">Families</button>
-      <button type="button" data-mode="variant" class="seg-btn">Versions</button>
+{# After every shared sheet (the kit, art.css and space.css follow the page's own block in base.html), so the page's composition has the last word. #}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/pages/p3.css') }}?v={{ static_v }}" />
+<link rel="stylesheet" href="{{ url_for('static', filename='css/pages/r5.css') }}?v={{ static_v }}" />
+{# Decks (P3, wave 2): a gallery of decks known by their picture. One number a row; the rest stands in the opened row.
+   Parts: ground (space.css, art.css) and kit (ui-kit.css). Law: study/COMPONENT-LOGIC.md. #}
+<div class="pg p3 decks-pg">
+ <section class="mod mod--first p3-main" aria-label="All decks">
+  <header class="p3-head">
+    <div class="p3-titleline">
+      <h1 class="t-title" data-copy="decks.title">Decks</h1>
+      <button type="button" class="btn btn-icon btn-secondary btn-lg" id="decks-help" data-does="why" aria-haspopup="dialog" aria-label="About this number">{{ icon('info') }}</button>
     </div>
-  </div>
-</section>
+    <div class="p3-tools" data-object="bar:decks">
+      <label class="input-wrap p3-find">{{ icon('search') }}<input type="search" id="decks-search" class="input" placeholder="Filter decks" aria-label="Filter decks" data-does="filter" autocomplete="off" /></label>
+      <div class="seg-toggle p3-tags p3-wide" data-decks-chips role="group" aria-label="Deck filter">
+        <button type="button" class="seg-btn is-active" data-does="pick" data-chip="all" aria-pressed="true">All</button>
+        <button type="button" class="seg-btn" data-does="pick" data-chip="rising" aria-pressed="false">Rising</button>
+        <button type="button" class="seg-btn" data-does="pick" data-chip="falling" aria-pressed="false">Falling</button>
+        <button type="button" class="seg-btn" data-does="pick" data-chip="under2" aria-pressed="false">Small, but in the top 32</button>
+        <button type="button" class="seg-btn chip--mine" data-does="pick" data-chip="good" aria-pressed="false" hidden>Good for my deck</button>
+        <button type="button" class="seg-btn chip--mine" data-does="pick" data-chip="bad" aria-pressed="false" hidden>Bad for my deck</button>
+      </div>
+      <span class="select-wrap p3-sort"><select id="decks-sort" class="select" aria-label="Sort the decks" data-does="sort" data-f="decks-sort"><option value="usage_share">Sort: Share of players</option></select>{{ icon('chevron-down') }}</span>
+      <button type="button" class="btn btn-secondary btn-lg p3-filters" id="decks-filters" data-does="filter" aria-haspopup="dialog">{{ icon('filter') }}<span id="decks-filters-word">Filters</span></button>
+      <div class="seg-toggle p3-wide" data-decks-mode role="group" aria-label="Count versions together or apart">
+        <button type="button" data-mode="family" data-does="pick" class="seg-btn is-active" aria-pressed="true">Decks</button>
+        <button type="button" data-mode="variant" data-does="pick" class="seg-btn" aria-pressed="false">Versions</button>
+      </div>
+    </div>
+    <p class="t-label mod-line" id="decks-rule" hidden></p>
+  </header>
 
-<section class="card decks-card">
-  <div class="decks-bar">
-    <h2 class="decks-h2">All decks</h2>
-    <div class="chip-row chip-row--wrap" id="decks-chips" role="group" aria-label="Deck filter">
-      <button type="button" class="chip is-active" data-chip="all" aria-pressed="true">All <span class="chip-n"></span></button>
-      <button type="button" class="chip" data-chip="rising" aria-pressed="false">Rising <span class="chip-n"></span></button>
-      <button type="button" class="chip" data-chip="falling" aria-pressed="false">Falling <span class="chip-n"></span></button>
-      <button type="button" class="chip" data-chip="under2" aria-pressed="false"><span>Under 2%<span class="chip-long"> share</span></span> <span class="chip-n"></span></button>
-      <button type="button" class="chip chip--mine" data-chip="good" aria-pressed="false" hidden>Good for me <span class="chip-n"></span></button>
-      <button type="button" class="chip chip--mine" data-chip="bad" aria-pressed="false" hidden>Bad for me <span class="chip-n"></span></button>
-      <script>/* Before the first frame, so nothing moves. */
-      try { if (JSON.parse(localStorage.getItem('mdMyDeck'))) document.querySelectorAll('.chip--mine').forEach(function (c) { c.hidden = false; }); } catch (e) { /* no pin */ }</script>
-    </div>
-    <p class="decks-rule" id="decks-rule">&nbsp;</p>
-    <button class="btn btn-quiet btn-sm help-btn" id="decks-help" type="button" aria-label="What the columns mean"><span class="help-i" aria-hidden="true">i</span><span class="help-label">What the columns mean</span></button>
+  {# The field as pictures: a slice is as wide as the deck's share of players. #}
+  <div class="p3-field" id="decks-field">
+    <ul class="field-strip bleed" id="decks-strip" aria-hidden="true"><li class="is-other" style="--share:100"></li></ul>
+    <p class="t-label mod-line" id="decks-strip-line">&nbsp;</p>
   </div>
-  <p class="decks-saved" id="decks-saved" role="status" hidden></p>
-  <p class="decks-rule decks-mine-key" id="decks-mine-key" hidden></p>
-  <script>/* Before the first frame: the line keeps its place. */
-  try { if (JSON.parse(localStorage.getItem('mdMyDeck')) && !/[?&]chip=(good|bad)/.test(location.search)) { const k = document.getElementById('decks-mine-key'); k.innerHTML = '&nbsp;'; k.hidden = false; } } catch (e) { /* no pin */ }</script>
-  <div id="decks-state"></div>
-  <div class="table-wrap decks-list-wrap">
-    <table class="data-table sortable" id="decks-table">
-      <thead>
-        <tr>
-          <th class="col-deck" data-sort="archetype"><span class="th-name">Deck</span> <button type="button" class="m-sort" data-sort-key="usage_share" data-numeric="1">Usage<span class="m-hint">, last 3</span></button></th>
-          <th class="col-players" data-sort="player_count" data-numeric>Players</th>
-          <th class="col-usage" data-sort="usage_share" data-numeric>Usage %</th>
-          <th class="col-wr" data-sort="win_rate" data-numeric><span class="th-long">Win Rate</span><span class="th-short">Win %</span><span class="th-lead"></span></th>
-          <th class="col-field" data-sort="field_rate" data-numeric>Vs this field <button class="info-tip" type="button" aria-label="About the win rate into this field" data-tip="Win rate weighted by the decks you are likely to face.">i</button></th>
-          <th class="col-cut" data-sort="cut_index" data-numeric><span class="th-long">Cut index</span><span class="th-short">Cut</span> <button class="info-tip" type="button" aria-label="About the cut index" data-tip="Share of top 32 spots divided by share of the field. 1.0x means the deck made the cut in proportion to its size. S is 1.50x or more, A 1.15x, B 0.80x, C 0.40x. Under 15 spots shows the count.">i</button></th>
-          <th class="col-avg" data-sort="avg_placing" data-numeric data-first="asc" title="Average finishing place. Lower is better.">Avg finish</th>
-          <th class="col-day2" data-sort="day2_conversion" data-numeric>Day 2 %</th>
-          <th class="col-cons" data-sort="consistency_score" data-numeric>Consistency <button class="info-tip" type="button" aria-label="About the consistency score" data-tip="A 0 to 100 blend: 40% win rate, 35% Day 2 rate, 25% average placing, each scaled across the field.">i</button></th>
-          <th class="col-more" aria-hidden="true"></th>
-        </tr>
-      </thead>
-      <tbody>
-        {{ sk.table_rows(12, 10, 'deck-row') }}
-      </tbody>
-      <tbody id="decks-tail-tbody" hidden></tbody>
-    </table>
-    <div id="decks-longtail" class="ds-actions longtail-disclosure" role="group" aria-label="Long tail" hidden>
-      <button type="button" class="btn longtail-btn" id="decks-longtail-btn">Show 25 more</button>
-      <button type="button" class="btn longtail-btn" id="decks-longtail-all">Show all</button>
-      <button type="button" class="btn longtail-btn longtail-hide" id="decks-longtail-hide" hidden>Hide</button>
-    </div>
-  </div>
-  <p class="decks-key">Cut grade: S 1.50x or more, A 1.15x, B 0.80x, C 0.40x, D below. A grey count is under 15 top 32 places, too few to grade.</p>
-  <details id="decks-map" class="ds-acc decks-map" data-whole hidden>
-    <summary><span>Map: share against win rate</span></summary>
-    <div class="ds-acc-body">
-      <div id="decks-map-chart" class="chart" role="img" aria-label="Scatter chart of share of players against win rate. The deck list holds the same numbers."></div>
-      <p class="decks-map-key">Every deck with 100 games or more. Tap a dot for its deck, a name to open it.</p>
-      <div class="map-pick" id="decks-map-pick" aria-live="polite" hidden></div>
-    </div>
-  </details>
-  <div id="decks-unknown" class="decks-unknown"><span class="skel-row sk-note" aria-hidden="true"></span></div>
-</section>
 
+  <div class="g12 p3-grid">
+    <div class="c8 p3-list" data-object="module:decks">
+      <p class="t-label decks-saved" id="decks-saved" role="status" hidden></p>
+      <p class="t-label decks-mine-key" id="decks-mine-key" hidden></p>
+      <div id="decks-state"></div>
+      <div class="p3-cols p3-wide t-label" id="decks-cols" aria-hidden="true"><span>Deck</span><span id="decks-col-a">Share of players</span><span id="decks-col-b">Win rate</span></div>
+      <ul class="item-group rows rows--l" id="decks-table" aria-busy="true">{% for _ in range(6) %}<li class="p3-skel" aria-hidden="true"><span class="skeleton"></span></li>{% endfor %}</ul>
+      <div id="decks-longtail" class="acts acts--2 p3-more" role="group" aria-label="More decks" hidden>
+        <button type="button" class="btn btn-secondary btn-xl" data-does="more" id="decks-longtail-btn">Show 25 more</button>
+        <button type="button" class="btn btn-secondary btn-xl" data-does="more" id="decks-longtail-all">Show all</button>
+        <button type="button" class="btn btn-secondary btn-xl" data-does="more" id="decks-longtail-hide" hidden>Show fewer</button>
+      </div>
+    </div>
+    {# Wide: the picked deck with its numbers and its acts. On the phone the same stands in the opened row. #}
+    <aside class="c4 p3-rail p3-wide" id="decks-rail" aria-live="polite"></aside>
+  </div>
+ </section>
+
+  <section class="mod p3-folds">
+    <div class="item-group rows folds">
+      <details class="fold" id="decks-map" data-whole hidden>
+        <summary class="item" data-does="fold"><span class="item-content"><span class="item-title">Map: share against win rate</span><span class="item-desc">How popular, how good</span></span><span class="item-actions"><i class="row-chev" aria-hidden="true"></i></span></summary>
+        <div class="fold-body">
+          <div id="decks-map-chart" class="chart" role="group" aria-label="Map of share of players against win rate. Each picture or dot is a deck. The deck list holds the same numbers."></div>
+          <p class="t-label decks-map-key">Every deck with 100 games or more. A picture opens its deck. A dot says its name and numbers.</p>
+          <div class="map-pick" id="decks-map-pick" aria-live="polite" hidden></div>
+        </div>
+      </details>
+      <div id="decks-unknown" class="p3-unknown"></div>
+    </div>
+  </section>
+</div>
+
+{# Two decks to compare: the first Compare marks deck one, the second opens Side by side. #}
 <div class="pick-bar" id="pick-bar" role="region" aria-label="Two decks to compare" hidden>
   <div class="pick-inner">
-    <p class="pick-names" id="pick-names" role="status"></p>
-    <span class="pick-btns ds-actions"><button type="button" class="btn btn-primary" id="pick-go" aria-haspopup="dialog">Side by side</button>
-    <button type="button" class="btn btn-ghost" id="pick-clear">Clear</button></span>
+    <p class="t-label pick-names" id="pick-names" role="status"></p>
+    <span class="pick-btns"><button type="button" class="btn btn-secondary btn-lg" data-does="over" id="pick-go" aria-haspopup="dialog">Side by side</button>
+    <button type="button" class="btn btn-icon btn-secondary btn-lg" data-does="close" id="pick-clear" aria-label="Clear the picked decks">{{ icon('close') }}</button></span>
   </div>
 </div>
 
 <div class="sheet-backdrop" id="sheet-backdrop" hidden></div>
+<div id="decks-filter-sheet" class="sheet" data-scope="none" role="dialog" aria-modal="true" aria-labelledby="decks-filter-title" hidden>
+  <div class="sheet-head"><h3 class="sheet-title" id="decks-filter-title" tabindex="-1">Filters</h3><button type="button" class="btn btn-icon btn-secondary btn-lg sheet-close" data-does="close" aria-label="Close">{{ icon('close') }}</button></div>
+  <div class="sheet-body p3-sheet">
+    <div class="seg-toggle seg--fill" data-decks-mode role="group" aria-label="Count versions together or apart">
+      <button type="button" data-mode="family" data-does="pick" class="seg-btn is-active" aria-pressed="true">Decks</button>
+      <button type="button" data-mode="variant" data-does="pick" class="seg-btn" aria-pressed="false">Versions</button>
+    </div>
+    <div class="menu p3-menu" data-decks-chips role="group" aria-label="Deck filter">
+      {% for key, word in [('all', 'All'), ('rising', 'Rising'), ('falling', 'Falling'), ('under2', 'Small, but in the top 32'), ('good', 'Good for my deck'), ('bad', 'Bad for my deck')] %}
+      <button type="button" class="menu-item{% if key in ('good', 'bad') %} chip--mine{% endif %}" role="menuitemradio" data-does="pick" data-chip="{{ key }}" aria-checked="{{ 'true' if key == 'all' else 'false' }}"{% if key in ('good', 'bad') %} hidden{% endif %}><span><span>{{ word }}</span><span class="menu-addon chip-n"></span><svg class="menu-check" data-icon viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="{{ url_for('static', filename='icons/ui.svg') }}?v={{ static_v }}#i-check"/></svg></span></button>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+<script>/* Before the first frame, so nothing moves. */
+try { if (JSON.parse(localStorage.getItem('mdMyDeck'))) document.querySelectorAll('.chip--mine').forEach(function (c) { c.hidden = false; }); } catch (e) { /* no pin */ }</script>
+
 <div id="decks-help-sheet" class="sheet" data-scope="none" role="dialog" aria-modal="true" aria-labelledby="decks-help-title" hidden>
-  <div class="sheet-head"><h3 class="sheet-title" id="decks-help-title" tabindex="-1">What the columns mean</h3><button type="button" class="sheet-close" aria-label="Close">×</button></div>
+  <div class="sheet-head"><h3 class="sheet-title" id="decks-help-title" tabindex="-1">About these numbers</h3><button type="button" class="btn btn-icon btn-secondary btn-lg sheet-close" data-does="close" aria-label="Close">{{ icon('close') }}</button></div>
   <div class="sheet-body help-body">
-    <h4>Usage</h4>
-    <p>The first number is the deck's share of players. The second is its share in the last 3 events. The tick on the bar marks the second one.</p>
+    <p class="t-label" id="decks-measured" data-measured>&nbsp;</p>
+    <h4>Share of players</h4>
+    <p>The deck's share of all players with a published list. The opened row adds its share in the last 3 events.</p>
     <h4>Win rate</h4>
-    <p>Sorted by win rate, the line under each rate is the likely range: 95 times in 100, the real rate falls inside it.</p>
+    <p>Games won. Sorted by win rate, the opened row shows the likely range: 95 times in 100, the real rate falls inside it.</p>
     <h4>Few games</h4>
-    <p>A deck with under 30 players or 100 games has grey rates. A sort by a rate ranks these last.</p>
+    <p>A deck with under 30 players or 100 games is not ranked. A sort by a rate lists these last.</p>
+    <h4>Top 32 for its size</h4>
+    <p>Share of top 32 places divided by share of players. 1.0x is a fair share. Under 15 places the row shows the count.</p>
+    <p>The old letters: S was 1.50x or more with 30 places, A 1.15x, B 0.80x, C 0.40x, D below.</p>
     <h4>Average finish</h4>
     <p>The deck's average final place across every event. Lower is better, and big events push it up.</p>
-    <h4>Cut index</h4>
-    <p>Share of top 32 spots divided by share of players. 1.0x is a fair share.</p>
-    <table class="help-grades">
-      <tr><th scope="row">S</th><td>1.50x or more, with 30 spots</td></tr>
-      <tr><th scope="row">A</th><td>1.15x or more</td></tr>
-      <tr><th scope="row">B</th><td>0.80x or more</td></tr>
-      <tr><th scope="row">C</th><td>0.40x or more</td></tr>
-      <tr><th scope="row">D</th><td>Below 0.40x</td></tr>
-    </table>
-    <p>Under 15 spots shows the count, not a letter.</p>
-    <div id="decks-help-field"><h4>Against this field</h4><p></p></div>
+    <h4>Steady results</h4>
+    <p>A 0 to 100 blend: 40% win rate, 35% Day 2 rate, 25% average finish, each scaled across all decks.</p>
+    <div id="decks-help-field"><h4>Expected win rate</h4><p></p></div>
+    <h4>Rising, falling, small</h4>
+    <p>Rising and falling: the share moved 1 point or more in the last 3 events, and more than chance explains. Small, but in the top 32: under 2% of players, yet 3 or more top 32 places across 2 or more events.</p>
   </div>
 </div>
 {% endblock %}

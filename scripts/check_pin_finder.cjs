@@ -64,18 +64,18 @@ const check = (n, ok, v) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (v !== 
       return (await ask('/api/event-top?division=masters&cut=128&t=' + ev)).decks.map(d => d.archetype).find(d => d !== 'Unknown' && !cut.has(d));
     }, EV);
     await p.goto(base + '/top?division=masters&cut=8&t=' + EV + '&deck=' + encodeURIComponent(out));
-    await p.waitForSelector('#best-table .best-row', { timeout: 60000 });
+    await p.waitForSelector('#ref-lists [data-copy]', { timeout: 60000 });
     const last = await p.evaluate(() => { const b = Array.from(document.querySelectorAll('.et-deck')).pop(); return [b.dataset.deck, b.classList.contains('is-selected'), b.querySelector('.et-deck-n').textContent]; });
     say('a deck outside the cut is the last row', last[0] === out && last[1] && /^0 of /.test(last[2]), last);
     say('the answer stands above the picked deck', await p.locator('#et-decks-head').isVisible());
     // The cut fits the division until one is picked; the picked one stays, also in the address.
     for (const division of ['masters', 'juniors']) {
       await p.goto(base + '/top?division=' + division + '&t=' + EV); await p.waitForSelector('.et-deck', { state: 'attached', timeout: 60000 });
-      const got = await p.evaluate(() => { const d = MetaScope.eventTop.data; return { cut: d.cut, field: d.field, title: document.getElementById('et-title').textContent.replace(/,/g, ''), wide: document.getElementById('et-cut').scrollWidth - document.getElementById('et-cut').clientWidth,
-        offered: Array.from(document.querySelectorAll('#et-cut .seg-btn')).filter(b => b.offsetParent).map(b => Number(b.dataset.cut)) }; });
+      const got = await p.evaluate(() => { const d = MetaScope.eventTop.data; return { cut: d.cut, field: d.field, title: document.getElementById('et-title').textContent.replace(/,/g, ''), wide: document.documentElement.scrollWidth - innerWidth,
+        offered: Array.from(document.querySelectorAll('#et-cut .seg-item')).filter(b => !b.hidden).map(b => Number(b.dataset.cut)) }; });
       say(division + ': the cut holds at most a quarter and the title says of how many', got.cut * 4 <= got.field && got.title === 'Top ' + got.cut + ' of ' + got.field && got.wide <= 1 && got.offered.every(c => c <= got.field), got);
     }
-    await p.locator('#et-cut [data-cut="8"]').click(); await p.waitForFunction(() => /^Top 8 of/.test(document.getElementById('et-title').textContent), null, { timeout: 30000 });
+    await p.locator('#et-pick').click(); await p.locator('#et-cut [data-cut="8"]').click(); await p.locator('#et-done').click(); await p.waitForFunction(() => /^Top 8 of/.test(document.getElementById('et-title').textContent), null, { timeout: 30000 });
     say('a picked cut is in the address', new URL(p.url()).searchParams.get('cut') === '8');
     await p.goto(base + '/top?division=juniors&t=' + EV); await p.waitForFunction(() => /^Top \d+ of/.test(document.getElementById('et-title').textContent), null, { timeout: 30000 });
     say('and is remembered', /^Top 8 of/.test(await p.locator('#et-title').textContent()));

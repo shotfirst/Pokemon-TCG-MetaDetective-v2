@@ -45,37 +45,6 @@ body.layer-open { overflow: hidden; }
 /* ---------- Share bar, used wherever size of a deck matters ---------- */
 
 /* ---------- Header, navigation ---------- */
-body[data-scope="off"] #filters-bar { display: none; }
-@media (min-width: 641px) and (max-width: 1023px) {
-  .topbar { grid-template-columns: auto minmax(0, 1fr) auto; }
-  .brand-name { display: none; }
-  .topnav { justify-content: flex-start; overflow-x: auto; scrollbar-width: none; }
-  .topnav::-webkit-scrollbar { display: none; }
-  .navlink { padding: 0 9px; }
-  .filters-bar { display: flex; flex-wrap: wrap; gap: 8px; }
-  .filters-bar .division-bar { flex: 1 1 auto; }
-  .filters-bar .div-tab { padding-left: 10px; padding-right: 10px; }
-}
-/* The count stands under its name and its room is kept before it is known, so
-   the bar never wraps late and pushes the page down. */
-@media (min-width: 641px) and (max-width: 959px) {
-  .filters-bar .division-tabs { height: auto; }
-  .filters-bar .div-tab { flex-direction: column; align-items: center; gap: 0; padding: 3px 8px; line-height: 1.0625rem; }
-  .filters-bar .div-tab .div-count { min-width: 48px; min-height: 13px; font-size: var(--fs-1); line-height: 0.8125rem; letter-spacing: -0.02em; text-align: center; }
-  .filters-bar .day-tab, .filters-bar .day-tabs .div-tab { flex-direction: row; line-height: 1.875rem; }
-}
-@media (max-width: 640px) {
-  .mobile-nav-item { color: var(--w-4); }
-  .mobile-nav-item:hover { color: var(--w-6); }
-  .mobile-nav-item.active { color: var(--on-dark); }
-  /* Numbers and words that already fill their place do not grow a second time. */
-  .mobile-nav, .ds-lead .ds-val, .sbs-place, #decks-search, #compare-search { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
-  .mobile-nav-item span { font-size: min(var(--fs-1), 3.6vw); /* ds-ok: five words share the width of the screen */ font-weight: 600; letter-spacing: -0.01em; }
-  #md-reconnect-banner { bottom: calc(61px + env(safe-area-inset-bottom)) !important; }
-  .topbar-gear { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: var(--ink-2); }
-}
-@media (min-width: 641px) { .topbar-gear { display: none; } }
-
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }
@@ -126,12 +95,12 @@ a.mrow-side { justify-content: center; min-height: 44px; margin: -4px 0; color: 
 .pair-line--quiet { color: var(--ink-3); }
 /* Two equal buttons a row; the main one, and a last odd one, take a whole line. */
 .pair-actions { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-2); margin: var(--s-3) 0 var(--s-4); }
-.pair-actions > .btn { min-width: 0; min-height: var(--h-lg); padding: var(--s-1) var(--s-2); }
+.pair-actions > .btn { min-width: 0; }
 .pair-actions > :is(.pair-cards, .pair-nocards) { grid-column: 1 / -1; margin: 0; } .pair-actions > .pair-cards { height: var(--h-lg); }
 .pair-actions > .btn-primary, .pair-actions > .btn:not(.btn-primary):only-of-type { grid-column: 1 / -1; }
 .pair-actions > .deck-acts { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-2); margin: 0; } .pair-actions > .deck-acts > .deck-act { justify-content: center; background: var(--fill); } .pair-actions > .deck-acts > .deck-act:hover { background: var(--fill-3); }
 .pair-h { margin: var(--s-4) 0 var(--s-1); font-size: var(--fs-2); line-height: var(--lh-2); font-weight: var(--w-head); color: var(--ink); }
-.pair-sheet #pair-more { padding: var(--s-3) 0 0; } .pair-sheet #pair-more .btn { width: 100%; min-height: var(--h-lg); }
+.pair-sheet #pair-more { padding: var(--s-3) 0 0; } .pair-sheet #pair-more .btn { width: 100%; }
 
 
 .trend-up, .trend-down { color: var(--move); }
@@ -144,13 +113,29 @@ a.mrow-side { justify-content: center; min-height: 44px; margin: -4px 0; color: 
   .decks-list-wrap:not(.is-fit) #decks-table td, #compare-card > .table-wrap:not(.is-fit) #compare-table td:not(.archetype-col):not(.cell-use) { background-color: transparent; }
 }
 /* ---------- Card sheet: picture, name, how it is played ---------- */
-#card-sheet .cs-nav > .cs-pos { flex: 0 0 auto; min-width: 5rem; text-align: center; font-variant-numeric: tabular-nums; }
-#card-sheet .cs-head { display: flex; gap: 16px; align-items: flex-start; }
-#card-sheet .cs-art { flex: 0 0 112px; width: 112px; min-height: 156px; border-radius: var(--r-ctl); background: var(--fill); overflow: hidden; }
+/* Wave 2, P7. Hover preview on wide screens: the whole card of the art system (.card-pic), lifted to level 2 with its glow, fixed beside
+   the picture under the pointer. It takes no press and moves nothing in the page; Reduce motion: it is there at once. */
+.card-preview-popup { position: fixed; left: 0; top: 0; z-index: 9999; width: 300px; max-width: 80vw; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity var(--t-fast, 140ms) var(--e-out, ease-out), visibility 0s linear var(--t-fast, 140ms); }
+.card-preview-popup.visible { opacity: 1; visibility: visible; transition-delay: 0s; }
+.card-preview-popup > .card-pic { box-shadow: var(--depth-2), 0 0 28px 0 var(--glow); }
+.card-preview-popup.no-img { display: none; }
+@media (prefers-reduced-motion: reduce) { .card-preview-popup { transition: none; } }
+/* The card sheet, composition only. The card stands large and alone at the head of the sheet (tilt and light come from art-cards.css),
+   what is said about it under it, then your count with its stepper, then previous, place, next in the foot. */
+#card-sheet .cs-nav { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; }
+#card-sheet .cs-nav > .cs-pos { text-align: center; }
+:root #card-sheet .cs-nav > .btn { flex: none; }
+#card-sheet .cs-head { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 16px; padding-top: 16px; }
+#card-sheet .cs-art { display: block; width: min(64%, 280px); aspect-ratio: 245 / 342; --art-y: 0px; --art-x: 0px; perspective: 700px; }
+#card-sheet .cs-art > .art-card { display: block; width: 100%; height: 100%; aspect-ratio: auto; }
 #card-sheet .cs-art img { display: block; width: 100%; height: auto; }
-#card-sheet .cs-art.is-missing { display: flex; align-items: center; justify-content: center; text-align: center; padding: 8px; box-sizing: border-box; color: var(--ink-3); font-size: var(--fs-1); }
-#card-sheet .cs-facts { flex: 1 1 auto; min-width: 0; font-size: var(--fs-2); line-height: var(--lh-2); color: var(--ink-2); }
+#card-sheet .cs-art.is-missing { display: grid; place-items: center; text-align: center; }
+#card-sheet .cs-facts { width: 100%; min-width: 0; text-align: center; }
 #card-sheet .cs-facts p { margin: 0 0 8px; }
+#card-sheet .bd-pick { display: grid; gap: 4px; margin: 0; }
+#card-sheet .bd-step--wide { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; }
+#card-sheet .bd-step--wide > .bd-mid { text-align: center; }
+#card-sheet .bd-why { text-align: center; margin: 0; }
 #card-sheet .card-sheet-sub { font-size: var(--fs-2); line-height: var(--lh-2); font-weight: 600; color: var(--ink); }
 
 #card-sheet .signal-bar { flex-basis: 88px; width: 88px; }
@@ -160,7 +145,6 @@ a.mrow-side { justify-content: center; min-height: 44px; margin: -4px 0; color: 
 
 /* Links and version pills: 4.5 to 1 against white. */
 
-.cl-version-pill { background: var(--blue-600); }
 /* ---------- Card lists: names in the page font, set codes stay mono ---------- */
 .card-row, .gallery-thumb .qty-badge, .qr-modal-pre { font-family: var(--sans); font-variant-numeric: tabular-nums; }
 
@@ -177,7 +161,7 @@ a.mrow-side { justify-content: center; min-height: 44px; margin: -4px 0; color: 
 .mine-seg--guess { color: var(--g-400); background: var(--hatch); }
 
 /* ---------- Nothing to read is under 12 px (capitals in small chips may be 11) ---------- */
-.div-tab .div-count, .family-pill.sm, .deck-name .family-pill, #decks-table .badge, .band-chip, .badge.success, .badge.warn, .stat-card .muted, code { font-size: var(--fs-1); }
+.div-tab .div-count, .family-pill.sm, .deck-name .family-pill, .band-chip, .stat-card .muted, code { font-size: var(--fs-1); }
 
 /* ---------- One page head on phones: the same size, the same place on every tab ---------- */
 @media (max-width: 640px) {

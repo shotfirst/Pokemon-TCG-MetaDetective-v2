@@ -1,0 +1,6 @@
+{# Icons from app/static/icons/ui.svg (@untitledui/icons, MIT). {% from "_icons.html" import icon %} {{ icon('copy') }} or {{ icon('pin', 24, 'leading') }}.
+   Names: copy, edit, pin, share, image, cards, list, chevron-down, chevron-up, chevron-left, chevron-right, search, filter, close, plus, minus, arrow-left, arrow-right, arrow-up, arrow-down, trophy, check, grid, rows, settings, info, help, dots, download, link, star, users, calendar, refresh, trash, eye, alert, swords, chart, home.
+   data-icon is the mark the kit's buttons look for (Untitled UI button.tsx:20): size 20 in a button, colour by the button's kind. #}
+{% macro icon(name, size=20, slot='') -%}
+<svg data-icon{% if slot %}="{{ slot }}"{% endif %} viewBox="0 0 24 24" width="{{ size }}" height="{{ size }}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="{{ url_for('static', filename='icons/ui.svg') }}?v={{ static_v }}#i-{{ name }}"/></svg>
+{%- endmacro %}

@@ -665,7 +665,7 @@ class CompareTests(Season):
                                  (n, n, w + l + t))
                 if n:
                     self.assertAlmostEqual(cell["win_rate"], (w + t / 2) * 100 / (w + l + t),
-                                           delta=0.01)
+                                           delta=0.0501)   # one decimal, rounded once
         self.assertEqual(rows["Basic"]["display_name"], "Basic Box")
         self.assertEqual(rows["Dragapult"]["display_name"], "Dragapult")
 

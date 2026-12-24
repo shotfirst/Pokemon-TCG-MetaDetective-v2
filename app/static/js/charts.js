@@ -23,253 +23,261 @@
     ],
   };
 
-  // ---------- Share against win rate ----------
-  // X = share of players on a log scale, so 25% and 6% sit far apart and the
-  // long tail stays readable. Y = win rate, fixed 35 to 65; a deck outside it
-  // sits on the edge as an arrow with its true value in the tooltip.
-  // Dot size = share. Blue; orange = your deck or a search match. Consistency
-  // colour is an option the reader turns on.
+  // ---------- The map: share against win rate ----------
+  // One drawing for the dashboard module, the full view and the fold on Decks. Plain HTML over one SVG, no chart library.
+  // Left to right: share of players on a scale that doubles. Bottom to top: the rate against this field where a deck has
+  // it (as its tile and its page say), else its plain win rate. The question it answers: "Which decks that many people
+  // play also win more than half?" Those decks are lit: full colour, named, their rate written at the mark.
+  // The law of places: the centre of every picture stands at its own share and rate. To clear another mark it may step
+  // aside by at most MAP_NUDGE px, and then a hairline with a dot shows the true place, on top of everything.
+  // Lit decks are placed first and largest (44 to 72 wide by share); a quiet one shrinks, down to 28, or becomes a dot.
   const _scatter = {};          // divId -> {stats, opts, width}
+  const MAP_NUDGE = 28;
   const _CONSIST = ['#93C5FD', '#3B82F6', '#1E3A8A'];
   const _consistColor = v => (v == null ? '#9CA3AF' : v > 70 ? _CONSIST[2] : v >= 45 ? _CONSIST[1] : _CONSIST[0]);
   const _measure = (() => {
     const g = document.createElement('canvas').getContext('2d');
-    return t => { g.font = '500 12px Inter, system-ui, sans-serif'; return g.measureText(t).width; };
+    return (t, bold) => { g.font = (bold ? '600' : '400') + ' 14px Inter, system-ui, sans-serif'; return g.measureText(t).width; };
   })();
+  const _touch = window.matchMedia('(hover: none)');
+  const _named = s => !/^(unknown|other|n\/a)$/i.test(String(s.archetype || '').trim());
 
-  // Greedy label placement in pixels. Spots are tried nearest first, all round
-  // the dot and further out, so a crowded band spreads into the open plot above
-  // and below it. A spot is kept when its label covers no label, dot or leader
-  // line, and its own line crosses neither. Failing that, only labels and
-  // labelled dots count; with no spot at all the name is left to the tooltip.
-  // `blocked` are boxes that hold words already (the four corner names).
-  function _placeLabels(want, dots, plotW, plotH, blocked) {
-    const boxOf = p => ({ x0: p.px - p.r, x1: p.px + p.r, y0: p.py - p.r, y1: p.py + p.r });
-    const taken = want.map(boxOf).concat(blocked || []), others = dots.map(boxOf), lines = [];
-    const hits = (t, b) => b.x0 < t.x1 && b.x1 > t.x0 && b.y0 < t.y1 && b.y1 > t.y0;
-    const touches = (list, b) => list.some(t => hits(t, b));
-    // Does the line from a to b pass through the box? Sampled every 3 px or so.
-    const through = (l, b) => {
-      const steps = Math.ceil(Math.hypot(l.bx - l.ax, l.by - l.ay) / 3) || 1;
-      for (let i = 0; i <= steps; i++) {
-        const x = l.ax + (l.bx - l.ax) * i / steps, y = l.ay + (l.by - l.ay) * i / steps;
-        if (x > b.x0 && x < b.x1 && y > b.y0 && y < b.y1) return true;
-      }
-      return false;
-    };
-    const side = (ax, ay, bx, by, x, y) => Math.sign((bx - ax) * (y - ay) - (by - ay) * (x - ax));
-    const cross = (a, b) => side(a.ax, a.ay, a.bx, a.by, b.ax, b.ay) !== side(a.ax, a.ay, a.bx, a.by, b.bx, b.by) &&
-      side(b.ax, b.ay, b.bx, b.by, a.ax, a.ay) !== side(b.ax, b.ay, b.bx, b.by, a.bx, a.by);
-    const out = [];
-    want.forEach((p, n) => {
-      const w = _measure(p.text) + (p.bold ? 12 : 6), h = 16;
-      const spots = [];
-      [8, 24, 44, 66, 90, 116, 144, 176].forEach(d => {
-        [-90, 90, 0, 180, -45, -135, 45, 135].forEach(deg => {
-          const c = Math.cos(deg * Math.PI / 180), v = Math.sin(deg * Math.PI / 180);
-          const reach = p.r + d;
-          spots.push([Math.round(c * reach + Math.sign(Math.round(c * 10)) * w / 2),
-                      Math.round(v * reach + Math.sign(Math.round(v * 10)) * h / 2)]);
-        });
-      });
-      const ownDots = want.filter((_, i) => i !== n).map(boxOf);
-      // 2: clear of everything. 1: the name covers no dot, its line may cross. 0: names only.
-      // A short line with a crossing beats a long clean one: near spots go first.
-      const near = spots.slice(0, 40);
-      for (const [level, list] of [[2, near], [1, near], [2, spots], [1, spots], [0, spots]]) {
-        let line = null, box = null;
-        const found = list.find(([dx, dy]) => {
-          const x = p.px + dx, y = p.py + dy;
-          box = { x0: x - w / 2, x1: x + w / 2, y0: y - h / 2, y1: y + h / 2 };
-          const air = { x0: box.x0 - 3, x1: box.x1 + 3, y0: box.y0 - 2, y1: box.y1 + 2 };
-          if (box.x0 < 0 || box.x1 > plotW || box.y0 < 0 || box.y1 > plotH) return false;
-          if (touches(taken, air)) return false;
-          line = { ax: p.px, ay: p.py, bx: x, by: y };
-          if (!level) return true;
-          if (touches(others, box)) return false;
-          if (level === 1) return true;
-          if (lines.some(l => through(l, air) || cross(l, line))) return false;
-          // Its own line must not run over another name or another labelled dot.
-          return !taken.slice(want.length + (blocked || []).length).concat(ownDots.filter(t => !hits(t, boxOf(p))))
-            .some(t => through(line, t));
-        });
-        if (found) {
-          taken.push(box);
-          lines.push(line);
-          out.push({ p, dx: found[0], dy: found[1] });
-          break;
-        }
-      }
-    });
-    return out;
+  // One measure on the map, at the marks, for the lit choice and the heading: the rate against this field where the
+  // server has it for 60% or more of the field (the tiles and the deck page say the same number), else the plain win rate.
+  const mapFielded = s => s.field_rate != null && (s.field_coverage == null || s.field_coverage >= 60);
+  const mapRate = s => (mapFielded(s) ? Number(s.field_rate) : Number(s.win_rate));
+  // The decks the map lights and its heading counts: popular (over 2% of players) and their likely range stands above 50%.
+  function mapLit(stats) {
+    const ui = window.MetaScope && MetaScope.ui;
+    return (stats || []).filter(s => _named(s) && s.usage_share > 2 && ui && (ui.interval(mapRate(s), s.games || 0) || {}).lo > 50);
+  }
+  function mapTitle(stats) {
+    const n = mapLit(stats).length;
+    return n > 1 ? n + ' popular decks win more than half' : n === 1 ? '1 popular deck wins more than half' : 'No popular deck clearly wins more';
   }
 
   function scatter(divId, stats, opts) {
     opts = opts || {};
     const host = document.getElementById(divId);
     if (!host) return;
-    const rec = _scatter[divId] = { stats, opts, width: host.clientWidth, height: host.clientHeight };
-    if (!window.Plotly) {
-      // Only the newest request may draw once Plotly arrives.
-      setTimeout(() => { if (_scatter[divId] === rec) scatter(divId, stats, opts); }, 200);
-      return;
-    }
-    // An empty chart gives up its height instead of framing one sentence.
-    const clear = msg => { window.Plotly.purge(host); host.classList.add('is-empty'); host.innerHTML = '<div class="muted chart-empty">' + msg + '</div>'; };
-    const known = (stats || []).filter(s => !/^(unknown|other|n\/a)$/i.test(String(s.archetype || '').trim()));
-    const fullscreen = !!opts.fullscreen;
+    _scatter[divId] = { stats, opts, width: host.clientWidth, height: host.clientHeight };
+    const row3 = host.closest('.dash-row-3');
+    const clear = msg => { host.classList.add('is-empty'); host.classList.remove('map'); host.style.height = ''; if (row3) row3.style.removeProperty('--map-h'); host._map = null; host.innerHTML = '<div class="muted chart-empty">' + msg + '</div>'; };
+    const known = (stats || []).filter(_named);
+    const fullscreen = !!opts.fullscreen, module = !!opts.art && !fullscreen;
     const name = s => s.display_name || s.archetype;
-    const floorAll = 10;
-    const all = known.filter(s => (s.games || 0) >= floorAll);
+    const all = known.filter(s => (s.games || 0) >= 10);
     const rows = (opts.showAll ? all : all.filter(s => (s.games || 0) >= 100))
       .slice().sort((a, b) => b.usage_share - a.usage_share);
     if (opts.onRender) opts.onRender({ all: all.length, shown: rows.length, rows });
     if (!known.length) return clear('No deck data yet.');
     if (!rows.length) return clear('Not enough match data yet.');
-    if (!host.clientWidth) return;   // hidden on phones; drawn when it shows
+    if (!host.clientWidth) return;   // hidden; drawn when it shows
 
     const q = (opts.highlight || '').toLowerCase();
     const isMatch = s => !!q && (name(s) + ' ' + s.archetype).toLowerCase().includes(q);
     const isMine = s => s.archetype === opts.pinned;
-    const n = rows.length;
-    const rank = new Map(rows.map((s, i) => [s, i + 1]));
-    const maxShare = rows[0].usage_share || 1;
-    const minShare = Math.max(0.01, rows[n - 1].usage_share || 0.01);
+    const maxShare = rows[0].usage_share || 1, minShare = Math.max(0.01, rows[rows.length - 1].usage_share || 0.01);
+    const W = host.clientWidth, narrow = W < 560;
+    // The box of the dashboard module has its height from the page; the full view and a narrow screen set their own. Any of them grows when the decks need the room.
+    host.style.height = ''; if (row3) row3.style.removeProperty('--map-h');
+    const own = fullscreen || narrow || host.clientHeight < 300;
+    const H0 = own ? (narrow ? 540 : fullscreen ? 560 : 440) : host.clientHeight;
+    // Words grow with the reader's text size (130% and more): every measure of words follows it.
+    const fz = (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16) / 16, tw = (t, bold) => _measure(t, bold) * fz;
+    const m = { l: 4, r: 4, t: 28 * fz, b: 50 * fz };
+    const pw = W - m.l - m.r;
 
-    const width = host.clientWidth;
-    const height = fullscreen ? 520 : Math.max(320, host.clientHeight || 420);   // the box fills its card
-    const m = { l: 46, r: 16, t: 8, b: 44 };
-    const plotW = width - m.l - m.r, plotH = height - m.t - m.b;
-    const lo = Math.log10(Math.min(0.1, minShare) * 0.85);
-    const hi = Math.log10(Math.max(30, maxShare * 1.35));
-    // Scale 35 to 65, with headroom above and below for the quadrant names.
-    const yLo = 35, yHi = 65, yMin = plotW < 460 ? 31 : 32.5, yMax = plotW < 460 ? 69 : 67.5;
-    const clampY = v => Math.max(yLo, Math.min(yHi, v));
-    const size = s => 8 + Math.sqrt((s.usage_share || 0) / maxShare) * 16;
-
-    // Matches and your deck are drawn last, so they sit on top.
-    const drawn = rows.slice().sort((a, b) => (isMatch(a) || isMine(a)) - (isMatch(b) || isMine(b)));
-    const esc = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;');
-    const num = v => Number(v || 0).toLocaleString('en-US');
-    const hover = s => '<b>' + esc(name(s)) + '</b><br>' +
-      'Popularity rank: #' + rank.get(s) + ' of ' + n + '<br>' +
-      'Share: ' + s.usage_share.toFixed(1) + '%<br>' +
-      'Win rate: ' + s.win_rate.toFixed(1) + '%<br>' +
-      'Players: ' + num(s.player_count) + ' (' + num(s.games) + ' games)<br>' +
-      'Average place: ' + (s.avg_placing != null ? MetaScope.ui.place(s.avg_placing) : '—') + '<br>' +
-      (window.MetaScope && MetaScope.getDay() === '2' ? '' : 'Day 2 rate: ' + (s.day2_conversion != null ? s.day2_conversion.toFixed(0) + '%' : '—') + '<br>') +
-      'Consistency: ' + (s.consistency_score != null ? s.consistency_score.toFixed(0) + '/100' : '—') +
-      (s.variant_count && s.variant_count > 1 ? '<br>Versions merged: ' + s.variant_count : '');
-
-    const trace = {
-      x: drawn.map(s => Math.max(0.01, s.usage_share)),
-      y: drawn.map(s => clampY(s.win_rate)),
-      mode: 'markers', type: 'scatter',
-      hovertext: drawn.map(hover),
-      hovertemplate: '%{hovertext}<extra></extra>',
-      customdata: drawn.map(s => s.archetype),
-      cliponaxis: false,
-      marker: {
-        size: drawn.map(size),
-        symbol: drawn.map(s => (s.win_rate > yHi ? 'triangle-up' : s.win_rate < yLo ? 'triangle-down' : 'circle')),
-        color: drawn.map(s => (isMatch(s) || isMine(s)) ? PALETTE.secondary
-          : opts.colorBy ? _consistColor(s.consistency_score) : PALETTE.primary),
-        opacity: drawn.map(s => (!q ? 0.9 : isMatch(s) ? 1 : 0.18)),
-        line: { color: '#fff', width: 1.5 },
-      },
-    };
-
-    // The picks of the cards under the chart, ringed and named with their word.
     const wordOf = new Map((opts.picks || []).map(p => [p.archetype, p.word]));
-    const picked = q ? [] : rows.filter(s => wordOf.has(s.archetype));
+    const lit = q ? [] : mapLit(rows);
+    // Room for true places: the dashboard module starts at 1% of players, and so does every map on a narrow screen,
+    // unless somebody looks for a deck or asks for all of them. The smaller decks are counted in words.
+    const from1 = module || (narrow && !q && !opts.showAll);
+    const drawn = from1 ? rows.filter(s => s.usage_share >= 0.995) : rows;
+    const k0 = s => Math.sqrt((s.usage_share || 0) / maxShare);
+    // The scale ends so far right of the most played deck that its picture stands whole at its true place.
+    const lo = from1 ? Math.log10(0.9) : Math.log10(Math.min(0.1, minShare) * 0.85);
+    const hi = lo + (Math.log10(maxShare) - lo) * pw / (pw - 42);
+    const xOf = v => m.l + (Math.log10(Math.max(0.01, v)) - lo) / (hi - lo) * pw;
+    // Who stands how. 3: lit, named, its rate at the mark. 2: named but quiet (a highlighted deck). 1: a quiet picture. 0: a dot.
+    const tier = s => (isMine(s) || isMatch(s) || lit.includes(s)) ? 3 : (!q && wordOf.has(s.archetype)) ? 2 : s.usage_share > 2 ? 1 : 0;
+    // The height runs over every picture's rate, 42 to 58 at least (38 to 62 in the full view); a dot outside stands on the edge as an arrow.
+    const pics = drawn.filter(s => tier(s) > 0).map(mapRate);
+    const wide = fullscreen && !narrow;
+    const yLo = Math.min(wide ? 38 : 42, Math.floor(Math.min(...pics, 99) - 0.5)), yHi = Math.max(wide ? 62 : 58, Math.ceil(Math.max(...pics, 0) + 0.5));
+    const clampY = v => Math.max(yLo, Math.min(yHi, v));
+    const areaW = (narrow ? 84 : 150) * fz, areaH = (narrow ? 22 : 42) * fz, band = areaH + 10;
+    const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const what = s => (mapFielded(s) ? 'wins against this field' : 'of its games won');
+    const said = s => name(s) + ': ' + s.usage_share.toFixed(1) + '% of players, ' + mapRate(s).toFixed(1) + '% ' + what(s);
+    const halfSays = narrow ? '50%: wins half' : '50%: wins half its games', halfW = tw(halfSays);
+    const offs = [[0, 0]];
+    [10, 19, MAP_NUDGE].forEach(r => { for (let a = 0; a < 8; a++) offs.push([Math.round(Math.cos(a * Math.PI / 4) * r), Math.round(Math.sin(a * Math.PI / 4) * r)]); });
+    const hit = (a, b, g) => Math.abs(a.x - b.x) < (a.w + b.w) / 2 + g && Math.abs(a.y - b.y) < (a.h + b.h) / 2 + g;
 
-    // Labels: matches and your deck first, then the picks, then the most played:
-    // the first labelTopN, or with labelOver every deck above that share.
-    const labelled = [];
-    rows.filter(s => isMine(s) || isMatch(s)).slice(0, 12).forEach(s => labelled.push(s));
-    picked.forEach(s => { if (!labelled.includes(s)) labelled.push(s); });
-    const wanted = opts.labelOver != null ? rows.filter(s => s.usage_share > opts.labelOver)
-      : rows.slice(0, opts.labelTopN != null ? opts.labelTopN : 8);
-    if (!q) wanted.forEach(s => { if (!labelled.includes(s)) labelled.push(s); });
-    const px = s => (Math.log10(Math.max(0.01, s.usage_share)) - lo) / (hi - lo) * plotW;
-    const py = s => (yMax - clampY(s.win_rate)) / (yMax - yMin) * plotH;
-    const ringed = s => picked.includes(s);
-    const dot = s => {
-      const word = !q && wordOf.get(s.archetype);
-      return { s, text: (word ? word + ': ' : '') + name(s), html: (word ? '<b>' + esc(word) + ':</b> ' : '') + esc(name(s)),
-        bold: !!word, px: px(s), py: py(s), r: size(s) / 2 + (ringed(s) ? 5 : 0) };
-    };
-
-    const corner = (x, y, xa, ya, text) => ({ xref: 'paper', yref: 'paper', x, y, xanchor: xa, yanchor: ya, align: xa,
-      text, showarrow: false, font: { size: 12, color: PALETTE.muted } });
-    // A narrow plot has no room for two of them side by side on one line.
-    const brk = plotW < 460 ? ':<br>' : ': ';
-    const corners = [
-      corner(0.008, 0.99, 'left', 'top', 'Sleeper' + brk + 'rarely played, winning'),
-      corner(0.992, 0.99, 'right', 'top', 'Sweet Spot' + brk + 'popular, winning'),
-      corner(0.008, 0.01, 'left', 'bottom', 'Fringe' + brk + 'rarely played, losing'),
-      corner(0.992, 0.01, 'right', 'bottom', 'Overplayed' + brk + 'popular, losing'),
-    ];
-    // Deck names keep clear of the corner names.
-    const blocked = corners.map(c => {
-      const lines = c.text.split('<br>'), w = Math.max(...lines.map(l => _measure(l))) + 8, h = 2 + 16 * lines.length, x = c.x * plotW, y = (1 - c.y) * plotH;
-      return { x0: c.xanchor === 'left' ? x : x - w, x1: c.xanchor === 'left' ? x + w : x,
-        y0: c.yanchor === 'top' ? y : y - h, y1: c.yanchor === 'top' ? y + h : y };
-    });
-    const placed = _placeLabels(labelled.map(dot), rows.filter(s => !labelled.includes(s)).map(dot), plotW, plotH, blocked);
-    const annotations = corners.concat(placed.map(l => ({
-      captureevents: true,
-      x: Math.log10(Math.max(0.01, l.p.s.usage_share)), y: clampY(l.p.s.win_rate), text: l.p.html,
-      ax: l.dx, ay: l.dy, showarrow: true, arrowhead: 0, arrowwidth: 1, arrowcolor: '#9CA3AF',
-      standoff: l.p.r + 1, font: { size: 12, color: PALETTE.text }, borderpad: 1,
-    })));
-
-    const ticks = [0.02, 0.05, 0.1, 0.5, 1, 2, 5, 10, 25, 50].filter(t => Math.log10(t) >= lo && Math.log10(t) <= hi);
-    const layout = {
-      height, margin: m,
-      paper_bgcolor: 'rgba(0,0,0,0)', plot_bgcolor: 'rgba(0,0,0,0)',
-      xaxis: {
-        type: 'log', range: [lo, hi], tickvals: ticks, ticktext: ticks.map(t => t + '%'),
-        title: { text: 'Share of players', font: { size: 12, color: PALETTE.muted }, standoff: 8 },
-        tickfont: { color: PALETTE.muted, size: 12 }, gridcolor: '#F3F4F6', zeroline: false, fixedrange: true,
-      },
-      yaxis: {
-        range: [yMin, yMax], tick0: yLo, dtick: 5, ticksuffix: '%', fixedrange: true,
-        title: { text: 'Win rate', font: { size: 12, color: PALETTE.muted }, standoff: 4 },
-        tickfont: { color: PALETTE.muted, size: 12 }, gridcolor: '#F3F4F6', zeroline: false,
-      },
-      shapes: [
-        { type: 'line', xref: 'x', yref: 'y', x0: 2, x1: 2, y0: yMin, y1: yMax, line: { color: '#9CA3AF', width: 1, dash: 'dash' } },
-        { type: 'line', xref: 'paper', yref: 'y', x0: 0, x1: 1, y0: 50, y1: 50, line: { color: '#9CA3AF', width: 1, dash: 'dash' } },
-      ],
-      annotations,
-      hoverlabel: { bgcolor: '#fff', bordercolor: PALETTE.border, font: { family: 'Inter', size: 13, color: '#111827' } },
-      showlegend: false, font: { family: 'Inter' }, dragmode: false,
-    };
-
-    const rings = {
-      x: picked.map(s => Math.max(0.01, s.usage_share)), y: picked.map(s => clampY(s.win_rate)),
-      mode: 'markers', type: 'scatter', hoverinfo: 'skip', cliponaxis: false,
-      marker: { symbol: 'circle-open', size: picked.map(s => size(s) + 10), color: '#111827', line: { width: 2 } },
-    };
-
-    // Drop a loading placeholder, but keep a live plot so newPlot can reuse it.
-    host.classList.remove('is-empty');
-    if (!host.classList.contains('js-plotly-plot')) host.innerHTML = '';
-    window.Plotly.newPlot(host, [rings, trace], layout, Object.assign({}, PLOTLY_CONFIG, { displayModeBar: false }));
-    if (host.removeAllListeners) host.removeAllListeners('plotly_click');
-    host.on && host.on('plotly_click', (ev) => {
-      const pt = ev.points && ev.points[0];
-      if (pt && pt.customdata) {
-        window.MetaScope.go('/decks/' + encodeURIComponent(pt.customdata));
+    // One try at a height: every picture at its true place or within the nudge, or the answer that the lit ones do not fit.
+    const build = H => {
+      const ph = H - m.t - m.b;
+      const yOf = v => m.t + band + (yHi - v) / (yHi - yLo) * (ph - 2 * band);
+      const at = s => ({ ax: xOf(s.usage_share), ay: yOf(clampY(mapRate(s))) });
+      const mk = (s, t, w) => Object.assign({ s, t, w, h: Math.round(w * 0.75) }, at(s));
+      const dots = drawn.filter(s => tier(s) === 0).map(s => Object.assign({ s, d: Math.round(8 + k0(s) * 14) }, at(s)));
+      const dotBox = d => ({ x: d.ax, y: d.ay, w: d.d + 2, h: d.d + 2 });
+      const walls = [
+        { x: m.l + areaW / 2, y: m.t + areaH / 2, w: areaW, h: areaH }, { x: W - m.r - areaW / 2, y: m.t + areaH / 2, w: areaW, h: areaH },
+        { x: m.l + areaW / 2, y: m.t + ph - areaH / 2, w: areaW, h: areaH }, { x: W - m.r - areaW / 2, y: m.t + ph - areaH / 2, w: areaW, h: areaH },
+        { x: m.l + 2 + halfW / 2, y: yOf(50), w: halfW + 6, h: 20 * fz },
+      ];
+      const inside = k => k.x - k.w / 2 >= m.l && k.x + k.w / 2 <= W - m.r && k.y - k.h / 2 >= m.t && k.y + k.h / 2 <= m.t + ph;
+      const placed = [];
+      // The true places of the quiet decks: a picture keeps off them while it can, so no dot ends up on a picture.
+      const spots0 = drawn.filter(s => tier(s) === 1 || tier(s) === 2).map(s => Object.assign({ s, w: 12, h: 12, seated: false }, at(s))).map(a => Object.assign(a, { x: a.ax, y: a.ay }));
+      const clearOf = (k, g, words, soft) => inside(k) && !placed.some(p => hit(k, p, g)) && !dots.some(d => hit(k, dotBox(d), 1)) && !(words && walls.some(f => hit(k, f, 0))) &&
+        !(soft && spots0.some(a => a.s !== k.s && !a.seated && hit(k, a, 0)));   // a lit deck may stand on words of the map: they give way
+      // The lit ones together, largest first: the first set of places, nearest first, in which none covers another. Sizes step down to 44 if they must.
+      const top = drawn.filter(s => tier(s) === 3);
+      let ok = !top.length, budget = 0;
+      const seat = (list, i, soft) => {
+        if (i === list.length) return true;
+        const k = list[i];
+        for (const [dx, dy] of offs) {
+          if (++budget > 40000) return false;
+          k.x = k.ax + dx; k.y = k.ay + dy;
+          if (!clearOf(k, 5, false, soft)) continue;
+          placed.push(k);
+          if (seat(list, i + 1, soft)) return true;
+          placed.pop();
+        }
+        return false;
+      };
+      let marks = [];
+      for (const [f, soft] of [[1, true], [0.6, true], [1, false], [0.6, false], [0.3, true], [0, true], [0.3, false], [0, false]]) {
+        if (ok) break;
+        placed.length = 0; budget = 0;
+        marks = top.map(s => mk(s, 3, Math.round(44 + k0(s) * 28 * f)));
+        ok = seat(marks, 0, soft);
       }
+      if (!ok) { marks.forEach(k => { k.x = k.ax; k.y = k.ay; }); placed.length = 0; marks.forEach(k => placed.push(k)); }
+      // The quiet ones after them, by share: its size by share, then smaller, then 28; none of them fits: a dot.
+      drawn.filter(s => tier(s) === 1 || tier(s) === 2).forEach(s => {
+        const t = tier(s), by = Math.round(36 + k0(s) * 20), own = spots0.find(a => a.s === s);
+        for (const soft of [true, false]) for (const w of [by, 32, 28]) {
+          const k = mk(s, t, w);
+          for (const [dx, dy] of offs) {
+            k.x = k.ax + dx; k.y = k.ay + dy;
+            if (clearOf(k, 5, true, soft)) { placed.push(k); marks.push(k); own.seated = true; return; }
+          }
+        }
+        own.seated = true;
+        dots.push(Object.assign({ s, d: Math.round(8 + k0(s) * 14), was: true }, at(s)));
+      });
+      // Name and rate of the decks that matter: beside the picture, in the first free place round it.
+      const says = [];
+      marks.filter(k => k.t > 1).forEach(k => {
+        const nm = name(k.s), rt = mapRate(k.s).toFixed(1) + '%';
+        const w2 = Math.ceil(Math.max(tw(nm, true), tw(rt, true))) + 4, w1 = Math.ceil(tw(nm, true) + tw(rt, true)) + 10;
+        const spots = [];
+        // Round the picture, nearest first: under, over, right, left, then the same a step up or down, then further out (from 22 px a hairline joins them).
+        [0, 10, 22, 36, 50].forEach(e => [2, 1].forEach(n => {
+          const w = n === 2 ? w2 : w1, hh = (n === 2 ? 20 : 10) * fz, sx = k.w / 2 + 6 + e + w / 2, sy = k.h / 2 + 4 + e + hh;
+          spots.push(['below', n, 0, sy, e], ['above', n, 0, -sy, e], ['right', n, sx, 0, e], ['left', n, -sx, 0, e],
+            ['right', n, sx, k.h / 2, e], ['left', n, -sx, k.h / 2, e], ['right', n, sx, -k.h / 2, e], ['left', n, -sx, -k.h / 2, e],
+            ['below', n, k.w / 2, sy, e], ['below', n, -k.w / 2, sy, e], ['above', n, k.w / 2, -sy, e], ['above', n, -k.w / 2, -sy, e]);
+        }));
+        for (const [side, lines, dx, dy, far] of spots) {
+          const b = { x: k.x + dx, y: k.y + dy, w: lines === 2 ? w2 : w1, h: (lines === 2 ? 40 : 20) * fz };
+          if (b.x - b.w / 2 < 0 || b.x + b.w / 2 > W || b.y - b.h / 2 < m.t || b.y + b.h / 2 > m.t + ph) continue;
+          if (marks.some(p => hit(b, p, 2)) || dots.some(d => hit(b, dotBox(d), 1)) || says.some(p => hit(b, p, 3)) || walls.some(f => hit(b, f, 0))) continue;
+          // the true place of a nudged deck stays free of words too
+          if (marks.some(p => (p.x !== p.ax || p.y !== p.ay) && hit(b, { x: p.ax, y: p.ay, w: 8, h: 8 }, 0))) continue;
+          k.say = Object.assign(b, { side, lines, nm, rt, far: far >= 22 }); says.push(b);
+          break;
+        }
+      });
+      // What is still missing at this height: lit decks that do not fit or have no room for their name weigh most, a picture that became a dot less.
+      const lack = (ok ? 0 : 100) + marks.filter(k => k.t === 3 && !k.say).length * 10 + dots.filter(d => d.was).length;
+      return { ok, lack, H, ph, yOf, marks, dots, walls };
+    };
+    // Height as needed: the first height at which nothing is missing, else the one with the least missing.
+    let L = null;
+    for (const more of [0, 60, 120, 180]) { const t = build(H0 + more); if (!L || t.lack < L.lack) L = t; if (!L.lack) break; }
+    const H = L.H, ph = L.ph, yOf = L.yOf, marks = L.marks, dots = L.dots;
+    host.style.height = own || H !== H0 ? H + 'px' : '';
+    if (row3 && H !== H0) row3.style.setProperty('--map-h', H + 'px');   // the decks beside the map keep its height
+    _scatter[divId].height = H;
+
+    // ---- the drawing
+    const ticksX = [0.1, 0.5, 1, 2, 5, 10, 25, 50].filter(t => Math.log10(t) >= lo + 0.02 && Math.log10(t) <= hi - 0.04);
+    const ticksY = []; for (let v = Math.ceil(yLo / 5) * 5; v <= yHi; v += 5) ticksY.push(v);
+    const ln = (x1, y1, x2, y2, cls) => '<line class="' + cls + '" x1="' + x1.toFixed(1) + '" y1="' + y1.toFixed(1) + '" x2="' + x2.toFixed(1) + '" y2="' + y2.toFixed(1) + '"/>';
+    const grid = ticksX.map(t => ln(xOf(t), m.t, xOf(t), m.t + ph, t === 2 ? 'map-split' : 'map-rule')).join('') +
+      ticksY.map(v => ln(v === 50 ? m.l + halfW + 10 : m.l, yOf(v), W - m.r, yOf(v), v === 50 ? 'map-half' : 'map-rule')).join('');
+    // The true place of a deck that stepped aside: a hairline and a dot, over the pictures, so it always shows.
+    const joins = marks.filter(k => k.say && k.say.far).map(k => ln(k.x, k.y, k.say.x, k.say.y, 'map-join')).join('');
+    const moved = marks.filter(k => k.x !== k.ax || k.y !== k.ay);
+    const trues = moved.map(k => ln(k.ax, k.ay, k.x, k.y, 'map-lead') + '<circle class="map-true" cx="' + k.ax.toFixed(1) + '" cy="' + k.ay.toFixed(1) + '" r="3.5"/>').join('');
+    const areas = [['tl', 'Sleeper', 'few play it, it wins'], ['tr', 'Sweet Spot', 'many play it, it wins'], ['bl', 'Fringe', 'few play it, it loses'], ['br', 'Overplayed', 'many play it, it loses']];
+    const pos = (x, y) => 'left:' + x.toFixed(1) + 'px;top:' + y.toFixed(1) + 'px';
+    const covered = f => marks.some(k => hit(k, f, 0) || (k.say && hit(k.say, f, 0))) || dots.some(d => hit({ x: d.ax, y: d.ay, w: d.d, h: d.d }, f, 0));
+    const rest = all.length - drawn.length;
+    const html = '<svg class="map-grid" width="' + W + '" height="' + H + '" aria-hidden="true">' + grid + joins + '</svg>' +
+      '<span class="map-end map-end--y t-label" aria-hidden="true">\u2191 wins more</span><span class="map-end map-end--x t-label" aria-hidden="true" style="top:' + (H - 22 * fz) + 'px">played more \u2192</span>' +
+      (from1 && rest > 0 ? '<span class="map-more t-label" style="top:' + (H - 22 * fz) + 'px">' + rest + (narrow ? ' smaller' + (module ? ': full chart' : fullscreen ? ': Show all' : ' in the list') : (rest === 1 ? ' smaller deck is' : ' smaller decks are') + ' in the full chart') + '</span>' : '') +
+      areas.filter((a, i) => !covered(L.walls[i])).map(a => '<span class="map-area map-area--' + a[0] + ' t-label" aria-hidden="true" style="top:' + (a[0][0] === 't' ? m.t + 2 : m.t + ph - areaH - 2) + 'px"><b>' + a[1] + '</b>' + (narrow ? '' : '<span>' + a[2] + '</span>') + '</span>').join('') +
+      ticksX.map(t => '<span class="map-tick map-tick--x t-label" aria-hidden="true" style="' + pos(xOf(t), m.t + ph + 6) + '">' + t + '%</span>').join('') +
+      ticksY.filter(v => v === 50 ? !covered(L.walls[4]) : !covered({ x: m.l + 22 * fz, y: yOf(v) - 11 * fz, w: 44 * fz, h: 20 * fz })).map(v => '<span class="map-tick map-tick--y t-label' + (v === 50 ? ' map-tick--half' : '') + '" aria-hidden="true" style="' + pos(m.l + 2, yOf(v) - (v === 50 ? 10 : 21) * fz) + '">' + (v === 50 ? halfSays : v + '%') + '</span>').join('') +
+      marks.map((k, i) => {
+        const cls = k.t === 3 ? ' is-lit' + (isMine(k.s) || isMatch(k.s) ? ' is-mine' : '') : k.t === 2 ? ' is-named' : ' is-quiet';
+        const y = k.say;
+        return '<a class="map-mark lit' + cls + '" data-m="' + i + '" href="/decks/' + encodeURIComponent(k.s.archetype) + '" data-vt="deck" data-does="go" data-art-colour="' + esc(k.s.archetype) + '" aria-label="' + esc(said(k.s)) + '" style="' + pos(k.x - k.w / 2, k.y - k.h / 2) + ';width:' + k.w + 'px;height:' + k.h + 'px' +
+          (opts.colorBy ? ';--ring:' + _consistColor(k.s.consistency_score) : '') + '">' +
+          '<span class="art">' + (k.s.card_image_url ? '<img alt="" loading="lazy">' : '<span class="art-name">' + esc(name(k.s)) + '</span>') + '</span>' +
+          (y ? '<span class="map-says map-says--' + y.side + (y.lines === 1 ? ' map-says--line' : '') + ' t-label" style="' + pos(y.x - y.w / 2 - (k.x - k.w / 2), y.y - y.h / 2 - (k.y - k.h / 2)) + ';width:' + y.w + 'px;height:' + y.h + 'px"><span class="map-mark-name">' + esc(y.nm) + '</span><span class="map-mark-num ' + (k.t === 3 ? (mapRate(k.s) >= 50 ? 't-win' : 't-lose') : '') + '">' + y.rt + '</span></span>' : '') + '</a>';
+      }).join('') +
+      dots.map((d, i) => { const r = mapRate(d.s); return '<a class="map-dot' + (r > yHi ? ' is-up' : r < yLo ? ' is-down' : '') + '" data-i="' + i + '" data-does="go" href="/decks/' + encodeURIComponent(d.s.archetype) + '" aria-label="' + esc(said(d.s)) + '" style="' + pos(d.ax, d.ay) + ';--d:' + d.d + 'px' +
+        (opts.colorBy ? ';--dot:' + _consistColor(d.s.consistency_score) : '') + (q ? ';opacity:.4' : '') + '"></a>'; }).join('') +
+      '<svg class="map-trues" width="' + W + '" height="' + H + '" aria-hidden="true">' + trues + '</svg><div class="map-tip" hidden></div>';
+    host.classList.remove('is-empty'); host.classList.add('map');
+    host.setAttribute('role', 'group');
+    host.innerHTML = html;
+    // For the checks and for whoever asks: every picture with its true and its drawn place.
+    host._map = { fits: L.ok, height: H, marks: marks.map(k => ({ deck: name(k.s), share: k.s.usage_share, rate: mapRate(k.s), fielded: mapFielded(k.s), kind: k.t === 3 ? 'lit' : k.t === 2 ? 'named' : 'quiet', width: k.w,
+      trueX: Math.round(k.ax), trueY: Math.round(k.ay), x: Math.round(k.x), y: Math.round(k.y), nudge: Math.round(Math.hypot(k.x - k.ax, k.y - k.ay)), says: k.say ? k.say.side : (k.t > 1 ? 'none' : '') })),
+      dots: dots.length, wasPicture: dots.filter(d => d.was).map(d => name(d.s)) };
+    host.querySelectorAll('.map-mark').forEach((el, i) => {
+      const img = el.querySelector('img'), url = marks[i].s.card_image_url;
+      if (!img || !url) return;
+      img.onload = () => img.classList.add('is-in');
+      if (window.MetaArt && MetaArt.sized) MetaArt.sized(img, url, 274); else img.src = url;
+      if (img.complete && img.naturalWidth) img.classList.add('is-in');
     });
-    // A deck's name on the chart opens it too.
-    if (host.removeAllListeners) host.removeAllListeners('plotly_clickannotation');
-    host.on && host.on('plotly_clickannotation', (ev) => {
-      const l = placed[ev.index - corners.length];
-      if (l) window.MetaScope.go('/decks/' + encodeURIComponent(l.p.s.archetype));
-    });
+
+    // A dot or a picture answers with its name and numbers: hover and focus show them, a finger's first tap on a dot shows them with the way on.
+    const tip = host.querySelector('.map-tip');
+    let tipFor = null;
+    const show = (el, s, held) => {
+      tipFor = held ? el : null;
+      tip.innerHTML = '<b class="t-strong">' + esc(name(s)) + '</b><span class="t-label">' + s.usage_share.toFixed(1) + '% of players</span><span class="t-label">' + mapRate(s).toFixed(1) + '% ' + what(s) + '</span>' +
+        (held ? '<a class="btn btn-secondary btn-md" data-does="go" href="/decks/' + encodeURIComponent(s.archetype) + '">Open ' + esc(name(s)) + '</a>' : '');
+      tip.classList.toggle('is-held', !!held);
+      tip.hidden = false;
+      const r = el.getBoundingClientRect(), h = host.getBoundingClientRect(), tw = tip.offsetWidth, th = tip.offsetHeight;
+      let y = r.top - h.top - th - 8;
+      if (y < 0) y = r.bottom - h.top + 8;
+      tip.style.left = Math.max(0, Math.min(W - tw, r.left - h.left + r.width / 2 - tw / 2)) + 'px'; tip.style.top = y + 'px';
+    };
+    const hide = () => { tip.hidden = true; tipFor = null; };
+    const deckOf = el => (el.dataset.i != null ? dots[+el.dataset.i].s : marks[+el.dataset.m].s);
+    const asks = e => e.target.closest && e.target.closest('.map-dot, .map-mark');
+    host.onmouseover = host.onfocusin = e => { const el = asks(e); if (el && tipFor !== el) show(el, deckOf(el), false); };
+    host.onmouseout = host.onfocusout = e => { if (asks(e) && !tipFor) hide(); };
+    host.onclick = e => {
+      const dot = e.target.closest && e.target.closest('.map-dot');
+      if (!dot) { if (!(e.target.closest && e.target.closest('.map-tip'))) hide(); return; }
+      const s = deckOf(dot);
+      if (opts.onPick) { e.preventDefault(); show(dot, s, false); tipFor = dot; opts.onPick(s.archetype); return; }
+      if (_touch.matches && tipFor !== dot) { e.preventDefault(); show(dot, s, true); }
+    };
   }
 
   // Label positions depend on the width, so redraw when it changes.
@@ -294,7 +302,7 @@
   const MX_RATE = 10, MX_BAND = 20;
   // From this width the grid is the field board: the field list and the matrix
   // in one table. Under it the grid is the matrix alone.
-  const MX_WIDE = window.matchMedia('(min-width: 1024px)');
+  const MX_WIDE = window.matchMedia('(min-width: 641px)');   // the board from tablet width; under it the phone has its list
   let _mxRow = null;       // deck whose line is open under its row, kept across repaints
   let _mxData = null, _mxId = '';
 
@@ -346,12 +354,27 @@
       el.loading = 'lazy';
       el.onload = () => el.classList.add('loaded');
       el.onerror = () => el.classList.add('loaded');
-      el.src = a.card_image_url;
+      if (window.MetaArt && MetaArt.sized) MetaArt.sized(el, a.card_image_url, 60); else el.src = a.card_image_url;
       if (el.complete && el.naturalWidth) el.classList.add('loaded');
     } else {
       el = mxEl('div', 'arch-thumb arch-thumb-ph ' + cls);
     }
     return el;
+  }
+
+  // The board's picture: the kit's art part (art.css), the card file in an <img>.
+  function mxArt(a, cls, px) {
+    const box = mxEl('span', 'art ' + cls);
+    box.dataset.artColour = a.name;
+    if (a.card_image_url) {
+      const img = mxEl('img');
+      img.alt = ''; img.loading = 'lazy';
+      img.onload = () => img.classList.add('is-in');
+      if (window.MetaArt && MetaArt.sized) MetaArt.sized(img, a.card_image_url, px); else img.src = a.card_image_url;
+      if (img.complete && img.naturalWidth) img.classList.add('is-in');
+      box.appendChild(img);
+    } else box.appendChild(mxEl('span', 'art-name', a.display_name || a.name));
+    return box;
   }
 
   function matrixCatBadge(category) {
@@ -375,10 +398,19 @@
     const ui = MetaScope.ui;
     const a = arches.find(x => x.name === mxPinned()) || arches[0];
     if (!a || a.opp_share == null || !a.calls) return '';
+    if (MX_WIDE.matches && _mxData) {
+      // The board's heading: how many of the others this deck clearly beats.
+      const names = arches.map(x => x.name), all = (_mxData.archetypes || []).map(x => (x && x.name) || x), i = all.indexOf(a.name);
+      const won = names.filter(n => { const c = n !== a.name && i >= 0 && (_mxData.matrix[i] || [])[all.indexOf(n)]; return c && c.win_rate != null && c.games >= MX_BAND && /^w/.test(ui.step(Math.round(c.win_rate))); }).length;
+      return (a.display_name || a.name) + ' beats ' + won + ' of the ' + (names.length - 1) + ' most played';
+    }
     const share = a.opp_share >= 1 ? Math.round(a.opp_share) : a.opp_share.toFixed(1);
     const lost = a.calls.losses || [];
     const head = (a.display_name || a.name) + ' is ' + share + '% of the field';
-    return lost.length ? head + '. Costs it most: ' + mxNames(lost.map(l => l.display_name || l.name)) + '.'
+    if (lost.length) return head + '. Costs it most: ' + mxNames(lost.map(l => l.display_name || l.name)) + '.';
+    // An orange cell in this row is not sure yet, but the sentence may not hide it.
+    const weak = ui.looksWeak(_mxData, a.name);
+    return weak ? head + '. Looks weak to ' + weak.name + ' (' + weak.rate.toFixed(0) + '%), ' + weak.why + '.'
       : head + ' and has no clear losing matchup here.';
   }
 
@@ -387,7 +419,7 @@
     const dash = MetaScope.dashboard;
     const s = (dash && dash._has.meta === dash._scopeKey() && dash.state.stats) || [];
     const n = MetaScope.ui.splitKnown(s).known.length;
-    return n ? 'All ' + n + ' decks' : 'All decks';
+    return n ? 'See all ' + n + ' decks' : 'See all decks';
   }
 
   function mxEmpty(host, note) {
@@ -410,22 +442,24 @@
     if (dash._has.meta !== dash._has.matrix) return;
     const ui = MetaScope.ui, by = new Map((dash.state.stats || []).map(r => [r.archetype, r]));
     host.querySelectorAll('.mx-row[data-deck]').forEach(row => {
-      const r = by.get(row.dataset.deck), tick = row.querySelector('.mx-share u'), wr = row.querySelector('.mx-stat--wr');
-      if (!r || !tick || !wr) return;
-      const t = r.trend, max = Number(tick.dataset.max);
-      // A trend needs two events: with one it only repeats the share.
-      if (t && t.recent_events >= 2 && t.recent_share != null && max) {
-        tick.style.left = Math.min(100, t.recent_share / max * 100).toFixed(1) + '%';
-        tick.hidden = false;
-        tick.parentNode.parentNode.title = t.recent_share.toFixed(1) + '% share in the last 3 events';
+      const r = by.get(row.dataset.deck), move = row.querySelector('.mx-trend'), wr = row.querySelector('.mx-stat--wr');
+      if (!r || !move || !wr) return;
+      const t = r.trend;
+      // The share's move in the last events: an arrow and its points. A trend needs two events: with one it only repeats the share.
+      if (t && t.recent_events >= 2 && t.recent_share != null) {
+        const d = t.delta != null ? Number(t.delta) : t.recent_share - r.usage_share, flat = t.direction === 'none' || Math.abs(d) < 0.05;
+        move.className = 'mx-trend mx-trend--' + (flat ? 'flat' : d > 0 ? 'up' : 'down');
+        move.textContent = flat ? 'steady' : (d > 0 ? '\u25B2 +' : '\u25BC \u2212') + Math.abs(d).toFixed(1);
+        const says = flat ? 'Share steady in the last ' + t.recent_events + ' events' : 'Share ' + (d > 0 ? 'up ' : 'down ') + Math.abs(d).toFixed(1) + ' points in the last ' + t.recent_events + ' events, now ' + t.recent_share.toFixed(1) + '%';
+        move.title = says; move.setAttribute('aria-label', says);
+        const head = host.querySelector('.mx-stat-head--share .mx-head-move');
+        if (head) head.textContent = 'last ' + t.recent_events + ' events';
       }
       const few = !ui.rankable(r);
       wr.classList.toggle('is-few', few);
       wr.querySelector('small').textContent = few ? 'few' : '';
       wr.title = few ? 'Few: under 30 players or 100 games' : '';
     });
-    const word = host.querySelector('.mx-howtick');
-    if (word) word.hidden = !host.querySelector('.mx-share u:not([hidden])');
   }
 
   // The cell of the pair in the side panel keeps a ring, and both names stay lit.
@@ -490,6 +524,7 @@
     grid.style.setProperty('--mx-n', n);
     grid.setAttribute('role', 'grid');
     grid.setAttribute('aria-label', 'Row deck win rate against column deck');
+    if (board) grid.setAttribute('aria-describedby', 'mx-key');   // the one key under the board says what the colours mean
     const panel = mxEl('div', 'mx-focus');
     panel.hidden = true;
 
@@ -502,8 +537,10 @@
     headRow.appendChild(corner);
     if (board) {
       [['share', 'Share'], ['wr', 'Win rate']].forEach(([cls, text]) => {
-        const h = mxEl('div', 'mx-stat-head mx-stat-head--' + cls, text);
+        const h = mxEl('div', 'mx-stat-head mx-stat-head--' + cls);
         h.setAttribute('role', 'columnheader');
+        // Share: the bar and its number, then how the share moved. Win rate: the number, and where 50% is on the small bar under it.
+        h.innerHTML = cls === 'share' ? '<span class="mx-head-share">Share</span><span class="mx-head-move">last 3 events</span>' : '<span>Win rate</span>';
         headRow.appendChild(h);
       });
     }
@@ -515,18 +552,19 @@
       wrap.title = label(a);
       if (board) {
         // The picture and the name open the deck; the mark under them sorts.
-        const go = mxEl('a', 'mx-collink');
-        go.href = MetaScope.deck.url(a.name);
-        go.appendChild(matrixThumb(a, 'matrix-col-thumb'));
-        go.appendChild(mxEl('span', 'mx-colname', label(a)));
-        const b = mxEl('button', 'mx-colbtn mx-colsort');
+        // One target: the picture sorts the rows by this deck; the arrow under it says so at rest. The row opens the deck.
+        const b = mxEl('button', 'btn btn-tertiary mx-colbtn mx-colsort lit');
         b.type = 'button';
-        b.appendChild(mxEl('span', 'mx-sortmark', '\u25BE'));
-        b.lastChild.setAttribute('aria-hidden', 'true');
-        b.title = 'Sort by win rate against ' + label(a);
+        b.dataset.does = 'sort';
+        b.appendChild(mxArt(a, 'mx-col-art', 274));
+        const mark = mxEl('span', 'mx-sortmark');
+        mark.setAttribute('aria-hidden', 'true');
+        mark.innerHTML = MetaScope.icon ? MetaScope.icon('arrow-down', 16) : '\u2193';
+        b.appendChild(mark);
+        b.title = label(a) + ': sort by win rate against it';
         b.setAttribute('aria-label', 'Sort decks by win rate against ' + label(a));
         b.addEventListener('click', () => sortBy(j));
-        wrap.append(go, b);
+        wrap.append(b);
       } else {
         wrap.appendChild(matrixThumb(a, 'matrix-col-thumb'));
         wrap.appendChild(mxEl('span', 'matrix-col-text', label(a)));
@@ -560,35 +598,47 @@
       head.setAttribute('role', 'rowheader');
       head.dataset.row = i;
       // The picture and the name open the deck; the arrow opens the row's own line.
-      const go = mxEl('a', 'mx-rowlink');
-      go.href = MetaScope.deck.url(a.name);
-      const btn = mxEl('button', 'mx-rowbtn mx-rowmore');
+      const btn = mxEl('button', (board ? 'item ' : '') + 'mx-rowbtn mx-rowmore');
       btn.type = 'button';
-      btn.title = 'Focus ' + label(a);
-      btn.setAttribute('aria-pressed', 'false');
-      btn.setAttribute('aria-label', 'What ' + label(a) + ' beats and loses to');
-      btn.appendChild(mxEl('span', 'mx-rowmark', '\u25B8'));
-      btn.lastChild.setAttribute('aria-hidden', 'true');
-      go.appendChild(matrixThumb(a, 'mx-row-thumb'));
+      btn.dataset.does = 'fold';
+      btn.setAttribute('aria-expanded', 'false');
+      btn.setAttribute('aria-label', label(a) + ': what it beats and loses to');
       const names = mxEl('span', 'mx-row-names');
       names.appendChild(mxEl('span', 'matrix-row-text', label(a)));
       if (pinned(a)) names.appendChild(mxEl('span', 'my-deck-tag', 'My deck'));
-      const badge = matrixCatBadge(a.card_category);
-      if (badge) names.appendChild(badge);
-      go.appendChild(names);
+      if (board) {
+        btn.append(mxArt(a, 'mx-row-art', 274), names, mxEl('i', 'row-chev'));
+        btn.lastChild.setAttribute('aria-hidden', 'true');
+        head.dataset.object = 'deck:' + a.name;
+        head.append(btn);
+      } else {
+        const go = mxEl('a', 'mx-rowlink');
+        go.href = MetaScope.deck.url(a.name);
+        btn.appendChild(mxEl('span', 'mx-rowmark', '\u25B8'));
+        btn.lastChild.setAttribute('aria-hidden', 'true');
+        go.appendChild(matrixThumb(a, 'mx-row-thumb'));
+        const badge = matrixCatBadge(a.card_category);
+        if (badge) names.appendChild(badge);
+        go.appendChild(names);
+        head.append(go, btn);
+      }
       btn.addEventListener('click', () => setFocus(focused === i ? -1 : i, true));
-      head.append(go, btn);
       r.appendChild(head);
 
       if (board) {
         const share = mxEl('div', 'mx-stat mx-stat--share');
         share.setAttribute('role', 'gridcell');
-        share.innerHTML = '<span class="mx-share" aria-hidden="true"><i style="width:' +
-          (most ? ((a.opp_share || 0) / most * 100).toFixed(1) : 0) + '%"></i><u data-max="' + most + '" hidden></u></span>' +
-          '<b>' + (a.opp_share != null ? a.opp_share.toFixed(1) + '%' : '') + '</b>';
+        share.dataset.artColour = a.name;
+        // The bar is as long as the share and its number stands at its end; beside it the move of the last events.
+        share.innerHTML = '<span class="mx-share"><i aria-hidden="true" style="--k:' +
+          (most ? ((a.opp_share || 0) / most).toFixed(3) : 0) + '"></i>' +
+          '<b>' + (a.opp_share != null ? a.opp_share.toFixed(1) + '%' : '') + '</b></span><span class="mx-trend"></span>';
         const wr = mxEl('div', 'mx-stat mx-stat--wr');
         wr.setAttribute('role', 'gridcell');
-        wr.innerHTML = '<b>' + (a.win_rate != null ? a.win_rate.toFixed(1) + '%' : '') + '</b><small></small>';
+        // The number, and under it a small bar that starts at the 50% mark: right and blue above it, left and orange below.
+        const off = a.win_rate != null ? Math.max(-50, Math.min(50, (a.win_rate - 50) / 8 * 50)) : 0;
+        wr.innerHTML = '<b>' + (a.win_rate != null ? a.win_rate.toFixed(1) + '%' : '') + '</b><small></small>' +
+          (a.win_rate != null ? '<span class="bar mx-half bar--' + (Math.abs(a.win_rate - 50) < 0.5 ? 'even' : off > 0 ? 'win' : 'lose') + '" aria-hidden="true"><i style="left:' + (off >= 0 ? 50 : 50 + off).toFixed(1) + '%;width:' + Math.max(4, Math.abs(off)).toFixed(1) + '%"></i><u style="left:50%"></u></span>' : '');
         r.append(share, wr);
       }
 
@@ -606,6 +656,7 @@
         const x = info(i, j);
         const c = mxEl('button', 'matrix-cell');
         c.type = 'button';
+        c.dataset.does = 'over';
         c.dataset.i = i; c.dataset.j = j;
         c.tabIndex = -1;
         if (x.rate == null || x.games < MX_RATE) {
@@ -724,23 +775,28 @@
         if (!list.length) return;
         text.append(title + ' ');
         list.forEach((o, k) => {
-          const name = o.display_name || o.name, b = mxEl('button', 'mx-line-opp');
-          b.type = 'button';
+          const name = o.display_name || o.name, onBoard = arches.some(x => x.name === o.name);
+          const b = mxEl(onBoard ? 'span' : 'button', onBoard ? 'mx-line-opp' : 'btn btn-link mx-line-opp');
+          if (!onBoard) b.dataset.does = 'over';
           b.append(name + ' ', mxEl('b', 'is-' + ui.bucket(o.rate), o.rate.toFixed(0) + '%'));
-          b.setAttribute('aria-label', name + ', ' + o.rate.toFixed(1) + '% win rate, ' + ui.num(o.games) + ' games. Show matches.');
-          b.addEventListener('click', () => { mxHideTip(); openCall(i, o, b); });
-          text.append(b, k < list.length - 1 ? ', ' : '. ');
+          if (!onBoard) {
+            b.type = 'button';
+            b.setAttribute('aria-label', name + ', ' + o.rate.toFixed(1) + '% win rate, ' + ui.num(o.games) + ' games. Show matches.');
+            b.addEventListener('click', () => { mxHideTip(); openCall(i, o, b); });
+          }
+          // The mark stays with its word: a line never starts with a comma.
+          const one = mxEl('span', 'mx-line-one');
+          one.append(b, k < list.length - 1 ? ',' : '.');
+          text.append(one, ' ');
         });
       });
-      if (!calls.some(c => c[1].length)) text.append(NO_CALL);
-      const open = mxEl('a', 'btn btn-ghost', 'Open deck');
+      const weak = calls[1][1].length ? null : ui.looksWeak(_mxData, a.name);
+      if (weak) text.append('Looks weak to ' + weak.name + ' (' + weak.rate.toFixed(0) + '%), ' + weak.why + '.');
+      else if (!calls.some(c => c[1].length)) text.append(NO_CALL);
+      const open = mxEl('a', 'btn btn-secondary btn-md', 'Open ' + label(a));
       open.href = MetaScope.deck.url(a.name);
-      const clear = mxEl('button', 'btn btn-ghost', 'Clear');
-      clear.type = 'button';
-      clear.addEventListener('click', () => clearFocus(i));
-      const acts = mxEl('span', 'mx-line-acts');
-      acts.innerHTML = MetaScope.deck.actions(a.name);
-      box.append(text, acts, open, clear);
+      open.dataset.does = 'go'; open.dataset.vt = 'deck';
+      box.append(text, open);
       return box;
     }
 
@@ -791,8 +847,8 @@
         e.classList.toggle('is-focus', on);
         e.classList.toggle('is-dim', i >= 0 && !on);
         const b = e.querySelector('button');
-        b.setAttribute('aria-pressed', String(on));
-        b.title = (on ? 'Clear focus on ' : 'Focus ') + label(arches[+e.dataset.row]);
+        b.setAttribute(board ? 'aria-expanded' : 'aria-pressed', String(on));
+        if (!board) b.title = (on ? 'Clear focus on ' : 'Focus ') + label(arches[+e.dataset.row]);
       });
       const mo = window.MetaScope && MetaScope.motion;
       if (board) {
@@ -858,16 +914,17 @@
     if (board) {
       const foot = mxEl('div', 'mx-foot');
       const words = mxEl('div', 'mx-foot-words');
-      words.appendChild(mxEl('p', 'mx-howto', 'Row deck’s win rate against the column deck. Colour starts at ' + MX_BAND +
-        ' games; dashed cells have under ' + ui.THIN_GAMES + '. Press a cell for its matches, a deck name or picture to open the deck, the arrow beside a name for what it beats and loses to, the mark under a column to sort.'));
-      // Said only once a tick is drawn: some scopes have no trend to mark.
-      const tickWord = mxEl('span', 'mx-howtick', ' Share tick: the last 3 events.');
-      tickWord.hidden = true;
-      words.lastChild.appendChild(tickWord);
-      if (note) words.appendChild(mxEl('p', 'mx-hidden-note', note));
-      const more = mxEl('button', 'btn btn-secondary', mxAllLabel());
+      const key = mxEl('p', 'mx-key t-label');
+      key.id = 'mx-key';
+      key.setAttribute('role', 'img');
+      key.setAttribute('aria-label', 'Colour key, from the row deck loses to the row deck wins: orange under 47 percent, grey even, blue from 53 percent');
+      key.innerHTML = '<span>Loses</span>' + ['l3', 'l2', 'l1', 'e', 'w1', 'w2', 'w3'].map(k => '<i class="mx-sw mx-' + k + '"></i>').join('') + '<span>Wins</span>';
+      words.appendChild(key);
+      if (note) words.appendChild(mxEl('p', 'mx-hidden-note t-label', note));
+      const more = mxEl('button', 'btn btn-secondary btn-xl see-all', mxAllLabel());
       more.type = 'button';
       more.dataset.mxAll = '1';
+      more.dataset.does = 'go';
       more.addEventListener('click', () => MetaScope.dashboard.openArchetypeModal());
       foot.append(words, more);
       host.appendChild(foot);
@@ -920,7 +977,7 @@
   }
 
   // ---------- Share of the finishes in each band, against field share ----------
-  // rows: [{label, count, share}] (share = percent of all finishes in that band,
+  // rows: [{label, count, slots, share}] (slots = all finishes in that band, share = percent of all finishes in that band,
   // null when the number of finishes is unknown). opts.field = field share.
   function standingsBar(divId, rows, opts) {
     opts = opts || {};
@@ -930,13 +987,15 @@
     const field = Number(opts.field) || 0;
     const top = Math.max(field, ...rows.map(r => r.share || 0)) * 1.12 || 1;
     const at = v => Math.min(100, v / top * 100).toFixed(2);
+    // The rule of the Day 2 bars: a gap to the line inside 1.96 standard errors could be chance.
+    const luck = r => field > 0 && r.slots > 0 && Math.abs(r.share - field) < 1.96 * Math.sqrt(field * (100 - field) / r.slots);
     host.innerHTML = '<div class="bands">' +
       (field ? '<div class="band-row band-row--axis"><span></span><span class="band-track"><em style="left:' + at(field) + '%">its share of the field, ' + field.toFixed(1) + '%</em></span><span></span></div>' : '') +
       rows.map(r => '<div class="band-row"><span class="band-name">' + esc(r.label) + '</span>' +
-        '<span class="band-track">' + (r.share == null ? '' : '<i class="' + (r.share >= field ? 'is-over' : '') + '" style="width:' + at(r.share) + '%"></i>') +
+        '<span class="band-track">' + (r.share == null ? '' : '<i class="' + [r.share >= field ? 'is-over' : '', luck(r) ? 'is-chance' : ''].join(' ').trim() + '" style="width:' + at(r.share) + '%"></i>') +
           (field ? '<u style="left:' + at(field) + '%"></u>' : '') + '</span>' +
         '<span class="band-val"><b>' + (r.share == null ? '\u2014' : r.share.toFixed(1) + '%') + '</b><small>' + Number(r.count || 0).toLocaleString('en-US') + ' players</small></span></div>').join('') + '</div>';
   }
 
-  window.MetaScopeCharts = { scatter, matrix, donut, standingsBar };
+  window.MetaScopeCharts = { scatter, mapLit, mapTitle, mapRate, mapFielded, matrix, donut, standingsBar };
 })();

@@ -16,7 +16,8 @@ What the answer may say, and what it may not:
 from typing import Optional
 
 from . import analytics, db
-from .chance import chance_of_at_least, more_than_its_share
+from .chance import cut_verdict, more_than_its_share
+from .field_math import round1
 from .page_answers import _city, _deck_sql
 
 REST_MIN = 20      # other lists of the deck needed before any card is flagged
@@ -212,19 +213,23 @@ def best_lists(archetype: str, division: Optional[str] = None,
                          "total": sum(counts[p["id"]].values()),
                          "cards": printed[p["id"]]} for p in best]
 
-        # Deck or player: seats in the cut against the deck's share of the field.
+        # Deck or player: seats in the cut against the deck's share of the field. The base
+        # is everyone whose deck is known, and so are the places, as on every page.
         in_cut = sum(1 for p in people if p["place"] and p["place"] <= cut)
-        share = len(people) / field_players if field_players else 0
-        slots = min(cut, field_players)
-        p_chance = chance_of_at_least(in_cut, slots, share) if share else None
+        cur.execute(f"SELECT COUNT(*) AS n FROM players p WHERE NOT {analytics._unknown_sql('p')} "
+                    "AND p.tournament_id = ? AND p.division = ?", (chosen["id"], division))
+        known_players = cur.fetchone()["n"]
+        share = len(people) / known_players if known_players else 0
+        # The same places and the same number of decks as on the page "Who made the top 128".
+        cur.execute("SELECT deck_archetype AS deck FROM players WHERE tournament_id = ? AND division = ? AND final_standing BETWEEN 1 AND ?",
+                    (chosen["id"], division, cut))
+        made = [analytics._family_of(r["deck"]) for r in cur.fetchall() if not analytics._is_unknown(r["deck"])]
+        slots = len(made)
+        verdict = cut_verdict(in_cut, slots, share, max(1, len(set(made))))
         out["field"] = {
-            "players": len(people), "field": field_players, "share": round(share * 100, 1),
-            "cut": cut, "in_cut": in_cut, "expected": round(slots * share, 1),
-            "chance": p_chance,
-            "more": bool(share and in_cut > slots * share
-                         and more_than_its_share(in_cut, slots, share, 1)),
-            "fewer": bool(share and in_cut < slots * share
-                          and chance_of_at_least(slots - in_cut, slots, 1 - share) <= 0.05),
+            "players": len(people), "field": known_players, "share": round1(round(share * 100, 2)),
+            "cut": cut, "in_cut": in_cut, "expected": round1(slots * share),
+            "more": verdict == "more", "fewer": verdict == "fewer",
         }
 
         # The cards: one row per name, one count per column, and the rest of the deck.
@@ -339,7 +344,7 @@ def best_lists(archetype: str, division: Optional[str] = None,
                 games = n["w"] + n["l"] + n["t"]
                 rows.append({"opponent": fam, "name": analytics.deck_display_label(fam), "cells": cells,
                              "record": [flat.count("w"), flat.count("l"), flat.count("t")],
-                             "deck_rate": round((n["w"] + 0.5 * n["t"]) * 100 / games) if games else None,
+                             "deck_rate": int(round1((n["w"] + 0.5 * n["t"]) * 100 / games, 0)) if games else None,
                              "deck_games": games})
             rows.sort(key=lambda r: (-sum(r["record"]), r["opponent"]))
             out["matchups"] = rows

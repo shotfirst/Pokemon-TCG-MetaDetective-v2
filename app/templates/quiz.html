@@ -1,68 +1,56 @@
 {% extends "base.html" %}
-{% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/page-quiz.css') }}?v={{ static_v }}" />{% endblock %}
+{% from "_icons.html" import icon with context %}
+{% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/pages/quiz.css') }}?v={{ static_v }}" />{% endblock %}
 {% block content %}
 <section class="quiz-stage" id="quiz-stage" aria-live="polite">
-  <!-- Intro card (shown first) -->
-  <div class="ds-grid quiz-screen" id="quiz-intro">
-  <div class="card ds-c7 quiz-intro">
-    <div class="quiz-mark" aria-hidden="true"><svg viewBox="0 0 48 44" width="72" height="66"><use href="#brand-logo" width="48" height="44"/></svg></div>
-    <h1 class="quiz-title">What's your deck personality?</h1>
-    <p class="quiz-lede">
-      Answer 10 quick questions and we'll match you with a Pokémon TCG deck that fits your play style, based on real tournament data.
-    </p>
-    <ul class="quiz-bullets">
-      <li><svg class="qb-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/></svg> Takes about 2 minutes</li>
-      <li><svg class="qb-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="12" height="14" rx="2" transform="rotate(-8 9 14)"/><path d="m13 4 5.4.9a2 2 0 0 1 1.7 2.3l-1.7 10"/></svg> Mixes TCG &amp; everyday gaming questions</li>
-      <li><svg class="qb-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20v-6M12 20V5M19 20v-9"/></svg> Real meta data, not guesses</li>
-      <li><svg class="qb-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 6 .4l3-3a4 4 0 0 0-5.700-5.600L12 7"/><path d="M14 10a4 4 0 0 0-6-.4l-3 3a4 4 0 0 0 5.700 5.600L12 17"/></svg> Get a shareable link at the end</li>
-    </ul>
-    <button class="btn btn-xl quiz-cta" id="quiz-start-btn" type="button">
-      <span>Start the quiz</span><svg class="quiz-cta-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-    </button>
-    <div id="quiz-load-error"></div>
-  </div>
-  {# Wide screens only: a phone keeps the card and its button in one screen. #}
-  <section class="card ds-c5 quiz-aside" aria-labelledby="quiz-types-h">
-    <div class="card-head"><h2 id="quiz-types-h">Which of these {{ personalities | length }} are you?</h2></div>
-    <ul class="ds-list ds-fill--even quiz-types">
-      {% for t in personalities %}
-      <li><div class="ds-row"><span class="quiz-type-mark" style="--p-color:{{ t.color }}" aria-hidden="true">{{ t.emoji }}</span><span class="ds-row-main"><span class="ds-row-name">{{ t.name }}</span><span class="ds-row-note">{{ t.tagline }}</span></span></div></li>
-      {% endfor %}
-    </ul>
-  </section>
-  </div>
-
-  <!-- Question card (rendered dynamically) -->
-  <div class="ds-grid quiz-screen hidden" id="quiz-question" hidden>
-  <div class="card ds-c8 quiz-question">
-    <div class="quiz-progress">
-      <div class="quiz-progress-text">
-        <span>Question <span class="quiz-step-num" id="quiz-step-num">1</span> <span class="quiz-step-of">of <span id="quiz-step-total">10</span></span></span>
-        <span class="quiz-nav-hint" id="quiz-nav-hint">Pick an answer to continue</span>
+  {# Start: three of the most played cards, one question, one line, one button. The seven play styles follow. #}
+  <div class="quiz-screen" id="quiz-intro">
+    <div class="quiz-hero">
+      <div class="quiz-fan" id="quiz-fan" aria-hidden="true"><span class="card-pic"></span><span class="card-pic"></span><span class="card-pic"></span></div>
+      <div class="quiz-hero-text">
+        <h1 class="t-title quiz-title">Which deck fits you?</h1>
+        <p class="t-body">10 questions, 2 minutes. The answer comes from real tournaments.</p>
+        <button class="btn btn-primary btn-xl btn-block quiz-cta" id="quiz-start-btn" type="button" data-does="commit">Start the quiz</button>
+        <div id="quiz-load-error"></div>
       </div>
-      <div class="ds-track ds-progress quiz-progress-track"><i class="quiz-progress-fill" id="quiz-progress-fill"></i></div>
     </div>
-    <div class="quiz-step" id="quiz-step">
-      <h2 class="quiz-prompt" id="quiz-prompt" tabindex="-1">Question text</h2>
-      <p class="quiz-sub" id="quiz-sub">Subtitle</p>
-      <div class="quiz-options" id="quiz-options" role="group" aria-labelledby="quiz-prompt"></div>
-    </div>
-    <div class="ds-actions quiz-nav">
-      <button class="btn quiz-back-btn" id="quiz-back-btn" type="button">Back</button>
-      <button class="btn quiz-cta" id="quiz-next-btn" type="button" disabled>Next</button>
-    </div>
-  </div>
-  <section class="card ds-c4 quiz-aside" aria-labelledby="quiz-log-h">
-    <div class="card-head"><h2 id="quiz-log-h">Your answers</h2></div>
-    <ol class="ds-list ds-fill--even quiz-log" id="quiz-log"></ol>
-  </section>
+    <section class="mod" aria-labelledby="quiz-types-h">
+      <h2 class="t-heading" id="quiz-types-h">Which of these {{ personalities | length }} are you?</h2>
+      <ul class="item-group rows rows--m rows--flat quiz-types">
+        {% for t in personalities %}
+        <li><div class="item row-m"><span class="quiz-type-mark" style="--p-color:{{ t.color }}" aria-hidden="true">{{ t.emoji }}</span><span class="item-content"><span class="item-title">{{ t.name }}</span><span class="item-desc">{{ t.tagline }}</span></span></div></li>
+        {% endfor %}
+      </ul>
+    </section>
   </div>
 
-  <!-- Loading screen while we compute the result -->
-  <div class="card quiz-screen quiz-loading hidden" id="quiz-loading" hidden>
+  {# One question: where you are, the question, four answers, two by two. A pick goes on by itself. #}
+  <div class="quiz-screen hidden" id="quiz-question" hidden>
+    <div class="g12">
+    <div class="c8 quiz-ask">
+      <div class="quiz-bar">
+        <button class="btn btn-secondary btn-lg quiz-back-btn" id="quiz-back-btn" type="button" data-does="back">{{ icon('arrow-left') }}Back</button>
+        <p class="t-body quiz-count"><span class="sr-only">Question </span><strong id="quiz-step-num">1</strong> of <span id="quiz-step-total">10</span></p>
+        <button class="btn btn-secondary btn-lg" id="quiz-next-btn" type="button" data-does="step" hidden>Next</button>
+      </div>
+      <div class="progress quiz-progress" aria-hidden="true"><i class="quiz-progress-fill" id="quiz-progress-fill"></i></div>
+      <div class="quiz-step" id="quiz-step">
+        <h2 class="t-heading quiz-prompt" id="quiz-prompt" tabindex="-1">Question text</h2>
+        <p class="t-body quiz-sub" id="quiz-sub">Subtitle</p>
+        <div class="quiz-options" id="quiz-options" role="group" aria-labelledby="quiz-prompt"></div>
+        <p class="t-label quiz-nav-hint" id="quiz-nav-hint"></p>
+      </div>
+    </div>
+    <section class="c4 quiz-aside" aria-labelledby="quiz-log-h">
+      <h2 class="t-strong" id="quiz-log-h">Your answers</h2>
+      <ol class="quiz-log" id="quiz-log"></ol>
+    </section>
+    </div>
+  </div>
+
+  <div class="quiz-screen quiz-loading hidden" id="quiz-loading" hidden>
     <div class="quiz-mark is-busy" aria-hidden="true"><svg viewBox="0 0 48 44" width="72" height="66"><use href="#brand-logo" width="48" height="44"/></svg></div>
-    <h2>Building your deck profile…</h2>
-    <p class="quiz-sub">Crunching meta data from Masters, Seniors &amp; Juniors.</p>
+    <h2 class="t-heading">Finding your deck</h2>
   </div>
 </section>
 

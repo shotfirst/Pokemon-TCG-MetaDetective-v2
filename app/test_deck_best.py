@@ -5,6 +5,7 @@ from urllib.parse import quote
 from collections import Counter
 
 from . import analytics, deck_best
+from .field_math import round1
 from .test_v4_deck import UNFINISHED, Season
 
 DECK = "Dragapult"
@@ -187,6 +188,30 @@ class BestLists(Season):
                          [l["player_id"] for l in own["lists"]])
         self.assertTrue(top["decks"])
 
+    def test_top_cut_shares_are_the_shares_of_the_field(self):
+        """Of the players whose deck is known, on Top cut, the deck page and everywhere else."""
+        for div in ("masters", "juniors"):
+            top = self.get(f"/api/event-top?division={div}")
+            field = {r["archetype"]: r for r in analytics.archetype_stats(
+                div, merge_families=True, tournament_ids=[top["event"]["id"]])}
+            named = [d for d in top["decks"] if d["archetype"] != "Unknown"]
+            self.assertTrue(named)
+            self.assertLessEqual(top["known"], top["field"])
+            for row in named:
+                own = field[row["archetype"]]
+                self.assertEqual((row["players"], row["share"]),
+                                 (own["player_count"], round1(own["usage_share"])), row["archetype"])
+            best = self.get(f"/api/decks/{quote(named[0]['archetype'])}/best?division={div}&tournament={top['event']['id']}")
+            self.assertEqual(best["field"]["field"], top["known"])
+
+    def test_first_brings_the_lists_of_the_first_deck(self):
+        plain = self.get("/api/event-top?division=masters")
+        self.assertIsNone(plain["best"])
+        top = self.get("/api/event-top?division=masters&first=1")
+        self.assertEqual(top["first"], next(d["archetype"] for d in top["decks"] if d["archetype"] != "Unknown"))
+        self.assertEqual(top["best"]["deck"], top["first"])
+        self.assertNotIn("first", self.get(f"/api/event-top?division=masters&first=1&deck={DECK}"))
+
     def test_the_cut_fits_the_division(self):
         want = {2698: 128, 793: 128, 512: 128, 511: 64, 260: 64, 179: 32, 100: 16, 40: 8, 12: 8}
         self.assertEqual({n: deck_best._cut_for(n) for n in want}, want)
@@ -208,6 +233,20 @@ class BestLists(Season):
             self.assertGreater(row["players"], 0)
         held = next(d for d in cut["decks"] if d["archetype"] != "Unknown")["archetype"]
         self.assertNotIn("picked", self.get(f"/api/event-top?division=masters&cut=8&deck={quote(held)}"))
+
+    def test_one_chance_verdict_on_the_list_of_decks_and_on_the_deck(self):
+        from .chance import cut_verdict
+        self.assertEqual(cut_verdict(6, 32, 0.0625, 1), "more")
+        self.assertEqual(cut_verdict(6, 32, 0.0625, 15), "")   # 15 decks were looked at
+        for div in ("masters", "juniors"):
+            top = self.get(f"/api/event-top?division={div}&cut=32")
+            for row in top["decks"]:
+                if row["archetype"] == "Unknown":
+                    continue
+                f = self.get(f"/api/decks/{quote(row['archetype'])}/best?division={div}"
+                             f"&tournament={top['event']['id']}&cut=32")["field"]
+                self.assertEqual((f["in_cut"], f["expected"], f["more"]),
+                                 (row["in_cut"], row["by_share"], row["more"]), row["archetype"])
 
     def test_lists_in_for_the_whole_division(self):
         d = self.best(division="masters")

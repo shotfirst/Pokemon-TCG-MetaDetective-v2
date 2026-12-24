@@ -12,11 +12,10 @@
 #load-card { margin: 0 0 16px; }
 /* Blocks behind the page card: grey shapes that stand still. */
 .is-waiting .skel-row, .is-waiting .skeleton, .is-waiting .insight-slide--skeleton { animation: none; }
-.state-card .btn[disabled] { opacity: 0.6; }
 
 /* 2. Nothing on screen: grey shapes with the final sizes. Each block's list
    fills one known height; its rows share it. Phone first, desktop below. */
-.sk { grid-auto-rows: 1fr; gap: 8px; height: var(--sk-h); }
+.sk { grid-auto-rows: 1fr; gap: 0; height: var(--sk-h); }
 .sk-note { display: block; height: 44px; border-radius: var(--r-ctl); }
 tr.skeleton-row > td { box-sizing: border-box; }
 tr.skeleton-row .skeleton { display: block; height: 12px; width: 70%; border-radius: var(--r-cell); }
@@ -47,7 +46,7 @@ tr.sk-arch > td { height: 60px; }
 .people[data-mode="matches"] .sk-people { --sk-h: 1630px; } /* twenty rows, as the page opens */
 @media (min-width: 641px) { .people[data-mode="matches"] .sk-people { --sk-h: 1400px; } }
 @media (min-width: 1024px) { .people[data-mode="matches"] .sk-people { --sk-h: 900px; } }
-#matches-notice > span.btn { visibility: hidden; min-height: 44px; }
+#matches-notice > span.btn { visibility: hidden; }
 /* One player */
 .sk-line { width: 200px; height: 12px; margin: 4px 0; } .sk-stat { width: 60%; height: 40px; }
 .stat-card .sk-stat { margin: 0 auto; }

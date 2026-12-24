@@ -1,0 +1,44 @@
+/* list.css: COMPOSITION ONLY. A list is an object, not a row plus loose buttons (study/COMPONENT-LOGIC.md 4, study/PLAN-v3-ADDENDUM.md C). Script: js/list.js.
+   Anatomy and look are shadcn's card (ui/card.tsx: header, title, description, content, footer), buttons and tiles Untitled UI's, through css/ui-kit.css.
+   Nothing here sets a colour, shadow, radius or font size.
+   .listcard            the picked list: head (place and player, record and event), body (a fan of its key cards, the cards that set it apart, each with its name),
+                        foot with ITS acts: one primary, three tiles (controls.css .acts).
+   .listcard--mini      a list among the five: head and two key cards. The card is the pick; it carries no button.
+   .listgroup           the five side by side in their order. Phone: one row to swipe, the next card shows 40. Desktop: the picked one in 8 columns, the others a column in 4.
+   .listgroup-all       what belongs to all five, once, under the group: two halves. */
+.listcard { min-width: 0; }
+:root .listcard .card-title, :root .listcard .card-desc, :root .listcard p { display: block; margin: 0; }
+:root .listcard > .card-header { row-gap: 4px; text-align: left; }
+:root .listcard > .card-content { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.listcard-fan { display: flex; justify-content: center; min-height: 112px; }
+.listcard-fan .art-fan { --art-w: 68px; }
+.listcard-own { display: grid; gap: 12px; min-width: 0; }
+/* The cards that set it apart: whole cards, count inside, name under each. Four across. */
+.listcard-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; --art-y: 0px; --art-x: 0px; }   /* art.css sets --art-y to a percentage for scenes; a whole card stands where its box is */
+.listcard-cards > li { display: grid; gap: 4px; min-width: 0; }
+.listcard-cards .wall-card, .listcard-two .wall-card { display: block; aspect-ratio: 245 / 342; }
+.listcard-cards .wall-card > .art-card, .listcard-two .wall-card > .art-card { width: 100%; height: 100%; aspect-ratio: auto; }
+.listcard-cards > li.is-none .art-card { opacity: .4; }
+.listcard-cap { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 1023px) { .listcard-cards > li:nth-child(n+4) { display: none; } }   /* three across on the phone so a name stands whole; the rest is in Cards */
+:root .listcard--mini { display: flex; width: 100%; cursor: pointer; text-align: left; --art-y: 0px; --art-x: 0px; }
+:root .listcard--mini > .card-header { display: grid; }
+:root .listcard--mini > .listcard-two { display: flex; gap: 8px; }
+.listcard-two .wall-card { flex: 0 0 56px; width: 56px; }
+
+.listgroup { display: flex; align-items: flex-start; gap: 12px; margin: 0 calc(-1 * var(--edge, 20px)); padding: 4px var(--edge, 20px) 12px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding: 0 var(--edge, 20px); scrollbar-width: none; }
+.listgroup::-webkit-scrollbar { display: none; }
+:root .listgroup > .card { flex: 0 0 calc(100% - 52px); width: calc(100% - 52px); min-width: 0; scroll-snap-align: start; }   /* 12 gap + 40 of the next one */
+:root .listgroup > .card:only-child { flex-basis: 100%; width: 100%; }
+.listgroup-all { margin: 12px 0 0; }
+@media (min-width: 1024px) {
+  .listgroup { display: grid; grid-template-columns: minmax(0, 8fr) minmax(0, 4fr); grid-auto-rows: min-content; gap: 12px 24px; margin: 0; padding: 0; overflow: visible; }
+  :root .listgroup > .card { width: auto; grid-column: 2; }
+  :root .listgroup > .card.is-selected { grid-column: 1; grid-row: 1 / span 8; }
+  :root .listgroup > .card:only-child { grid-column: 1 / -1; }
+  :root .listcard--mini { flex-direction: row; align-items: center; justify-content: space-between; }
+  :root .listcard.is-selected > .card-content { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); align-items: center; gap: 24px; }
+  .listcard-fan .art-fan { --art-w: 96px; } .listcard-fan { min-height: 160px; }
+  .listcard-cards { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .listgroup-all { max-width: 588px; margin-top: 24px; }
+}

@@ -1,7 +1,7 @@
 /* A deck page says what its numbers can carry, and one act has one name.
  * A deck under 30 players or 100 games shows its record, never a large rate; the tier sheet
  * agrees with the cut grade; large text keeps card names whole; the rounds open in place on a
- * phone; names in the head are 42 px high; every copy button says "Copy list".
+ * phone; names in the head are 42 px high; every copy button names its list or says "Copy list".
  *   node scripts/check_deck_words.cjs [base] */
 const fs = require('node:fs'), path = require('node:path');
 const base = process.argv[2] || 'http://localhost:5000';
@@ -53,9 +53,33 @@ const get = async url => (await (await fetch(base + url)).json()).data;
   check('tier sheet: 25 places are enough for a grade, the tier counts from 30', /25 top 32 places, enough for a cut grade \(A\)\. The tier counts the cut only from 30/.test(a) && !/too few/i.test(a), a);
   check('tier sheet: 6 places give no grade', /6 top 32 places\. A cut grade needs 15/.test(none), none);
   check('tier sheet: from 30 the cut is drawn', !/counts the cut only/.test(many), many);
-  // Names in the head: a target of 42 px each, and none on another.
-  const names = await page.evaluate(() => [...document.querySelectorAll('.beats-go')].map(b => { const r = b.getBoundingClientRect(); return [r.top, r.height, r.left]; }));
-  check('phone head: every matchup is 42 px high', names.length > 0 && names.every(n => n[1] >= 41.5) && names.every((n, i) => names.every((m, k) => k === i || Math.abs(n[0] - m[0]) < 1 || Math.abs(n[0] - m[0]) >= 41.5)), names);
+  // Names in the head: two short lines at normal line height, no hole at any text size, and a press never lands on the line beside it.
+  const lines = () => page.evaluate(() => {
+    const p = document.getElementById('deck-beats'), lh = parseFloat(getComputedStyle(p).lineHeight), bs = [...p.querySelectorAll('.beats-go')];
+    const tops = [...new Set([...p.querySelectorAll('.beats-side > span')].map(e => Math.round(e.getBoundingClientRect().top)))].sort((a, b) => a - b);
+    return { lh, rows: tops.length, step: Math.max(0, ...tops.slice(1).map((t, i) => t - tops[i])), height: p.getBoundingClientRect().height,
+      own: bs.every(b => [...b.getClientRects()].every(r => document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2).closest('.beats-go') === b)),
+      room: bs.map(b => { const r = b.getBoundingClientRect(); let n = 0; for (let y = r.top - 20; y < r.bottom + 20; y++) { const e = document.elementFromPoint(r.left + r.width / 2, y); if (e && e.closest('.beats-go') === b) n++; } return n; }) };
+  });
+  for (const size of ['', '130%']) {
+    await page.evaluate(v => { document.documentElement.style.fontSize = v; window.scrollTo(0, 0); }, size);
+    const l = await lines();
+    check('phone head: no hole between the lines, text ' + (size || '100%'), l.rows > 0 && l.step <= l.lh * 1.4 && l.height <= l.rows * l.lh * 1.4, l);
+    check('phone head: every name takes its own press, text ' + (size || '100%'), l.own && l.room.every(n => n >= 24), l.room);
+  }
+  await page.evaluate(() => { document.documentElement.style.fontSize = ''; });
+  // The mirror: one row, one label, the same numbers in both views.
+  const mirrors = await page.evaluate(() => { const d = MetaScope.deckDetail; return ['family', 'variant'].map(g => d._oneMirror((d._signals(g).all || [])).filter(r => r.mirror).map(r => [r.games, r.ties, r.win_rate, r.wins].join())); });
+  check('mirror: one row with the same numbers in Families and Versions', mirrors.every(m => m.length === 1) && mirrors[0][0] === mirrors[1][0], mirrors);
+  // Where it finishes: a small gap is hatched, a large one is not.
+  const bands = await page.evaluate(() => { const h = document.createElement('div'); h.id = 'x-bands'; document.body.append(h);
+    MetaScopeCharts.standingsBar('x-bands', [{ label: 'a', count: 7, slots: 88, share: 8 }, { label: 'b', count: 300, slots: 3000, share: 10 }], { field: 6.1 });
+    const out = [...h.querySelectorAll('i')].map(i => i.classList.contains('is-chance')); h.remove(); return out; });
+  check('finishing bands: 7 players are hatched as chance, 300 are not', bands[0] && !bands[1], bands);
+  // A message leaves when a popup opens, on the place where it stood.
+  const toast = await page.evaluate(async () => { document.getElementById('deck-pin').click(); await new Promise(r => setTimeout(r, 400)); const t = document.querySelector('.toast'), y = t.getBoundingClientRect().top;
+    MetaScope.sheet.open('round-sheet'); const moved = Math.abs(t.getBoundingClientRect().top - y); await new Promise(r => setTimeout(r, 400)); const left = document.querySelectorAll('.toast').length; MetaScope.sheet.close(); await new Promise(r => setTimeout(r, 400)); return { moved, left }; });
+  check('a message does not jump over an opening sheet', toast.moved < 12 && toast.left === 0, toast);
   check('phone: three columns of core cards at 100%', await page.evaluate(() => getComputedStyle(document.querySelector('.core-grid')).gridTemplateColumns.split(' ').length) === 3);
   // Rounds of a list stay on this page.
   await page.evaluate(() => document.querySelector('#best-side [data-rounds]').click());
@@ -63,10 +87,13 @@ const get = async url => (await (await fetch(base + url)).json()).data;
   const rounds = await page.evaluate(() => ({ at: location.pathname, n: document.querySelectorAll('#best-rounds-sheet .best-round').length, to: document.getElementById('best-rounds-player').getAttribute('href') }));
   check('phone: Rounds opens over the deck and leads on to the player', rounds.at === '/decks/Slowking' && rounds.n > 3 && /^\/players\/\d+$/.test(rounds.to), rounds);
   await page.keyboard.press('Escape'); await page.waitForFunction(() => document.getElementById('best-rounds-sheet').hidden);
-  // One act, one name.
+  // One act, one name. A list that is not full says how much of it is copied.
+  const part = await page.evaluate(() => [document.getElementById('copy-consensus-btn').textContent, document.querySelector('.bd-n').textContent]);
+  check('the builder says how many cards it copies', Number(part[1]) < 60 && part[0] === 'Copy these ' + part[1] + ' cards', part);
+  check('the headline rate reads forwards', /^\d+\.\d% before weighting by what you will face\.$/.test(await page.textContent('#verdict-why')));
   await page.evaluate(() => { document.getElementById('bd-go').click(); }); await page.waitForTimeout(500);
   const copies = await page.evaluate(() => [...document.querySelectorAll('button')].map(b => (b.querySelector('.da-label') || b.firstChild || b).textContent.trim()).filter(t => /^Copy/.test(t)));
-  check('deck page: Copy best list, else Copy list', copies.length >= 4 && copies.every(t => t === 'Copy list' || t === 'Copy best list'), copies);
+  check('deck page: Copy best list, Copy your 60 in the builder, else Copy list', copies.length >= 4 && copies.every(t => t === 'Copy list' || t === 'Copy best list' || t === 'Copy your 60') && copies.filter(t => t === 'Copy your 60').length === 2, copies);
   check('the full bar carries the solid copy button', await page.evaluate(() => { const b = document.getElementById('bd-go'); return b.matches('.btn-primary') && b.dataset.bdAct === 'copy'; }));
   check('no page errors', !page.errs.length, page.errs);
   await page.context().close();

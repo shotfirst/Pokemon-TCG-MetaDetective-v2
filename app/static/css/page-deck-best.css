@@ -8,15 +8,6 @@
 .best { display: flex; flex-direction: column; }
 :is(#best-lists, #build-section) { scroll-margin-top: 128px; } /* under the header and the scope bar */
 .best[hidden] { display: none; }
-.best-head { display: flex; flex-direction: column; gap: var(--s-3); margin-bottom: var(--s-3); }
-.best-title { flex: 1 1 0; min-width: 0; }
-.best-title .headline { overflow-wrap: anywhere; }
-.best-title .best-deck { color: var(--act); }
-.best-controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); }
-.best-event { flex: 1 1 10rem; }
-.best-modes { display: flex; flex-wrap: wrap; flex: 1 1 auto; gap: var(--s-2); }
-.best-controls .seg-btn { padding: 0 var(--s-3); }
-.best-size .seg-btn { min-width: 2.25rem; }
 #best-body { flex: 1 1 auto; display: flex; flex-direction: column; container-type: inline-size; }
 #best-body > .sk { flex: 1 0 auto; }
 
@@ -53,8 +44,8 @@
 .best-who { overflow-wrap: anywhere; text-align: center; }
 .best-rec { margin-top: auto; color: var(--ink-3); font-variant-numeric: tabular-nums; white-space: nowrap; letter-spacing: -.02em; }
 .best-alike { font-weight: var(--w-head); color: var(--ink); }
-.best-col { position: relative; }
-.best-col.is-typical::after { content: ''; position: absolute; top: 4px; right: 4px; width: 6px; height: 6px; border-radius: var(--r-full); background: var(--act); }
+.best-col { position: relative; } .best-grid:has(.is-typical) .best-col { padding-top: 10px; }   /* the dot stands above the place, never on it */
+.best-col.is-typical::after { content: ''; position: absolute; top: 2px; left: calc(50% - 3px); width: 6px; height: 6px; border-radius: var(--r-full); background: var(--act); }
 .best-table .sbs-row > .best-rest { flex-direction: column; justify-content: center; align-items: flex-end; font-size: var(--fs-1); line-height: var(--lh-1); color: var(--ink-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .best-table .sbs-head > .best-rest { justify-content: flex-end; padding-bottom: 6px; font-weight: var(--w-strong); color: var(--ink-2); }
 .best-table .sbs-head > .sbs-name { font-size: var(--fs-1); line-height: var(--lh-1); }
@@ -92,13 +83,7 @@
 .best-empty { flex: 1 1 auto; }
 
 /* The picked list: who, what you can do with it, how it did. */
-.best-side { display: flex; flex-direction: column; gap: var(--s-3); min-width: 0; box-sizing: border-box; padding: var(--s-3); border-radius: var(--r-ctl); border: 1px solid var(--line); background: var(--fill-2); }
-.best-pickhead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; column-gap: var(--s-3); }
-.best-picked { margin: 0; font-size: var(--fs-3); line-height: var(--lh-3); color: var(--ink-2); }
-.best-picked b { color: var(--ink); }
-.best-actions { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--s-2); }
-.best-actions > .btn { grid-column: span 2; min-height: var(--h-md); padding: 0 2px; white-space: nowrap; }
-.best-actions > :is(.best-copy, .best-from) { grid-column: span 3; } .best-actions > .best-copy:not(:has(+ .best-from)) { grid-column: 1 / -1; }
+.best-side { display: flex; flex-direction: column; gap: var(--s-3); min-width: 0; }   /* what follows the picked list: the copied text; no box of its own */
 .best-copied p { margin: 0 0 var(--s-1); font-size: var(--fs-1); line-height: var(--lh-1); font-weight: var(--w-strong); color: var(--ink); }
 .best-copied pre { margin: 0; max-height: calc(6rem + 8px); overflow: auto; padding: var(--s-2); border-radius: var(--r-cell); background: var(--card); font: var(--fs-1)/var(--lh-1) var(--mono); color: var(--ink-2); white-space: pre-wrap; }
 
@@ -113,9 +98,6 @@
 .best-opplink { display: inline-flex; align-items: center; min-height: var(--h-md); color: var(--ink); } .best-opplink:hover { color: var(--act); }
 .best-round .best-rate { color: var(--ink); font-weight: var(--w-strong); font-size: var(--fs-2); } .best-round .best-rate.is-thin { color: var(--ink-3); font-weight: var(--w-text); }
 
-.best-more { margin-top: var(--s-3); border-top: 1px solid var(--line); }
-.best-more > summary { margin-bottom: calc(var(--s-3) * -1); }
-.best-more > .card { margin: var(--s-4) 0 0; padding: 0; border: 0; border-radius: 0; box-shadow: none; background: none; }
 
 /* Large text on a phone: the lists keep their numbers apart, what the others run steps out. */
 @container (max-width: 17.5rem) { .best-table { --bcol: 2.25rem; --brest: 0px; } .best-table .best-rest { display: none !important; } }
@@ -127,24 +109,17 @@
   .best-row--rounds .best-card { flex-direction: row; justify-content: flex-start; align-items: baseline; gap: var(--s-2); }
   .best-row--rounds .best-recline { white-space: nowrap; } .best-of { display: none; }
   /* Beside the table's width all of them stand in one row: the copy button is one of five, not a bar that outshouts the headline. */
-  .best-actions { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); } .best-actions > .btn.btn { grid-column: auto; }
 }
 @container (min-width: 900px) {
   /* The table on 8 columns, the picked list on 4: its edge is the page's ninth column. */
   .best-split { display: grid; grid-template-columns: minmax(0, 1fr) calc((100% + 2 * var(--pad) + var(--gut)) / 3 - var(--gut) - var(--pad)); gap: var(--gut); align-items: stretch; }
-  .best-side { padding: var(--s-4); }
-  .best-actions { grid-template-columns: repeat(6, minmax(0, 1fr)); grid-auto-flow: row; } .best-actions > .btn.btn { grid-column: span 2; } .best-actions > .btn:is(.best-copy, .best-from) { grid-column: span 3; } .best-actions > .best-copy:not(:has(+ .best-from)) { grid-column: 1 / -1; }
 }
 @media (min-width: 1024px) {
   .best-runlist { flex: 1 1 0; min-height: calc(5 * 2.25rem); display: grid; grid-auto-rows: minmax(2.25rem, 1fr); overflow: hidden; }
   .best-round, .best-opplink { min-height: 0; }
-  .best-modes { flex-wrap: nowrap; }
 }
 /* /top: the same order as on the deck page; the two choices of words fill what the three numbers leave. */
-@media (min-width: 641px) { .best[data-page="top"] .best-controls { flex-wrap: nowrap; } .best[data-page="top"] .best-modes > .seg-toggle { display: flex; flex: 1 1 0; } .best[data-page="top"] .best-modes .seg-btn { flex: 1 1 auto; } }
-@media (min-width: 1024px) and (max-width: 1279px) { .best[data-deck] .best-modes { flex: 0 0 auto; } .best-runlist { grid-auto-rows: minmax(2.75rem, 1fr); } }
 /* Tablet: the event and how many share a line, the two choices of words fill the next. */
-@media (min-width: 641px) and (max-width: 1023px) { .best[data-deck] .best-modes { flex: 1 0 100%; } .best[data-deck] .best-modes > .seg-toggle { display: flex; flex: 1 1 0; } .best[data-deck] .best-modes .seg-btn { flex: 1 1 auto; } }
 /* Deck page: the controls belong to the table, so they fill its eight columns; the picked list
    starts beside them, right under the headline. */
 @media (min-width: 1280px) {
@@ -154,15 +129,15 @@
 }
 @media (min-width: 641px) and (max-width: 1023px) { .best-runlist { column-count: 2; column-gap: var(--s-6); } .best-round { break-inside: avoid; } }
 @media (max-width: 640px) {
-  .best-modes { flex: 1 0 100%; } .best-modes > .seg-toggle { flex: 1 1 auto; } .best-modes .seg-btn { flex: 1 1 auto; padding: 0 var(--s-1); }
   .best[data-page="top"] .best-size { flex: 1 0 100%; } .best[data-page="top"] .best-size .seg-btn { flex: 1 1 0; }
-  .best-size .seg-btn { min-width: 0; padding: 0 var(--s-3); } .best-controls > .best-event { padding-left: 10px; padding-right: 30px; background-position: right 8px center; }
+  .best-size .seg-btn { min-width: 0; } .best-controls > .best-event { padding-left: 10px; padding-right: 30px; background-position: right 8px center; }
   .best-table .best-rec { display: none; }
   .best-table--wide { --bcol: 28px; --brest: 0px; } .best-table--wide .best-rest { display: none !important; }
   .best-table--wide .best-col .sbs-place { font-size: var(--fs-1); letter-spacing: -.04em; }
   .best-same { min-height: var(--h-lg); }
+  .best-names { margin: 0 0 var(--s-2); font-size: var(--fs-1); line-height: var(--lh-1); color: var(--ink-2); } .best-names > span { white-space: nowrap; }
   .best-head { gap: var(--s-2); margin-bottom: var(--s-2); } .best-split { gap: var(--s-2); }
-  .best-side { padding: var(--s-1) 0 0; border: 0; border-radius: 0; background: none; gap: var(--s-2); }
+  .best-side { gap: var(--s-2); }
 }
 /* Phone: after the matchups, before "Start your list": one reviews lists, then builds. */
 @media (max-width: 1023px) { #best-lists { order: 1; } .deck-columns.is-nocall > #best-lists { order: 0; } }

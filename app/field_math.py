@@ -1,10 +1,25 @@
 """Field arithmetic shared by the dashboard and the deck page. Pure functions."""
 from __future__ import annotations
 
+from decimal import Decimal, ROUND_HALF_UP
 from typing import Iterable, Mapping, Optional
 
 # Labels that are not a deck a player can prepare for.
 UNNAMED_DECKS = frozenset({"", "unknown", "other", "n/a"})
+
+
+def round1(value: float, digits: int = 1) -> float:
+    """A rate or share as it is printed. Every page rounds here or with ui.one()
+    in main.js, and the two agree: a half goes up. round() sends 53.25 to 53.2,
+    a browser prints 53.3. The first round() only removes the dust of a division."""
+    exact = Decimal(round(value, 6))
+    return float(exact.quantize(Decimal(1).scaleb(-digits), rounding=ROUND_HALF_UP))
+
+
+def rate1(wins: int, losses: int, ties: int) -> Optional[float]:
+    """Win rate with one decimal, rounded once, from the games; None without any."""
+    games = wins + losses + ties
+    return round1((wins + 0.5 * ties) * 100 / games) if games else None
 
 
 def is_unnamed(name: Optional[str]) -> bool:

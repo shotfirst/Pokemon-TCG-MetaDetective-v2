@@ -39,9 +39,7 @@
     ask('/api/settings/tournaments-list');
     if (page === 'dashboard') ['meta', 'signal-cards', 'matchup-matrix'].forEach(function (b) { scoped('/api/' + b + family); });
     if (page === 'decks') {
-      var own = ['q', 'chip', 'sort', 'dir', 'view', 'tail'].some(function (k) { return q.has(k); });
-      var view = own ? q : new URLSearchParams(json(S.getItem('mdDecksView')).qs || '');
-      scoped('/api/decks' + by + '&merge=' + (view.get('view') === 'variants' ? 'variant' : 'family'));
+      scoped('/api/decks' + by + '&merge=' + (q.get('view') === 'variants' ? 'variant' : 'family'));
     }
     if (page === 'deck') {
       var name = '/api/decks/' + encodeURIComponent(deck);
@@ -57,7 +55,7 @@
     if (page === 'players') {
       var bare = !['q', 'archetype', 'country', 'tournament', 'view', 'sort', 'dir', 'n'].some(function (k) { return q.get(k); });
       if (bare && S.getItem('mdPeopleAll') !== '1') scoped('/api/winners' + by);
-      ask('/api/archetype-images', stored);
+      if (!window.mdArt) ask('/api/archetype-images', stored);   // _page_art.html brought them
     }
     scoped('/api/division-counts');
     // Compare and Players have no line of their own division; there it only counts the events of Current Meta.

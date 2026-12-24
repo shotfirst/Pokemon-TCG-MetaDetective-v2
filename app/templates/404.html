@@ -1,40 +1,29 @@
 {% extends "base.html" %}
+{% from "_icons.html" import icon with context %}
 {% block title %}Not found · MetaDetective{% endblock %}
-{% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/page-settings.css') }}?v={{ static_v }}" />{% endblock %}
+{% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/pages/tools.css') }}?v={{ static_v }}" />{% endblock %}
 {% block content %}
-<div class="tool-col error-page">
-<section class="ds-pagehead">
-  <div class="hero">
-    {% if deck_query %}
-    <h1 class="page-title">No deck called “{{ deck_query }}”</h1>
-    <p class="page-sub">{% if closest %}Did you mean {{ 'this' if closest | length == 1 else 'one of these' }}?{% elif popular %}Most played{% else %}Look for a deck by name, or start from the dashboard.{% endif %}</p>
-    {% else %}
-    <h1 class="page-title">404: page not found</h1>
-    <p class="page-sub">The link may be old or mistyped. Look for a deck by name, or start from the dashboard.</p>
-    {% endif %}
+<div class="tools">
+<h1 class="t-title">{% if deck_query %}No deck called “{{ deck_query }}”{% else %}This page does not exist{% endif %}</h1>
+<form class="find-deck" action="/decks" method="get" role="search">
+  <span class="input-wrap">{{ icon('search') }}<input type="search" id="find-deck" name="q" data-does="filter" aria-label="Look for a deck by name" placeholder="Deck name" autocomplete="off" required /></span>
+  <button class="btn btn-primary btn-lg" data-does="commit" type="submit">Find</button>
+</form>
+{% if deck_query and (closest or popular) %}
+<section class="mod" aria-labelledby="near-h">
+  <h2 class="t-heading" id="near-h">{% if closest %}Did you mean {{ 'this' if closest | length == 1 else 'one of these' }}?{% else %}Most played decks{% endif %}</h2>
+  <div class="item-group rows rows--m closest-decks">
+    {% for d in closest or popular %}<a class="item row-m" data-does="go" href="/decks/{{ d.archetype | urlencode }}"><span class="item-content"><span class="item-title">{{ d.label }}</span></span><span class="item-actions"><i class="row-chev row-chev--go" aria-hidden="true"></i></span></a>{% endfor %}
   </div>
 </section>
-<section class="card center-card">
-  {% if deck_query and (closest or popular) %}
-  <div class="ds-actions closest-decks">
-    {% for d in closest or popular %}<a class="btn btn-ghost" href="/decks/{{ d.archetype | urlencode }}">{{ d.label }}</a>{% endfor %}
-  </div>
-  {% endif %}
-  <form class="find-deck" action="/decks" method="get" role="search">
-    <label for="find-deck">Find a deck</label>
-    <div class="find-deck-row">
-      <input class="input" type="search" id="find-deck" name="q" placeholder="Deck name" autocomplete="off" required />
-      <button class="btn btn-primary" type="submit">Find</button>
-    </div>
-  </form>
-  {% if not popular %}
-  {# Filled in the browser from the deck list every page can ask for: a wrong address costs the server nothing. #}
-  <div class="most-played" id="most-played">
-    <h2 class="ds-label">Most played decks</h2>
-    <div class="most-played-list" id="most-played-list" aria-busy="true"><span class="ds-skel"></span><span class="ds-skel"></span><span class="ds-skel"></span><span class="ds-skel"></span></div>
-  </div>
-  {% endif %}
+{% endif %}
+{% if not popular %}
+{# Filled in the browser from the deck list every page can ask for: a wrong address costs the server nothing. #}
+<section class="mod most-played" id="most-played" aria-labelledby="most-h">
+  <h2 class="t-heading" id="most-h">Most played decks</h2>
+  <div class="tiles-2 most-played-list" id="most-played-list" aria-busy="true">{% for _ in range(4) %}<span class="ds-skel tile-wait"></span>{% endfor %}</div>
 </section>
+{% endif %}
 {% include "_places.html" %}
 </div>
 {% endblock %}

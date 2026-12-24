@@ -1,0 +1,101 @@
+/* pages/p5.css: COMPOSITION ONLY for Players (/players) and the player page (/players/<id>). Grid, gap, order.
+   Every look (colour, type, shadow, radius, press) comes from space.css, art.css, list.css, controls.css and ui-kit.css.
+   Law: study/COMPONENT-LOGIC.md. Parts: study/SYSTEM-USE.md. No px, hex or ms literal here: tokens only.
+   Desktop is composed, not stretched: 8 + 4 (scene and the player's acts), 6 + 6 (rows in two columns), 3 + 3 + 3 + 3 (winner tiles), 4 + 4 + 4 (the numbers). */
+
+/* ---------- shared ---------- */
+.people[data-mode="matches"] .standings-only, .people[data-mode="standings"] .matches-only { display: none; }
+.p5 [hidden] { display: none; }
+.p5 .select-wrap:has(> select[hidden]) { display: none; }
+.page:has(> .p5) { padding: 0 0 var(--s-7); }                       /* .pg carries the one left edge */
+.p5 .row-more > .act-tiles, .p5 .row-more > .acts, .p5 .row-more > .btn { margin-top: var(--s-4); }
+.p5-way { margin-top: var(--s-4); }
+.p5 .item-media.art:empty { visibility: hidden; }
+.p5 .fact-lab, .p5 .numbers dd { margin: 0; }
+.p5 .row-num.t-win { color: var(--fav-text); } .p5 .row-num.t-lose { color: var(--unfav-text); }   /* asked of the keeper: belongs in space.css beside .tile-num.t-win */
+.p5 .player-follow[aria-pressed="false"] > .follow-on, .p5 .player-follow[aria-pressed="true"] > .follow-off { display: none; }
+.p5 .player-follow > :is(.follow-on, .follow-off) { display: contents; }
+.p5-h-row { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); }
+.p5-h-row > .t-heading { min-width: 0; }
+
+/* ---------- Players: head, three views, the filter bar ---------- */
+.p5 { --p5-first: var(--s-6); }                                   /* filters to the first module: 32 on the phone, 40 on desktop */
+.p5-head { display: grid; grid-template-columns: minmax(0, 1fr); row-gap: var(--s-4); padding-top: var(--s-4); }
+.p5-bar { display: grid; grid-template-columns: minmax(0, 1fr); row-gap: var(--s-3); }
+.p5-bar-halves { align-items: stretch; }
+.p5-bar-halves > [hidden] { display: none; }
+.p5-tags { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.p5-filters { display: grid; grid-template-columns: minmax(0, 1fr); row-gap: var(--s-3); }
+.p5-filters > .select-wrap, .p5-bar-halves > .select-wrap { display: flex; width: 100%; min-width: 0; }
+.p5-filters .select, .p5-bar-halves .select { width: 100%; min-width: 0; height: 100%; }
+.p5-sheet-foot { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--s-3); }
+/* The first module that shows stands close under the filters: whichever of followed, winners, list it is. */
+.people > #players-follow, .people > #players-follow[hidden] ~ #players-winners, .people > #players-follow[hidden] ~ #players-winners[hidden] ~ #people-list,
+.people[data-mode="matches"] > #people-list { margin-top: var(--p5-first); }
+
+/* ---------- Players: winners, followed, standings ---------- */
+.p5 .tiles-swipe > .p5-earlier { flex: 0 0 auto; align-self: center; scroll-snap-align: start; }
+.p5-quiet { display: grid; row-gap: var(--s-1); margin-top: var(--s-2); }
+.p5-finishes { margin-top: 0; }
+#people-ways > .btn { margin-top: 0; }
+#people-ways:not(.acts--2) { grid-template-columns: minmax(0, 1fr); }
+#people-ways > [hidden] { display: none; }
+.p5 #people-count:empty { display: none; }
+.p5 .empty-row { padding: var(--s-5) var(--edge); }
+.p5 .empty-acts { display: flex; flex-wrap: wrap; gap: var(--s-3); }
+.p5 .rows > .p5-group { padding: var(--s-5) var(--rows-out) var(--s-2); }   /* an event's name over its places: ground level, nothing to press */
+.p5 .rows > .p5-group:first-child { padding-top: var(--s-3); }
+.p5 #players-rows .row-more, .p5 #rounds-list .row-more { padding-left: var(--rows-out); }       /* an opened player row: facts and its three tiles on the row's whole width */
+
+/* ---------- Player page ---------- */
+.p5-pagebar { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); padding-block: var(--s-3); }
+.p5-pagebar-steps { display: flex; gap: var(--s-3); }
+.p5 a.scene { color: inherit; text-decoration: none; }
+.p5 a.scene .scene-text > * { display: block; }
+.p5 a.scene .scene-num { display: flex; }
+.p5 .scene-num > .t-body { display: flex; align-items: center; gap: var(--s-1); }
+.p5-head-foot { display: grid; grid-template-columns: minmax(0, 1fr); row-gap: var(--s-4); margin-top: var(--gap-strip); }
+#player-actions.is-bare > .act-tiles { grid-template-columns: minmax(0, 1fr); }
+.p5-run { margin-top: var(--gap-head); }
+.p5 #run-strip:empty { display: none; }
+.p5 .run-strip > li::after { pointer-events: none; }
+.p5 .run-strip > li > button { all: unset; position: absolute; inset: 0; cursor: pointer; }
+.p5-rounds { margin-top: var(--s-5); }
+.p5-rounds .row-more > .acts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.p5-list-head { display: grid; grid-template-columns: minmax(0, 1fr); row-gap: var(--s-3); }
+.p5-list .seg { justify-self: start; }
+.p5-list-body { margin-top: var(--gap-head); }
+.p5-list-h { margin: var(--s-5) 0 var(--s-2); }
+.p5-list-h:first-child { margin-top: 0; }
+.p5 .wall { --art-y: 0%; --art-x: 0%; }                              /* a whole card stands where its box is */
+
+@media (min-width: 1024px) {
+  .p5 { --p5-first: var(--gap-bar); --p5-btn: calc(var(--s-9) * 4 - var(--s-5)); }   /* a lone button is 360 at most, at the left edge of its object */
+  /* The bar: field, Filters and Sort in one line, each as wide as it needs. */
+  .p5-head > .p5-bar { grid-template-columns: minmax(0, 4fr) auto minmax(0, 6fr); column-gap: var(--s-3); align-items: center; }
+  .p5-bar > .p5-bar-halves { display: flex; gap: var(--s-3); grid-template-columns: none; }
+  :root .p5-bar-halves > * { width: auto; flex: 0 0 auto; }
+  .page:has(> .p5) { max-width: none; }                             /* .pg holds the content width, on the shell's own edges */
+  .p5-bar > .p5-tags { grid-column: 1 / -1; }
+  /* Winners: four equal tiles inside the page width, earlier events one press away under them. */
+  .p5 .tiles-swipe { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--gutter); margin-inline: 0; padding-inline: 0; overflow: visible; }
+  .p5 .tiles-swipe > .p5-earlier { grid-column: 1 / -1; justify-self: start; width: var(--p5-btn); }
+  /* Rows: two columns of rows with one top and one bottom edge. */
+  .p5 .rows { margin-inline: 0; --rows-out: var(--s-4); }
+  .p5 .rows.p5-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--gutter); align-items: start; }
+  .p5 .rows.p5-two > .p5-group, .p5 .rows.p5-two > .empty-row { grid-column: 1 / -1; }
+  .p5 .rows.p5-cols { grid-auto-flow: column; grid-template-rows: repeat(var(--half, 1), auto); }   /* rounds read down the first column, then the second */
+  #people-ways, .p5 .p5-way.btn, .p5 .see-all { max-width: calc(2 * var(--p5-btn) + var(--s-3)); }
+  .p5 .p5-way.btn, .p5 #player-decklist > .see-all { width: var(--p5-btn); }
+  /* Player: scene 8, the player's facts and acts 4, one bottom edge. */
+  /* (the 8 + 4 of scene and side is the shared .scene-pair of art.css) The free place under the acts: the list's key cards as a fan; without a list, the run. */
+  .p5 #player-fill .art-fan { --art-w: calc(var(--s-8) + var(--s-2)); padding-block: var(--s-1) 0; }
+  .p5 #player-fill > .p5-run { width: 100%; margin-top: 0; }
+  .p5 #player-fill .run-strip { grid-template-columns: repeat(var(--fill-n, 6), minmax(0, 1fr)); }
+  /* The run: one line over the full width, a square per round. */
+  .p5 .run-strip { grid-template-columns: repeat(var(--run-n, 9), minmax(0, var(--s-9))); gap: var(--s-2); }
+  .p5 .run-strip > li { width: auto; height: auto; aspect-ratio: 1; }
+  .p5 .numbers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: var(--gutter); }
+  /* The list's head: heading and line left, Cards or List view at the right end of the same line (.mod-head). */
+  .p5-list .seg { justify-self: end; }
+}

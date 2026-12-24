@@ -37,6 +37,16 @@ const STATE = () => {
     await page.close();
   }
 
+  // Settings on a phone moved once in a while: ten loads, the answers in any order.
+  const moved = [];
+  for (let i = 0; i < 10; i++) {
+    const page = await open('/settings', 390, async r => { await new Promise(d => setTimeout(d, (i * 7 + r.request().url().length * 3) % 10 * 60)); await r.fallback().catch(() => {}); });
+    await page.waitForSelector('.health-row'); await settle(page); await page.waitForTimeout(700);
+    moved.push(+(await page.evaluate(() => window.__cls)).toFixed(3)); await page.close();
+  }
+  console.log('settings 390, ten loads: ' + moved.join(' '));
+  check('/settings 390 ten loads, each under 0.05', moved.every(v => v < 0.05), moved);
+
   // The dashboard's head holds its place whatever answer comes first, with a pinned deck too.
   const ORDERS = [['signal-cards', 200, 'field-summary', 1500], ['field-summary', 200, 'signal-cards', 1500], ['division-counts', 1400, 'signal-cards', 1400]];
   for (const pin of [false, true]) for (const [a, ms, b, late] of ORDERS) {

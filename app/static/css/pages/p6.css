@@ -1,0 +1,118 @@
+/* p6.css: /matches, its filter sheet and the matchup sheet (wave 2, package P6). COMPOSITION ONLY: grid, gap, order, size of a picture.
+   Looks come from ui-kit.css (buttons, tabs, tags, inputs, sheets), art.css (scene, art, versus) and space.css (rows, tiles, facts, type).
+   Phone: tabs, the last final as a scene of two decks (320), its two acts, then the rounds. Desktop: scene 8 + two deck tiles 4, rounds two across. */
+
+/* ---------- 1 The page ---------- */
+body[data-page="matches"] .page { padding: 0 var(--edge) var(--s-7); max-width: calc(var(--content, 1200px) + 2 * var(--edge)); }
+.ma-page { --ma-scene: 18.5rem; --ma-win: 88px; --ma-lose: 68px; min-width: 0; }
+.ma-top > .t-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }   /* the picked tab says it on the phone */
+.ma-top > .tabs { gap: var(--s-5); }
+:root .ma-top > .tabs > .tab { min-width: 44px; min-height: 48px; padding-block: var(--s-3) 10px; text-decoration: none; }
+
+/* ---------- 2 The lead ---------- */
+.ma-lead[hidden] { display: none; } .ma-lead[hidden] + .ma-names:not([hidden]), .ma-lead[hidden] + .ma-names[hidden] + .ma-list { margin-top: var(--s-5); }
+.ma-scene--wait { height: var(--ma-scene); border-radius: 0; }
+.ma-lead-main > .ma-scene, .ma-match > .ma-scene { margin-inline: calc(-1 * var(--edge)); }
+.ma-scene { --scene-h: var(--ma-scene); }
+.ma-match > .acts, .ma-facts { margin-top: var(--gap-strip); }
+.ma-facts { display: flex; align-items: flex-end; gap: var(--s-4); } .ma-facts > :is(.facts, .record-fig, p) { flex: 1 1 0; min-width: 0; } .ma-facts .fact-lab { margin: 0; }
+/* Two decks face to face: the winner takes the larger half, the seam leans towards the loser. Both dissolve into one ground. */
+.ma-scene--two { --fade-a: 38%; --fade-b: 66%; }
+.ma-scene--two > .ma-one { right: 40%; clip-path: polygon(0 0, 100% 0, calc(100% - var(--s-6)) 100%, 0 100%); }
+.ma-scene--two > .ma-two { left: 60%; margin-left: calc(-1 * var(--s-6) + 2px); clip-path: polygon(var(--s-6) 0, 100% 0, 100% 100%, 0 100%); }
+.ma-who > a { display: flex; align-items: center; gap: var(--s-2); min-width: 0; color: inherit; text-decoration: none; } .ma-who > a::after { content: ''; position: absolute; inset: calc(-1 * var(--ma-scene)) 0 calc(-1 * var(--s-5)); }   /* the whole scene is the way to the deck */
+.ma-who { max-width: 100%; }
+
+/* ---------- 3 The head of the list: heading left, the one Filters button right ---------- */
+.ma-bar { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); }
+.ma-bar > .t-heading { flex: 1 1 0; min-width: 0; } .ma-bar > .btn { flex: none; }
+.ma-find:empty { display: none; }
+.ma-tags { display: flex; flex-wrap: wrap; gap: var(--s-3); margin-top: var(--gap-head); } .ma-tags[hidden] { display: none; }
+.ma-tags > .tag { position: relative; max-width: 100%; } .ma-tags > .tag::after { content: ''; position: absolute; inset: -8px -4px; }   /* 44 for a finger */
+
+/* ---------- 4 A round and its rows ---------- */
+.ma-round { margin-top: var(--s-5); } .ma-round > .rows { margin-top: var(--s-2); }
+.ma-round > .t-strong { position: sticky; top: calc(var(--topbar-h, 0px) + var(--people-bar-h, 0px)); z-index: 2; margin-inline: calc(-1 * var(--edge)); padding: var(--s-2) var(--edge); background: var(--page); }
+.ma-row { --art-w: 0px; }
+.ma-row .item > .versus { flex: 1 1 0; min-width: 0; grid-template-columns: var(--ma-win) minmax(0, 1fr) var(--ma-win); }
+.ma-row .versus > .art { width: var(--ma-lose); height: calc(var(--ma-lose) * .75); }
+.ma-row .versus > .art:last-child { justify-self: end; }
+.ma-row .versus > .art.is-win { width: var(--ma-win); height: calc(var(--ma-win) * .75); }
+.ma-row .item > .versus { min-height: calc(var(--ma-win) * .75); } .ma-row .versus > .is-bye { visibility: hidden; }
+.ma-mid { display: grid; min-width: 0; text-align: center; }
+.rows .ma-mid > .item-desc { margin: 0; } .rows .ma-mid > * { white-space: normal; text-wrap: balance; overflow-wrap: break-word; }
+.ma-row.is-bare .versus { grid-template-columns: minmax(0, 1fr); min-height: 48px; } .ma-row.is-bare .ma-mid { text-align: left; }   /* no list on either side: words only */
+.ma-row > .row-more { display: grid; gap: var(--s-4); padding: 0 var(--rows-out) var(--s-5); }
+.ma-row .tile-text { padding: var(--s-2) var(--s-3); }
+.is-followed[data-pid]::before { content: '\2605\00a0'; content: '\2605\00a0' / 'followed '; }
+.ma-shown { margin-top: var(--s-5); text-align: center; } .ma-shown:empty { display: none; }
+#players-more { margin-top: var(--s-3); }
+#matches-list > .empty { padding-block: var(--s-7); } .empty-foot { margin-top: var(--s-4); }
+
+img[data-ma-art].loaded + .art-name, img[data-pair-art].loaded + .art-name { display: none; }   /* the name stood in for the picture */
+
+/* ---------- 5 First load: the shapes of the rows ---------- */
+.ma-skel { margin-top: var(--s-6); }
+.ma-skel-row { display: grid; grid-template-columns: var(--ma-win) minmax(0, 1fr) var(--ma-win); align-items: center; gap: var(--s-4); min-height: 90px; }
+.ma-skel-row > .skeleton { height: calc(var(--ma-win) * .75); } .ma-skel-row > .skeleton:nth-child(2) { height: var(--s-5); }
+
+/* ---------- 6 Names to pick from, decks, the note ---------- */
+#matches-names[hidden], #matches-decks[hidden], #matches-notice[hidden] { display: none; }
+#matches-names .item.row-m { width: 100%; } #matches-names .rows { margin-top: var(--gap-head); }
+#matches-decks > .tiles-swipe { margin-top: var(--gap-head); }
+button.tile { font: inherit; text-align: left; cursor: pointer; }
+#matches-notice .fold-body > .acts { margin-top: var(--s-3); }
+
+/* ---------- 7 The filter sheet ---------- */
+:is(#people-filters, #pair-sheet, #ma-why).sheet { --sh-x: var(--edge); padding: 0; } :is(#people-filters, #pair-sheet, #ma-why).sheet::before { content: none; }   /* the head brings the grip and the edge */
+.ma-fields { display: grid; gap: var(--s-4); align-content: start; }
+.ma-field { display: grid; gap: var(--s-1); } .ma-field[hidden], .ma-fields > [hidden] { display: none; }
+.ma-field .select { width: 100%; min-height: 44px; } #ma-search, #ma-search > input { min-height: 44px; } #ma-find-home:empty { display: none; }
+.ma-filters .sheet-footer > .acts { flex: 1 1 100%; }
+.ma-why { display: grid; gap: var(--s-3); padding-bottom: var(--s-6); }
+
+/* ---------- 8 The matchup sheet: who, how it goes, at most six facts, the ways on ---------- */
+#pair-sheet.sheet { height: auto; max-height: 92dvh; }
+#pair-sheet > .sheet-body { display: grid; gap: var(--s-4); align-content: start; }
+.ma-duel { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-2); align-items: end; }
+.ma-duel.is-favorable { grid-template-columns: 3fr 2fr; } .ma-duel.is-unfavorable { grid-template-columns: 2fr 3fr; }
+.ma-duel > .art:only-child { grid-column: 1 / -1; aspect-ratio: 2; }
+#pair-top > .bar { margin-block: var(--s-3) var(--s-2); } #pair-top > .bar:not(.bar--range) { margin-bottom: var(--s-4); } #pair-top > :is(.record-fig, .marks-fig) { margin-top: var(--s-5); }
+#pair-actions { --edge: var(--sh-x); } #pair-actions[hidden] { display: none; }
+#pair-actions > .item { width: 100%; } :is(#pair-actions, #matches-names) .item-media.art { background: var(--tint); } :is(#pair-actions, #matches-names) .art-name { display: none; } #pair-actions > .pair-cards, #pair-actions > .pair-nocards { min-height: var(--row-m); padding: var(--s-3) var(--rows-out); display: grid; align-items: center; }
+.ma-wait > .skeleton { display: block; height: var(--s-6); width: 60%; } #pair-top > .ma-wait > .skeleton { height: 96px; width: 100%; }
+#pair-sheet .sheet-footer > .acts { flex: 1 1 100%; }
+
+@media (max-width: 379px) { .ma-page { --ma-win: 80px; --ma-lose: 60px; } }
+
+/* ---------- 9 Wider ---------- */
+@media (min-width: 641px) {
+  .ma-page { --ma-scene: 26.25rem; --ma-win: 128px; --ma-lose: 96px; }
+  .ma-lead :is(.scene, .ma-scene--wait) { border-radius: var(--r-tile); margin-inline: 0; }
+  .ma-top { padding-top: var(--s-5); } .ma-lead { margin-top: var(--s-4); }
+  .ma-match > .acts { grid-template-columns: repeat(2, 200px); }
+  .ma-skel-row { min-height: 112px; }
+}
+@media (min-width: 1024px) {
+  .ma-page { --ma-scene: 32.5rem; --ma-win: 120px; --ma-lose: 92px; }
+  .ma-top { display: flex; align-items: center; justify-content: space-between; gap: var(--s-5); padding-top: var(--s-6); }
+  .ma-top > .t-title { position: static; width: auto; height: auto; clip-path: none; }
+  .ma-lead { margin-top: var(--s-5); }
+  .ma-lead.has-side { display: grid; grid-template-columns: minmax(0, 8fr) minmax(0, 4fr); gap: var(--gutter); }
+  .ma-lead.has-side > .ma-side { display: grid; grid-template-rows: 1fr 1fr; gap: var(--gutter); min-width: 0; }
+  .ma-side:empty { display: none; }
+  /* the acts stand in the scene, on its ground, as on the dashboard's lead */
+  .ma-match { position: relative; }
+  .ma-match > .scene > .scene-text { inset-inline: var(--s-7); bottom: calc(var(--s-7) + 48px + var(--s-5)); }
+  .ma-match > .acts { position: absolute; left: var(--s-7); bottom: var(--s-7); z-index: 3; margin: 0; grid-template-columns: repeat(2, 176px); }
+  .ma-match:has(> .ma-facts) > .scene > .scene-text { bottom: var(--s-7); } .ma-match:has(> .ma-facts) > .acts { bottom: auto; top: calc(var(--ma-scene) - var(--s-7) - 48px); left: auto; right: var(--s-7); grid-template-columns: 176px; }
+  .ma-facts { max-width: var(--text-max); margin-top: var(--s-5); }
+  .ma-find { flex: 0 0 320px; margin-left: auto; }
+  .ma-round { margin-top: var(--s-6); }
+  .ma-round > .rows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--gutter); align-items: start; box-shadow: none; }
+  .ma-round > .rows > li { border-top: 1px solid var(--hair); } .ma-round > .t-strong { margin-inline: calc(-1 * var(--s-2)); padding-inline: var(--s-2); }
+  #players-more { width: 320px; margin-inline: auto; }
+  .ma-mid > .item-desc { font-size: var(--fs-body); line-height: var(--lh-body); }
+  #pair-sheet.sheet { height: auto; max-height: none; }
+  #matches-notice, #matches-names .rows { max-width: var(--text-max); }
+}

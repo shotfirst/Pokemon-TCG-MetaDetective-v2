@@ -53,8 +53,8 @@ const rowsOf = sel => async page => {
       await rowsOf('#archetype-table tbody tr')(page);
       return 'division change to Masters ok';
     });
-    await visit(browser, size, '/decks', '/decks', rowsOf('#decks-table tbody tr'), async page => {
-      const before = await page.locator('#decks-table tbody tr').count();
+    await visit(browser, size, '/decks', '/decks', rowsOf('#decks-table details.deck-row'), async page => {
+      const before = await page.locator('#decks-table details.deck-row').count();
       if (mobile) {
         await page.click('#scope-chip');
         const opts = page.locator('.scope-opt');
@@ -68,7 +68,7 @@ const rowsOf = sel => async page => {
         await opts.first().click();
       }
       await page.waitForTimeout(3500);
-      const after = await rowsOf('#decks-table tbody tr')(page);
+      const after = await rowsOf('#decks-table details.deck-row')(page);
       return `tournament change ok (${before} -> ${after})`;
     });
     await visit(browser, size, '/decks/Basic', '/decks/Basic', '#signals-body .signal-row, #consensus-list .signal-group-label', async page => {
@@ -77,8 +77,7 @@ const rowsOf = sel => async page => {
       await page.click('#copy-consensus-btn');
       await page.waitForFunction(() => window.__c.length > 0, null, { timeout: 5000 });
       const len = await page.evaluate(() => window.__c[0].split('\n').length);
-      await page.evaluate(() => { document.getElementById('best-more').open = true; }); // the lists of other events stand in a fold
-      await page.click('#players-browse');
+      await page.click('#best-other'); // wave 2: the lists of other events stand in the view ?view=lists
       await page.waitForSelector('.picker-row', { timeout: 10000 });
       await page.locator('.picker-row').first().click();
       await page.waitForSelector('#list-sheet.is-open #individual-list .card-row', { timeout: 15000 });
@@ -89,21 +88,20 @@ const rowsOf = sel => async page => {
       await page.evaluate(() => { window.__c = []; navigator.clipboard.writeText = async t => { window.__c.push(t); }; });
       await page.click('#copy-consensus-btn');
       await page.waitForFunction(() => window.__c.length > 0, null, { timeout: 5000 });
-      await page.evaluate(() => { document.getElementById('best-more').open = true; }); // the lists of other events stand in a fold
-      await page.click('#players-browse');
+      await page.click('#best-other'); // wave 2: the lists of other events stand in the view ?view=lists
       await page.waitForSelector('.picker-row', { timeout: 10000 });
       await page.locator('.picker-row').first().click();
       await page.waitForSelector('#list-sheet.is-open #individual-list .card-row', { timeout: 15000 });
       return 'copy ok, picker ok';
     });
-    await visit(browser, size, '/players', '/players', rowsOf('#winners-list .win-row'));
+    await visit(browser, size, '/players', '/players', rowsOf('#winners-list a.tile'));
     await visit(browser, size, '/players/' + info.p, '/players/' + info.p, async page => {
       await page.waitForSelector('#player-stat-grid *', { timeout: 60000 });
-      await page.waitForSelector('#rounds-table tbody tr', { timeout: 60000 });
-      return 'stats + ' + (await page.locator('#rounds-table tbody tr').count()) + ' round rows';
+      await page.waitForSelector('#rounds-list details.row-m', { timeout: 60000 });
+      return 'stats + ' + (await page.locator('#rounds-list details.row-m').count()) + ' round rows';
     });
-    await visit(browser, size, '/matches', '/matches', rowsOf('#matches-list .mrow, #matches-table tbody tr'));
-    await visit(browser, size, '/compare', '/compare', rowsOf('#compare-tbody tr'));
+    await visit(browser, size, '/matches', '/matches', rowsOf('#matches-list details.ma-row'));
+    await visit(browser, size, '/compare', '/compare', rowsOf('#compare-m-body details.cmp-item'));
     await visit(browser, size, '/quiz', '/quiz', async page => {
       await page.click('#quiz-start-btn');
       await page.waitForSelector('#quiz-options .quiz-option', { timeout: 15000 });

@@ -1,16 +1,17 @@
 {# Where to go from a page that has nothing to show: 404 and 500. #}
-<section class="card" aria-labelledby="places-h">
-  <h2 class="ds-h3" id="places-h">Or go to</h2>
-  <ul class="ds-list places">
+<section class="mod" aria-labelledby="places-h">
+  <h2 class="t-heading" id="places-h">Or go to</h2>
+  <div class="item-group rows rows--m places">
     {% for href, name, note in [
       ('/', 'Dashboard', 'What people play and what beats it'),
-      ('/decks?chip=all', 'All decks', 'Share, win rate and matchups of every deck'),
-      ('/players', 'Players', 'Winners and standings of every event'),
-      ('/matches', 'Matches', 'Every match, by deck, player or round'),
-      ('/compare', 'Compare divisions', 'Masters, Seniors and Juniors side by side'),
+      ('/decks?chip=all', 'All decks', 'Every deck, by share and win rate'),
+      ('/players', 'Players', 'Winners and standings'),
+      ('/top', 'Top cut', 'Who took the top places'),
+      ('/matches', 'Matches', 'By deck, player or round'),
+      ('/compare', 'Compare divisions', 'Masters, Seniors and Juniors'),
       ('/quiz', 'Deck Quiz', '10 questions to a deck that fits you'),
     ] %}
-    <li><a class="ds-row" href="{{ href }}"><span class="ds-row-main"><span class="ds-row-name">{{ name }}</span><span class="ds-row-note">{{ note }}</span></span><svg class="chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></a></li>
+    <a class="item row-m" data-does="go" href="{{ href }}"><span class="item-content"><span class="item-title">{{ name }}</span><span class="item-desc">{{ note }}</span></span><span class="item-actions"><i class="row-chev row-chev--go" aria-hidden="true"></i></span></a>
     {% endfor %}
-  </ul>
+  </div>
 </section>

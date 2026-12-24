@@ -993,6 +993,22 @@ def get_cached_card_image_record(cache_key: str) -> Optional[dict]:
         return dict(row) if row else None
 
 
+def get_cached_card_image_records(cache_keys: list[str]) -> dict:
+    """{cache_key: record} for the stored ones among *cache_keys*, 400 per query."""
+    keys, found = list(dict.fromkeys(cache_keys)), {}
+    with db_cursor() as cur:
+        for i in range(0, len(keys), 400):
+            part = keys[i:i + 400]
+            cur.execute(
+                "SELECT cache_key, cached_at, image_url, source, status, last_error "
+                f"FROM card_image_cache WHERE cache_key IN ({','.join('?' * len(part))})",
+                tuple(part))
+            for row in cur.fetchall():
+                record = dict(row)
+                found[record.pop("cache_key")] = record
+    return found
+
+
 def set_cached_card_image(
     cache_key: str,
     image_url: Optional[str],

@@ -155,7 +155,7 @@ PERSONALITY_TYPES: list[dict] = [
         "emoji": "💪",
         "color": "#F97316",
         "anchor": {"a": +2, "c": 0, "r": 0, "x": 3},
-        "blurb": "Straightforward, big-damage Pokémon and a clear plan: KO their stuff before they KO yours.",
+        "blurb": "You like big-damage Pokémon: KO their stuff before they KO yours.",
         "tagline": "One Pokémon. One job. KO.",
     },
     {

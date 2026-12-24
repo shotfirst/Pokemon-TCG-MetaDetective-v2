@@ -1,66 +1,44 @@
 {% extends "base.html" %}
-{% block title %}Changelog · MetaDetective{% endblock %}
-{% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/page-settings.css') }}?v={{ static_v }}" />{% endblock %}
+{% block title %}What is new · MetaDetective{% endblock %}
+{% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/pages/tools.css') }}?v={{ static_v }}" />{% endblock %}
 {% block content %}
-<div class="tool-page">
-<a class="back-link" href="/" onclick="if (document.referrer.indexOf(location.origin + '/') === 0 &amp;&amp; history.length > 1) { history.back(); return false; }">&larr; Back</a>
-<div class="ds-pagehead">
-<section class="hero">
-  <h1 class="page-title">Changelog</h1>
-  <p class="page-sub">Version history, new features, and improvements to MetaDetective.</p>
-</section>
-</div>
-
-<div class="ds-grid changelog-grid">
-<div class="changelog-feed card ds-c7">
-  <article class="changelog-entry" id="v4-0-0">
-    <div class="cl-version-pill">v4.0.0</div>
-    <div class="cl-body">
-      <div class="cl-meta">
-        <time class="cl-date">December 24, 2026</time>
-        <span class="badge cl-badge">Major release</span>
-      </div>
-      <h2 class="cl-title">Copy a winning list, see who made the cut, and plan your nine rounds</h2>
-      <ul class="cl-lead">
-        <li><strong>Copy a list for TCG Live.</strong> On any <a href="/decks">deck page</a>, press Copy best list. It names whose list you get. Best 5 lists and Edit sit beside it.</li>
-        <li><strong>See who made the cut.</strong> <a href="/top">Top cut</a> shows which decks took the top places at an event. Pick top 8, 16, 32, 64 or 128. Smaller divisions open on a smaller cut.</li>
-        <li><strong>Compare the best lists.</strong> On a <a href="/decks">deck page</a>, Best lists shows Best placed or Most alike, the cards that differ, and the rounds of the list you pick.</li>
+<div class="tools">
+<h1 class="t-title">What is new</h1>
+<article class="mod changelog-entry" id="v4-0-0">
+  <p class="t-label">v4.0.0, 24 Dec 2026</p>
+  <h2 class="t-heading">Copy a winning list, see who made the cut, and plan your nine rounds</h2>
+  <ul class="cl-lead">
+        <li><strong>Copy a list for TCG Live.</strong> On any <a class="btn btn-link" data-does="go" href="/decks">deck page</a>, press Copy best list. It names whose list you get. Best 5 lists and Edit sit beside it.</li>
+        <li><strong>See who made the cut.</strong> <a class="btn btn-link" data-does="go" href="/top">Top cut</a> shows which decks took the top places at an event. Pick top 8, 16, 32, 64 or 128. Smaller divisions open on a smaller cut.</li>
+        <li><strong>Compare the best lists.</strong> On a <a class="btn btn-link" data-does="go" href="/decks">deck page</a>, Best lists shows Best placed or Most alike, the cards that differ, and the rounds of the list you pick.</li>
       </ul>
-      <details class="cl-tech">
-        <summary>More in this release</summary>
-      <ul class="cl-list">
-        <li><strong>Build your 60.</strong> Start your list, on each <a href="/decks">deck page</a>, begins with the shared cards. Fill the open slots, then copy or share. At 60 cards, press + and pick the card to take out.</li>
-        <li><strong>Pin your deck in one tap.</strong> Use the pin in Find a deck, or on the deck's page. It is then marked on the <a href="/">Dashboard</a>, Decks, Players, <a href="/matches">Matches</a> and <a href="/compare">Compare</a>.</li>
-        <li><strong>Open a deck from its name.</strong> Deck names and pictures lead to the deck. On the <a href="/">matchup board</a>, press a number to see that matchup.</li>
-        <li><strong>Plan your nine rounds.</strong> Your matchups, on each <a href="/decks">deck page</a>, shows about how many wins to expect and the usual range.</li>
-        <li><strong>Find the latest winners.</strong> They lead the <a href="/players">Players page</a>, event by event.</li>
-        <li><strong>Read the answer first.</strong> <a href="/compare">Compare</a> opens with the biggest difference between two divisions. <a href="/matches">Matches</a> shows a deck's record above its matches.</li>
+  <div class="item-group rows folds"><details class="fold cl-more"><summary class="item" data-does="fold"><span class="item-content"><span class="item-title">More in this release</span></span><span class="item-actions"><i class="row-chev" aria-hidden="true"></i></span></summary><div class="fold-body"><ul class="cl-list">
+        <li><strong>Build your 60.</strong> Start your list, on each <a class="btn btn-link" data-does="go" href="/decks">deck page</a>, begins with the shared cards. Fill the open slots, then copy or share. At 60 cards, press + and pick the card to take out.</li>
+        <li><strong>Pin your deck in one tap.</strong> Use the pin in Find a deck, or on the deck's page. It is then marked on the <a class="btn btn-link" data-does="go" href="/">Dashboard</a>, Decks, Players, <a class="btn btn-link" data-does="go" href="/matches">Matches</a> and <a class="btn btn-link" data-does="go" href="/compare">Compare</a>.</li>
+        <li><strong>Open a deck from its name.</strong> Deck names and pictures lead to the deck. On the <a class="btn btn-link" data-does="go" href="/">matchup board</a>, press a number to see that matchup.</li>
+        <li><strong>Plan your nine rounds.</strong> Your matchups, on each <a class="btn btn-link" data-does="go" href="/decks">deck page</a>, shows about how many wins to expect and the usual range.</li>
+        <li><strong>Find the latest winners.</strong> They lead the <a class="btn btn-link" data-does="go" href="/players">Players page</a>, event by event.</li>
+        <li><strong>Read the answer first.</strong> <a class="btn btn-link" data-does="go" href="/compare">Compare</a> opens with the biggest difference between two divisions. <a class="btn btn-link" data-does="go" href="/matches">Matches</a> shows a deck's record above its matches.</li>
         <li><strong>Search from any page.</strong> Find a deck or player sits in the top bar. Each deck shows the matchup that costs it most. Press / on a keyboard.</li>
         <li><strong>See when a round was an upset.</strong> A player's page shows how often that deck usually wins each matchup, and marks the rounds that went the other way.</li>
-        <li><strong>Put two side by side.</strong> Tick two decks on <a href="/decks">Decks</a>. On a deck page, open Lists from other events and divisions to set lists side by side.</li>
-        <li><strong>Trust the numbers more.</strong> Lists with two prints of a card are being repaired over several hours. On <a href="/decks">deck pages</a>, trend arrows, card effects and version winners need stronger proof. Off meta picks do too.</li>
-        <li><strong>One design, steadier pages.</strong> Cards, buttons and tables now match on every page. A popular <a href="/decks">deck page</a> loads much faster after a restart.</li>
-        <li><strong>Earlier changes in v4.</strong> Players with no published list are not counted as a deck, so shares, ranks and trends moved. Day 1 and Day 2 win rates count only that day's rounds. <a href="/matches">Matches</a> searches every match, and <a href="/settings">Settings</a> shows how complete each event is.</li>
-      </ul>
-      </details>
-    </div>
-  </article>
+        <li><strong>Put two side by side.</strong> Tick two decks on <a class="btn btn-link" data-does="go" href="/decks">Decks</a>. On a deck page, open Lists from other events and divisions to set lists side by side.</li>
+        <li><strong>Trust the numbers more.</strong> Lists with two prints of a card are being repaired over several hours. On <a class="btn btn-link" data-does="go" href="/decks">deck pages</a>, trend arrows, card effects and version winners need stronger proof. Off meta picks do too.</li>
+        <li><strong>Read it without a network.</strong> Pages you opened before still open, and say when they were saved. Settings, the quiz and card pictures need a connection.</li>
+        <li><strong>One design, steadier pages.</strong> Cards, buttons and tables now match on every page. A popular <a class="btn btn-link" data-does="go" href="/decks">deck page</a> loads much faster after a restart.</li>
+        <li><strong>Earlier changes in v4.</strong> Players with no published list are not counted as a deck, so shares, ranks and trends moved. Day 1 and Day 2 win rates count only that day's rounds. <a class="btn btn-link" data-does="go" href="/matches">Matches</a> searches every match, and <a class="btn btn-link" data-does="go" href="/settings">Settings</a> shows how complete each event is.</li>
+      </ul></div></details></div>
+</article>
 
-  <article class="changelog-entry" id="v3-2-0">
-    <div class="cl-version-pill">v3.2.0</div>
-    <div class="cl-body">
-      <div class="cl-meta">
-        <time class="cl-date">November 1, 2026</time>
-        <span class="badge cl-badge">Release</span>
-      </div>
-      <h2 class="cl-title">Release 2: Masters by default, signal cards, round by round, version choices</h2>
-      <ul class="cl-lead">
-        <li>Masters shows first, and you can pick <a href="/?t=last6w">Last 6 weeks</a>.</li>
-        <li><a href="/decks">Deck pages</a> can project your wins over a 9 round Day 1.</li>
-        <li>See which <a href="/decks">card splits of a deck</a> win more.</li>
+<section class="mod" aria-labelledby="cl-old">
+<h2 class="t-heading" id="cl-old">Earlier versions</h2>
+<div class="item-group rows folds">
+<details class="fold changelog-entry" id="v3-2-0"><summary class="item" data-does="fold"><span class="item-content"><span class="item-title">Masters first, version choices</span><span class="item-desc">v3.2.0, 1 Nov 2026</span></span><span class="item-actions"><i class="row-chev" aria-hidden="true"></i></span></summary>
+<div class="fold-body"><p class="t-strong">Release 2: Masters by default, signal cards, round by round, version choices</p>
+  <ul class="cl-lead">
+        <li>Masters shows first, and you can pick <a class="btn btn-link" data-does="go" href="/?t=last6w">Last 6 weeks</a>.</li>
+        <li><a class="btn btn-link" data-does="go" href="/decks">Deck pages</a> can project your wins over a 9 round Day 1.</li>
+        <li>See which <a class="btn btn-link" data-does="go" href="/decks">card splits of a deck</a> win more.</li>
       </ul>
-      <details class="cl-tech">
-        <summary>Technical notes</summary>
       <ul class="cl-list">
         <li><strong>Masters is the default division</strong> and the scope bar gains a Last 6 weeks option.</li>
         <li><strong>Dashboard signal cards.</strong> Three to seven rule-based cards replace the three fixed insight cards. They load from a new endpoint, /api/signal-cards, because /api/insights stays a plain list.</li>
@@ -70,24 +48,13 @@
         <li><strong>Removed: counters_d1 and counters_d2.</strong> These two keys were always empty and were announced as going away last release. They are gone from the API response.</li>
         <li><strong>Backup check no longer starves.</strong> Decklist backfills pause while a backup verify runs, and a verify stops after 300 seconds and records a timeout.</li>
       </ul>
-      </details>
-    </div>
-  </article>
-
-  <article class="changelog-entry" id="v3-1-1">
-    <div class="cl-version-pill">v3.1.1</div>
-    <div class="cl-body">
-      <div class="cl-meta">
-        <time class="cl-date">October 31, 2026</time>
-        <span class="badge cl-badge">Patch</span>
-      </div>
-      <h2 class="cl-title">Memory fix for dashboard outages after a restart</h2>
-      <ul class="cl-lead">
-        <li>Fixes <a href="/">dashboard panels</a> that failed to load after a restart.</li>
-        <li>A <a href="/decks">deck page</a> can still be slow the first time after a restart.</li>
+</div></details>
+<details class="fold changelog-entry" id="v3-1-1"><summary class="item" data-does="fold"><span class="item-content"><span class="item-title">Fix for panels that failed to load</span><span class="item-desc">v3.1.1, 31 Oct 2026</span></span><span class="item-actions"><i class="row-chev" aria-hidden="true"></i></span></summary>
+<div class="fold-body"><p class="t-strong">Memory fix for dashboard outages after a restart</p>
+  <ul class="cl-lead">
+        <li>Fixes <a class="btn btn-link" data-does="go" href="/">dashboard panels</a> that failed to load after a restart.</li>
+        <li>A <a class="btn btn-link" data-does="go" href="/decks">deck page</a> can still be slow the first time after a restart.</li>
       </ul>
-      <details class="cl-tech">
-        <summary>Technical notes</summary>
       <ul class="cl-list">
         <li><strong>Backups upload in pieces.</strong> Backups now send the database in 8 MB chunks instead of reading the whole file into memory first. That read had pushed the app past its memory limit and caused the dashboard panels to return 503 errors after a restart.</li>
         <li><strong>Startup backup waits for warm-up.</strong> The first backup after a restart now starts only after the dashboard cache has finished warming, so the two no longer compete for memory.</li>
@@ -97,24 +64,13 @@
         <li><strong>Known issue: slow first deck load.</strong> The first visit to a deck page after a restart can take several seconds (5 seconds for the Basic deck data, up to 28 seconds for the full page on a fresh instance). Later visits load in about a tenth of a second.</li>
         <li><strong>Known issue: backup check not finishing.</strong> The live startup backup uploads, but its follow-up comparison against the live database had not reported a result after more than 15 minutes, so the backup record still reads "unverified".</li>
       </ul>
-      </details>
-    </div>
-  </article>
-
-  <article class="changelog-entry" id="v3-1">
-    <div class="cl-version-pill">v3.1</div>
-    <div class="cl-body">
-      <div class="cl-meta">
-        <time class="cl-date">October 2026</time>
-        <span class="badge cl-badge">Major release</span>
-      </div>
-      <h2 class="cl-title">Shorter deck pages, a players page that loads in pieces, and a five-item mobile bar</h2>
-      <ul class="cl-lead">
-        <li><a href="/decks">Deck pages</a> open with the win rate, then your bad and good matchups.</li>
-        <li>The <a href="/players">Players page</a> has name search and a Standings or Matches switch.</li>
+</div></details>
+<details class="fold changelog-entry" id="v3-1"><summary class="item" data-does="fold"><span class="item-content"><span class="item-title">Shorter deck pages, quicker Players</span><span class="item-desc">v3.1, Oct 2026</span></span><span class="item-actions"><i class="row-chev" aria-hidden="true"></i></span></summary>
+<div class="fold-body"><p class="t-strong">Shorter deck pages, a players page that loads in pieces, and a five-item mobile bar</p>
+  <ul class="cl-lead">
+        <li><a class="btn btn-link" data-does="go" href="/decks">Deck pages</a> open with the win rate, then your bad and good matchups.</li>
+        <li>The <a class="btn btn-link" data-does="go" href="/players">Players page</a> has name search and a Standings or Matches switch.</li>
       </ul>
-      <details class="cl-tech">
-        <summary>Technical notes</summary>
       <ul class="cl-list">
         <li><strong>Deck page leads with a verdict</strong> — win rate against the field, tier, trend and Day 2 rate sit at the top, followed by the matchups where the deck struggles and where it wins. Every matchup opens its own deck page.</li>
         <li><strong>Start your list</strong> — the core is the cards at least 80% of complete lists agree on, with the flex slots below it. Real Day 2 lists that differ by five or more cards open in a viewer with copy and image export.</li>
@@ -124,24 +80,13 @@
         <li><strong>Mobile bar</strong> — Dashboard, Decks, Players, Compare, Quiz.</li>
         <li><strong>Smaller changes</strong> — a Consistency info tip on the decks list, an "Open deck" link on dashboard insight cards, and deck, tournament and compare links now apply their filters on load.</li>
       </ul>
-      </details>
-    </div>
-  </article>
-
-  <article class="changelog-entry" id="v3-0">
-    <div class="cl-version-pill">v3.0</div>
-    <div class="cl-body">
-      <div class="cl-meta">
-        <time class="cl-date">May 2026</time>
-        <span class="badge cl-badge">Major release</span>
-      </div>
-      <h2 class="cl-title">Day 1 vs Day 2 analytics, conversion module, and counter tabs</h2>
-      <ul class="cl-lead">
-        <li>See how each deck <a href="/">converts from Day 1 to Day 2</a>.</li>
-        <li>Filter the <a href="/">dashboard</a> to Day 1 or Day 2.</li>
+</div></details>
+<details class="fold changelog-entry" id="v3-0"><summary class="item" data-does="fold"><span class="item-content"><span class="item-title">Day 1 against Day 2</span><span class="item-desc">v3.0, May 2026</span></span><span class="item-actions"><i class="row-chev" aria-hidden="true"></i></span></summary>
+<div class="fold-body"><p class="t-strong">Day 1 vs Day 2 analytics, conversion module, and counter tabs</p>
+  <ul class="cl-lead">
+        <li>See how each deck <a class="btn btn-link" data-does="go" href="/">converts from Day 1 to Day 2</a>.</li>
+        <li>Filter the <a class="btn btn-link" data-does="go" href="/">dashboard</a> to Day 1 or Day 2.</li>
       </ul>
-      <details class="cl-tech">
-        <summary>Technical notes</summary>
       <ul class="cl-list">
         <li><strong>Conversion module</strong> — new dashboard section showing how each archetype converts from Day 1 to Day 2, with Day-1 win rate, Day-2 win rate, and the delta between them.</li>
         <li><strong>Day-split counters on deck detail</strong> — the "Top Counter Decks" section now has Overall / Day 1 / Day 2 tabs so you can see which decks counter best in the deep rounds.</li>
@@ -153,24 +98,13 @@
         <li><strong>Copy-link button removed</strong> — the toolbar copy-link button has been retired; shareable links are available via the browser address bar.</li>
         <li><strong>Changelog page</strong> — this page, accessible from the footer, tracks all notable changes.</li>
       </ul>
-      </details>
-    </div>
-  </article>
-
-  <article class="changelog-entry" id="v2-5">
-    <div class="cl-version-pill">v2.5</div>
-    <div class="cl-body">
-      <div class="cl-meta">
-        <time class="cl-date">April 2026</time>
-        <span class="badge cl-badge">Feature update</span>
-      </div>
-      <h2 class="cl-title">Deck detail hero, gallery view, and per-player filtering</h2>
-      <ul class="cl-lead">
-        <li>See <a href="/decks">decklists as card art</a> and export them to TCG Live.</li>
-        <li><a href="/players">Filter players</a> by country.</li>
+</div></details>
+<details class="fold changelog-entry" id="v2-5"><summary class="item" data-does="fold"><span class="item-content"><span class="item-title">Lists as card art, players by country</span><span class="item-desc">v2.5, Apr 2026</span></span><span class="item-actions"><i class="row-chev" aria-hidden="true"></i></span></summary>
+<div class="fold-body"><p class="t-strong">Deck detail hero, gallery view, and per-player filtering</p>
+  <ul class="cl-lead">
+        <li>See <a class="btn btn-link" data-does="go" href="/decks">decklists as card art</a> and export them to TCG Live.</li>
+        <li><a class="btn btn-link" data-does="go" href="/players">Filter players</a> by country.</li>
       </ul>
-      <details class="cl-tech">
-        <summary>Technical notes</summary>
       <ul class="cl-list">
         <li><strong>Deck vitals hero</strong> — full-bleed card-art background with key stats displayed at a glance on the deck detail page.</li>
         <li><strong>Gallery view</strong> — switch between list and gallery (card-art grid) on consensus and individual decklists.</li>
@@ -179,24 +113,13 @@
         <li><strong>TCG Live export</strong> — copy or export any decklist in TCG Live import format.</li>
         <li><strong>Country filter</strong> — filter the players table by country using the new country dropdown, with flags.</li>
       </ul>
-      </details>
-    </div>
-  </article>
-
-  <article class="changelog-entry" id="v2-0">
-    <div class="cl-version-pill">v2.0</div>
-    <div class="cl-body">
-      <div class="cl-meta">
-        <time class="cl-date">March 2026</time>
-        <span class="badge cl-badge">Major release</span>
-      </div>
-      <h2 class="cl-title">MetaDetective rebrand, quiz, and multi-tournament support</h2>
-      <ul class="cl-lead">
-        <li>Take the <a href="/quiz">deck quiz</a> and share your result.</li>
-        <li>Pick several tournaments, and <a href="/compare">compare Masters, Seniors and Juniors</a>.</li>
+</div></details>
+<details class="fold changelog-entry" id="v2-0"><summary class="item" data-does="fold"><span class="item-content"><span class="item-title">Deck quiz, several events, Compare</span><span class="item-desc">v2.0, Mar 2026</span></span><span class="item-actions"><i class="row-chev" aria-hidden="true"></i></span></summary>
+<div class="fold-body"><p class="t-strong">MetaDetective rebrand, quiz, and multi-tournament support</p>
+  <ul class="cl-lead">
+        <li>Take the <a class="btn btn-link" data-does="go" href="/quiz">deck quiz</a> and share your result.</li>
+        <li>Pick several tournaments, and <a class="btn btn-link" data-does="go" href="/compare">compare Masters, Seniors and Juniors</a>.</li>
       </ul>
-      <details class="cl-tech">
-        <summary>Technical notes</summary>
       <ul class="cl-list">
         <li><strong>MetaDetective branding</strong> — new Pokéball + deerstalker logo, gradient wordmark, and polished design system.</li>
         <li><strong>Deck Recommender Quiz</strong> — gamified personality quiz recommends the best archetype for your playstyle with shareable result tokens.</li>
@@ -206,23 +129,12 @@
         <li><strong>Insights carousel</strong> — horizontal scroll through auto-generated insights (most played, sleeper, overplayed, etc.).</li>
         <li><strong>Division pills with player counts</strong> — each division tab shows the number of players for the current filter.</li>
       </ul>
-      </details>
-    </div>
-  </article>
-
-  <article class="changelog-entry" id="v1-0">
-    <div class="cl-version-pill">v1.0</div>
-    <div class="cl-body">
-      <div class="cl-meta">
-        <time class="cl-date">February 2026</time>
-        <span class="badge cl-badge">Initial release</span>
-      </div>
-      <h2 class="cl-title">Initial release: scraper, matchup matrix, and deck anatomy</h2>
-      <ul class="cl-lead">
-        <li><a href="/">Matchup grid, deck usage against win rate</a>, <a href="/decks">deck pages</a> and <a href="/players">player standings</a>.</li>
+</div></details>
+<details class="fold changelog-entry" id="v1-0"><summary class="item" data-does="fold"><span class="item-content"><span class="item-title">The first release</span><span class="item-desc">v1.0, Feb 2026</span></span><span class="item-actions"><i class="row-chev" aria-hidden="true"></i></span></summary>
+<div class="fold-body"><p class="t-strong">Initial release: scraper, matchup matrix, and deck anatomy</p>
+  <ul class="cl-lead">
+        <li><a class="btn btn-link" data-does="go" href="/">Matchup grid, deck usage against win rate</a>, <a class="btn btn-link" data-does="go" href="/decks">deck pages</a> and <a class="btn btn-link" data-does="go" href="/players">player standings</a>.</li>
       </ul>
-      <details class="cl-tech">
-        <summary>Technical notes</summary>
       <ul class="cl-list">
         <li><strong>Tournament scraper</strong> — scrapes standings, pairings, and decklists from labs.limitlesstcg.com into a local SQLite database.</li>
         <li><strong>Head-to-head matchup matrix</strong> — top archetype cross-table with win rate heat-map coloring and click-through to match details.</li>
@@ -232,24 +144,12 @@
         <li><strong>Settings page</strong> — password-gated admin interface for adding and removing tournaments.</li>
         <li><strong>Daily auto-refresh</strong> — APScheduler job refreshes all tournament data at midnight UTC.</li>
       </ul>
-      </details>
-    </div>
-  </article>
-
+</div></details>
 </div>
-<nav class="card ds-c5 changelog-nav" aria-labelledby="cl-nav-h">
-  <div class="card-head"><h2 id="cl-nav-h">All versions</h2></div>
-  <ol class="ds-list">
-    <li><a class="ds-row" href="#v4-0-0"><span class="cl-nav-v">v4.0.0</span><span class="ds-row-main">Copy a winning list, top cut, nine rounds</span><span class="cl-nav-d">Dec 2026</span></a></li>
-    <li><a class="ds-row" href="#v3-2-0"><span class="cl-nav-v">v3.2.0</span><span class="ds-row-main">Masters first, version choices</span><span class="cl-nav-d">Nov 2026</span></a></li>
-    <li><a class="ds-row" href="#v3-1-1"><span class="cl-nav-v">v3.1.1</span><span class="ds-row-main">Fix for panels that failed to load</span><span class="cl-nav-d">Oct 2026</span></a></li>
-    <li><a class="ds-row" href="#v3-1"><span class="cl-nav-v">v3.1</span><span class="ds-row-main">Shorter deck pages, quicker Players</span><span class="cl-nav-d">Oct 2026</span></a></li>
-    <li><a class="ds-row" href="#v3-0"><span class="cl-nav-v">v3.0</span><span class="ds-row-main">Day 1 against Day 2</span><span class="cl-nav-d">May 2026</span></a></li>
-    <li><a class="ds-row" href="#v2-5"><span class="cl-nav-v">v2.5</span><span class="ds-row-main">Lists as card art, players by country</span><span class="cl-nav-d">Apr 2026</span></a></li>
-    <li><a class="ds-row" href="#v2-0"><span class="cl-nav-v">v2.0</span><span class="ds-row-main">Deck quiz, several events, Compare</span><span class="cl-nav-d">Mar 2026</span></a></li>
-    <li><a class="ds-row" href="#v1-0"><span class="cl-nav-v">v1.0</span><span class="ds-row-main">The first release</span><span class="cl-nav-d">Feb 2026</span></a></li>
-  </ol>
-</nav>
+</section>
 </div>
-</div>
+{% endblock %}
+{% block scripts %}
+{# An address with a version opens that version. #}
+<script>(function () { function open() { var d = location.hash && document.getElementById(location.hash.slice(1)); if (d && d.tagName === 'DETAILS') { d.open = true; d.scrollIntoView(); } } open(); addEventListener('hashchange', open); })();</script>
 {% endblock %}

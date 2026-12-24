@@ -1,0 +1,337 @@
+/* space.css: the ground of the system (plan v3 = study/PLAN-v2.md + PLAN-v3-ADDENDUM.md + study/KIT.md). Loaded last of the shared files.
+   Controls and parts come from Untitled UI and shadcn through ui-kit.css (branch kit); nothing here redraws one of them.
+   1 tokens: type, space, depth, motion   2 type roles   3 page, module, grid recipes   4 rows (Row M, Row L) on shadcn's item
+   5 tile   6 fact strip   7 fold   8 see all   9 (sheet: the kit's)   10 bars   How to use each: study/SYSTEM-USE.md
+   Art parts (scene, slide, podium, versus, run strip, field strip, glow, deck colours) stand in art.css.
+   Things to press (buttons, tiles of actions, chips, segments, list object, wall, quantity badge) stand in controls.css and list.css (K2). */
+
+/* ---------- 1 Tokens ----------
+   Type sizes, greys, radius and shadows are Untitled UI's own (src/untitledui/styles/theme.css; line numbers beside each).
+   ui-kit.css (branch kit) carries the same names; the values here are the same file's, so the ground stands with or without it.
+   Ours are only: the spacing rhythm, the grid, the row heights, the motion times. */
+:root {
+  /* Untitled UI theme.css 11-43: text-sm, text-md, display-xs, -sm, -md, -lg, -xl, -2xl */
+  --text-sm: .875rem; --text-sm--line-height: 1.25rem;
+  --text-md: 1rem; --text-md--line-height: 1.5rem;
+  --text-display-xs: 1.5rem; --text-display-xs--line-height: 2rem;
+  --text-display-sm: 1.875rem; --text-display-sm--line-height: 2.375rem;
+  --text-display-md: 2.25rem; --text-display-md--line-height: 2.75rem; --text-display-md--letter-spacing: -.72px;
+  --text-display-lg: 3rem; --text-display-lg--line-height: 3.75rem; --text-display-lg--letter-spacing: -.96px;
+  --text-display-xl: 3.75rem; --text-display-xl--line-height: 4.5rem; --text-display-xl--letter-spacing: -1.2px;
+  --text-display-2xl: 4.5rem; --text-display-2xl--line-height: 5.625rem; --text-display-2xl--letter-spacing: -1.44px;
+  /* theme.css 277-350 on Tailwind's neutral ramp: text, border, background */
+  --color-neutral-50: #fafafa; --color-neutral-100: #f5f5f5; --color-neutral-200: #e5e5e5; --color-neutral-300: #d4d4d4; --color-neutral-500: #737373; --color-neutral-600: #525252; --color-neutral-700: #404040; --color-neutral-800: #262626; --color-neutral-900: #171717;
+  --color-text-primary: var(--color-neutral-900); --color-text-secondary: var(--color-neutral-700); --color-text-tertiary: var(--color-neutral-600);
+  --color-border-primary: var(--color-neutral-300); --color-border-secondary: var(--color-neutral-200);
+  --color-bg-primary: #fff; --color-bg-primary_hover: var(--color-neutral-50); --color-bg-secondary: var(--color-neutral-50);
+  /* theme.css 54-63: shadows */
+  --shadow-xs: 0px 1px 2px rgba(0, 0, 0, .05);
+  --shadow-lg: 0px 12px 16px -4px rgba(0, 0, 0, .08), 0px 4px 6px -2px rgba(0, 0, 0, .03), 0px 2px 2px -1px rgba(0, 0, 0, .04);
+  --shadow-xl: 0px 20px 24px -4px rgba(0, 0, 0, .08), 0px 8px 8px -4px rgba(0, 0, 0, .03), 0px 3px 3px -1.5px rgba(0, 0, 0, .04);
+  --shadow-skeuomorphic: 0px 0px 0px 1px rgba(0, 0, 0, .18) inset, 0px -2px 0px 0px rgba(0, 0, 0, .05) inset;
+  --shadow-xs-skeuomorphic: var(--shadow-skeuomorphic), var(--shadow-xs);
+  /* Tailwind radius, as Untitled UI uses it: md 6, lg 8 (buttons), xl 12 (cards), 2xl 16 (modals) */
+  --radius-md: .375rem; --radius-lg: .5rem; --radius-xl: .75rem; --radius-2xl: 1rem;
+
+  /* the five roles on that scale. Phone values; desktop below. Regular 400, semibold 600 (names, controls), bold 700 (Heading, Title, Number). */
+  --fs-label: var(--text-sm); --lh-label: var(--text-sm--line-height);                     /* 14/20 */
+  --fs-body: var(--text-md); --lh-body: var(--text-md--line-height);                       /* 16/24 */
+  --fs-heading: var(--text-display-xs); --lh-heading: var(--text-display-xs--line-height); /* 24/32 */
+  --fs-title: var(--text-display-md); --lh-title: var(--text-display-md--line-height); --ls-title: var(--text-display-md--letter-spacing);       /* 36/44 */
+  --fs-number: var(--text-display-xl); --lh-number: var(--text-display-xl--line-height); --ls-number: var(--text-display-xl--letter-spacing);   /* 60/72 */
+  --w-regular: 400; --w-semi: 600; --w-bold: 700;
+  --ink: var(--color-text-primary); --grey: var(--color-text-tertiary);
+  /* the older names, kept for the pages not rebuilt yet */
+  --fs-1: var(--fs-label); --lh-1: var(--lh-label); --fs-2: var(--fs-body); --lh-2: var(--lh-body); --fs-3: var(--fs-body); --lh-3: var(--lh-body);
+  --fs-4: var(--fs-heading); --lh-4: var(--lh-heading); --fs-5: var(--fs-title); --lh-5: var(--lh-title); --fs-6: var(--fs-number); --lh-6: var(--lh-number);
+  --w-text: 400; --w-mid: 400; --w-strong: 600; --w-head: 700; --w-num: 700;
+  --ink-2: var(--grey); --ink-3: var(--grey);
+
+  /* space: 4 8 12 16 24 32 48 64 96 (s-1 to s-7 come from system.css) */
+  --s-8: 64px; --s-9: 96px;
+  --edge: 20px;            /* the one left edge */
+  --gap-mod: 48px;         /* between modules */
+  --gap-head: 16px;        /* heading to content */
+  --gap-sib: 12px;         /* siblings */
+  --gap-strip: 16px;       /* scene to strip */
+  --gut: var(--gap-mod); --pad: 0px;
+  --row-m: 72px; --row-l: 96px;
+  --art-m-w: 64px; --art-m-h: 48px; --art-l-w: 96px; --art-l-h: 72px;
+  --text-max: 588px;
+
+  /* shape, from the radius scale above */
+  --r-pic: var(--radius-lg); --r-tile: var(--radius-xl); --r-btn: var(--radius-lg);
+  --hair: var(--color-border-secondary);
+  --track-ink: rgb(23 23 23 / .10);
+
+  /* depth: three levels, nothing in between, made only of Untitled UI's ring and shadows.
+     0 ground: flat.
+     1 raised (everything one can press): the secondary button's own surface: bg-primary, ring-1 ring-primary inset, shadow-xs-skeuomorphic;
+       hover: bg-primary_hover; press: the same, 1 px down (the kit's one addition, because a finger has no hover).
+     2 lifted (in the hand: hovered card, sheet, toast): shadow-lg, ring-1 ring-secondary. */
+  --depth-1: inset 0 0 0 1px var(--color-border-primary), var(--shadow-xs-skeuomorphic);
+  --depth-2: 0 0 0 1px var(--color-border-secondary), var(--shadow-lg);
+  --press: 1px;
+
+  /* motion (study/8-motion-flow.md); t-press 80, t-fast 140, t-base 200, t-move 280, t-data 420 come from motion.css */
+  --t-release: 140ms; --t-fold: 280ms; --t-sheet-in: 280ms; --t-sheet-out: 160ms; --t-hero: 360ms; --t-art: 420ms; --t-light: 700ms; --t-stagger: 40ms;
+  --e-emph: cubic-bezier(.05, .7, .1, 1);
+}
+@media (min-width: 641px) and (max-width: 1023px) { :root { --edge: 32px; --gap-mod: 64px; --pad: 24px; } }
+@media (min-width: 1024px) {
+  /* Wide screens (wave 3, law 2): modules 64 apart, not 96; a scene is 400 high, not 520; the gap under a filter bar and under a page title is 32.
+     One place for all pages: no empty box over 280 by 160 between two contents. Tool: tools/holes.py. */
+  :root { --edge: 48px; --gap-mod: 64px; --gap-head: 24px; --pad: 32px; --content: 1200px; --gutter: 24px; --scene-wide: 400px; --gap-bar: 32px; --gap-foot: 32px;
+    --fs-heading: var(--text-display-sm); --lh-heading: var(--text-display-sm--line-height);                                                              /* 30/38 */
+    --fs-title: var(--text-display-lg); --lh-title: var(--text-display-lg--line-height); --ls-title: var(--text-display-lg--letter-spacing);             /* 48/60 */
+    --fs-number: var(--text-display-2xl); --lh-number: var(--text-display-2xl--line-height); --ls-number: var(--text-display-2xl--letter-spacing); }     /* 72/90 */
+}
+
+/* ---------- 2 Type roles ---------- */
+.t-number, .t-title, .t-heading, .t-body, .t-strong, .t-label { margin: 0; font-family: inherit; font-style: normal; text-transform: none; text-shadow: none; }
+.t-number { font-size: var(--fs-number); line-height: var(--lh-number); font-weight: var(--w-bold); letter-spacing: var(--ls-number); font-variant-numeric: tabular-nums; color: var(--ink); }
+.t-title { font-size: var(--fs-title); line-height: var(--lh-title); font-weight: 700; letter-spacing: var(--ls-title); color: var(--ink); text-wrap: balance; }
+.t-heading { font-size: var(--fs-heading); line-height: var(--lh-heading); font-weight: 700; letter-spacing: 0; color: var(--ink); text-wrap: balance; max-width: var(--text-max); }
+.t-body { font-size: var(--fs-body); line-height: var(--lh-body); font-weight: 400; letter-spacing: 0; color: var(--ink); }
+.t-strong { font-size: var(--fs-body); line-height: var(--lh-body); font-weight: var(--w-semi); letter-spacing: 0; color: var(--ink); }
+.t-label { font-size: var(--fs-label); line-height: var(--lh-label); font-weight: 400; letter-spacing: 0; color: var(--grey); }
+.t-num { font-variant-numeric: tabular-nums; }
+.t-win { color: var(--fav-text); } .t-lose { color: var(--unfav-text); }   /* blue wins, orange loses: win rates and results only, never on a scene */
+.t-clip { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---------- 3 Page, module, grid recipes ---------- */
+.pg { width: 100%; box-sizing: border-box; padding-inline: var(--edge); }
+.mod { margin: var(--gap-mod) 0 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; min-width: 0; }   /* a module is a section of the page, never a card */
+.mod--first { margin-top: 0; }
+.mod--after-scene { margin-top: var(--gap-strip); }
+.mod > .t-heading + *, .mod-body { margin-top: var(--gap-head); }
+.mod-line { margin: var(--s-1) 0 0; }                               /* the one Label line under a heading */
+.sib > * + * { margin-top: var(--gap-sib); }
+.bleed { margin-inline: calc(-1 * var(--edge)); }                  /* full bleed inside .pg */
+/* Desktop: 12 columns of 78, gutter 24, content 1200. Recipes: 12, 8+4, 6+6, 4+4+4 (and the scene's 7+5). */
+.g12 { display: block; }
+@media (min-width: 1024px) {
+  .pg { max-width: calc(var(--content) + 2 * var(--edge)); margin-inline: auto; }
+  .g12 { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--gutter); align-items: start; }
+  .g12 > .c12 { grid-column: span 12; } .g12 > .c8 { grid-column: span 8; } .g12 > .c7 { grid-column: span 7; } .g12 > .c6 { grid-column: span 6; } .g12 > .c5 { grid-column: span 5; } .g12 > .c4 { grid-column: span 4; }
+  .g12 > .mod { margin-top: 0; }
+  .g12.mod > .mod, .g12 > .mod { margin-top: 0; }
+}
+
+/* ---------- 3b Wide screens: heights, columns and what stands beside a scene (wave 3, law 2; tool: tools/holes.py) ----------
+   Only --scene-h is set here; how the picture is cut and shaded is art.css's.
+   A scene and its side column: 8 + 4 with one top line and one bottom line. The side starts at the scene's top and fills its height in this order:
+   the facts, the object's acts, then .scene-fill: something of worth (the deck's key cards as a fan, the run). Never air, never a block pushed to the foot. */
+@media (min-width: 1024px) {
+  .page > .pg { width: 100%; box-sizing: border-box; }   /* one left edge on every page: the column is the header's 1200, never as narrow as its content */
+  .scene--split { --scene-h: var(--scene-wide); }
+  .scene-pair { display: grid; grid-template-columns: minmax(0, 8fr) minmax(0, 4fr); column-gap: var(--gutter); align-items: stretch; }
+  .scene-pair > .scene { min-width: 0; height: auto; min-height: var(--scene-h); margin-inline: 0; }
+  @media (max-width: 1279px) { .scene-pair { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); } }   /* three facts of display size need 5 columns of a 928 page */
+  .scene-pair > .scene-side { display: flex; flex-direction: column; justify-content: flex-start; row-gap: var(--s-4); min-width: 0; margin-top: 0; }
+  .scene-side > * { margin-block: 0; }
+  .scene-side > .scene-fill { flex: 1 1 0; display: flex; align-items: center; justify-content: center; min-height: 0; }
+  .mod > .t-heading + .mod-line { margin-top: var(--s-1); }          /* the one Label line stands at its heading, not a heading gap under it */
+  /* the page's title block: the title and the views of the page (.tabs) on one line; the bar that filters the list under them on the whole width; --gap-bar (32) under it */
+  header.pg-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--gutter); row-gap: var(--s-4); align-items: end; }
+  header.pg-head > * { grid-column: 1 / -1; } header.pg-head > .t-title { grid-column: 1; } header.pg-head > .tabs { grid-column: 2; }
+  /* heads of two columns on one line: a heading (and its line) left, its one control at the right end */
+  .mod-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--gutter); row-gap: var(--s-1); align-items: end; }
+  .mod-head > :not(.t-heading):not(.mod-line):not(.t-label) { grid-column: 2; grid-row: 1 / span 2; }
+}
+@media (max-width: 1023px) { .scene-fill { display: none; } }   /* the phone keeps its rhythm: the fill is for the free place beside a wide scene */
+
+/* ---------- 4 Rows: shadcn's item (registry/new-york-v4/ui/item.tsx): media, content (title, description), actions ----------
+   <ul class="item-group rows"> <li><details class="row-l"><summary class="item">
+       <span class="item-media art">img</span>
+       <span class="item-content"><span class="item-title">Name</span> <span class="bar"> | <span class="item-description">one Label line</span></span>
+       <span class="item-actions"><span class="row-num">28.7%</span><i class="row-chev"></i></span>
+     </summary> <div class="row-more">…</div></details></li> </ul>          or <a class="item row-m" href>.
+   From the source: flex, items-center, gap-4, px-4 py-3 (size sm's padding), content flex-1 flex-col gap-1, actions flex gap-2.
+   Ours: the two heights (Row M 72 with art 64 by 48, Row L 96 with art 96 by 72), the picture as media, the number in actions.
+   A list of rows has NO card: on the phone it runs edge to edge as one white band between two hairlines, and the rows keep the
+   page margin inside, so the picture stands on the page's one left edge (20) and the name on the second (100 for M, 132 for L).
+   What says "press me" is the chevron at the right end (down: opens in place; right: goes on). Results that do not open: .rows--flat. */
+.rows { --rows-out: var(--edge); display: flex; flex-direction: column; list-style: none; margin: 0 calc(-1 * var(--edge)); padding: 0; border-radius: 0; background: var(--color-bg-primary); box-shadow: inset 0 1px 0 var(--hair), inset 0 -1px 0 var(--hair); }
+@media (min-width: 1024px) { .rows { --rows-out: 0px; margin-inline: 0; background: none; } .rows:not(.rows--flat) .item:hover { box-shadow: -16px 0 0 var(--color-bg-primary_hover), 16px 0 0 var(--color-bg-primary_hover); } }
+.mod > .t-heading + .rows, .mod > .mod-line + .rows { margin-top: var(--gap-head); }
+.rows > li { margin: 0; padding: 0; border: 0; list-style: none; }
+.rows > li + li, .rows > .item + .item, .rows > details + details { border-top: 1px solid var(--hair); }
+.rows--flat { --rows-out: 0px; margin-inline: 0; background: none; box-shadow: none; }
+.row-m, .row-l { margin: 0; border: 0; background: none; color: inherit; text-decoration: none; }
+details.row-m, details.row-l { display: block; padding: 0; }
+.row-m { --row-h: var(--row-m); --art-w: var(--art-m-w); --art-h: var(--art-m-h); }
+.row-l { --row-h: var(--row-l); --art-w: var(--art-l-w); --art-h: var(--art-l-h); }
+.rows .item, .item.row-m, .item.row-l { position: relative; display: flex; flex-wrap: nowrap; align-items: center; gap: var(--s-4); min-height: var(--row-h); padding: var(--s-3) var(--rows-out, 0px); border: 0; border-radius: 0; color: inherit; text-decoration: none; cursor: pointer; list-style: none; -webkit-tap-highlight-color: transparent; transition: background-color 100ms linear; }
+.rows .item::-webkit-details-marker { display: none; }
+.rows--flat .item { cursor: default; }
+.item > .item-media.art { flex: none; width: var(--art-w); height: var(--art-h); aspect-ratio: auto; }
+.rows .item-content, .item.row-m > .item-content, .item.row-l > .item-content { display: flex; flex: 1 1 0; flex-direction: column; justify-content: center; gap: var(--s-2); min-width: 0; }
+.rows .item-title, .item.row-m .item-title, .item.row-l .item-title { display: block; width: auto; font-size: var(--fs-body); line-height: var(--lh-body); font-weight: var(--w-semi); color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rows :is(.item-desc, .item-description), .item:is(.row-m, .row-l) :is(.item-desc, .item-description) { margin: calc(-1 * var(--s-1)) 0 0; font-size: var(--fs-label); line-height: var(--lh-label); font-weight: 400; color: var(--grey); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rows .item-actions, .item.row-m > .item-actions, .item.row-l > .item-actions { display: flex; flex: none; align-items: center; gap: var(--s-2); }
+.row-num { font-size: var(--fs-body); line-height: var(--lh-body); font-weight: var(--w-semi); font-variant-numeric: tabular-nums; color: var(--ink); text-align: right; white-space: nowrap; }
+.row-l .row-num { font-size: var(--fs-heading); line-height: var(--lh-heading); font-weight: var(--w-bold); }
+.row-chev { flex: none; width: 20px; height: 20px; color: var(--grey); background: currentColor; -webkit-mask: var(--chev) center / 20px 20px no-repeat; mask: var(--chev) center / 20px 20px no-repeat; transition: transform var(--t-fold) var(--e-move); }
+:root { --chev: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23000' stroke-width='1.67' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 7.5l5 5 5-5'/%3E%3C/svg%3E"); }
+a.item .row-chev, .row-chev--go { transform: rotate(-90deg); }   /* a row that goes on points right */
+details[open] > .item .row-chev { transform: rotate(180deg); }
+.rows:not(.rows--flat) .item:active { background: var(--color-bg-primary_hover); }
+@media (hover: hover) { .rows:not(.rows--flat) .item:hover { background: var(--color-bg-primary_hover); } }
+.rows .item:focus-visible { outline: 2px solid var(--primary, #2457E6); outline-offset: -2px; }
+/* Law 1 on the row itself: a name and its number are joined by the bar under the name. In a row with no bar the number stands
+   between picture and name, in a column of its own: one edge for all numbers, one for all names, and no "name ............ number". */
+.rows .item > .item-content:not(:has(> .bar)) + .item-actions:has(> .row-num) { display: contents; }
+.rows .item > .item-content:not(:has(> .bar)) + .item-actions > .row-num { order: 2; flex: none; min-width: 3rem; text-align: left; }
+.rows .item > .item-content:not(:has(> .bar)):has(+ .item-actions > .row-num) { order: 3; flex: 1 1 0; min-width: 0; }
+:root .rows .item > .item-content:not(:has(> .bar)) + .item-actions:has(> .row-num) > :not(.row-num) { order: 4; margin-left: auto; flex: none; }
+/* opened in place: at most six facts and one way on; they start on the second edge */
+.row-more { padding: 0 var(--rows-out, 0px) var(--s-4) calc(var(--rows-out, 0px) + var(--art-w) + var(--s-4)); }
+/* ---- The fact part (wave 3, law 1): a value stands within 8 px of its label. Never label left, value right at two ends of a line.
+   A fact is its value in Strong with its label right under it; facts stand as a grid, left aligned: 2 across on the phone,
+   3 or 4 where there is room (never more than 4), air between. At most 6 at rest; more goes behind a fold.
+   Anatomy: Untitled UI metric item (title and number stacked, src/untitledui/components/application/metrics/metrics.tsx),
+   shadcn section card (CardDescription over CardTitle, blocks/dashboard-01/components/section-cards.tsx).
+   Markup as it was, so every page changes at once: <dl class="row-facts"><div><dt>label</dt><dd>value</dd></div>…</dl>.
+   dl.numbers is the same part. A fact whose value is a sentence takes .is-long (the whole line, label first). */
+.row-facts, .numbers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-3) var(--s-4); margin: 0; padding: 0; max-width: none; }
+@media (min-width: 768px) { .row-facts, .numbers { grid-template-columns: repeat(auto-fill, minmax(max(136px, (100% - 3 * var(--s-4)) / 4), 1fr)); } }
+.row-facts:empty, .numbers:empty { display: none; }
+.row-facts > div, .numbers > div { display: flex; flex-direction: column-reverse; justify-content: flex-end; min-width: 0; margin: 0; padding: 0; border: 0; text-align: left; }
+.row-facts dd, .numbers dd { margin: 0; font-size: var(--fs-body); line-height: var(--lh-body); font-weight: var(--w-semi); color: var(--ink); font-variant-numeric: tabular-nums; overflow-wrap: break-word; }
+.row-facts dt, .numbers dt { margin: 0; font-size: var(--fs-label); line-height: var(--lh-label); font-weight: 400; color: var(--grey); overflow-wrap: break-word; }
+:is(.row-facts, .numbers) > .is-long { grid-column: 1 / -1; flex-direction: column; justify-content: flex-start; max-width: var(--text-max); }
+:is(.row-facts, .numbers) > .is-long > dd { font-size: var(--fs-label); line-height: var(--lh-label); font-weight: 400; }
+:is(.row-facts, .numbers) > .is-long > dt { font-weight: var(--w-semi); color: var(--ink); }
+:is(.row-facts, .numbers, .record-fig, .marks-fig, .bar-say) + :is(.row-facts, .numbers, .record-fig, .marks-fig) { margin-top: var(--s-4); }
+:is(.t-strong, .t-heading) + :is(.numbers, .record-fig) { margin-top: var(--s-3); }
+:is(.numbers, .row-facts) + .t-label { margin-top: var(--s-4); }
+
+/* ---- Record: wins, losses and ties are one whole, so they are ONE bar over the full width, three parts in proportion, and each
+   part carries its own number and word right under it ("77 wins"). Blue, orange, grey as everywhere. A small part is never
+   narrower than its words, so it stays readable; a part of 0 keeps its words and has no bar.
+   <figure class="record-fig"><figcaption><b>266</b> games</figcaption>
+     <ul class="record" role="img" aria-label="…"><li class="is-win" style="--n:77"><b>77</b> wins</li><li class="is-lose" …><li class="is-tie" …></ul></figure> */
+.record-fig, .marks-fig { margin: 0; padding: 0; }
+.record-fig > figcaption, .marks-fig > figcaption { margin: 0 0 var(--s-2); font-size: var(--fs-label); line-height: var(--lh-body); color: var(--grey); }
+:is(.record-fig, .marks-fig) > figcaption b, .record b { font-size: var(--fs-body); line-height: var(--lh-body); font-weight: var(--w-semi); color: var(--ink); font-variant-numeric: tabular-nums; }
+.record { display: flex; gap: 2px; overflow: hidden; margin: 0; padding: 0; list-style: none; }
+.record > li { flex: var(--n, 1) 1 0; min-width: max-content; margin: 0; padding: 0 var(--s-3) 0 0; font-size: var(--fs-label); line-height: var(--lh-body); color: var(--grey); white-space: nowrap; }
+.record > li:last-child { padding-right: 0; }
+.record > li::before { content: ''; display: block; height: 8px; margin: 0 calc(-1 * var(--s-3)) var(--s-1) 0; border-radius: 2px; background: var(--even); }   /* the parts of the bar stand 2 apart, their words 12 */
+.record > li:last-child::before { margin-right: 0; }
+.record > .is-win::before { background: var(--fav); } .record > .is-lose::before { background: var(--unfav); }
+.record > li:first-child::before { border-top-left-radius: 4px; border-bottom-left-radius: 4px; } .record > li:last-child::before { border-top-right-radius: 4px; border-bottom-right-radius: 4px; }
+.record > .is-none { flex: 0 0 auto; padding-left: var(--s-2); } .record > .is-none::before { background: none; }
+@media (prefers-reduced-motion: no-preference) { .is-arriving .record > li::before, .record.is-arriving > li::before { animation: bar-in var(--t-data) var(--e-out) both; transform-origin: 0 50%; } }
+
+/* ---- Range on a bar: "likely between 29% and 40%" is a soft band ON the win rate bar, with its words at the band.
+   <span class="bar bar--lose bar--range"><i style="width:34.5%"></i><s style="left:29%;width:11%"></s><u style="left:50%"></u></span>
+   <span class="bar-say" style="--at:29">likely 29 to 40%</span> */
+.bar.bar--range { height: 8px; border-radius: 4px; margin-block: var(--s-2); }
+.bar > s { position: absolute; top: -6px; bottom: -6px; min-width: 8px; border-radius: 4px; background: color-mix(in srgb, var(--band, var(--even)) 24%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--band, var(--even)) 55%, transparent); text-decoration: none; }
+.bar--win > s { --band: var(--fav); } .bar--lose > s { --band: var(--unfav); }
+.bar--range > u { top: -6px; bottom: -6px; }
+.bar-say { display: block; width: max-content; max-width: 100%; margin: 0 0 0 min(calc(var(--at, 0) * 1%), calc(100% - 17ch)); font-size: var(--fs-label); line-height: var(--lh-label); color: var(--grey); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bar-say b { font-weight: var(--w-semi); color: var(--ink); }
+
+/* ---- Marks: "you meet it in 0.5 of 9 rounds" as nine small marks, filled as far as the number goes, the sentence right under.
+   <figure class="marks-fig"><span class="marks" aria-hidden="true"><i style="--f:.5"></i><i></i>… nine</span><figcaption>You meet it in <b>0.5 of 9</b> rounds</figcaption></figure> */
+.marks { display: flex; gap: var(--s-1); }
+.marks > i { flex: none; width: 20px; height: 8px; border-radius: 2px; background: linear-gradient(to right, var(--ink) calc(var(--f, 0) * 100%), var(--color-border-secondary) 0); }
+.marks-fig > figcaption { margin: var(--s-1) 0 0; }
+:root .row-more > .btn { margin-top: var(--s-4); width: 100%; }
+/* first sight: five rows, 40 ms apart, once */
+@media (prefers-reduced-motion: no-preference) {
+  .rows.is-arriving > * { animation: row-in var(--t-base) var(--e-out) both; }
+  .rows.is-arriving > :nth-child(2) { animation-delay: calc(var(--t-stagger) * 1); } .rows.is-arriving > :nth-child(3) { animation-delay: calc(var(--t-stagger) * 2); }
+  .rows.is-arriving > :nth-child(4) { animation-delay: calc(var(--t-stagger) * 3); } .rows.is-arriving > :nth-child(5) { animation-delay: calc(var(--t-stagger) * 4); }
+}
+@keyframes row-in { from { opacity: 0; transform: translateY(8px); } }
+
+/* ---------- 5 Tile: art 4 to 3 on top, name and number under it. One can press it: level 1. ----------
+   <a class="tile"> <span class="art"><img></span> <span class="tile-text"> .t-label  .tile-name(name, .row-chev--go)  .tile-num  [.t-label: what the number is] </span> </a>
+   One order everywhere: label, NAME, NUMBER, what the number is.
+   .tile--side: art left 160, text right (desktop rail). No text ever stands on the picture. */
+.tile { position: relative; display: flex; flex-direction: column; min-width: 0; padding: 0; border: 0; border-radius: var(--r-tile); background: var(--color-bg-primary); color: inherit; text-decoration: none; box-shadow: var(--depth-1); transition: transform var(--t-release) var(--e-out), box-shadow var(--t-release) var(--e-out); -webkit-tap-highlight-color: transparent; }
+.tile > .art { width: 100%; border-radius: var(--r-tile) var(--r-tile) 0 0; }
+.tile-text { display: flex; flex-direction: column; padding: var(--s-3) var(--s-3) var(--s-3); min-width: 0; }
+.tile-name { display: flex; align-items: center; gap: var(--s-1); min-width: 0; font-size: var(--fs-body); line-height: var(--lh-body); font-weight: var(--w-semi); color: var(--ink); }   /* the name, then the chevron: this goes on */
+.tile-name > .row-chev { width: 16px; height: 16px; -webkit-mask-size: 16px 16px; mask-size: 16px 16px; }
+.tile-num { font-size: var(--fs-heading); line-height: var(--lh-heading); font-weight: 700; font-variant-numeric: tabular-nums; color: var(--ink); }
+.tile-num.t-win { color: var(--fav-text); } .tile-num.t-lose { color: var(--unfav-text); }
+.tile:active { transform: translateY(var(--press)); box-shadow: var(--depth-1); background: var(--color-bg-primary_hover); transition-duration: var(--t-press); }
+@media (hover: hover) { a.tile:hover, button.tile:hover { transform: translateY(-2px); box-shadow: var(--depth-2); } a.tile:hover:active { transform: translateY(var(--press)); box-shadow: var(--depth-1); background: var(--color-bg-primary_hover); } }
+.tile:focus-visible { outline: 2px solid var(--primary, #2457E6); outline-offset: 2px; }
+.tile.is-none { background: none; box-shadow: none; }               /* nothing to press: ground */
+.tile.is-none > .art { border-radius: var(--r-tile); }
+.tile--side { flex-direction: row; align-items: stretch; }
+.tile--side > .art { flex: 0 0 160px; width: 160px; aspect-ratio: auto; min-height: 120px; border-radius: var(--r-tile) 0 0 var(--r-tile); }
+.tile--side > .tile-text { flex: 1 1 auto; justify-content: center; padding: var(--s-4); }
+.tiles-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--s-3); row-gap: var(--s-3); }
+/* tiles to swipe: the next one peeks 40 */
+.tiles-swipe { display: flex; gap: var(--s-3); margin-inline: calc(-1 * var(--edge)); padding: 0 var(--edge) var(--s-4); overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: var(--edge); scrollbar-width: none; overscroll-behavior-x: contain; }
+.tiles-swipe::-webkit-scrollbar { display: none; }
+.tiles-swipe > .tile { flex: 0 0 240px; scroll-snap-align: start; }
+
+/* ---------- 6 Fact strip: three cells, hairlines, number over Label. Facts are not pressable (ruling 8): use .facts.facts--flat;
+   one i button in the section's head explains all three. The raised variant is kept only for a strip whose cells go somewhere. ---------- */
+.facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; padding: 0; min-height: 64px; border-radius: var(--r-tile); background: var(--color-bg-primary); box-shadow: var(--depth-1); }
+.fact { display: flex; flex-direction: column; justify-content: center; min-width: 0; min-height: 64px; margin: 0; padding: var(--s-2) var(--s-4); border: 0; background: none; color: inherit; font: inherit; text-align: left; text-decoration: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.fact + .fact { border-left: 1px solid var(--hair); }
+.fact:first-child { border-radius: var(--r-tile) 0 0 var(--r-tile); } .fact:last-child { border-radius: 0 var(--r-tile) var(--r-tile) 0; }
+.fact-num, .fact-lab { margin: 0; text-align: left; }
+.fact-num { font-size: var(--fs-heading); line-height: var(--lh-heading); font-weight: 700; font-variant-numeric: tabular-nums; color: var(--ink); white-space: nowrap; }
+.fact-lab { font-size: var(--fs-label); line-height: var(--lh-label); font-weight: 400; color: var(--grey); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fact:active { background: var(--color-bg-primary_hover); }
+.fact:focus-visible { outline: 2px solid var(--primary, #2457E6); outline-offset: -2px; }
+.facts--flat { background: none; box-shadow: none; border-radius: 0; } .facts--flat > .fact { cursor: default; padding-left: 0; } .facts--flat > .fact + .fact { padding-left: var(--s-4); }
+
+/* ---------- 7 Fold: a closed row of 72 with a chevron; several folds are one raised list (item anatomy, as the rows) ----------
+   <div class="rows folds"> <details class="fold"><summary class="item"> [.item-media.fold-ic] .item-content(.item-title .item-description) .item-actions(.row-chev) </summary> <div class="fold-body">…</div></details> </div> */
+.fold { --row-h: var(--row-m); --art-w: 0px; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+.folds > * + * { border-top: 1px solid var(--hair); }
+.fold-ic { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: var(--r-pic); background: var(--color-bg-secondary); box-shadow: inset 0 0 0 1px var(--color-border-secondary); color: var(--grey); overflow: hidden; }
+.fold > .item .item-content { gap: 0; } .fold > .item :is(.item-desc, .item-description) { margin-top: 0; }
+.fold-body { padding: 0 var(--rows-out, 0px) var(--s-4); }
+@media (prefers-reduced-motion: no-preference) { .fold[open] > .fold-body { animation: fold-in var(--t-fast) var(--e-out) 60ms both; } }
+@keyframes fold-in { from { opacity: 0; } }
+/* The numbers: dl.numbers is the fact part of section 4 (value over label, a grid), no longer label left and value right. */
+
+/* ---------- 8 See all: the one way on at the end of a section. A secondary button (controls.css), edge to edge on the phone. ---------- */
+:root .btn.see-all, .see-all { display: flex; width: 100%; margin: var(--s-4) 0 0; }
+.see-all::after { content: ''; flex: none; width: 20px; height: 20px; background: currentColor; -webkit-mask: var(--chev) center / 20px 20px no-repeat; mask: var(--chev) center / 20px 20px no-repeat; transform: rotate(-90deg); opacity: .6; }
+@media (min-width: 1024px) { .btn.see-all, .see-all { width: auto; min-width: 240px; display: inline-flex; } }
+
+/* ---------- 9 Sheet: the kit's .sheet (ui-kit.css). Level 2. Six facts (.row-facts) and one primary, one secondary of equal width. Nothing of ours. ---------- */
+
+/* ---------- 10 Bars: 4 high on a light track, never the heaviest thing in a row. A share or a count takes the deck's type colour
+   (--type, from the table in art.css through [data-type] on the row); blue and orange only against a marker (win, lose). ---------- */
+.bar { position: relative; display: block; width: 100%; height: 4px; border-radius: 2px; background: var(--color-border-secondary); }
+.bar > i { position: absolute; inset: 0 auto 0 0; min-width: 4px; border-radius: inherit; background: var(--type, var(--color-neutral-500)); transform-origin: 0 50%; }
+.bar > u { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--ink); text-decoration: none; }
+.bar--win > i { background: var(--fav); } .bar--lose > i { background: var(--unfav); } .bar--even > i { background: var(--even); }
+@media (prefers-reduced-motion: no-preference) { .is-arriving .bar > i { animation: bar-in var(--t-data) var(--e-out) both; } }
+@keyframes bar-in { from { transform: scaleX(0); } }
+
+/* ---------- dots of a slide track: they show the place, they are not the control (the kit has no carousel dots of its own yet) ---------- */
+.dots { display: flex; align-items: center; gap: var(--s-2); min-height: 24px; }
+.dots > * { width: 8px; height: 8px; padding: 0; border: 0; border-radius: 50%; background: var(--color-border-primary); transition: background-color var(--t-fast) var(--e-out), width var(--t-fast) var(--e-out); }
+.dots > .is-on, .dots > [aria-current="true"], .dots > .active { width: 20px; border-radius: 4px; background: var(--ink); }
+
+/* ---------- 130 percent text and Reduce motion ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .tile, .rows .item, .row-chev, .dots > * { transition-duration: 1ms; }
+  .tile:active, a.tile:hover { transform: none; }
+}
+
+/* ---------- A finger needs 44 (WCAG 2.5.5, Apple HIG): on the phone every kit control that is lower than that grows; the kit's look stays ---------- */
+@media (max-width: 767px) {
+  :root :is(.tabs, .ds-tabs) > :is(.tab, .ds-tab) { min-height: 44px; align-items: center; padding-block: 2px 0; }
+  :root :is(select.select, input.input, .select-trigger, .input-wrap) { min-height: 44px; }
+  :root .btn-icon, :root .iconbtn { min-width: 44px; }
+}
+.fact > dd, .fact > dt { margin: 0; }
+
+/* A glow or a sheen may run past the page; the page never scrolls sideways for it. */
+#main { overflow-x: clip; }

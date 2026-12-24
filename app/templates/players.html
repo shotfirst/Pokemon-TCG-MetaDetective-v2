@@ -1,110 +1,113 @@
 {% extends "base.html" %}
-{# Standings and Matches in one page. matches.html extends this and opens on Matches. #}
-{% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/page-people.css') }}?v={{ static_v }}" />
-<link rel="stylesheet" href="{{ url_for('static', filename='css/page-matches.css') }}?v={{ static_v }}" />{% endblock %}
+{# Standings and Matches in one page. matches.html extends this and opens on Matches.
+   Standings (P5): title, three views, the filter bar, who you follow, latest winners, the standings rows.
+   The Matches parts (#matches-*, #players-matches) are kept in place for P6. #}
+{% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/page-matches.css') }}?v={{ static_v }}" />{% endblock %}
 {% block content %}
+{# After every shared sheet, so this page's composition is the last word. #}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/pages/p5.css') }}?v={{ static_v }}" />
 {% import '_skeleton.html' as sk %}
 {% set bare_view = not (request.args.get('q') or request.args.get('archetype') or request.args.get('country') or request.args.get('tournament') or request.args.get('sort') or request.args.get('dir') or request.args.get('n')) %}
 {% set matches_first = people_view == 'matches' or request.args.get('view') == 'matches' %}
-<div class="people{% if bare_view and not matches_first %} is-opening{% endif %}{% if request.args.get('archetype') and request.args.get('archetype') != 'Unknown' %} has-against{% endif %}" id="people" data-view="{{ people_view or '' }}" data-mode="{{ 'matches' if matches_first else 'standings' }}">
-{% if bare_view and not matches_first %}<script>try { if (sessionStorage.getItem('mdPeopleAll') === '1') document.getElementById('people').classList.remove('is-opening'); } catch (e) {}</script>{% endif %}
-<header class="hero ds-pagehead people-head">
-  <div>
-    <h1 class="page-title ds-h1" id="people-title">{{ 'Matches' if matches_first else 'Players' }}</h1>
-    <p class="page-sub" id="people-sub">{{ 'Every match, by deck, player or round.' if matches_first else 'Winners and standings of every event.' }}</p>
+{% set chev = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>' %}
+<div class="people pg p5{% if request.args.get('archetype') and request.args.get('archetype') != 'Unknown' %} has-against{% endif %}" id="people" data-view="{{ people_view or '' }}" data-mode="{{ 'matches' if matches_first else 'standings' }}">
+<header class="p5-head pg-head">
+  <h1 class="t-title" id="people-title">{{ 'Matches' if matches_first else 'Players' }}</h1>
+  <p class="sr-only" id="people-sub">{{ 'Every match, by deck, player or round.' if matches_first else 'Winners and standings of every event.' }}</p>
+  <div class="tabs" id="players-mode" role="tablist" aria-label="Players view">
+    <button class="tab" type="button" data-mode="standings" data-does="pick" role="tab" aria-selected="{{ 'false' if matches_first else 'true' }}">Standings</button>
+    <button class="tab" type="button" data-mode="matches" data-does="pick" role="tab" aria-selected="{{ 'true' if matches_first else 'false' }}">Matches</button>
+    <a class="tab" id="people-topcut" href="/top" data-does="pick" role="tab" aria-selected="false">Top cut</a>
   </div>
-  <div class="people-bar">
-    <div class="seg-toggle" id="players-mode" role="tablist" aria-label="Players view">
-      <button class="seg-btn{% if not matches_first %} is-active{% endif %}" type="button" data-mode="standings" role="tab" aria-selected="{{ 'false' if matches_first else 'true' }}">Standings</button>
-      <button class="seg-btn{% if matches_first %} is-active{% endif %}" type="button" data-mode="matches" role="tab" aria-selected="{{ 'true' if matches_first else 'false' }}">Matches</button>
-      <a class="seg-btn" id="people-topcut" href="/top" role="tab" aria-selected="false">Top cut</a>
+  {# The filter bar (COMPONENT-LOGIC: filter and sort stand at the head of their list): search full width, Filters and Sort as halves, what is on as tags. #}
+  <div class="p5-bar" data-object="bar:people" role="search">
+    <label class="input-wrap p5-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5 21 21"/></svg><input type="search" id="{{ search_id or 'players-search' }}" class="people-search" data-does="filter" placeholder="{{ 'Player or deck' if matches_first else 'Player name' }}" aria-label="{{ 'Player or deck' if matches_first else 'Player name' }}" /></label>
+    <div class="acts acts--2 p5-bar-halves">
+      <button type="button" class="btn btn-secondary btn-md" id="people-more" data-does="filter" aria-haspopup="dialog" aria-controls="people-filters"><svg data-icon viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg><span data-text>Filters</span></button>
+      <span class="select-wrap standings-only"><select id="players-sort" class="select" data-does="sort" aria-label="Sort by">
+        <option value="final_standing">Sort: Place</option>
+        <option value="name">Sort: Player</option>
+        <option value="deck_archetype">Sort: Deck</option>
+        <option value="tournament_name">Sort: Event</option>
+        <option value="country">Sort: Country</option>
+        <option value="division">Sort: Division</option>
+      </select>{{ chev|safe }}</span>
+      <button type="button" class="btn btn-secondary btn-md matches-more matches-only" id="matches-more" data-does="filter" aria-haspopup="dialog" aria-controls="people-filters" hidden>Filters</button>
     </div>
-    <div class="ds-search people-search-box">
-      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></svg>
-      <input type="search" id="{{ search_id or 'players-search' }}" class="input people-search" placeholder="{{ 'Player or deck' if matches_first else 'Player name' }}" aria-label="{{ 'Player or deck' if matches_first else 'Player name' }}" />
-    </div>
-    <button type="button" class="btn btn-ghost matches-more matches-only" id="matches-more" aria-expanded="false" aria-controls="people-filters">Filters</button>
-    {# Phones, while the winners show: the winners come first, the filters one tap away. #}
-    <button type="button" class="btn btn-ghost people-more" id="people-more" aria-expanded="false" aria-controls="people-filters">Filters</button>
+    <div class="p5-tags" id="people-tags" hidden></div>
   </div>
 </header>
 
-<section class="card people-card">
-  <div class="people-filters" id="people-filters">
-    <select id="filter-archetype" class="select" aria-label="Deck"><option value="">All decks</option></select>
+{# Filters: one sheet. Picks apply at once; the foot closes it or clears all. #}
+<div class="sheet" id="people-filters" role="dialog" aria-modal="true" aria-labelledby="people-filters-h" data-scope="none" hidden>
+  <div class="sheet-head"><h2 class="sheet-title" id="people-filters-h" tabindex="-1">Filters</h2><button class="sheet-close" type="button" data-does="close" aria-label="Close">&times;</button></div>
+  <div class="sheet-body p5-filters">
+    <span class="select-wrap"><select id="filter-archetype" class="select" data-does="pick" aria-label="Deck"><option value="">All decks</option></select>{{ chev|safe }}</span>
     {# A deck in the address: the second question has its place from the first frame. #}
-    <select id="filter-against" class="select matches-only" aria-label="Against which deck"{% if not (request.args.get('archetype') and request.args.get('archetype') != 'Unknown') %} hidden{% endif %}><option value="">vs all decks</option></select>
-    <select id="filter-tournament" class="select" aria-label="Tournament"><option value="">All tournaments</option></select>
-    <select id="filter-country" class="select standings-only" aria-label="Country"><option value="">All countries</option></select>
-    <div class="people-sort standings-only">
-      <select id="players-sort" class="select" aria-label="Sort by">
-        <option value="final_standing">By place</option>
-        <option value="name">By player</option>
-        <option value="deck_archetype">By deck</option>
-        <option value="tournament_name">By event</option>
-        <option value="country">By country</option>
-        <option value="division">By division</option>
-      </select>
-      <button type="button" class="btn btn-ghost" id="players-sort-dir" aria-label="Reverse the order">↑</button>
-    </div>
-    <select id="filter-round" class="select matches-only" aria-label="Round"><option value="">All rounds</option></select>
-    <select id="filter-result" class="select matches-only" aria-label="Result">
+    <span class="select-wrap matches-only"><select id="filter-against" class="select matches-only" data-does="pick" aria-label="Against which deck"{% if not (request.args.get('archetype') and request.args.get('archetype') != 'Unknown') %} hidden{% endif %}><option value="">vs all decks</option></select>{{ chev|safe }}</span>
+    <span class="select-wrap"><select id="filter-tournament" class="select" data-does="pick" aria-label="Event"><option value="">All events</option></select>{{ chev|safe }}</span>
+    <p class="t-label people-hint" id="tournament-hint" hidden>The event is set by the scope at the top.</p>
+    <span class="select-wrap standings-only"><select id="filter-country" class="select standings-only" data-does="pick" aria-label="Country"><option value="">All countries</option></select>{{ chev|safe }}</span>
+    <span class="select-wrap matches-only"><select id="filter-round" class="select matches-only" data-does="pick" aria-label="Round"><option value="">All rounds</option></select>{{ chev|safe }}</span>
+    <span class="select-wrap matches-only"><select id="filter-result" class="select matches-only" data-does="pick" aria-label="Result">
       <option value="">All results</option>
       <option value="tie">Tie</option>
-    </select>
-  </div>
-  <p class="people-hint" id="tournament-hint" hidden>Tournament is set by scope.</p>
-  {# The filters stand in one place on Standings and Matches, so the switch moves nothing.
-     Then the answer: the chosen deck's record, or who won last. Their places are kept while asked for. #}
-  {% set one_deck = matches_first and request.args.get('archetype') and request.args.get('archetype') != 'Unknown' %}
-  <div class="people-total matches-only{% if one_deck %} is-waiting{% endif %}" id="matches-total"{% if not one_deck %} hidden{% endif %}></div>
-  {% set no_deck = matches_first and not request.args.get('archetype') and not request.args.get('q') %}
-  <div class="matches-pick matches-only{% if no_deck %} is-waiting{% endif %}" id="matches-pick"{% if not no_deck %} hidden{% endif %}></div>
-  {% if no_deck %}<script>try { if (localStorage.getItem('mdMyDeck')) document.getElementById('matches-pick').classList.add('is-mine'); } catch (e) {}</script>{% endif %}
-  <div class="people-notice ds-note" id="matches-notice" role="status"{% if note %}><span class="ln-text" aria-hidden="true"><span class="skeleton sk-line"></span></span><span class="ln-acts" aria-hidden="true"><span class="btn">&nbsp;</span></span>{% else %} hidden>{% endif %}</div>
-  {# Kept at the height they will have, so nothing below them moves. #}
-  {% set bare = bare_view and not matches_first %}
-  <section class="follow standings-only" id="players-follow" aria-labelledby="follow-h" hidden>
-    <h2 class="people-h" id="follow-h">People you follow</h2>
-    <ul class="follow-list" id="follow-list"></ul>
-    <button type="button" class="btn btn-ghost btn-block" id="follow-more" hidden></button>
-  </section>
-  {% if bare %}<script>try { const n = (JSON.parse(localStorage.getItem('mdFollow:v1')) || []).length; if (n) { const b = document.getElementById('players-follow'); b.hidden = false; document.getElementById('follow-list').style.minHeight = Math.ceil(Math.min(6, n) / (innerWidth >= 900 ? 3 : 1)) * 49 + 'px'; document.getElementById('follow-more').hidden = n <= 6; } } catch (e) {}</script>{% endif %}
-  <div class="people-countrow">
-    <button type="button" class="people-back standings-only" id="winners-back" hidden>← Latest winners</button>
-    <p class="people-count" id="people-count" aria-live="polite"{% if bare %} hidden{% endif %}>&nbsp;</p>
-    <div class="seg-toggle people-per standings-only" id="people-per" role="group" aria-label="Rows" hidden>
-      <button class="seg-btn is-active" type="button" data-mode="person">One row per person</button>
-      <button class="seg-btn" type="button" data-mode="each">One row per finish</button>
+    </select>{{ chev|safe }}</span>
+    <div class="seg seg--lg seg--fill people-per standings-only" id="people-per" role="group" aria-label="Rows of a search" hidden>
+      <button class="seg-item" type="button" data-mode="person" data-does="pick" aria-pressed="true">One line per player</button>
+      <button class="seg-item" type="button" data-mode="each" data-does="pick" aria-pressed="false">Every finish</button>
+    </div>
+    <div class="seg seg--lg seg--fill standings-only" id="players-sort-dir" role="group" aria-label="Order">
+      <button class="seg-item" type="button" data-dir="asc" data-does="pick" aria-pressed="true">First to last</button>
+      <button class="seg-item" type="button" data-dir="desc" data-does="pick" aria-pressed="false">Last to first</button>
     </div>
   </div>
-  <div id="people-state">{% if bare %}{{ sk.rows(12, 'sk-winners') }}{% else %}{{ sk.rows(20 if matches_first else 50, 'sk-people') }}{% endif %}</div>
-  <template id="sk-winners-t">{{ sk.rows(12, 'sk-winners') }}</template>
-  <template id="sk-people-t">{{ sk.rows(50, 'sk-people') }}</template>
-
-  <div id="players-winners" class="standings-only" hidden>
-    <h2 class="people-h ds-h2">Latest winners</h2>
-    <ul class="win-list" id="winners-list"></ul>
-    <button type="button" class="btn btn-ghost btn-block" id="winners-earlier" hidden>Show earlier events</button>
-    <button type="button" class="btn btn-ghost btn-block" id="winners-all">All finishes</button>
+  <div class="sheet-footer p5-sheet-foot">
+    <button type="button" class="btn btn-danger btn-secondary btn-xl" id="people-clear" data-does="destroy"><span data-text>Clear filters</span></button>
+    <button type="button" class="btn btn-primary btn-xl" id="people-apply" data-does="commit"><span data-text>Show players</span></button>
   </div>
+</div>
 
-  <div class="table-wrap" id="players-standings" hidden>
-    <table class="data-table sortable players-table" id="players-table">
-      <thead>
-        <tr>
-          <th data-sort="final_standing" data-numeric>Place</th>
-          <th>Record</th>
-          <th data-sort="division">Division</th>
-          <th data-sort="name">Player</th>
-          <th data-sort="country">Country</th>
-          <th data-sort="deck_archetype">Deck</th>
-          <th data-sort="tournament_name">Tournament</th>
-          <th class="c-star"><span class="sr-only">Follow</span></th>
-        </tr>
-      </thead>
-      <tbody></tbody>
-    </table>
+{# One i for the list: what is counted and how to reach everyone. #}
+<div class="sheet" id="people-why-sheet" role="dialog" aria-modal="true" aria-labelledby="people-why-h" data-scope="none" hidden>
+  <div class="sheet-head"><h2 class="sheet-title" id="people-why-h" tabindex="-1">How this list is counted</h2><button class="sheet-close" type="button" data-does="close" aria-label="Close">&times;</button></div>
+  <div class="sheet-body"><p class="t-body" id="people-why-text">&nbsp;</p></div>
+</div>
+
+{# Matches (P6): the chosen deck's record, the pick, the notice. Their places are kept while asked for. #}
+{% set one_deck = matches_first and request.args.get('archetype') and request.args.get('archetype') != 'Unknown' %}
+<div class="people-total matches-only{% if one_deck %} is-waiting{% endif %}" id="matches-total"{% if not one_deck %} hidden{% endif %}></div>
+{% set no_deck = matches_first and not request.args.get('archetype') and not request.args.get('q') %}
+<div class="matches-pick matches-only{% if no_deck %} is-waiting{% endif %}" id="matches-pick"{% if not no_deck %} hidden{% endif %}></div>
+{% if no_deck %}<script>try { if (localStorage.getItem('mdMyDeck')) document.getElementById('matches-pick').classList.add('is-mine'); } catch (e) {}</script>{% endif %}
+<div class="people-notice ds-note" id="matches-notice" role="status"{% if note %}><span class="ln-text" aria-hidden="true"><span class="skeleton sk-line"></span></span><span class="ln-acts" aria-hidden="true"><span class="btn">&nbsp;</span></span>{% else %} hidden>{% endif %}</div>
+
+{% set bare = bare_view and not matches_first %}
+{# Who you follow: up to five rows, only when somebody is followed. #}
+<section class="mod standings-only" id="players-follow" data-object="module:follow" aria-labelledby="follow-h" hidden>
+  <h2 class="t-heading" id="follow-h">People you follow</h2>
+  <div class="item-group rows rows--m p5-two" id="follow-list"></div>
+  <button type="button" class="btn btn-secondary btn-xl btn-block p5-way" id="follow-more" data-does="more" hidden></button>
+</section>
+
+{# Latest winners: one tile per event, the winner with the art of the deck they won with. An event without places is one quiet line at the end. #}
+<section class="mod standings-only" id="players-winners" data-object="module:winners" aria-labelledby="winners-h"{% if not bare %} hidden{% endif %}>
+  <h2 class="t-heading" id="winners-h">Latest winners</h2>
+  <div class="tiles-swipe" id="winners-list">{% if bare %}<span class="tile is-none p5-wait" aria-hidden="true"><span class="art"></span><span class="tile-text"><span class="skeleton sk-line"></span><span class="skeleton sk-line"></span></span></span><span class="tile is-none p5-wait" aria-hidden="true"><span class="art"></span><span class="tile-text"><span class="skeleton sk-line"></span><span class="skeleton sk-line"></span></span></span>{% endif %}</div>
+  <p class="t-label mod-line p5-quiet" id="winners-none" hidden></p>
+</section>
+
+<section class="mod" id="people-list" aria-labelledby="people-h">
+  <div class="p5-h-row standings-only">
+    <h2 class="t-heading" id="people-h">Standings</h2>
+    <button type="button" class="btn btn-secondary btn-icon btn-lg" id="people-why" data-does="why" aria-haspopup="dialog" aria-controls="people-why-sheet" aria-label="How this list is counted" title="How this list is counted"><svg data-icon viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/></svg></button>
+  </div>
+  <p class="t-label mod-line people-count" id="people-count" aria-live="polite">{% if matches_first %}&nbsp;{% endif %}</p>
+  <div id="people-state">{{ sk.rows(10 if not matches_first else 20, 'sk-people') }}</div>
+  <template id="sk-people-t">{{ sk.rows(10, 'sk-people') }}</template>
+
+  <div id="players-standings" hidden>
+    <ul class="item-group rows rows--m p5-two" id="players-rows"></ul>
   </div>
   <div id="players-matches" hidden>
     <div class="table-wrap" id="matches-tablewrap">
@@ -120,9 +123,13 @@
     </div>
     <div id="matches-list"></div>
   </div>
-  <button class="btn btn-ghost btn-block" id="players-more" type="button" hidden>Show 50 more</button>
+  <div class="acts acts--2 p5-way" id="people-ways">
+    <button class="btn btn-secondary btn-xl" id="players-more" type="button" data-does="more" hidden>Show 25 more</button>
+    <button class="btn btn-secondary btn-xl standings-only" id="players-all" type="button" data-does="more" hidden>Show all</button>
+  </div>
+  {# Phones: the way to a deck's record, under the matches. The note about missing lists follows it. #}
+  <div class="matches-low matches-only" id="matches-decks" hidden></div>
 </section>
-<button type="button" class="btn people-top" id="people-top" hidden aria-label="Back to the filters">↑ Top</button>
 </div>
 {% endblock %}
 

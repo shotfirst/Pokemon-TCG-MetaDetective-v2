@@ -1,0 +1,40 @@
+/* controls.css: COMPOSITION ONLY. Where things to press stand and how many across; where a count sits on a card.
+   Every look (fill, ring, shadow, radius, type, press) comes from the kit: css/ui-kit.css, compiled from Untitled UI and shadcn
+   (study/KIT.md). No colour, shadow, radius or font size is set in this file. Kit classes used with it:
+   .btn .btn-primary .btn-secondary .btn-link .btn-sm .btn-md .btn-lg .btn-xl .btn-icon .btn-group .act-tile .seg .badge .qty-badge
+   .item (.item-media .item-content .item-title .item-desc .item-actions) .card (.card-header .card-title .card-desc .card-action .card-content .card-footer) .accordion
+   Spacing is from the scale 4 8 12 16 24 32 48 64 96 (study/PLAN-v2.md section 2).
+
+   Which and how many (study/PLAN-v3-ADDENDUM.md B, C):
+   The law is study/COMPONENT-LOGIC.md. 1 act: full width. 2: two equal halves (.acts--2). 3: three equal action tiles, 4: tiles two by two (kit .act-tiles).
+   5 or more, or a label over two words: a list of .item rows. All in one group have the same size, 12 apart. Never three full-width buttons stacked.
+   The foot of an object is .acts.acts--1: its one primary first (.btn-primary .btn-xl .btn-block), its tiles right under it, a destructive act last and apart. */
+.acts { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin: 0; padding: 0; }
+.acts--2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }   /* two halves; three and four are the kit's .act-tiles */
+:root .acts > * { width: 100%; min-width: 0; margin: 0; }
+:root .acts--2 > .btn { text-wrap: balance; }       /* two halves may take two lines; both stay one height */
+.acts-apart { margin-top: 24px; }                                   /* a destructive act: last, 24 apart */   /* tiles of one group: one height (the grid stretches them); 8 at the sides so two words stand in one line at 390 */
+:root .card-footer > .acts { flex: 1 1 100%; }                      /* the foot's acts run from the card's left edge to its right edge */
+
+/* Quantity (addendum D): the count is part of the card. The badge (.qty-badge, look from the kit) stands INSIDE the picture,
+   lower right corner, 6 px from both edges, the same place on every card, also for 1. Never outside, above or between two cards.
+   A stepper stands under the card or in the row, never on the badge. */
+.wall-card, .has-qty { position: relative; }
+:root .wall-card > .qty-badge, :root .has-qty > .qty-badge { position: absolute; right: 6px; bottom: 6px; left: auto; top: auto; z-index: 4; margin: 0; pointer-events: none; }
+
+/* Wall: whole cards, 4 across on the phone, 12 between columns, 24 between rows. Card and badge are one thing (0 apart); the next row is 24 away.
+   Top edges align. A group (Pokemon, Trainer, Energy) has its heading 16 above its cards and ends 32 before the next. The last row stays left. */
+.wall { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px 12px; align-items: start; margin: 0; padding: 0 0 12px; list-style: none; }
+.wall > .wall-h { grid-column: 1 / -1; margin: 8px 0 -8px; padding: 0; }
+.wall > .wall-h:first-child { margin-top: 0; }
+.wall > .wall-card { display: block; min-width: 0; margin: 0; padding: 0; aspect-ratio: 245 / 342; }
+.wall > .wall-card > .art-card, .wall > .wall-card > img { display: block; width: 100%; height: 100%; margin: 0; aspect-ratio: auto; object-fit: cover; }
+.wall > .wall-card > .name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* Copies as depth: 2, 3, 4 copies show 1, 2, 3 card edges to the lower right, 3 px each: 9 at most, inside the room the gaps keep free (12 and 24),
+   so every card stays on the grid and no edge touches a neighbour. Colours are the card part's own (--card, --line-2 of art-cards.css). */
+.wall > .wall-card > .art-card[data-art-stack] { margin: 0; }
+.wall > .wall-card > .art-card[data-art-stack="2"] { box-shadow: 3px 3px 0 -1px var(--card), 3px 3px 0 0 var(--line-2); }
+.wall > .wall-card > .art-card[data-art-stack="3"] { box-shadow: 3px 3px 0 -1px var(--card), 3px 3px 0 0 var(--line-2), 6px 6px 0 -1px var(--card), 6px 6px 0 0 var(--line-2); }
+.wall > .wall-card > .art-card[data-art-stack="4"] { box-shadow: 3px 3px 0 -1px var(--card), 3px 3px 0 0 var(--line-2), 6px 6px 0 -1px var(--card), 6px 6px 0 0 var(--line-2), 9px 9px 0 -1px var(--card), 9px 9px 0 0 var(--line-2); }
+@media (min-width: 700px) { .wall { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 24px; } }
+@media (min-width: 1024px) { .wall { grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 32px 24px; } }

@@ -1,6 +1,7 @@
 """Analytics queries: archetype stats, matchups, insights."""
 from __future__ import annotations
 
+import re
 import math
 import json as _json
 import logging as _logging
@@ -15,7 +16,7 @@ import threading as _threading
 from . import card_image as _card_image
 from . import config as _config
 from . import db
-from .field_math import field_rate as _field_rate, is_unnamed as _is_unnamed
+from .field_math import field_rate as _field_rate, is_unnamed as _is_unnamed, rate1, round1
 
 
 # ---------------------------------------------------------------------------
@@ -547,54 +548,122 @@ def _card_hint_rows(division: Optional[str],
         _sf_release(_key, _sf_evt)
 
 
-def compute_card_hints_bulk(labels: list[str], division: Optional[str],
-                            tournament_ids: Optional[list[int]]) -> dict:
-    """Headline card hint and category for many archetypes from ONE grouped query.
+_ASCII_FOLD = str.maketrans("ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz")
 
-    Applies the same ordering rules as _headline_card_for_archetype (namesake
-    exact/prefix, then contains, then most copies). Players belong to a single
-    raw archetype, so per-label list counts are exact sums across raw names.
-    Labels with no Pokemon row (rare) use the single-archetype path.
-    Returns {label: (hint_or_None, card_category)}.
+
+def _fold(text: Optional[str]) -> str:
+    """Upper and lower case as LIKE and NOCASE see them: A to Z only."""
+    return (text or "").translate(_ASCII_FOLD)
+
+
+def _global_headline_cards(leads: list[str]) -> dict:
+    """{lead: hint} from every list of every event, one query for all *leads*.
+
+    For decks whose own players sent no list: the card of that name most lists hold."""
+    leads = sorted({_fold(n) for n in leads if n})
+    found: dict = {}
+    for i in range(0, len(leads), 100):   # below SQLite's depth limit for OR
+        part = leads[i:i + 100]
+        with db.db_cursor() as cur:
+            cur.execute(
+                "SELECT card_name, set_code, card_number, COUNT(DISTINCT player_id) AS list_count "
+                "FROM decklists WHERE card_type = 'Pokemon' AND set_code IS NOT NULL "
+                f"AND ({' OR '.join(['card_name LIKE ?'] * len(part))}) "
+                "GROUP BY card_name, set_code, card_number",
+                tuple(f"%{lead}%" for lead in part))
+            rows = [(r["list_count"], r["card_name"], r["set_code"], r["card_number"])
+                    for r in cur.fetchall()]
+        rows.sort(key=lambda r: (-r[0], r[1], r[2], r[3] or ""))
+        for lead in part:
+            for _n, name, st, num in rows:
+                if lead in _fold(name):
+                    found[lead] = {"card_name": name, "card_set": st, "card_number": num}
+                    break
+    return found
+
+
+def _namesake(label: str) -> str:
+    """The Pokémon a deck is called after: 'Mew Box' is Mew's deck, so Mew stands on its picture."""
+    lead = label.split(" / ")[0].strip()
+    return re.sub(r"\s+Box$", "", lead) if lead != "Basic Box" else lead
+
+
+def headline_cards(labels: list[str], division: Optional[str] = None,
+                   tournament_ids: Optional[list[int]] = None) -> dict:
+    """{label: hint or None}: _headline_card_for_archetype for many decks at once.
+
+    The same rules and the same result, from one grouped query instead of one to
+    four per deck (test_deck_art.py compares the two). A second query runs only
+    when some deck has no list of its own.
     """
     if not labels:
         return {}
-    by_arch = _card_hint_rows(division, tournament_ids)
+    scope = (division, tuple(sorted(tournament_ids)) if tournament_ids else None)
     out: dict = {}
-    for label in labels:
+    with _headline_card_lock:
+        for label in labels:
+            if (label, *scope) in _headline_card_cache:
+                out[label] = _headline_card_cache[(label, *scope)]
+    with _cache_lock:
+        generation = _cache_generation
+    todo = [n for n in dict.fromkeys(labels) if n not in out]
+    by_arch = _card_hint_rows(division, tournament_ids) if todo else {}
+
+    def pick(pool, by_lists):
+        """Most lists (or copies), then the other count, then the name. What is
+        still equal comes in the order in which SQLite takes the groups of the
+        query per deck: name and set from Z to A, number from the lowest."""
+        first, second = (0, 1) if by_lists else (1, 0)
+        pool = sorted(pool, key=lambda kv: kv[0][2] or "")
+        pool.sort(key=lambda kv: (kv[0][0], kv[0][1]), reverse=True)
+        return min(pool, key=lambda kv: (-kv[1][first], -kv[1][second], _fold(kv[0][0])))[0]
+
+    alone, no_list = [], []
+    for label in todo:
+        lead = _fold(_namesake(label))
+        if not label or "%" in lead or "_" in lead:   # signs with a meaning in LIKE
+            alone.append(label)
+            continue
         merged: dict[tuple, list] = {}
         for raw in _archetypes_for_label(label):
             for name, st, num, lc, tc in by_arch.get(raw, ()):
                 m = merged.setdefault((name, st, num), [0, 0])
                 m[0] += lc
                 m[1] += tc
-        lead = label.split(" / ")[0].strip().lower()
-        cands = [(k, v) for k, v in merged.items() if k[0] is not None]
-
-        def pick(pool, by_lists):
-            if not pool:
-                return None
-            if by_lists:
-                key = lambda kv: (-kv[1][0], -kv[1][1], (kv[0][0] or "").lower())
-            else:
-                key = lambda kv: (-kv[1][1], -kv[1][0], (kv[0][0] or "").lower())
-            return min(pool, key=key)[0]
-
-        best = pick([c for c in cands
-                     if c[0][0].lower() == lead or c[0][0].lower().startswith(lead)], True)
-        if best is None:
-            best = pick([c for c in cands if lead in c[0][0].lower()], True)
-        if best is None:
-            best = pick(cands, False)
-        if best is not None:
-            out[label] = ({"card_name": best[0], "card_set": best[1],
-                           "card_number": best[2]}, None)
-        else:
-            hint = _headline_card_for_archetype(label, division, tournament_ids)
-            category = (_card_category_for_archetype(label, tournament_ids, division)
-                        if hint is None else None)
-            out[label] = (hint, category)
+        cands = list(merged.items())
+        named = [c for c in cands if _fold(c[0][0]).startswith(lead)]
+        named = named or [c for c in cands if lead in _fold(c[0][0])]
+        if not cands:
+            no_list.append(label)
+            continue
+        best = pick(named, True) if named else pick(cands, False)
+        out[label] = {"card_name": best[0], "card_set": best[1], "card_number": best[2]}
+    if no_list:
+        leads = {n: _namesake(n) for n in no_list if n not in ("Unknown", "Other")}
+        held = _global_headline_cards(list(leads.values()))
+        for label in no_list:
+            lead = leads.get(label)
+            out[label] = (held.get(_fold(lead)) or _name_only_hint(lead)) if lead else None
+    for label in alone:
+        out[label] = _headline_card_for_archetype(label, division, tournament_ids)
+    with _cache_lock:
+        current = generation == _cache_generation
+    if current:   # else a scrape came between: these rows may be from before it
+        with _headline_card_lock:
+            for label in todo:
+                _headline_card_cache.setdefault((label, *scope), out[label])
     return out
+
+
+def compute_card_hints_bulk(labels: list[str], division: Optional[str],
+                            tournament_ids: Optional[list[int]]) -> dict:
+    """{label: (hint_or_None, card_category)} for many decks, see headline_cards.
+
+    Only a deck without a card (rare) asks for its category on its own."""
+    hints = headline_cards(labels, division, tournament_ids)
+    return {n: (hints[n], None if hints[n] is not None
+                else _card_category_for_archetype(n, tournament_ids, division))
+            for n in labels}
 
 
 def card_hints_for(names: list[str], division: Optional[str],
@@ -1002,9 +1071,8 @@ def _field_rows_for(division: Optional[str], tournament_ids: Optional[list[int]]
             "players": d["players"], "games": games,
             "wins": d["wins"], "losses": d["losses"], "ties": d["ties"],
             "usage_share": round(usage, 2),
-            "win_rate": round((d["wins"] + 0.5 * d["ties"]) * 100.0 / games, 1)
-            if games else 0.0,
-            "day2_rate": round(d["day2"] * 100.0 / d["players"], 1)
+            "win_rate": rate1(d["wins"], d["losses"], d["ties"]) or 0.0,
+            "day2_rate": round1(d["day2"] * 100.0 / d["players"])
             if d["players"] else 0.0,
             "cut_slots": d["cut"], "cut_events": len(d["cut_ev"]),
             "cut_share": round(cut_share, 2), "cut_index": cut_index,
@@ -1267,8 +1335,8 @@ def _card_rows_for_day(division, tournament_ids, merge, scope, day) -> list[dict
         rows.append({
             **f, "trend_block": trend_block(f),
             "archetype": r["archetype"], "players": r["player_count"],
-            "usage_share": r["usage_share"], "win_rate": round(r["win_rate"], 1),
-            "games": r["games"], "day2_rate": round(r["day2_conversion"], 1),
+            "usage_share": r["usage_share"], "win_rate": r["win_rate"],
+            "games": r["games"], "day2_rate": round1(r["day2_conversion"]),
         })
     return rows
 
@@ -1383,17 +1451,17 @@ def signal_cards(division: Optional[str], tournament_ids: Optional[list[int]],
     picks: list[tuple] = []
     if rows:
         r = max(rows, key=lambda x: x.get("usage_share") or 0)
-        share = f"{r['usage_share']:.1f}%"
+        share = f"{round1(r['usage_share']):.1f}%"
         picks.append((1, "Most played", r, share, share, "of the field",
                       [{"label": "Players", "value": str(r.get("players") or 0)}, wr(r),
                        {"label": "Cut index", "value": fmt_idx(r)}]))
     q = [x for x in rows if (x.get("cut_slots") or 0) >= 30 and x.get("cut_index") is not None]
     if q:
         r = max(q, key=lambda x: x["cut_index"])
-        picks.append((2, "Best cut index", r, f"{r['cut_index']:.2f}x the field",
+        picks.append((2, "Best cut index, 30+ cuts", r, f"{r['cut_index']:.2f}x the field",
                       f"{r['cut_index']:.2f}x", f"its fair share of top {_CUT_RANK}",
                       [{"label": f"Top {_CUT_RANK} slots", "value": str(r["cut_slots"])},
-                       {"label": "Share", "value": f"{r['usage_share']:.1f}%"}, wr(r)]))
+                       {"label": "Share", "value": f"{round1(r['usage_share']):.1f}%"}, wr(r)]))
     for rule, label, sign, pool in (
             (3, "Rising", 1, [x for x in rows if trends[x["archetype"]]["direction"] == "up"]),
             (4, "Falling", -1, [x for x in rows if trends[x["archetype"]]["direction"] == "down"])):
@@ -1404,9 +1472,9 @@ def signal_cards(division: Optional[str], tournament_ids: Optional[list[int]],
         unit = f"pts in last {r['recent_events']} events"
         t = trends[r["archetype"]]
         picks.append((rule, label, r, f"{move} {unit}", move, unit,
-                      [{"label": "Before", "value": f"{t['baseline_share']:.1f}%"},
+                      [{"label": "Before", "value": f"{round1(t['baseline_share']):.1f}%"},
                        {"label": f"Last {r['recent_events']}",
-                        "value": f"{t['recent_share']:.1f}%"}, wr(r)]))
+                        "value": f"{round1(t['recent_share']):.1f}%"}, wr(r)]))
     proven = [x for x in rows if (x.get("players") or 0) >= _CARD_MIN_PLAYERS
               and (x.get("games") or 0) >= _CARD_MIN_GAMES]
     q = [x for x in proven if x["games"] >= _BEST_RATE_MIN_GAMES]
@@ -1415,15 +1483,15 @@ def signal_cards(division: Optional[str], tournament_ids: Optional[list[int]],
         rate = f"{r['win_rate']:.1f}%"
         picks.append((5, "Best win rate", r, rate, rate, f"over {r['games']:,} games",
                       [{"label": "Games", "value": f"{r['games']:,}"},
-                       {"label": "Share", "value": f"{r['usage_share']:.1f}%"},
+                       {"label": "Share", "value": f"{round1(r['usage_share']):.1f}%"},
                        {"label": "Cut index", "value": fmt_idx(r)}]))
     q = _off_meta_pool(proven, division, tournament_ids, merge, scope, day)
     if q:
         r = max(q, key=lambda x: x["cut_index"])
         picks.append((6, "Off meta watch", r,
-                      f"{r['usage_share']:.1f}% of field, {r['cut_index']:.1f}x cut",
+                      f"{round1(r['usage_share']):.1f}% of field, {r['cut_index']:.1f}x cut",
                       f"{r['cut_index']:.1f}x",
-                      f"its fair share of top {_CUT_RANK}, {r['usage_share']:.1f}% of the field",
+                      f"its fair share of top {_CUT_RANK}, {round1(r['usage_share']):.1f}% of the field",
                       [{"label": f"Top {_CUT_RANK} slots", "value": str(r["cut_slots"])},
                        {"label": "Events", "value": str(r["cut_events"])}, wr(r)]))
     q = [x for x in rows if (x.get("players") or 0) >= 100
@@ -1433,7 +1501,7 @@ def signal_cards(division: Optional[str], tournament_ids: Optional[list[int]],
         picks.append((7, "Makes Day 2", r, f"{r['day2_rate']:.0f}% make Day 2",
                       f"{r['day2_rate']:.0f}%", "make Day 2",
                       [{"label": "Players", "value": str(r["players"])},
-                       {"label": "Share", "value": f"{r['usage_share']:.1f}%"}, wr(r)]))
+                       {"label": "Share", "value": f"{round1(r['usage_share']):.1f}%"}, wr(r)]))
     hints = card_hints_for([p[2]["archetype"] for p in picks], division, tournament_ids)
     cards = []
     for rule, label, r, value_text, main_text, unit_text, sup in picks:
@@ -1526,6 +1594,14 @@ def warmup_cache(logger=None) -> None:
 
     try:
         _thread_mode.warm_start = _warmup_start
+        if not _over_budget():   # every page shows its pictures: half a second, first
+            try:
+                from . import deck_art as _da
+                _t = _da.start()
+                if _t is not None:
+                    _t.join(_WARM_WAIT_S)
+            except Exception:  # noqa: BLE001
+                _log.exception("Deck pictures failed (non-fatal)")
         _field_on = _config.FEATURE_FLAGS.get("field_stats", True)
         tasks = _warmup_tasks()
         with _cache_lock:
@@ -1967,7 +2043,6 @@ def _archetype_stats_uncached(division, min_players, merge_families,
         losses = r["total_losses"]
         ties = r["total_ties"]
         games = wins + losses + ties
-        win_rate = (wins + 0.5 * ties) / games * 100 if games > 0 else 0.0
         usage_share = r["player_count"] * 100 / (
             all_players if r["is_unknown"] else named_players)
         day2_rate = r["day2_count"] / r["player_count"] * 100 if r["player_count"] else 0.0
@@ -1981,7 +2056,7 @@ def _archetype_stats_uncached(division, min_players, merge_families,
             "is_unknown": r["is_unknown"],
             "player_count": r["player_count"],
             "usage_share": round(usage_share, 2),
-            "win_rate": round(win_rate, 2),
+            "win_rate": rate1(wins, losses, ties) or 0.0,
             "avg_placing": round(avg_placing, 2) if avg_placing is not None else None,
             "day2_conversion": round(day2_rate, 2),
             "day2_count": r["day2_count"],
@@ -2214,7 +2289,7 @@ def _deck_field_rates(pair_rows, shares: dict, merge_families: bool) -> dict:
         rate, coverage = _field_rate(named, rates, mirror, floor)
         counted = sum(1 for n in named
                       if n in mirror or (n in rates and rates[n]["games"] >= floor))
-        out[deck] = [round(rate, 1) if rate is not None and counted >= 3 else None,
+        out[deck] = [round1(rate) if rate is not None and counted >= 3 else None,
                      round(coverage, 1)]
     return out
 
@@ -2326,7 +2401,7 @@ def _matchup_matrix_uncached(division, min_matches, top_n, merge_families,
                  "rate": exact_rate(m["wins"], m["losses"], m["ties"]),
                  "games": m["wins"] + m["losses"] + m["ties"], **m}
                 for b, m in tallies[deck].items()]
-        return {side: [{**r, "rate": round(r["rate"], 1)} for r in got]
+        return {side: [{**r, "rate": round1(r["rate"])} for r in got]
                 for side, got in matchup_calls(rows).items()}
 
     # The one matchup that costs each deck most, for every deck and not only the
@@ -2349,7 +2424,7 @@ def _matchup_matrix_uncached(division, min_matches, top_n, merge_families,
                             "ties": m["ties"], "games": games})
             else:
                 wr = (m["wins"] + 0.5 * m["ties"]) / games * 100
-                row.append({"win_rate": round(wr, 1), "wins": m["wins"],
+                row.append({"win_rate": round1(wr), "wins": m["wins"],
                             "losses": m["losses"], "ties": m["ties"], "games": games})
         matrix.append(row)
 
@@ -2399,15 +2474,15 @@ def _conv_row_from_agg(agg: dict) -> dict:
         "archetype": agg["archetype"],
         "players_d1": d1,
         "day2s": d2,
-        "conv_pct": round(conv, 1),
+        "conv_pct": round1(conv),
         "d1_wins": agg["d1_wins"],
         "d1_losses": agg["d1_losses"],
         "d1_ties": agg["d1_ties"],
-        "d1_wr": round(d1_wr, 1) if d1_wr is not None else None,
+        "d1_wr": round1(d1_wr) if d1_wr is not None else None,
         "d2_wins": agg["d2_wins"],
         "d2_losses": agg["d2_losses"],
         "d2_ties": agg["d2_ties"],
-        "d2_wr": round(d2_wr, 1) if d2_wr is not None else None,
+        "d2_wr": round1(d2_wr) if d2_wr is not None else None,
         "delta_wr": delta,
     }
 
@@ -2611,7 +2686,7 @@ def _deck_matchups_uncached(archetype: str, division: Optional[str] = None,
         wr = (m["wins"] + 0.5 * m["ties"]) / games * 100 if games else 0
         out.append({
             "opponent": opp,
-            "win_rate": round(wr, 1),
+            "win_rate": round1(wr),
             "wins": m["wins"],
             "losses": m["losses"],
             "ties": m["ties"],
@@ -2688,7 +2763,7 @@ def top_counters(archetype: str, division: Optional[str] = None,
         wr = (m["wins"] + 0.5 * m["ties"]) / games * 100 if games else 0
         candidates.append({
             "archetype": counter,
-            "win_rate": round(wr, 1),
+            "win_rate": round1(wr),
             "wins": m["wins"],
             "losses": m["losses"],
             "ties": m["ties"],
@@ -3105,22 +3180,22 @@ def _deck_verdict_uncached(archetype, division=None, tournament_ids=None):
         division, tournament_ids, "variant").get(archetype) or {}
     trend = trend_block(t)
     return {
-        "field_weighted_win_rate": round(rate, 1),
+        "field_weighted_win_rate": round1(rate),
         "weighted": weighted is not None,
-        "field_coverage": round(coverage, 1),
-        "raw_win_rate": round(raw, 1),
+        "field_coverage": round1(coverage),
+        "raw_win_rate": round1(raw),
         "deck_games": games, "deck_wins": wins, "deck_losses": losses,
         "deck_ties": ties,
         "tier": tier, "tier_label": label,
         "trend": {
             **trend,
-            "recent_share": round(usage if trend["recent_share"] is None
-                                  else trend["recent_share"], 1),
+            "recent_share": round1(usage if trend["recent_share"] is None
+                                   else trend["recent_share"]),
             "baseline_share": (None if trend["baseline_share"] is None
-                               else round(trend["baseline_share"], 1)),
-            "overall_share": round(usage, 1),
+                               else round1(trend["baseline_share"])),
+            "overall_share": round1(usage),
         },
-        "usage_share": round(usage, 1),
+        "usage_share": round1(usage),
         "cut_index": cut_index,
         "cut_band": f.get("cut_band"),
         "cut_slots": cut_slots,
@@ -3687,13 +3762,13 @@ def _anti_meta_uncached(division, tournament_ids) -> dict:
     # Copy recommendation based on combined % of full field
     if combined_pct >= 40:
         rec = "2-copy"
-        rec_reason = f"{combined_pct:.0f}% of the field runs a Psychic-weak or Dragon target. That is a strong case for 2 copies."
+        rec_reason = f"{combined_pct:.0f}% of the field runs a deck weak to it. Worth 1 or 2 slots if you expect to meet them."
     elif combined_pct >= 22:
         rec = "1-copy"
-        rec_reason = f"{combined_pct:.0f}% of the field runs a target deck, so 1 copy pays off."
+        rec_reason = f"{combined_pct:.0f}% of the field runs a deck weak to it. Worth a slot if you expect to meet them."
     else:
         rec = "skip"
-        rec_reason = f"Only {combined_pct:.0f}% of the field runs a target deck: too few to give it a slot."
+        rec_reason = f"Only {combined_pct:.0f}% of the field runs a deck weak to it. Worth a slot only if you expect to meet them."
 
     return {
         "total_players": total,
@@ -3708,7 +3783,51 @@ def _anti_meta_uncached(division, tournament_ids) -> dict:
         "has_bracket_data": topcut_total > 0,
         "recommendation": rec,
         "recommendation_reason": rec_reason,
+        "card_results": _card_results_against(_TECH_CARD, _is_target, division, tournament_ids),
     }
+
+
+_TECH_CARD = "Lillie's Clefairy ex"
+
+
+def _card_results_against(card, is_target, division, tournament_ids) -> dict:
+    """{with, without}: how lists with and without `card` did against the target
+    decks. Published lists only, no mirrors. A comparison of different decks:
+    the page says so, because the gap is not the effect of the card."""
+    out = {}
+    slots = {"win": ("wins", "losses"), "loss": ("losses", "wins"), "tie": ("ties", "ties")}
+    got = {True: {"wins": 0, "losses": 0, "ties": 0}, False: {"wins": 0, "losses": 0, "ties": 0}}
+    scope_sql, scope_args = db.tournament_scope_sql(tournament_ids, "r.tournament_id")
+    div_sql, div_args = "", []
+    if division and division.lower() != "all":
+        div_sql, div_args = " AND p1.division = ? ", [division.lower()]
+    with db.db_cursor() as cur:
+        cur.execute(
+            f"""
+            SELECT a1, a2, result, c1, c2, COUNT(*) AS n FROM (
+                SELECT p1.deck_archetype AS a1, p2.deck_archetype AS a2, r.result AS result,
+                       CASE WHEN p1.id IN (SELECT player_id FROM decklists WHERE card_name = ?) THEN 1 ELSE 0 END AS c1,
+                       CASE WHEN p2.id IN (SELECT player_id FROM decklists WHERE card_name = ?) THEN 1 ELSE 0 END AS c2
+                FROM rounds r
+                JOIN players p1 ON r.player1_id = p1.id
+                JOIN players p2 ON r.player2_id = p2.id
+                WHERE r.result IS NOT NULL AND {scope_sql} {div_sql}
+            ) seats
+            GROUP BY a1, a2, result, c1, c2
+            """, tuple([card, card] + list(scope_args) + div_args))
+        for r in cur.fetchall():
+            if r["result"] not in slots:
+                continue
+            for flip, me, foe, runs in ((0, "a1", "a2", "c1"), (1, "a2", "a1", "c2")):
+                them = is_target(r[foe])
+                # A deck is named only when its list is published.
+                if them is None or _is_unknown(r[me]) or is_target(r[me]) == them:
+                    continue
+                got[bool(r[runs])][slots[r["result"]][flip]] += r["n"]
+    for key, s in (("with", got[True]), ("without", got[False])):
+        games = sum(s.values())
+        out[key] = {"games": games, "win_rate": rate1(s["wins"], s["losses"], s["ties"])}
+    return out
 
 
 def deck_viz(archetype: str,
@@ -3912,7 +4031,7 @@ def _headline_card_for_archetype(
 
     # Primary name = everything before the first " / " so "Charizard ex / Pidgeot ex"
     # becomes "Charizard ex".
-    lead = archetype.split(" / ")[0].strip()
+    lead = _namesake(archetype)
     # Match the archetype lead anywhere in the card name so that e.g.
     # "Mega Lucario ex" and "Lucario V" are both found for the "Lucario"
     # archetype, not just cards whose name starts with "Lucario".
@@ -4006,25 +4125,22 @@ def _headline_card_for_archetype(
             _headline_card_cache[_ck_local] = _result
             return _result
 
-    # Final fallback: name-only hint so the fuzzy TCG API search can still
-    # find a representative card image.  Skip generic sentinel values.
-    if lead and archetype not in ("Unknown", "Other"):
-        # If the lead name carries no form suffix (ex / V / VMAX / VSTAR / GX),
-        # prefer the "X ex" variant — nearly all competitive archetypes are ex-based
-        # and the ex card is more visually impactful.  The JS fuzzy search will
-        # validate whether "X ex" actually exists; it gracefully falls back to the
-        # bare name or the category badge if not.
-        _FORM_SUFFIXES = (" ex", " V", " VMAX", " VSTAR", " GX", " EX",
-                          " v", " vmax", " vstar", " gx")
-        has_suffix = any(lead.endswith(s) or (" " + s.strip().lower()) in lead.lower()
-                         for s in _FORM_SUFFIXES)
-        hint_name = lead if has_suffix else lead + " ex"
-        _result = {"card_name": hint_name, "card_set": None, "card_number": None}
-        _headline_card_cache[_ck_local] = _result
-        return _result
+    # Final fallback: a name-only hint. Skip generic sentinel values.
+    _result = _name_only_hint(lead) if lead and archetype not in ("Unknown", "Other") else None
+    _headline_card_cache[_ck_local] = _result
+    return _result
 
-    _headline_card_cache[_ck_local] = None
-    return None
+
+def _name_only_hint(lead: str) -> dict:
+    """A hint without a set, so the fuzzy TCG API search can still find a picture.
+
+    If the lead name carries no form suffix (ex / V / VMAX / VSTAR / GX), prefer
+    the "X ex" variant: nearly all competitive archetypes are ex-based and the ex
+    card is more visually impactful. The search validates whether "X ex" exists
+    and falls back to the bare name or the category badge if not."""
+    suffixes = (" ex", " V", " VMAX", " VSTAR", " GX", " EX", " v", " vmax", " vstar", " gx")
+    has_suffix = any(lead.endswith(s) or (" " + s.strip().lower()) in lead.lower() for s in suffixes)
+    return {"card_name": lead if has_suffix else lead + " ex", "card_set": None, "card_number": None}
 
 
 def insights(division: Optional[str] = None, merge_families: bool = False,
@@ -4106,7 +4222,7 @@ def _insights_uncached(division, merge_families, tournament_ids, day) -> list[di
         "type": "most_played",
         "icon": "🃏",
         "stat": f"{most['usage_share']:.0f}%",
-        "label": f"{div_prefix}{most['archetype']} is the #1 played deck ({most['player_count']} players, {most['usage_share']:.1f}% of field).",
+        "label": f"{div_prefix}{most['archetype']} is the #1 played deck ({most['player_count']} players, {round1(most['usage_share']):.1f}% of field).",
         "archetype": most["archetype"],
     }))
 
@@ -4129,7 +4245,7 @@ def _insights_uncached(division, merge_families, tournament_ids, day) -> list[di
             "type": "overrepresented",
             "icon": "⚠️",
             "stat": f"{u['win_rate']:.0f}%",
-            "label": f"{u['archetype']} wins less than expected for its popularity ({u['usage_share']:.1f}% of field, {u['win_rate']:.1f}% win rate). Consider teching against it.",
+            "label": f"{u['archetype']} wins less than expected for its popularity ({round1(u['usage_share']):.1f}% of field, {u['win_rate']:.1f}% win rate). Consider teching against it.",
             "archetype": u["archetype"],
         }))
 
@@ -4166,7 +4282,7 @@ def _insights_uncached(division, merge_families, tournament_ids, day) -> list[di
             "type": "sleeper",
             "icon": "⚡",
             "stat": f"{sleeper['win_rate']:.0f}%",
-            "label": f"{sleeper['archetype']} is underplayed ({sleeper['usage_share']:.1f}%) but winning above average ({sleeper['win_rate']:.1f}%) — potential sleeper pick.",
+            "label": f"{sleeper['archetype']} is underplayed ({round1(sleeper['usage_share']):.1f}%) but winning above average ({sleeper['win_rate']:.1f}%) — potential sleeper pick.",
             "archetype": sleeper["archetype"],
         }))
 
@@ -4188,7 +4304,7 @@ def _insights_uncached(division, merge_families, tournament_ids, day) -> list[di
             "type": "overperformer",
             "icon": "💪",
             "stat": f"{op['win_rate']:.0f}%",
-            "label": f"{op['archetype']} punches above its weight — {op['win_rate']:.1f}% win rate with {op['player_count']} players ({op['usage_share']:.1f}% of field). A solid pick.",
+            "label": f"{op['archetype']} punches above its weight — {op['win_rate']:.1f}% win rate with {op['player_count']} players ({round1(op['usage_share']):.1f}% of field). A solid pick.",
             "archetype": op["archetype"],
         }))
 
@@ -4319,16 +4435,16 @@ def _insights_uncached(division, merge_families, tournament_ids, day) -> list[di
         _s = _stats_map.get(arch)
         if _s:
             card["player_count"]   = _s["player_count"]
-            card["usage_share"]    = round(_s["usage_share"], 1)
-            card["win_rate"]       = round(_s["win_rate"], 1)
+            card["usage_share"]    = round1(_s["usage_share"])
+            card["win_rate"]       = _s["win_rate"]
             card["games"]          = _s["games"]
             _d2c = _s.get("day2_conversion")
-            card["day2_conversion"] = round(_d2c, 1) if _d2c else None
+            card["day2_conversion"] = round1(_d2c) if _d2c else None
 
         d1wr = _d1_wr_map.get(arch)
         d2wr = _d2_wr_map.get(arch)
-        card["d1_win_rate"] = round(d1wr, 1) if d1wr is not None else None
-        card["d2_win_rate"] = round(d2wr, 1) if d2wr is not None else None
+        card["d1_win_rate"] = round1(d1wr) if d1wr is not None else None
+        card["d2_win_rate"] = round1(d2wr) if d2wr is not None else None
 
         # Top counters: archetypes with the highest win rate *against* this
         # archetype in the matrix, requiring ≥ 10 games and > 50 % win rate.
@@ -4345,7 +4461,7 @@ def _insights_uncached(division, merge_families, tournament_ids, day) -> list[di
                 if _games >= 10 and _wr is not None and _wr > 50:
                     _cands.append({
                         "name":     _mx_names[i],
-                        "win_rate": round(_wr, 1),
+                        "win_rate": _wr,
                         "games":    _games,
                     })
             _cands.sort(key=lambda c: c["win_rate"], reverse=True)

@@ -23,20 +23,24 @@ const liveText = t => {
   const tap = async sel => { await p.locator(sel).first().click(); taps++; };
 
   // 1. /players -> the cut of the newest event -> a deck -> Copy
-  await p.goto(base + '/players?division=masters'); await p.waitForSelector('#winners-list .win-row', { timeout: 60000 });
+  await p.goto(base + '/players?division=masters'); await p.waitForSelector('#winners-list a.tile', { timeout: 60000 });
   const door = await p.locator('#winners-list a[href^="/top"]').count();
   check('Players: each event leads to its top cut', door > 0, door);
   if (door) await tap('#winners-list a[href^="/top"]'); else await p.goto(base + '/top?division=masters');
   await p.waitForSelector('#et-deck-list .et-deck', { timeout: 60000 });
   check('/top opens on an event with lists', !(await p.locator('#et-none').isVisible()));
-  await tap('#et-deck-list .et-deck:not([disabled])');
-  await p.waitForSelector('#best-table .best-row', { timeout: 60000 });
-  check('a deck opens its best lists on the same page', new URL(p.url()).pathname === '/top');
-  await tap('#best-lists [data-copy]');
-  await p.waitForFunction(() => /Copied/.test(document.querySelector('#best-lists [data-copy]').textContent), null, { timeout: 5000 });
+  // Wave 2: a row opens in place; the opened row copies the deck's best list and leads to the five.
+  await tap('#et-deck-list details.et-deck > summary');
+  check('the opened row has Copy list and Best lists on the same page', await p.locator('#et-deck-list details.et-deck[open] [data-rowcopy]').isVisible() && await p.locator('#et-deck-list details.et-deck[open] [data-lists]').isVisible() && new URL(p.url()).pathname === '/top');
+  await tap('#et-deck-list details.et-deck[open] [data-rowcopy]');
+  await p.waitForFunction(async () => (await navigator.clipboard.readText()).length > 100, null, { timeout: 8000 });
   let t = liveText(await p.evaluate(() => navigator.clipboard.readText()));
   check('/players to a copied 60 in 3 taps or fewer', door > 0 && taps <= 3, taps);
   check('copied text: 60 cards, three heads that add up, every line has set and number', t.total === 60 && t.said === 60 && t.heads === 3 && !t.bad.length, t);
+  await p.locator('#et-deck-list details.et-deck[open] [data-lists]').click();
+  await p.waitForSelector('#ref-lists [data-copy]', { timeout: 60000 });
+  await p.locator('#ref-lists [data-copy]').first().click();
+  await p.waitForSelector('#best-copied pre', { state: 'visible', timeout: 8000 }).catch(() => {});
   check('the copied text is shown on screen', await p.locator('#best-copied pre').isVisible());
 
   // 2. any deck page: one tap on the first screen
@@ -44,7 +48,7 @@ const liveText = t => {
   await p.goto(base + '/decks/' + encodeURIComponent(deck) + '?division=masters');
   await p.waitForFunction(() => { const b = document.querySelector('#da-copy'); return b && !b.disabled; }, null, { timeout: 60000 });
   const box = await p.locator('#deck-actions').boundingBox();
-  check('deck page: the action row is on the first screen', box && box.y + box.height <= 844 - 64, box && Math.round(box.y + box.height));
+  check('deck page: primary button and the three tiles end by 781', box && box.y + box.height <= 781, box && Math.round(box.y + box.height));
   check('deck page: the button says whose list', /#\d+ .+, .+/.test(await p.locator('#da-copy .da-whose').textContent()));
   await p.evaluate(() => navigator.clipboard.writeText(''));
   await p.locator('#da-copy').click();
@@ -54,16 +58,17 @@ const liveText = t => {
 
   // 3. the shared address scrolls to the block
   await p.goto(base + '/decks/' + encodeURIComponent(deck) + '?division=masters#best-lists');
-  await p.waitForSelector('#best-table .best-row', { timeout: 60000 }); await p.waitForTimeout(600);
+  await p.waitForSelector('#ref-lists [data-copy]', { timeout: 60000 }); await p.waitForTimeout(600);
   const top = await p.evaluate(() => Math.round(document.querySelector('#best-lists').getBoundingClientRect().top));
   check('#best-lists lands on the block', top >= 0 && top < 400, top);
-  const order = await p.evaluate(() => ['matchup-signals', 'best-lists', 'build-section'].map(id => Math.round(document.getElementById(id).getBoundingClientRect().top)));
-  check('phone order: matchups, best lists, your list', order[0] < order[1] && order[1] < order[2], order);
-  check('old tiles and side by side are one tap below', await p.locator('#best-more #featured-lists').count() === 1 && await p.locator('#best-more #lists-view').count() === 1);
+  const order = await p.evaluate(() => ['ref-matchups', 'build-section', 'best-lists'].map(id => Math.round(document.getElementById(id).getBoundingClientRect().top)));
+  check('phone order: matchups, the list, best lists', order[0] < order[1] && order[1] < order[2], order);
+  await p.locator('#best-other').click(); await p.waitForURL(/view=lists/, { timeout: 20000 }); await p.waitForTimeout(1200);
+  check('old tiles and side by side are one tap below', await p.locator('#view-lists #featured-lists').isVisible() && await p.locator('#view-lists #lists-view').count() === 1);
   // 4. The doors to the top cut, and what stands above the matches on a phone.
-  await p.goto(base + '/players?division=masters'); await p.waitForSelector('#winners-list .win-row', { timeout: 60000 });
+  await p.goto(base + '/players?division=masters'); await p.waitForSelector('#winners-list a.tile', { timeout: 60000 });
   await p.click('#people-topcut'); await p.waitForSelector('#et-deck-list .et-deck', { timeout: 60000 });
-  const segs = await p.evaluate(() => [...document.querySelectorAll('.et-mode .seg-btn')].map(b => b.textContent + (b.classList.contains('is-active') ? '*' : '')).join('|'));
+  const segs = await p.evaluate(() => [...document.querySelectorAll('.et-mode .tab')].map(b => b.textContent.trim() + (b.getAttribute('aria-selected') === 'true' ? '*' : '')).join('|'));
   check('one tap from Players, and the same three segments there', segs === 'Standings|Matches|Top cut*' && await p.isVisible('.et-mode'), segs);
   const ones = await p.evaluate(() => [...document.querySelectorAll('.et-deck-sub, .et-deck-gives')].map(x => x.textContent).filter(x => !/\d\.\d%?$/.test(x)));
   check('shares keep one decimal', !ones.length, ones);

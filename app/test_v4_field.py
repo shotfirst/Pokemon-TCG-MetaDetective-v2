@@ -511,6 +511,25 @@ class AntiMetaNameTests(SyntheticDatabase):
                          "Dragapult")
 
 
+class CardResultsTests(SyntheticDatabase):
+    def test_the_tech_card_compares_lists_with_and_without_it(self):
+        card = analytics._TECH_CARD
+        before = analytics.anti_meta_stats(division="masters")["card_results"]
+        self.assertEqual(before["with"], {"games": 0, "win_rate": None})
+        self.assertGreater(before["without"]["games"], 0)
+        with db.db_cursor(commit=True) as cur:
+            cur.execute("INSERT INTO decklists (player_id, card_name, quantity) "
+                        "SELECT id, ?, 1 FROM players WHERE division = 'masters' AND id % 2 = 0", (card,))
+        after = analytics._anti_meta_uncached("masters", None)["card_results"]
+        self.assertGreater(after["with"]["games"], 0)
+        self.assertEqual(after["with"]["games"] + after["without"]["games"], before["without"]["games"])
+
+    def test_the_advice_gives_no_order(self):
+        text = analytics.anti_meta_stats(division="masters")["recommendation_reason"]
+        self.assertRegex(text, "if you expect to meet them")
+        self.assertNotRegex(text, "pays off|strong case")
+
+
 class PayloadNameTests(SyntheticDatabase):
     def test_names_and_rounds_reach_every_payload(self):
         from . import app as web_app
@@ -971,6 +990,30 @@ class LateEventTests(SyntheticDatabase):
             left = 420 - 100
             self.assertEqual(scraper.retry_failed_decklists(), left)
             self.assertEqual(scraper.retry_failed_decklists(), 0)
+
+
+class OneRounding(unittest.TestCase):
+    def test_every_value_that_ends_in_5_reads_the_same_on_both_sides(self):
+        """53.25 was 53.2 on a card and 53.3 in the list under it."""
+        import re
+        import shutil
+        import subprocess
+        from .field_math import rate1, round1
+        self.assertEqual([round1(v) for v in (53.25, 53.75, 0.25, 53.249999999999993, 51.64)],
+                         [53.3, 53.8, 0.3, 53.3, 51.6])
+        self.assertEqual((rate1(213, 187, 0), rate1(0, 0, 0)), (53.3, None))
+        values = [k / 100 for k in range(5, 10000, 10)]   # 0.05, 0.15 ... 99.95
+        for v in values:
+            self.assertLessEqual(abs(round1(v) - v), 0.0500001)
+            self.assertEqual(round1(round1(v)), round1(v))
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("no node here")
+        with open(os.path.join(os.path.dirname(__file__), "static", "js", "main.js"), encoding="utf-8") as f:
+            one = re.search(r"^    (one\(v, d\) \{.*\}),$", f.read(), re.M).group(1)
+        said = subprocess.run([node, "-e", "const ui = {%s}; console.log(JSON.stringify(%s.map(v => ui.one(v))))"
+                               % (one, json.dumps(values))], capture_output=True, text=True, check=True).stdout
+        self.assertEqual(json.loads(said), ["%.1f" % round1(v) for v in values])
 
 
 if __name__ == "__main__" and len(sys.argv) > 1 and not sys.argv[1].startswith("-"):

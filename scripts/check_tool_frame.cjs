@@ -76,21 +76,26 @@ const check = (n, ok, v) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (v !== 
     await o.close();
   }
 
-  const tools = ['Refresh data', 'Tournament URLs', 'Card Image Cache', 'Database Backup', 'Data Exports'];
+  const tools = ['Refresh data', 'Tournament addresses', 'Card image cache', 'Database backup', 'Data exports'];
   for (const width of [390, 1440]) {
     const o = await open('/settings', width), p = o.p;
     await p.waitForSelector('.health-row', { timeout: 60000 });
     await p.click('#operator-tools > summary'); await p.waitForTimeout(500);
     const shut = await p.evaluate(() => ({ tall: document.getElementById('operator-tools').offsetHeight, names: document.getElementById('operator-names').textContent,
       off: [...document.querySelectorAll('#operator-tools :is(button, input)')].filter(x => x.offsetHeight && x.disabled).length, wide: document.documentElement.scrollWidth - innerWidth }));
-    check('locked tools stay short at ' + width, shut.tall < (width < 700 ? 1000 : 560) && !shut.off && shut.wide <= 0, shut);
+    check('locked tools stay short at ' + width, shut.tall < (width < 700 ? 1900 : 1100) && !shut.off && shut.wide <= 0, shut);
     check('and name every tool', tools.every(t => shut.names.includes(t)));
     check('Log and set codes stand in the fold and work without the password', await p.evaluate(() => ['refresh-log', 'refresh-set-codes'].every(id => { const b = document.getElementById(id); return b && !b.disabled && b.closest('#operator-tools') && !b.closest('#operator-unlocked, #operator-locked'); }) && document.getElementById('refresh-log').offsetHeight > 0));
+    // What could be read without the password before stays readable: address, scope, import, checks, image counts.
+    const seen = await p.evaluate(() => { const c = document.getElementById('sources-card'), li = [...c.querySelectorAll('li')];
+      return { rows: li.length, events: document.querySelectorAll('.health-list li').length, ok: li.every(x => x.offsetHeight && x.querySelector('a[href^="http"]') && /Active|Archived/.test(x.innerText) && /Checked \d+ \w{3} 20\d\d, |Not checked yet/.test(x.innerText) && x.querySelector('.badge').textContent),
+        labs: document.getElementById('sources-labs').textContent, cache: document.getElementById('sources-cache').textContent, buttons: c.querySelectorAll('button').length }; });
+    check('locked, the sources can be read at ' + width, seen.rows >= seen.events && seen.rows > 0 && seen.ok && /Limitless Labs/.test(seen.labs) && /^Card images kept: \d/.test(seen.cache) && !seen.buttons, seen);
     await p.click('#operator-unlock-btn'); await p.waitForSelector('#unlock-sheet.is-open');
     await p.fill('#unlock-password', password); await p.click('#unlock-form [type="submit"]');
     await p.waitForSelector('#operator-unlocked:not([hidden])', { timeout: 10000 }); await p.waitForTimeout(800);
     const openTools = await p.evaluate(() => [...document.querySelectorAll('#operator-unlocked h2')].filter(h => h.offsetHeight).map(h => h.textContent.trim()));
-    check('unlocked, every tool is there at ' + width, tools.every(t => openTools.includes(t)) && await p.isEnabled('#refresh-all') && await p.isEnabled('#export-corpus-btn') && await p.isHidden('#operator-locked'), openTools);
+    check('unlocked, every tool is there at ' + width, tools.every(t => openTools.includes(t)) && await p.isEnabled('#refresh-all') && await p.isEnabled('#export-corpus-btn') && await p.isHidden('#operator-locked') && await p.isHidden('#sources-card'), openTools);
     if (process.env.SHOTS) await p.screenshot({ path: process.env.SHOTS + '/unlocked-' + width + '.png', fullPage: true });
     await p.click('#settings-unlock-btn'); await p.waitForTimeout(600);
     check('locking puts them away again', await p.evaluate(() => document.getElementById('operator-unlocked').hidden && !document.getElementById('operator-tools').open) && !o.errors.length, o.errors);

@@ -28,10 +28,13 @@ def test_first_calls_parse():
 
 
 def test_a_page_has_one_style_sheet_with_all_files_in_order():
-    for path, own in (("/", ["page-dashboard", "page-dashboard-2"]), ("/decks", ["page-decks"]), ("/quiz", ["page-quiz"])):
+    for path, own in (("/", ["page-dashboard", "page-dashboard-2"]), ("/decks", ["page-decks"]), ("/quiz", ["pages/quiz"])):
         links = LINK.findall(_head(path))
         assert len(links) == 1, path
-        assert links[0].split("files=")[1] == ".".join(["main", "ui", "motion", "finder", "system", *own, "loading"])
+        files = links[0].split("files=")[1].split(".")
+        # the shared ground, the page's own, then the kit and the parts; what stands around every page comes last
+        assert files[:5] == ["main", "ui", "motion", "finder", "system"] and files[-1] == "pages/shell", path
+        assert [f for f in files if f in own] == own and files.index(own[-1]) < files.index("ui-kit"), path
         answer = client.get(links[0].replace("&amp;", "&"), headers={"Accept-Encoding": "br"})
         assert answer.status_code == 200 and answer.headers["Content-Encoding"] == "br"
         assert "immutable" in answer.headers["Cache-Control"]
@@ -47,7 +50,7 @@ def test_joined_file_is_the_files_one_after_another():
 
 def test_every_sheet_closes_what_it_opens():
     """One open bracket would swallow the files after it."""
-    for path in (web.Path(web.app.static_folder) / "css").glob("*.css"):
+    for path in (web.Path(web.app.static_folder) / "css").rglob("*.css"):
         text = re.sub(r"\"[^\"\n]*\"|'[^'\n]*'", "", static_squeeze.squeeze_css(path.read_text()))
         assert text.count("{") == text.count("}"), path.name
         assert "@import" not in text and "@charset" not in text, path.name

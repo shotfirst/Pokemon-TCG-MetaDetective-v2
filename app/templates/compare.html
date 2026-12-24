@@ -1,159 +1,117 @@
 {% extends "base.html" %}
+{% from "_icons.html" import icon %}
 {% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/page-compare.css') }}?v={{ static_v }}" />{% endblock %}
 {% block content %}
-{% import '_skeleton.html' as sk %}
-<section class="hero ds-pagehead cmp-pagehead">
-  <div>
-    <h1 class="page-title">Compare divisions</h1>
-    <p class="measured-line" id="compare-field-summary" data-measured data-measured-division="all">&nbsp;</p>
-  </div>
-  <div class="seg-toggle compare-pair" id="compare-pair" role="group" aria-label="Compare pair">
-    <button type="button" class="seg-btn is-active" data-pair="masters-juniors" aria-label="Masters, Juniors" aria-pressed="true"><span><i class="mk mk--masters" aria-hidden="true"></i>Masters,</span> <span><i class="mk mk--juniors" aria-hidden="true"></i>Juniors</span></button>
-    <button type="button" class="seg-btn" data-pair="masters-seniors" aria-label="Masters, Seniors" aria-pressed="false"><span><i class="mk mk--masters" aria-hidden="true"></i>Masters,</span> <span><i class="mk mk--seniors" aria-hidden="true"></i>Seniors</span></button>
-    <button type="button" class="seg-btn" data-pair="seniors-juniors" aria-label="Seniors, Juniors" aria-pressed="false"><span><i class="mk mk--seniors" aria-hidden="true"></i>Seniors,</span> <span><i class="mk mk--juniors" aria-hidden="true"></i>Juniors</span></button>
-  </div>
-</section>
-
-<div class="ds-stack cmp-stack">
-  {# The answer first: which pair, one sentence, the largest gaps. #}
-  <section class="card cmp-answer" id="compare-answer" aria-labelledby="compare-sentence">
-    <h2 class="cmp-sentence ds-h2" id="compare-sentence" aria-live="polite"><span class="skeleton"></span><span class="skeleton"></span></h2>
-    <p class="cmp-mine" id="compare-mine" hidden></p>
-    <div class="ds-stats cmp-top3" id="compare-top3" style="--n:3" role="group" aria-label="The three largest gaps">{% for _ in range(3) %}<div class="ds-stat"><span class="skeleton"></span></div>{% endfor %}</div>
-    <div class="cmp-gaps" id="compare-gaps">
-      <div class="cmp-gap-head">
-        <span class="cmp-gap-key"><i class="cmp-hatch" aria-hidden="true"></i>May be chance</span>
-        <span class="cmp-gap-sides">
-          <span><i class="mk mk--masters" id="cmp-h-mk-a" aria-hidden="true"></i><span id="cmp-h-a">Masters</span></span>
-          <span><span id="cmp-h-b">Juniors</span><i class="mk mk--juniors" id="cmp-h-mk-b" aria-hidden="true"></i></span>
-        </span>
-        <span class="cmp-gap-unit">points</span>
-      </div>
-      <div id="compare-gap-rows">{{ sk.rows(6, 'sk-cmpgap') }}</div>
+{# After every shared sheet (the kit, art.css and space.css follow the page's own block in base.html), so the page's composition has the last word. #}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/pages/p3.css') }}?v={{ static_v }}" />
+{# Compare (R2, wave 3). A page that answers four questions of a player: what will I meet in MY division, which decks are common there and
+   rare elsewhere, does my deck do better or worse there, and is there enough data to trust it (study/COMPARE-VALUE.md).
+   1 a sentence with a plain factor; 2 the three divisions side by side as equals, each with its players and its five most played decks;
+   3 the same deck in three divisions: tiles with three thick labelled bars; 4 a deck opens its figures per division and the ways on. #}
+<div class="pg p3 cmp-pg">
+  <header class="mod mod--first p3-head">
+    <div class="p3-titleline">
+      <h1 class="t-title">Compare divisions</h1>
+      <button type="button" class="btn btn-icon btn-secondary btn-lg" id="compare-help" data-does="why" aria-haspopup="dialog" aria-label="How to read this">{{ icon('info') }}</button>
     </div>
-    <p class="cmp-gap-note ds-quiet" id="compare-gap-note">Share of players, in points. Hatched: could be chance.</p>
+    <div class="cmp-my">
+      <span class="t-label" id="compare-my-lab">My division</span>
+      <div class="seg-toggle seg--lg seg--fill" id="compare-my" role="group" aria-labelledby="compare-my-lab">
+        {% for d, word in [('masters', 'Masters'), ('seniors', 'Seniors'), ('juniors', 'Juniors')] %}
+        <button type="button" class="seg-btn" data-does="pick" data-my="{{ d }}" aria-pressed="false">{{ word }}</button>
+        {% endfor %}
+      </div>
+    </div>
+  </header>
+
+  {# The answer: one sentence with a plain factor, then the three divisions as equals. #}
+  <section class="mod cmp-answer" id="compare-answer" aria-labelledby="compare-sentence">
+    <h2 class="t-heading" id="compare-sentence" aria-live="polite"><span class="skeleton"></span></h2>
+    <p class="t-body mod-line" id="compare-sub"></p>
+    <p class="t-label mod-line" id="compare-mine" hidden></p>
+    <div class="cmp3" id="compare-cols3" role="group" aria-label="The five most played decks of each division">{% for _ in range(3) %}<div class="cmp-col cmp-col--skel" aria-hidden="true"><span class="skeleton"></span></div>{% endfor %}</div>
   </section>
 
-  {# My deck in three divisions: only with a pin. #}
-  <details class="card ds-acc cmp-mine3" id="compare-mine3" hidden>
-    <summary></summary>
-    <div class="ds-acc-body m3-body"></div>
-  </details>
-  <script>/* Before the first frame, so nothing moves. */
-  try { (function (pin) { if (!pin) return; var box = document.getElementById('compare-mine3'); box.hidden = false; box.querySelector('summary').textContent = pin.name + ' in three divisions'; })(JSON.parse(localStorage.getItem('mdMyDeck'))); } catch (e) { /* no pin */ }</script>
+  <section class="mod p3-list" id="compare-card" data-object="module:compare" aria-labelledby="compare-list-h">
+    <div class="p3-headline" data-object="bar:compare">
+      <h2 class="t-heading" id="compare-list-h">Same deck, three divisions</h2>
+      <div class="cmp-tools">
+        <div class="seg-toggle seg--lg" id="compare-metric" role="group" aria-label="What the bars show">
+          <button type="button" class="seg-btn is-active" data-does="pick" data-metric="share" aria-pressed="true">Share</button>
+          <button type="button" class="seg-btn" data-does="pick" data-metric="win" aria-pressed="false">Win rate</button>
+        </div>
+        <button type="button" class="btn btn-secondary btn-lg" id="compare-view" data-does="filter" aria-haspopup="dialog">{{ icon('filter') }}<span>Sort and show</span></button>
+      </div>
+    </div>
+    <p class="t-label mod-line" id="compare-list-sub">&nbsp;</p>
+    <div id="compare-m-body" class="cmp-grid">{% for _ in range(6) %}<div class="cmp-skel" aria-hidden="true"><span class="skeleton"></span></div>{% endfor %}</div>
+    <button type="button" class="btn btn-secondary btn-xl btn-block p3-more" data-does="more" id="compare-all" hidden></button>
+  </section>
 
-  <section class="card" id="compare-card">
-  <div class="card-head">
-    <div><h2>Deck share by division</h2>
-    <p class="cmp-sub">Masters, Seniors and Juniors side by side: usage, win rate and Day 2 rate per deck.</p></div>
-    <div class="seg-toggle cmp-mode" data-compare-mode role="group" aria-label="Deck grouping">
-      <button type="button" data-mode="family" class="seg-btn is-active">Families</button>
-      <button type="button" data-mode="variant" class="seg-btn">Versions</button>
+  <section class="mod p3-folds">
+    <div class="item-group rows folds">
+      {# My deck in three divisions: only with a pin. #}
+      <details class="fold cmp-mine3" id="compare-mine3" hidden>
+        <summary class="item" data-does="fold" data-f="N-41"><span class="item-content"><span class="item-title" id="compare-mine3-title"></span><span class="item-desc">Wins you can expect</span></span><span class="item-actions"><i class="row-chev" aria-hidden="true"></i></span></summary>
+        <div class="fold-body m3-body"></div>
+      </details>
+      <div id="compare-unknown" class="p3-unknown"></div>
     </div>
-  </div>
-  <div class="compare-controls ds-bar">
-    <div class="ds-search cmp-search">
-      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></svg>
-      <input type="search" id="compare-search" class="input" placeholder="Filter decks" aria-label="Filter decks" />
-    </div>
-    <div class="compare-divs" role="group" aria-label="Divisions">
-      <span class="ds-label">Divisions:</span>
-      <button type="button" class="btn div-toggle-pill" data-div="masters"><i class="mk mk--masters" aria-hidden="true"></i>Masters</button>
-      <button type="button" class="btn div-toggle-pill" data-div="seniors"><i class="mk mk--seniors" aria-hidden="true"></i>Seniors</button>
-      <button type="button" class="btn div-toggle-pill" data-div="juniors"><i class="mk mk--juniors" aria-hidden="true"></i>Juniors</button>
-    </div>
-    <button type="button" class="btn cmp-view" id="compare-view" aria-haspopup="dialog">Most played, top 12</button>
-    <label class="cmp-top">Show top
-      <select id="compare-top-n" class="select">
-        <option value="12" selected>12</option>
-        <option value="25">25</option>
-        <option value="40">40</option>
-        <option value="60">60</option>
-        <option value="0">All</option>
-      </select>
-      decks
-    </label>
-    <button type="button" class="btn cmp-more" id="compare-more" aria-pressed="false" title="vs all divisions: a division's share minus the share in all divisions. Biggest difference: highest division share minus lowest.">Show vs all divisions</button>
-  </div>
-
-  <div class="table-wrap">
-    <table class="data-table compare-table hide-lift" id="compare-table">
-      <thead>
-        <tr>
-          <th rowspan="2" class="archetype-col sortable-th" data-sort="archetype">Deck</th>
-          <th rowspan="2" class="col-track">Share of players
-            <span class="cmp-legend"><span><i class="mk mk--masters" aria-hidden="true"></i>M</span><span><i class="mk mk--seniors" aria-hidden="true"></i>S</span><span><i class="mk mk--juniors" aria-hidden="true"></i>J</span></span>
-            <span class="cmp-scale" aria-hidden="true"></span></th>
-          <th rowspan="2" class="num sortable-th col-diff" data-sort="spread_pts" title="Gap between the two shares, in points, with the division that plays the deck more"><span class="th-l">Difference</span><small id="compare-diff-pair">who plays it more</small></th>
-          <th colspan="2" class="div-group div-overall">All divisions</th>
-          <th colspan="2" class="div-group div-masters" data-div="masters"><i class="mk mk--masters" aria-hidden="true"></i>Masters</th>
-          <th colspan="2" class="div-group div-seniors" data-div="seniors"><i class="mk mk--seniors" aria-hidden="true"></i>Seniors</th>
-          <th colspan="2" class="div-group div-juniors" data-div="juniors"><i class="mk mk--juniors" aria-hidden="true"></i>Juniors</th>
-          <th rowspan="2" class="num sortable-th" data-sort="spread" title="Highest division share minus lowest, in points">Biggest<br><span class="th-l">difference</span><small>points</small></th>
-        </tr>
-        <tr>
-          <th class="num sortable-th" data-sort="overall"><span class="th-l">Use %</span><small>players</small></th>
-          <th class="num sortable-th" data-sort="overall_wr">Win %</th>
-          <th class="num sortable-th" data-sort="masters" data-div="masters"><span class="th-l">Use %</span><small>players</small></th>
-          <th class="num sortable-th" data-sort="masters_wr" data-div="masters">Win %</th>
-          <th class="num sortable-th" data-sort="masters_lift" data-div="masters" title="Share here minus share in all divisions, in points"><span class="th-l">vs all</span><small>divisions<br>points</small></th>
-          <th class="num sortable-th" data-sort="seniors" data-div="seniors"><span class="th-l">Use %</span><small>players</small></th>
-          <th class="num sortable-th" data-sort="seniors_wr" data-div="seniors">Win %</th>
-          <th class="num sortable-th" data-sort="seniors_lift" data-div="seniors" title="Share here minus share in all divisions, in points"><span class="th-l">vs all</span><small>divisions<br>points</small></th>
-          <th class="num sortable-th" data-sort="juniors" data-div="juniors"><span class="th-l">Use %</span><small>players</small></th>
-          <th class="num sortable-th" data-sort="juniors_wr" data-div="juniors">Win %</th>
-          <th class="num sortable-th" data-sort="juniors_lift" data-div="juniors" title="Share here minus share in all divisions, in points"><span class="th-l">vs all</span><small>divisions<br>points</small></th>
-        </tr>
-      </thead>
-      <tbody id="compare-tbody">
-        {{ sk.table_rows(12, 11, 'sk-cmp') }}
-      </tbody>
-    </table>
-  </div>
-  <div class="compare-m" id="compare-m">
-    <div class="cmp-head">
-      <p class="cmp-pairline">Share of players. The scale is stretched below 5%.</p>
-      <p class="cmp-scale" aria-hidden="true"></p>
-      <p class="cmp-scale cmp-scale--two" aria-hidden="true"></p>
-    </div>
-    <div id="compare-m-body" class="ds-list">{{ sk.rows(12, 'sk-cmpm') }}</div>
-  </div>
-  <button type="button" class="btn ds-more" id="compare-all" hidden></button>
-  <div id="compare-unknown" class="compare-unknown"><span class="skel-row sk-note" aria-hidden="true"></span></div>
-  <details class="ds-acc compare-help">
-    <summary>How to read this</summary>
-    <div class="ds-acc-body">
-    <p class="muted">The bars show the largest gaps in share between two divisions. Solid is larger than chance, hatched could be chance. With about 100 decks compared at once, a gap counts from 1 point and three times its usual random swing. The sentence names the largest gap in each direction that is larger than chance.</p>
-    <p class="muted">Each line shows one deck on one scale, stretched at the low end because most decks sit under 5%: a circle for Masters, a diamond for Seniors and a ring for Juniors. Further right means more of that division plays it.</p>
-    <p class="muted compare-legend-phone">Tap a deck for players, share, win rate and Day 2 rate in all three divisions. Win rates from under 30 players are grey and marked few players.</p>
-    <p class="muted compare-desktop-help"><strong>vs all divisions</strong> is a deck's share in one division minus its share in all divisions, in points: above zero means more popular there. <strong>Difference</strong> is the first division of the pair minus the second. <strong>Biggest difference</strong> is the highest division share minus the lowest.</p>
-    <p class="muted compare-legend compare-desktop-help">
-      <span>The small number under a share is its players.</span>
-      <span>Stronger blue means a bigger share. Win rates of 55% or more are blue, 45% or less orange, and grey under 30 players.</span>
-    </p>
-    </div>
-  </details>
+    <script>/* Before the first frame, so nothing moves. */
+    try { (function (pin) { if (!pin) return; var box = document.getElementById('compare-mine3'); box.hidden = false; document.getElementById('compare-mine3-title').textContent = pin.name + ' in three divisions'; })(JSON.parse(localStorage.getItem('mdMyDeck'))); } catch (e) { /* no pin */ }</script>
   </section>
 </div>
 
 <div class="sheet-backdrop" id="sheet-backdrop" hidden></div>
-<div class="sheet sheet--dialog cmp-view-sheet" id="compare-view-sheet" role="dialog" aria-modal="true" aria-labelledby="compare-view-title" data-scope="none" hidden>
-  <div class="sheet-head"><h3 class="sheet-title" id="compare-view-title" tabindex="-1">Sort and show</h3><button type="button" class="sheet-close" aria-label="Close">&times;</button></div>
-  <div class="sheet-body">
-    <div class="seg-toggle cmp-wide-seg" id="compare-m-mode" data-compare-mode role="group" aria-label="Deck grouping">
-      <button type="button" data-mode="family" class="seg-btn is-active">Families</button>
-      <button type="button" data-mode="variant" class="seg-btn">Versions</button>
+<div class="sheet sheet--tall cmp-view-sheet" id="compare-view-sheet" role="dialog" aria-modal="true" aria-labelledby="compare-view-title" data-scope="none" hidden>
+  <div class="sheet-head"><h3 class="sheet-title" id="compare-view-title" tabindex="-1">Sort and show</h3><button type="button" class="btn btn-icon btn-secondary btn-lg sheet-close" data-does="close" aria-label="Close">{{ icon('close') }}</button></div>
+  <div class="sheet-body p3-sheet">
+    <label class="input-wrap">{{ icon('search') }}<input type="search" id="compare-search" class="input" placeholder="Filter decks" aria-label="Filter decks" data-does="filter" data-f="A2-28" autocomplete="off" /></label>
+    <div class="seg-toggle seg--fill" id="compare-m-mode" data-compare-mode role="group" aria-label="Count versions together or apart">
+      <button type="button" data-mode="family" data-does="pick" class="seg-btn is-active" aria-pressed="true">Decks</button>
+      <button type="button" data-mode="variant" data-does="pick" class="seg-btn" aria-pressed="false">Versions</button>
     </div>
-    <p class="cmp-sheet-label" id="compare-m-sort-label">Sort by</p>
-    <div id="compare-m-sort" class="cmp-sortlist" role="group" aria-labelledby="compare-m-sort-label"></div>
-    <p class="cmp-sheet-label" id="compare-m-top-label">Show top</p>
-    <div class="seg-toggle cmp-wide-seg" id="compare-m-top" role="group" aria-labelledby="compare-m-top-label">
-      <button type="button" data-top="12" class="seg-btn is-active">12</button>
-      <button type="button" data-top="25" class="seg-btn">25</button>
-      <button type="button" data-top="40" class="seg-btn">40</button>
-      <button type="button" data-top="60" class="seg-btn">60</button>
-      <button type="button" data-top="0" class="seg-btn">All</button>
+    <span class="select-wrap"><select id="compare-top-n" class="select" aria-label="How many decks" data-does="pick">
+      <option value="12" selected>Top 12</option><option value="25">Top 25</option><option value="40">Top 40</option><option value="60">Top 60</option><option value="0">All decks</option>
+    </select>{{ icon('chevron-down') }}</span>
+    <div class="menu p3-menu compare-divs" role="group" aria-label="Divisions shown">
+      {% for d, word in [('masters', 'Masters'), ('seniors', 'Seniors'), ('juniors', 'Juniors')] %}
+      <button type="button" class="menu-item div-toggle-pill" role="menuitemcheckbox" data-does="pick" data-div="{{ d }}" aria-checked="true"><span><span><i class="mk mk--{{ d }}" aria-hidden="true"></i>{{ word }}</span><svg class="menu-check" data-icon viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="{{ url_for('static', filename='icons/ui.svg') }}?v={{ static_v }}#i-check"/></svg></span></button>
+      {% endfor %}
     </div>
+    <div id="compare-m-sort" class="menu p3-menu" role="group" aria-label="Sort by"></div>
+    <div class="cmp-pairbox">
+      <span class="t-label" id="compare-pair-lab">The two divisions of the gap sorts</span>
+      <div class="seg-toggle p3-pair compare-pair" id="compare-pair" role="group" aria-labelledby="compare-pair-lab">
+        <button type="button" class="seg-btn is-active" data-does="pick" data-pair="masters-juniors" aria-label="Masters and Juniors" aria-pressed="true"><span>Masters</span> <span>Juniors</span></button>
+        <button type="button" class="seg-btn" data-does="pick" data-pair="masters-seniors" aria-label="Masters and Seniors" aria-pressed="false"><span>Masters</span> <span>Seniors</span></button>
+        <button type="button" class="seg-btn" data-does="pick" data-pair="seniors-juniors" aria-label="Seniors and Juniors" aria-pressed="false"><span>Seniors</span> <span>Juniors</span></button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="sheet sheet--tall cmp-deck-sheet" id="compare-deck-sheet" role="dialog" aria-modal="true" aria-labelledby="compare-deck-title" data-scope="none" hidden>
+  <div class="sheet-head"><h3 class="sheet-title" id="compare-deck-title" tabindex="-1">&nbsp;</h3><button type="button" class="btn btn-icon btn-secondary btn-lg sheet-close" data-does="close" aria-label="Close">{{ icon('close') }}</button></div>
+  <div class="sheet-body cmp-deck-body" id="compare-deck-body"></div>
+</div>
+
+<div class="sheet" id="compare-help-sheet" role="dialog" aria-modal="true" aria-labelledby="compare-help-title" data-scope="none" hidden>
+  <div class="sheet-head"><h3 class="sheet-title" id="compare-help-title" tabindex="-1">How to read this</h3><button type="button" class="btn btn-icon btn-secondary btn-lg sheet-close" data-does="close" aria-label="Close">{{ icon('close') }}</button></div>
+  <div class="sheet-body help-body">
+    <p class="t-label" id="compare-field-summary" data-measured data-measured-division="all">&nbsp;</p>
+    <h4>The sentence</h4>
+    <p>It names the clearest difference between your division and the other two: a deck that is at least one and a half times as common on one side. With about 100 decks compared at once, a difference counts as clear from 1 point of share and three times its usual random swing.</p>
+    <h4>The three divisions</h4>
+    <p>Each division with its five most played decks and their share of the players with a published list. The bars of the three columns share one scale. More in Masters marks a deck that is clearly more common there than in the other two together.</p>
+    <h4>Same deck, three divisions</h4>
+    <p>One tile a deck, one bar a division, the value at the end of its bar. Share: the bars of a deck start at zero and share that deck's scale, so a bar twice as long is a deck twice as common. Win rate: the bars start at the 50% line, right wins more, left wins less.</p>
+    <h4>May be chance, few players</h4>
+    <p>A difference that the number of players does not carry says may be chance. A win rate from under 30 players is written grey with few players and has no bar.</p>
+    <h4>A deck's sheet</h4>
+    <p>Players, share, win rate and Day 2 rate in every division, and the way to the deck's page in that division with its best lists. Against all divisions: a division's share minus the share in all divisions, in points.</p>
+    <h4>Biggest difference</h4>
+    <p>The highest division share minus the lowest, in points.</p>
   </div>
 </div>
 {% endblock %}

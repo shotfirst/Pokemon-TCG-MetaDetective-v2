@@ -170,7 +170,7 @@ const deferred = () => {
   assert(host.innerHTML.includes('id="flex-more"'));
   assert(host.innerHTML.includes('The core \u00b7 3 cards'));
   assert(!host.innerHTML.includes('slots are settled'));
-  assert(host.innerHTML.includes('Show 1 more flex choices'));
+  assert(host.innerHTML.includes('Show 1 more cards'));
   assert(!host.innerHTML.includes('deck-variations'));
   await el('copy-consensus-btn').listeners.click();
   assert(copies.at(-1).includes('3 Shared TEST 12'));

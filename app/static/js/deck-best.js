@@ -38,6 +38,11 @@
       const s = this.state, q = new URLSearchParams(location.search), k = kept();
       if ([3, 5, 8].includes(Number(k.size))) s.size = Number(k.size);
       box.addEventListener('click', e => this._click(e));
+      // How many, which, and of which event: one button, one sheet (COMPONENT-LOGIC: no second set of controls).
+      const sheet = document.getElementById('best-choose-sheet'), choose = document.getElementById('best-choose'), done = document.getElementById('best-choose-done');
+      if (sheet) sheet.addEventListener('click', e => this._click(e));
+      if (choose) choose.addEventListener('click', () => MS.sheet.open('best-choose-sheet', choose));
+      if (done) done.addEventListener('click', () => MS.sheet.close());
       // The column under the pointer lights up: a press anywhere in it picks that list.
       box.addEventListener('pointerover', e => { const c = e.pointerType === 'mouse' && e.target.closest('.best-grid [data-col]'); this._lane('hot', c ? Number(c.dataset.col) : -1); });
       box.addEventListener('pointerleave', () => this._lane('hot', -1));
@@ -58,11 +63,16 @@
         s.event = Number(e.target.value) || null; keep({ event: s.event }); this._reset(); this.load();
       });
       this._handoff();
+      this._otherLists();
       this._actionsInit();
       if (location.hash === '#best-lists') this._land(box);   // from the first frame: the blocks above fill before this one
       this.load().then(() => {
         if (location.hash === '#best-lists') MS.motion.tint(box);
         this._actionsFill();
+        // ?view=compare is P7's view. Where no such view stands on the page, the comparison of this block opens in its place, so the address always answers.
+        if (q.get('view') === 'compare' && this.data && !MS.listCompare && !document.getElementById('view-compare') && document.body.dataset.view !== 'compare') {
+          box.classList.add('is-comparing'); this.render(); box.scrollIntoView({ block: 'start' });
+        }
       });
     },
     // Opened at this block: it stays at the top while the blocks above it fill, until the person moves.
@@ -77,13 +87,26 @@
       moves.forEach(m => window.addEventListener(m, stop, { passive: true }));
       above.forEach(e => { e.style.overflowAnchor = 'none'; ro.observe(e); });
     },
+    // The line under the lists says how many lists the view holds (js/lists-view.js draws the view, /decks/<deck>?view=lists).
+    _otherLists() {
+      const dd = MS.deckDetail, sub = document.getElementById('best-other-sub');
+      if (!sub || !dd) return;
+      let tries = 0;
+      const wait = setInterval(() => {
+        const d = dd.state && dd.state.detail;
+        if (!d && ++tries < 120) return;
+        clearInterval(wait);
+        const n = d ? Number(d.roster_count != null ? d.roster_count : (d.players || []).length) : 0;
+        if (n) sub.textContent = num(n) + ' lists, all divisions';   // copy.json folds_and_sheets: Lists from other events
+      }, 250);
+    },
     _reset() { Object.assign(this.state, { pick: 0, shared: null, all: false, allRounds: false, copied: '' }); },
     _pills() {
-      const s = this.state, mark = (sel, attr, v) => this.box.querySelectorAll(sel).forEach(b => {
+      const s = this.state, mark = (sel, attr, v) => document.querySelectorAll(sel).forEach(b => {
         const on = b.dataset[attr] === String(v); b.classList.toggle('is-active', on); b.setAttribute('aria-pressed', on);
       });
-      mark('#best-div .seg-btn', 'division', s.division); mark('#best-size .seg-btn', 'size', s.size);
-      mark('#best-slot [data-mode]', 'mode', s.mode); mark('#best-slot [data-view]', 'view', s.view);
+      mark('#best-size [data-size]', 'size', s.size); mark('#best-slot [data-mode]', 'mode', s.mode); mark('#best-view [data-view]', 'view', s.view);
+      const done = document.querySelector('#best-choose-done [data-text]'); if (done) done.textContent = 'Show ' + s.size + ' lists';
     },
 
     async load(retry) {
@@ -119,7 +142,7 @@
       this._pills(); this.render();
     },
 
-    _day(iso) { const t = new Date(iso + 'T00:00:00'); return isNaN(t) ? '' : t.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }); },
+    _day(iso) { const t = new Date(iso + 'T00:00:00'); return isNaN(t) ? '' : t.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).replace('Sept', 'Sep'); },
     _events() {
       const d = this.data, sel = document.getElementById('best-event');
       const none = (d.newer_without_lists || []).filter(e => !d.events.some(x => x.id === e.id)).map(e =>
@@ -134,35 +157,29 @@
     // ----- words -----
     _place(l) { return l.place ? '#' + l.place : 'no place'; },
     _initials(name) { const p = String(name || '').trim().split(/\s+/); return (p[0].charAt(0) + (p.length > 1 ? p[p.length - 1].charAt(0) : '')).toUpperCase(); },
+    _surname(name) { return String(name || '').trim().split(/\s+/).pop(); },
     _city() { const e = this.data.event || {}; return e.city || e.name || ''; },
     _best(n) { return n === 2 ? 'The two lists' : 'The best ' + word(n); },
+// The heading of the block: study/copy.json deck.best and top.best. Ten words at most; what sets the lists apart stands on the picked card.
     _headline() {
-      const d = this.data, n = d.lists.length, cols = d.columns.length;
-      const flagged = d.cards.filter(c => c.flag).length;
-      if (!d.event || !n) return 'No ' + DIV[d.division] + ' lists of this deck yet.';
-      if (n === 1) return 'One list at this event. Nothing to compare it with.';
-      if (cols === 1) return (n === 2 ? 'Both' : 'All ' + word(n)) + ' ran the same 60. That is one opinion, not ' + word(n) + '.';
-      if (d.mode === 'alike') {
-        const p = d.pool, from = p.kind === 'cut' ? 'the ' + p.lists + ' lists in the top ' + p.cut : p.kind === 'day2' ? 'the ' + p.lists + ' Day 2 lists' : 'all ' + p.lists + ' lists';
-        return 'These ' + word(cols) + ' share ' + d.shared + ' of 60: the most alike of ' + from + '.';
-      }
-      const share = this._best(n) + ' share ' + d.shared + ' of 60.';
-      if (flagged) return share + ' ' + cap(word(flagged)) + (flagged === 1 ? ' card sets' : ' cards set') + ' them apart from the other ' + num(d.rest) + ' lists: chance alone rarely does that.';
-      if (d.rest >= 20) return share + ' No card sets them apart from the other ' + num(d.rest) + ' lists.';
-      return share + ' Too few other lists (' + d.rest + ') to say what sets them apart.';
+      const d = this.data, n = d.lists.length, cols = d.columns.length, top = this.page === 'top', deck = top ? ' ' + this.name : '';
+      if (!d.event || !n) return 'No ' + DIV[d.division] + ' lists of ' + (top ? this.name : 'this deck') + ' yet';
+      if (n === 1) return 'One' + deck + ' list at this event';
+      if (cols === 1) return top ? 'All ' + word(n) + deck + ' lists are the same' : 'All ' + word(n) + ' ran the same 60 cards';
+      if (d.mode === 'alike') return 'These ' + word(cols) + deck + ' lists are the most alike';
+      return 'The best ' + word(n) + deck + ' lists share ' + d.shared + (top ? ' cards' : ' of 60 cards');
     },
     _fieldLine() {
       const f = this.data.field, d = this.data;
       if (!f) return '';
       let end;
       if (f.players < 10) end = 'Too few players to say more.';
-      else if (f.more) end = 'By chance ' + this._odds(f.chance) + '.';
+      else if (f.more) end = 'More than its share.';   // the words of the list of decks on /top
       else if (f.fewer) end = 'Fewer than its share.';
       else end = Math.abs(Number(f.in_cut) - Number(f.expected)) < 1 ? 'About its share.' : 'Could be chance.';
-      return '<p class="best-field"><b>' + num(f.players) + '</b> of ' + num(f.field) + ' ' + DIV[d.division] + ' played it (' + f.share + '%). <b>' + f.in_cut +
+      return '<p class="best-field"><b>' + num(f.players) + '</b> of ' + num(f.field) + ' ' + DIV[d.division] + ' with a known deck played it (' + f.share + '%). <b>' + f.in_cut +
         '</b> made the top ' + f.cut + ', its share gives ' + f.expected + '. ' + end + '</p>';
     },
-    _odds(p) { return !p ? 'almost never' : p >= 0.1 ? 'often' : '1 time in ' + num(Math.round(1 / p)); },
     _notes() {
       const d = this.data, e = d.event, out = [];
       if (d.mode === 'alike' && d.typical != null) {
@@ -185,27 +202,26 @@
     render() {
       const d = this.data, s = this.state, head = document.getElementById('best-headline');
       head.textContent = this._headline(); head.hidden = false;
-      const eye = document.getElementById('best-eyebrow');
-      // On /top the deck's name leads to its own page, at this event.
-      if (eye && this.page === 'top') eye.innerHTML = 'Best lists \u00b7 ' + MS.deck.link(this.deck, this.name, 'best-deck', { t: (d.event || {}).id, division: d.division }) + ' \u00b7 ' + esc(this._city());
       if (!d.event || !d.lists.length) {
-        this.body.innerHTML = '<div class="state-card best-empty">' + (d.events.length
+        this.body.innerHTML = '<div class="empty best-empty"><p class="t-body">' + (d.events.length
           ? 'No lists are published for ' + DIV[d.division] + ' at these events. Try another division.'
-          : 'Nobody played ' + esc(this.name) + ' in ' + DIV[d.division] + ' at the events on file.') + '</div>';
-        this._runCard(); return;
+          : 'Nobody played ' + esc(this.name) + ' in ' + DIV[d.division] + ' at the events on file.') + '</p></div>';
+        this._runCard(); this._object(); return;
       }
       if (s.pick >= d.columns.length) s.pick = 0;
+      // ?view=compare: two lists card by card (js/p7-compare.js), alone on the screen.
+      if (this.page === 'deck' && MS.listCompare && MS.listCompare.on()) { MS.listCompare.render(this); return; }
       // Most alike opens on the list closest to the others.
       const seen = d.mode + d.event.id + d.size + d.division;
       if (d.mode === 'alike' && d.typical != null && s._modeSeen !== seen) s.pick = d.typical;
       s._modeSeen = seen;
-      const main = '<div class="best-main">' + this._fieldLine() + this._notes() +
+      const main = '<div class="best-main">' + this._fieldLine() + this._notes() + this._names() +
         '<div class="best-table' + (d.columns.length > 5 ? ' best-table--wide' : '') + (this._each() < 48 && d.columns.length > 5 ? ' best-table--tight' : '') + (d.columns.length === 1 ? ' best-table--one' : '') + '" id="best-table" style="--cols:' + d.columns.length + '">' +
         (s.view === 'cards' ? this._cards() : this._rounds()) + '</div></div>';
       const side = '<aside class="best-side" id="best-side" aria-label="The picked list">' + this._side() + '</aside>', w = room();
       this.body.innerHTML = '<div class="best-split">' + (w >= MID && w < SPLIT ? side + main : main + side) + '</div>';
       this._runCard();
-      this._pictures(); this._watch();
+      this._pictures(); this._watch(); this._object();
     },
     // The lane behind the picked column and the rows of rounds follow the size of the block.
     _watch() {
@@ -245,7 +261,46 @@
       this._lane('hot', -1); this._lane('pick');
       const side = document.getElementById('best-side');
       MS.motion.swap(side, () => { side.innerHTML = this._side(); }, '.best-round', 'data-key');
-      this._runCard(); this._watch();
+      this._runCard(); this._watch(); this._object();
+    },
+    // The deck page shows the lists as objects (js/list.js): the picked one is a card with its own actions,
+    // the others stand beside it. What belongs to all of them stands once, under the group.
+    _objHost() { return MS.listObject ? document.getElementById('ref-lists') : null; },
+    _object() {
+      const host = this._objHost(); if (!host) return;
+      const d = this.data, s = this.state, L = MS.listObject;
+      if (!d || !d.event || !d.lists.length) { host.textContent = ''; host.hidden = true; return; }
+      host.hidden = false;
+      const m = d.columns.length, l = this._picked(), who = this._place(l), ev = d.event || {};
+      const day = ev.date ? new Date(ev.date + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).replace('Sept', 'Sep') : '';
+      const keys = l.cards.filter(c => /^pok/i.test(c.card_type || '')).map(c => ({ name: c.card_name, set: c.set_code, number: c.card_number, n: c.quantity }))
+        .sort((a, b) => (/ ex$| V$|^Mega /.test(b.name) - / ex$| V$|^Mega /.test(a.name)) || b.n - a.n).slice(0, 5);
+      // What sets it apart: a count no other list here runs. A card it alone runs or alone leaves out comes first.
+      const own = m < 2 ? [] : d.cards.filter(c => c.kind !== 'same').map(c => { const n = c.counts[s.pick], rest = c.counts.filter((x, i) => i !== s.pick); return { name: c.name, set: c.set_code, number: c.card_number, n, alone: rest.every(x => x !== n), edge: (n > 0) !== rest.some(x => x > 0) || rest.every(x => (x > 0) !== (n > 0)) }; })
+        .filter(c => c.alone).sort((a, b) => (b.edge - a.edge) || b.n - a.n);
+      const rounds = this._roundsAway() ? { icon: 'rounds', label: 'Rounds', does: 'over', attrs: ' data-rounds aria-haspopup="dialog"' } : { icon: 'rounds', label: 'Rounds', does: 'go', href: '/players/' + l.player_id };
+      const canShare = m > 1 && d.shared < 60, open = this.box.classList.contains('is-comparing');
+      const keysOf = x => x.cards.filter(c => /^pok/i.test(c.card_type || '')).map(c => ({ name: c.card_name, set: c.set_code, number: c.card_number, n: c.quantity }))
+        .sort((a, b) => (/ ex$| V$|^Mega /.test(b.name) - / ex$| V$|^Mega /.test(a.name)) || b.n - a.n);
+      const html = L.group({
+        label: 'The best ' + word(m) + ' lists',
+        lists: d.columns.map((c, ci) => { const x = d.lists[c.players[0]]; return { i: ci, place: this._place(x), name: x.name + (c.players.length > 1 ? ' +' + (c.players.length - 1) : ''), record: x.record.join('-'), picked: ci === s.pick, keys: keysOf(x).slice(0, 2) }; }),
+        picked: {
+          id: 'best-picked', event: [this._city(), day].filter(Boolean).join(', '), keys,
+          ownHead: m < 2 ? 'The only list of this deck here' : own.length ? (own.length === 1 ? '1 card sets' : own.length + ' cards set') + ' it apart from the other ' + (m === 2 ? 'list' : word(m - 1)) : 'No card sets it apart from the other ' + (m === 2 ? 'list' : word(m - 1)),
+          own: own.slice(0, 4),
+          lead: '<button class="btn btn-primary btn-xl btn-block best-copy" type="button" data-does="copy" data-copy><span data-text>Copy list</span></button>',
+          tiles: [{ icon: 'edit', label: 'Edit', does: 'edit', attrs: ' data-start="pick" aria-label="Edit ' + esc(who + ' ' + l.name) + ' as your list"' }, { icon: 'cards', label: 'Cards', does: 'over', attrs: ' data-cardview aria-haspopup="dialog"' }, rounds],
+        },
+        allN: canShare ? 2 : 1,
+        all: m < 2 ? '' : (canShare ? '<button class="btn btn-secondary btn-xl best-from" type="button" data-does="edit" data-acts-on="group:lists" data-start="shared" aria-label="Start your list from the ' + d.shared + ' cards ' + (m === 2 ? 'both' : 'all ' + word(m)) + ' share"><span data-text>Start from ' + d.shared + '</span></button>' : '') +
+          // Compare cards is a view with its own address (P7 builds it): /decks/<deck>?view=compare, at this event and division.
+          '<a class="btn btn-secondary btn-xl" data-does="go" data-acts-on="group:lists" data-compare-view href="/decks/' + encodeURIComponent(this.deck) + '?view=compare&division=' + d.division + '&t=' + ev.id + '"><span data-text>Compare cards</span></a>',
+      });
+      // Desktop: the picked list and the others end on one line. Up to four others stand in one column, more in two (css/pages/p4.css).
+      const minis = Math.max(1, m - 1);
+      host.style.setProperty('--mini-rows', minis > 4 ? Math.ceil(minis / 2) : minis); host.classList.toggle('is-many', minis > 4);
+      if (host.dataset.html !== html) { host.dataset.html = html; host.innerHTML = html; L.hydrate(host); }
     },
     // /top: the rounds stand in their own card under the decks.
     _runCard() {
@@ -276,8 +331,21 @@
     },
     // Room of one list's column: full names from 78 px, the place without its # under 48.
     _each() { const w = room(); return ((w >= SPLIT ? w * 2 / 3 : w) - 210) / this.data.columns.length; },
+    // Surnames where each of them fits its column (12 px type, 7 px a letter), else initials.
+    _surnames() {
+      const d = this.data, col = room() < 480 ? (d.columns.length <= 3 ? 52 : 36) : this._each();
+      return d.columns.every(c => (this._surname(d.lists[c.players[0]].name).length + (c.players.length > 1 ? 3 : 0)) * 7 <= col - 4);
+    },
+    // /top on a phone: the heads hold initials, so the names stand above them.
+    _names() {
+      const d = this.data;
+      if (this.page !== 'top' || !MS.ui.isPhone() || this._each() >= 78 || this._surnames()) return '';
+      return '<p class="best-names">' + d.lists.map(l => '<span>' + this._place(l) + ' ' + esc(l.name) + '</span>').join(', ') + '</p>';
+    },
     _head(last) {
       const d = this.data, s = this.state, each = this._each(), full = each >= 78, tight = each < 48 && (d.columns.length > 5 || d.lists.some(l => l.place > 999));
+      // Three digits and a # do not fit 36 px: then no column has the #.
+      const bare = tight || (each < 48 && d.columns.length > 3 && d.lists.some(l => l.place > 99)), sur = !full && this._surnames();
       return '<div class="sbs-row sbs-head best-row" role="row"><span role="columnheader" class="sbs-name">' + (s.view === 'cards' ? 'Card' : 'Against') + '</span>' +
         d.columns.map((c, ci) => {
           const l = d.lists[c.players[0]], twins = c.players.length - 1;
@@ -285,7 +353,7 @@
           const typical = d.mode === 'alike' && ci === d.typical;
           return '<span role="columnheader" class="sbs-c"><button type="button" class="sbs-list best-col' + (ci === s.pick ? ' is-picked' : '') + (typical ? ' is-typical' : '') + '" data-col="' + ci + '" aria-pressed="' + (ci === s.pick) +
             '" title="' + esc(names) + '" aria-label="' + esc(names + ', ' + l.record.join('-') + (d.mode === 'alike' && c.alike != null ? ', ' + c.alike + ' of 60 in common with the others' + (typical ? ', closest to the others' : '') : '') + '. Pick this list') + '">' +
-            '<span class="sbs-place' + (tight && d.lists.some(x => x.place > 999) ? ' is-long' : '') + '">' + ((tight || (each < 48 && l.place > 999)) && l.place ? l.place : this._place(l)) + '</span><span class="best-who">' + esc(full ? l.name : this._initials(l.name)) + (twins ? ' +' + twins : '') + '</span>' +
+            '<span class="sbs-place' + (tight && d.lists.some(x => x.place > 999) ? ' is-long' : '') + '">' + ((bare || (each < 48 && l.place > 999)) && l.place ? l.place : this._place(l)) + '</span><span class="best-who">' + esc(full ? l.name : sur ? this._surname(l.name) : this._initials(l.name)) + (twins ? ' +' + twins : '') + '</span>' +
             (d.mode === 'alike' && c.alike != null ? '<span class="best-alike">' + c.alike + '</span>' : '<span class="best-rec">' + l.record.join('-') + '</span>') + '</button></span>';
         }).join('') + '<span role="columnheader" class="best-rest">' + last + '</span></div>';
     },
@@ -369,18 +437,20 @@
     _side() {
       const d = this.data, s = this.state, c = d.columns[s.pick], l = d.lists[c.players[0]], who = this._place(l);
       const canShare = d.columns.length > 1 && d.shared < 60;
+      const copied = '<div class="best-copied" id="best-copied"' + (s.copied ? '' : ' hidden') + '><p>Copied. In TCG Live: Decks, Import.</p><pre>' + esc(s.copied) + '</pre></div>';
+      if (this._objHost()) return copied;   // the rounds of the picked list open from its own tile, on every width
       return '<div class="best-pickhead"><p class="best-picked"><b>' + who + ' ' + esc(l.name) + '</b> <span>' + l.record.join('-') + '</span></p><span class="ds-quiet">Picked list</span></div>' +
         '<div class="best-actions"><button class="btn btn-primary best-copy" type="button" data-copy>Copy list <span class="btn-sub">' + who + ' for TCG Live</span></button>' +
-        (canShare ? '<button class="btn best-from" type="button" data-start="shared">Start from <span class="btn-sub">the ' + d.shared + (d.columns.length === 2 ? ' both' : ' all ' + word(d.columns.length)) + ' share</span></button>' : '') +
+        (canShare ? '<button class="btn btn-secondary btn-xl best-from" type="button" data-start="shared">Start from <span class="btn-sub">the ' + d.shared + (d.columns.length === 2 ? ' both' : ' all ' + word(d.columns.length)) + ' share</span></button>' : '') +
         '<button class="btn" type="button" data-start="pick">Edit ' + who + '</button>' +
         '<button class="btn" type="button" data-cardview aria-haspopup="dialog">Card view</button>' +
         // Where the rounds do not stand beside the list they open over it, and lead on to the player.
         (this._roundsAway() ? '<button class="btn" type="button" data-rounds aria-haspopup="dialog">Rounds</button>' : '<a class="btn" href="/players/' + l.player_id + '">Rounds</a>') + '</div>' +
-        '<div class="best-copied" id="best-copied"' + (s.copied ? '' : ' hidden') + '><p>Copied. In TCG Live: Decks, Import.</p><pre>' + esc(s.copied) + '</pre></div>' +
+        copied +
         (this.page === 'deck' && room() >= SPLIT ? '<div class="best-runbox">' + this._run() + '</div>' : '');
     },
 
-    _roundsAway() { return (this.page === 'deck' ? room() < SPLIT : MS.ui.isPhone()) && this.data.matchups.length > 0; },
+    _roundsAway() { return this.data.matchups.length > 0; },   // Rounds is a tile on the picked list: one way in, a sheet, on every width
     _roundsView(opener) {
       const el = this._sheet('best-rounds-sheet', 'best-rounds-title', '<div class="best-runbox" id="best-rounds-body"></div>', '<a class="btn" id="best-rounds-player"></a>');
       const l = this._picked(), to = el.querySelector('#best-rounds-player');
@@ -410,7 +480,7 @@
       if (!row) return;
       const copy = row.querySelector('#da-copy'), edit = row.querySelector('#da-edit'), go = row.querySelector('#da-best');
       MS.motion.unsay(copy);
-      const label = copy.querySelector('.da-label'), whose = copy.querySelector('.da-whose');
+      const label = copy.querySelector('.da-label'), whose = row.querySelector('.da-whose');
       // The best placed list of the event in the address, else of the newest event
       // with lists: the block's own answer when it shows just that, else one more small question.
       let d = this.data, lost = !d && this.failed;
@@ -422,7 +492,7 @@
       const l = d && d.lists && d.lists[0];
       this.top = l ? { list: l, city: (d.event.city || d.event.name) } : null;
       copy.disabled = false; edit.disabled = false;
-      go.textContent = 'Best ' + s.size + ' lists';
+      (go.querySelector('[data-label]') || go).textContent = 'Best ' + s.size + ' lists';
       if (l) {
         label.textContent = 'Copy best list';
         whose.innerHTML = '<span>' + esc(this._place(l) + ' ' + l.name) + '</span><span>, ' + esc(this.top.city) + '</span>';
@@ -451,12 +521,12 @@
         return;
       }
       if (edit) {
-        const sec = document.getElementById('build-section');
+        e.preventDefault(); // the editor is a view with its own address: the list goes with it
         if (top) {
           const took = await MS.deckBuild.startFrom(this._rows(top.list.cards), top.list.name, this._place(top.list) + ' ' + top.list.name + ', ' + top.city);
           if (took === false) { motion.refuse(edit); return; }
         }
-        if (sec) { sec.scrollIntoView({ block: 'start' }); motion.tint(sec); }
+        MS.deckBuild.toEditor();
       }
     },
 
@@ -526,7 +596,7 @@
 
     async _click(e) {
       const s = this.state, motion = MS.motion, t = e.target;
-      const div = t.closest('#best-div .seg-btn'), size = t.closest('#best-size .seg-btn');
+      const div = t.closest('#best-div .seg-btn'), size = t.closest('#best-size [data-size]');
       if (div || size) {
         if (div) { if (div.dataset.division === s.division) return; s.division = div.dataset.division; s.event = null; }
         else { if (Number(size.dataset.size) === s.size) return; s.size = Number(size.dataset.size); keep({ size: s.size }); }
@@ -542,10 +612,13 @@
         if (this.page === 'top') { if (this.onMode) this.onMode(s.mode); } else this.load();
         return;
       }
-      const view = t.closest('#best-slot [data-view]');
+      const view = t.closest('#best-view [data-view]');
       if (view) { if (view.dataset.view === s.view) return; s.view = view.dataset.view; this._pills(); motion.size(this.body, () => this.render()); return; }
       const col = t.closest('.best-grid [data-col]');
       if (col) { this._choose(Number(col.dataset.col)); return; }
+      const pick = t.closest('[data-pick]');
+      if (pick) { this._choose(Number(pick.dataset.pick)); const now = this.box.querySelector('[data-pick][aria-pressed="true"]'); if (now) now.focus({ preventScroll: true }); return; }
+      if (t.closest('[data-compare]')) { this.box.classList.toggle('is-comparing'); motion.size(this.body, () => this.render()); return; }
       if (t.closest('[data-shared]')) {
         s.shared = !this._sharedOpen(); t.closest('[data-shared]').setAttribute('aria-expanded', s.shared);
         if (MS.ui.isPhone() && !document.getElementById('best-key')) { motion.size(this.body, () => this.render()); return; }
@@ -575,8 +648,7 @@
         if (this.page === 'top') { if (!this._send(cards, shared ? '' : l.name, label)) motion.refuse(start); return; }
         const took = await MS.deckBuild.startFrom(cards, shared ? '' : l.name, label);
         if (took === false) { motion.refuse(start); return; }
-        const sec = document.getElementById('build-section');
-        if (sec) { sec.scrollIntoView({ block: 'start' }); motion.tint(sec); }
+        MS.deckBuild.toEditor();
       }
     },
   };

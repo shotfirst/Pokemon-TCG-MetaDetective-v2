@@ -1,0 +1,125 @@
+/* page-deck-ref.css: the deck page as the reference screen. study/SPACE-RULES-v0.md governs.
+   Five type roles (space.css tokens): number --fs-6, title --fs-5, heading --fs-4, body --fs-2, label --fs-1. Weights 400 and 700.
+   One left edge (--edge). 56 (96) between modules, 24 (32) under a heading, rows 72 at least. A surface only for what can be pressed. */
+.deck-page, #main { --row: 72px; --gap-h: 24px; --mod: 56px; --second: 84px; }
+@media (min-width: 1024px) { .deck-page, #main { --gap-h: 32px; --mod: var(--gap-mod); } }   /* the one module gap of wide screens (space.css): 64, not 96 */
+
+/* The page: one left edge, modules 56 (96) apart. main is a column with that gap. */
+#main:has(.ref-scene) { padding: 0 var(--edge, 20px) var(--s-7, 48px); gap: var(--mod); }
+@media (max-width: 640px) { #main:has(.ref-scene) { padding-left: 20px; padding-right: 20px; } }
+.deck-columns { display: flex; flex-direction: column; gap: var(--mod); margin: 0; }
+
+/* ---------- 0 The page bar: plain ground above the scene. Kit buttons (.btn-secondary .btn-lg, 44 high), placed here. ---------- */
+.ref-bar { display: flex; align-items: center; gap: 12px; margin: 0 0 calc(-1 * var(--mod)); padding: 8px 0; }
+.ref-bar-pos { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+:root .ref-bar-nav { display: flex; flex-direction: row; align-self: center; gap: 8px; margin: 0 0 0 auto; position: static; width: auto; height: auto; min-height: 0; flex: none; }
+:root .ref-bar .deck-nav-card { flex: 0 0 auto !important; flex-direction: row; align-items: center; gap: 8px; width: auto !important; aspect-ratio: auto; padding-inline: 12px; }   /* an icon button that also carries the neighbour's art: as wide as both */
+.ref-bar .deck-nav-card .dnc-body { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+:root .ref-bar .deck-nav-card .dnc-thumb { display: block; flex: none; width: 32px; height: 24px; aspect-ratio: auto; object-fit: cover; object-position: 50% 24%; }   /* the neighbour's art, 32 by 24 */
+:root .ref-bar .deck-nav-card .dnc-thumb:not([src]), .ref-bar .deck-nav-card > .art-scene { display: none; }
+@media (max-width: 479px) { .ref-bar-pos { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }   /* 350 wide holds back and both neighbours; the place is read out and stands in The numbers */
+
+/* ---------- The deck head: one object. Scene, 16, facts, 16, its foot. ---------- */
+.ref-head { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; margin: 0; }
+/* 1 The scene: ground level, nothing on it is pressed. The art stays clear to 62% of the height; only under the words it sinks into the deck's own deep colour. */
+.ref-scene { position: relative; isolation: isolate; display: flex; flex-direction: column; justify-content: flex-end; min-height: 340px; margin: 0; padding: 0 0 20px; color: #fff; --art-up: 0px; --art-down: 0px; }
+.ref-scene .art-scene--bleed { --ground: hsl(var(--deck-h) max(var(--deck-s), 62%) 20%); background: var(--ground); }   /* the deck's own hue stands on the scene element art.js fills */
+.ref-scene .art-scene--bleed::after, .ref-scene .art-scene-glow { display: none; }
+.ref-scene .art-scene--bleed .art-scene-img { -webkit-mask-image: none; mask-image: none; --w: max(118cqw, calc(100cqh / ((.475 - var(--ft, .115)) * 1.395))); left: clamp(calc(100cqw - var(--w) * .945), calc(50cqw - var(--w) * var(--fx, .5)), calc(var(--w) * -.055)); top: clamp(calc(100cqh - var(--w) * .6626), calc(30cqh - var(--w) * 1.395 * var(--fy, .28)), calc(var(--w) * -1.395 * var(--ft, .115))); }   /* the face: art.css, section K */
+/* The fade is tied to the words (art-ref.js writes their height to --say-h): a second line under the number lifts the ground with it. */
+.ref-scene .art-scene-scrim { --foot: calc(var(--say-h, 116px) + 20px); background: linear-gradient(180deg, hsl(var(--deck-h) max(var(--deck-s), 62%) 20% / 0) 0, hsl(var(--deck-h) max(var(--deck-s), 62%) 20% / 0) calc(100% - var(--foot) - 72px), hsl(var(--deck-h) max(var(--deck-s), 62%) 20% / .12) calc(100% - var(--foot) - 56px), hsl(var(--deck-h) max(var(--deck-s), 62%) 20% / .38) calc(100% - var(--foot) - 32px), hsl(var(--deck-h) max(var(--deck-s), 62%) 20% / .62) calc(100% - var(--foot) - 12px), hsl(var(--deck-h) max(var(--deck-s), 62%) 20% / .75) calc(100% - var(--foot) + 8px), hsl(var(--deck-h) max(var(--deck-s), 62%) 20% / .84) calc(100% - var(--foot) / 2), hsl(var(--deck-h) max(var(--deck-s), 62%) 20% / .90) 100%); }
+.ref-scene-say { display: flex; flex-direction: column; gap: 4px; }
+.ref-scene .dvh-archetype { margin: 0; color: #fff; font-size: var(--fs-5); line-height: var(--lh-5); font-weight: 700; letter-spacing: -.01em; }
+.ref-scene .disambig { margin: 0; color: #fff; font-size: var(--fs-1); line-height: var(--lh-1); }
+.ref-answer { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; margin: 0; color: #fff; }
+.ref-num { font-size: var(--fs-6); line-height: var(--lh-6); font-weight: 700; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.ref-num-lab { font-size: var(--fs-2); line-height: var(--lh-2); font-weight: 400; }
+.ref-scene-cards { display: none; }
+
+/* 2 Three facts: plain numbers on the ground, no face. One i (kit icon button) at the right end explains all three. */
+.ref-facts3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; align-items: center; column-gap: 12px; margin: 0; }
+.ref-fact { display: grid; margin: 0; min-width: 0; }
+.ref-fact > b { color: var(--ink); font-size: var(--fs-4); line-height: var(--lh-4); font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ref-fact > span { color: var(--ink-3); font-size: var(--fs-1); line-height: var(--lh-1); white-space: nowrap; }
+
+/* 3 The deck's foot: whose list as a line, the primary, three equal tiles (controls.css .acts, kit .act-tiles). */
+.ref-actions { margin: 0; }
+.ref-best-line { margin: 0; color: var(--ink-3); font-size: var(--fs-1); line-height: var(--lh-1); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ref-best-line .da-whose { color: var(--ink); }
+.ref-actions .pin-on, .ref-actions [aria-pressed="true"] .pin-off { display: none; } .ref-actions [aria-pressed="true"] .pin-on { display: block; }
+/* A fold in place: the chevron points down and turns up. */
+.ref-chev { flex: none; transition: transform var(--t-base, 200ms) var(--e-out); } [aria-expanded="true"] .ref-chev { transform: rotate(180deg); }
+:root .ref-fold-btn { display: flex; width: 100%; cursor: pointer; text-align: left; } :root .ref-fold-btn .item-actions { margin-left: auto; }
+@media (prefers-reduced-motion: reduce) { .ref-chev { transition: none; } }
+
+/* ---------- Modules: a section on the page, not a card ---------- */
+.ref-mod { margin: 0; }
+.ref-h { margin: 0 0 var(--gap-h); color: var(--ink); font-size: var(--fs-4); line-height: var(--lh-4); font-weight: 700; letter-spacing: -.01em; }
+
+/* ---------- Old card look off: a module is a section on the page ---------- */
+.deck-columns > *, .ref-in { order: 0 !important; grid-column: auto !important; width: auto; min-width: 0; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+.ref-src, .ref-mod .section-title .eyebrow { display: none !important; }
+.ref-mod .card-head { display: block; margin: 0 0 var(--gap-h); padding: 0; min-height: 0; }
+.ref-mod .section-title { margin: 0; }
+.ref-mod .section-title .headline { display: block; margin: 0; color: var(--ink); font-size: var(--fs-4); line-height: var(--lh-4); font-weight: 700; letter-spacing: -.01em; max-width: 640px; }
+.ref-h-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 0 0 var(--gap-h); } .ref-h-row .ref-h { margin: 0; }
+:root .ref-way { margin-top: 16px; }
+
+/* ---------- 4 Your rounds ---------- */
+#rounds-strip { margin: 0; padding: 0; border: 0; background: none; }
+#rounds-strip .rounds-head { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+#rounds-strip .rounds-track { margin: 0; }
+#rounds-strip .rounds-bar, #rounds-strip .rseg { height: 40px; min-height: 40px; }
+#rounds-strip .rounds-bar { border-radius: var(--r-ctl); overflow: hidden; }
+#rounds-strip .rseg > span { font-size: var(--fs-1); line-height: 40px; font-weight: 700; }
+#rounds-strip .rounds-rule { display: none; }
+#rounds-strip .rounds-foot { display: block; margin: 16px 0 0; padding: 0; }
+#rounds-strip .rounds-key { display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 0; padding: 0; color: var(--ink-3); font-size: var(--fs-1); line-height: var(--lh-1); font-weight: 400; }
+#rounds-strip .rounds-key li { display: inline-flex; align-items: center; gap: 6px; margin: 0; padding: 0; font-size: inherit; }
+#rounds-strip .rounds-key b { color: var(--ink); font-weight: 700; font-size: inherit; }
+#rounds-strip .rounds-key li.rounds-unit { display: none; }
+#rounds-strip:not(.is-open) .rounds-key li:nth-child(n+5), #rounds-strip:not(.is-open) .wins-line, #rounds-strip:not(.is-open) .art-shelf-box, #rounds-strip:not(.is-open) .ref-rounds-sheet { display: none; }
+#rounds-strip.is-open .wins-line { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; min-height: var(--row); margin: 16px 0 0; padding: 0; border: 0; border-top: 1px solid var(--line); background: none; color: var(--ink); font-size: var(--fs-2); line-height: var(--lh-2); font-weight: 400; text-align: left; }
+#rounds-strip.is-open .art-shelf-box { margin: 24px 0 0; }
+#rounds-strip .art-shelf-note { margin: 16px 0 0; color: var(--ink-3); font-size: var(--fs-1); line-height: var(--lh-1); }
+#rounds-strip .art-stand-name { font-size: var(--fs-1); line-height: var(--lh-1); font-weight: 400; } #rounds-strip .art-stand-rate { font-size: var(--fs-1); line-height: var(--lh-1); font-weight: 700; }
+.ref-rounds-sheet { margin-top: 16px; }
+
+/* ---------- 6 The list: one object. The wall (controls.css .wall, .qty-badge), the count with Fill on it, its actions in its own footer ---------- */
+#build-section .core-head, #build-section .core-coverage { display: none; }
+#build-section .core-grid { margin: 0; padding-top: 0; }
+#build-section .core-row { height: auto; min-height: 0; padding: 0 !important; border: 0; background: none; }
+#build-section .core-row::before, #build-section .core-row::after { display: none; }
+#build-section .core-row > .art-card { transform: none !important; }
+/* The Pokemon line, eight at most; "See all 49 cards" shows the rest in place. */
+main:not(.view-edit) #build-section:not(.is-all) .core-grid > .wall-h ~ .wall-h, main:not(.view-edit) #build-section:not(.is-all) .core-grid > .wall-h ~ .wall-h ~ *, main:not(.view-edit) #build-section:not(.is-all) .core-grid > :nth-child(n+10) { display: none; }
+#build-section .listcard > .card-content { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+/* The counter, the cards you choose and the stepper: css/pages/p7.css. */
+#build-section .wall > .wall-h { color: var(--ink-3); font-size: var(--fs-1); line-height: var(--lh-1); font-weight: 400; }
+
+/* ---------- 7 Best lists: the group of five as objects (list.css, js/list.js). The comparison table opens under the group. ---------- */
+#best-lists .best-head { display: block; margin: 0 0 var(--gap-h); padding: 0; }
+#best-lists .best-title { margin: 0; }
+#best-lists .best-controls { display: block; margin: 16px 0 0; }
+#best-lists .best-event { width: 100%; }
+#best-lists:not(.is-comparing) :is(.best-size, .best-modes, .best-main) { display: none !important; }
+#best-lists.is-comparing :is(.best-size, .best-modes) { margin-top: 12px; }
+#best-lists .best-split { display: block; }
+#best-lists #best-body { margin-top: 16px; }
+#best-lists .best-side { margin: 0; padding: 0; border: 0; background: none; box-shadow: none; position: static; width: auto; }
+#best-lists .best-field { margin: 24px 0 16px; color: var(--ink-3); font-size: var(--fs-1); line-height: var(--lh-1); }
+#best-lists .best-more, .ref-in > details { margin: 24px 0 0; padding: 0; border: 0; border-top: 1px solid var(--line); background: none; }
+#best-lists .best-more > summary, .ref-in > details > summary { margin: 0; display: flex; align-items: center; justify-content: space-between; min-height: var(--row); padding: 0; color: var(--ink); font-size: var(--fs-2); line-height: var(--lh-2); font-weight: 700; }
+
+/* ---------- Desktop: 12 columns, content 1,200, one lead module per screen ---------- */
+@media (min-width: 1024px) {
+  #main:has(.ref-scene) { padding-left: max(48px, calc((100% - 1200px) / 2)); padding-right: max(48px, calc((100% - 1200px) / 2)); max-width: none; width: auto; }
+  /* The wide scene is a split: the words on the flat ground at the left, the art clear at the right, one mask that lets it sink into the ground. */
+  .ref-scene { min-height: 400px; padding-bottom: 40px; }
+  .ref-scene .art-scene-scrim { display: none; }
+  /* wide: the face at 72 of 100; the picture runs out softly at both sides, and under the words the ground covers it by 75 to 90 percent */
+  .ref-scene .art-scene--bleed .art-scene-img { --w: calc(112cqh / ((.475 - var(--ft, .115)) * 1.395)); left: clamp(calc(50cqw - var(--w) * .3), calc(70cqw - var(--w) * var(--fx, .5)), calc(100cqw - var(--w) * .8)); top: clamp(calc(100cqh - var(--w) * .6626), calc(40cqh - var(--w) * 1.395 * var(--fy, .28)), calc(var(--w) * -1.395 * var(--ft, .115))); --side: linear-gradient(90deg, transparent 6%, rgb(0 0 0 / .1) 12%, rgb(0 0 0 / .45) 22%, #000 34%, #000 80%, transparent 94%); -webkit-mask-image: var(--side); mask-image: var(--side); }
+  .ref-scene-say { max-width: 588px; gap: 8px; }
+  :root .ref-way, :root #ref-wall-more { display: inline-flex; width: auto; min-width: 282px; justify-self: start; }
+  #ref-rounds-more, #ref-build, #ref-compare { max-width: 792px; }
+}

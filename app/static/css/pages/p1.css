@@ -1,0 +1,143 @@
+/* pages/p1.css: the deck page below the first screen (package P1, wave 2). Composition only: grid, gap, order, what shows.
+   Every look comes from the ground (space.css, art.css) and the kit (ui-kit.css). */
+
+/* Shown on wide screens only: the second column of a pair, the label of a side, rows past the phone's five. */
+.p1-wide { display: none !important; }
+#p1-old { display: none !important; }   /* what main.js writes its numbers into; the parts read it, nobody sees it */
+
+/* Two equal halves: the two acts of an opened row, the two ways on of The numbers, filter and sort of a view. */
+.p1-halves { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-3); }
+.row-more > .p1-halves { margin-top: var(--s-4); }
+.p1-halves > :is(.btn, .select, .seg) { width: 100%; min-width: 0; }
+
+/* 4 Best and worst: two columns of two tiles. */
+.p1-pairs { margin-top: var(--gap-head); }
+.p1-gap { display: block; }
+
+/* 5 Your rounds and 6 Matchups: heading, then what it changes 16 under it. */
+#matchup-signals > .p1-head + *, #ref-matchups > .t-heading + * { margin-top: var(--gap-head); }
+.p1-head { display: flex; align-items: center; justify-content: space-between; column-gap: var(--s-4); }
+.p1-head > .t-heading { margin: 0; min-width: 0; }
+.p1-head > .btn { flex: none; }
+#ref-matchups > .p1-seg + #signals-body { margin-top: var(--gap-head); }
+#signals-body { display: block; }
+.p1-col { display: flex; flex-direction: column; min-width: 0; }
+.p1-none { margin: 0; }
+
+/* 8 Versions: the chips of the old head are gone; the button and its sheet are the one way to all versions. */
+#version-section > .dvh-chips { display: none !important; }
+#versions-sheet .rows { margin-inline: 0; --rows-out: 0px; }
+
+/* 10 The numbers: one fold; inside, blocks 32 apart, each under its own line of strong text. */
+.p1-proof { display: grid; grid-template-columns: minmax(0, 1fr); row-gap: var(--s-6); padding-top: var(--s-2); }
+.p1-block { display: grid; grid-template-columns: minmax(0, 1fr); row-gap: var(--s-3); margin: 0; padding: 0; min-width: 0; }
+.p1-block > .t-strong, .p1-groups .t-strong, .p1-proof > .t-strong { margin: 0; }
+.p1-groups { row-gap: var(--s-5); }
+.p1-groups > div { display: grid; row-gap: var(--s-2); align-content: start; }
+.p1-groups > div + div { margin-top: var(--s-5); }
+.p1-block > .mod-line { margin: 0; }
+.p1-note { margin: 0; max-width: var(--text-max); }
+/* Divisions, how we count and the two ways on are one column on wide screens; on the phone its parts stand in the order of the page. */
+#p1-left { display: grid; grid-template-columns: minmax(0, 1fr); row-gap: var(--s-6); align-content: start; min-width: 0; }
+#p1-count { display: grid; row-gap: var(--s-3); }
+#p1-count > .t-strong { margin: 0; }
+@media (max-width: 1023px) { #p1-left { display: contents; } .p1-proof > #p1-numbers { order: 1; } #record-block { order: 2; } .p1-proof > #p1-day2-back { order: 3; } .p1-proof > #p1-finish { order: 4; } #p1-count { order: 5; } #p1-left > .p1-ways { order: 6; } }
+#day2-delta, #day2-delta-body { margin: 0; padding: 0; }
+#p1-day2-back:empty { display: none; }
+
+/* Full views: the page steps aside, the view stands alone under the shell. */
+#main[data-p1-view] > :not(.p1-view):not(.sheet):not(.sheet-backdrop):not(script):not(link) { display: none !important; }
+.p1-view { display: grid; grid-template-columns: minmax(0, 1fr); row-gap: var(--gap-head); padding-top: var(--s-2); }
+.p1-view[hidden] { display: none; }
+.p1-view-bar { display: flex; }
+.p1-tools { display: grid; grid-template-columns: minmax(0, 1fr); row-gap: var(--s-3); }
+.p1-tools > .input { width: 100%; }
+.p1-stack { display: grid; grid-template-columns: minmax(0, 1fr); row-gap: var(--s-3); }
+.p1-stack[hidden] { display: none; }
+.p1-stack > .select { width: 100%; }
+#view-matchups #matchup-sort-one, #view-matchups #vm-filter { display: block; width: 100%; min-width: 0; }
+.p1-view .p1-more { margin-top: var(--s-4); }
+.p1-view #round-whole, .p1-view #round-by { display: grid; grid-template-columns: minmax(0, 1fr); row-gap: var(--s-3); }
+.p1-view #round-whole[hidden], .p1-view #round-by[hidden] { display: none; }
+.p1-view #round-summary { margin: 0; }
+
+/* The five lists: the head of a small list takes the room beside its two cards, so place and name stand on one line. */
+#ref-lists .listcard--mini > .card-header { flex: 1 1 0; min-width: 0; padding-right: 0; }
+#ref-lists .listcard--mini > .listcard-two { padding-left: 0; }
+
+/* ---------- Wide: 12 columns, filled by pairs with one top and one bottom edge ---------- */
+@media (min-width: 1024px) {
+  .p1-wide { display: block !important; } ul.p1-wide, li.p1-wide { display: list-item !important; } dl.p1-wide { display: grid !important; } dl.p1-wide[hidden] { display: none !important; }
+  .p1-level { align-items: stretch; }
+
+  /* 4 Four tiles in one row: what it beats at the left, what beats it at the right. */
+  .p1-pairs { grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: var(--gutter); }
+  .p1-pairs > :nth-child(odd) { order: 1; } .p1-pairs > :nth-child(even) { order: 2; }
+
+  /* The head's foot: whose list, then Copy (360 at most) and the three tiles in one line. From 1280 the three facts stand beside it (5 + 7). */
+  .ref-head > .ref-facts3 { max-width: 588px; }
+  .ref-head > .ref-actions { max-width: 792px; grid-template-columns: minmax(0, 360px) minmax(288px, 1fr); align-items: center; }
+  .ref-head > .ref-actions > .ref-best-line { grid-column: 1 / -1; }
+  /* The deck's own cards stand in the scene at the left of the art: whole cards, sharp. */
+  .ref-scene > .ref-scene-cards { display: block; position: absolute; right: 38%; bottom: var(--s-6); z-index: 1; }
+
+  /* 5 The rounds bar, its three facts and the way on (8) beside the decks met most (4). Both columns end on one line. */
+  #matchup-signals .p1-col { justify-content: space-between; row-gap: var(--s-5); }
+  #matchup-signals .p1-col > .see-all { max-width: 360px; margin-top: 0; }
+  #p1-meet { display: flex !important; }
+
+  /* 6 Two columns: good for it at the left, hard for it at the right. The way on stands at the left edge, 360 at most. */
+  .p1-sides { row-gap: 0; align-items: start; }
+  .p1-sides > .p1-side--good { order: 1; } .p1-sides > .p1-side--hard { order: 2; }
+  .p1-side > .t-strong { margin: 0 0 var(--s-2); }
+  #ref-matchups > .p1-seg { max-width: 384px; }
+  #signals-body > .see-all, #version-section > .see-all { max-width: 360px; }
+
+  /* 7 The wall (8) with the list's foot in a side column (4): the count, Copy, the tiles. */
+  #build-section:not(.is-building) .listcard { display: grid; grid-template-columns: minmax(0, 8fr) minmax(0, 4fr); column-gap: var(--gutter); row-gap: var(--s-4); align-items: start; padding: var(--s-5); }
+  #build-section:not(.is-building) .listcard > .card-content, #build-section:not(.is-building) #consensus-list { display: contents; }
+  #build-section:not(.is-building) .listcard { grid-template-rows: auto 1fr auto; }
+  #build-section:not(.is-building) .core-grid { grid-column: 1; grid-row: 1 / span 2; column-gap: var(--s-3); padding-bottom: 0; }
+  #build-section:not(.is-building) #ref-wall-more { grid-column: 1; grid-row: 3; justify-self: start; align-self: end; max-width: 360px; margin: 0; }
+  #build-section:not(.is-building) .bd-bar { grid-column: 2; grid-row: 1; align-self: start; }
+  #build-section:not(.is-building) .listcard > .card-footer { grid-column: 2; grid-row: 2 / span 2; padding: 0; align-self: end; }
+  #build-section:not(.is-building) .listcard > .card-footer .acts { width: 100%; }
+  #build-section:not(.is-building) .p7-slots { grid-column: 1 / -1; grid-row: 4; margin: 0; }
+
+  /* Two rows of eight at rest: the first sixteen cards without the group lines; See all shows the groups. */
+  #build-section:not(.is-all):not(.is-building) .wall > .wall-card.p1-row2 { display: grid !important; }
+  #build-section:not(.is-all):not(.is-building) .wall > .wall-h { display: none; }
+
+  /* 8 Versions (6) beside what Day 2 players changed (6). Without versions the block takes the row. */
+  .p1-pair > #version-section[hidden] + #p1-day2-slot { grid-column: 1 / -1; }
+  #p1-day2-slot > .t-heading + * { margin-top: var(--gap-head); }
+  #p1-day2-home #day2-delta > .t-strong { display: none; }
+  /* Day 2 with one sentence is no column of its own (wave 3, law 2): the sentence stays in The numbers, the versions take the row, their rows in two columns. */
+  .p1-pair.is-lone > #p1-day2-slot { display: none !important; }
+  .p1-pair.is-lone > #version-section { grid-column: 1 / -1; }
+  .p1-pair.is-lone #version-body :is(.rows, .item-group) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--gutter); }
+  body:has(.p1-pair.is-lone) .p1-proof > #p1-day2-back { display: block; }
+
+  /* 10 The numbers: three columns of facts; divisions and where it finishes side by side. */
+  .p1-groups > div + div { margin-top: 0; }
+  .p1-groups .numbers { grid-template-columns: repeat(2, minmax(0, 1fr)); }   /* a third of the page: two facts across */
+  .p1-proof { grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--gutter); }
+  .p1-proof > * { grid-column: 1 / -1; }
+  .p1-proof > #p1-left { grid-column: span 6; }
+  .p1-proof > #p1-finish { grid-column: span 6; align-content: start; }
+  .p1-proof > #p1-day2-back { display: none; }
+  #p1-left > .p1-ways { max-width: 384px; }
+
+  /* Full views and the list of the most met: the tools keep the reading width, the rows run in two columns over all twelve. */
+  .p1-tools { max-width: 792px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: var(--s-4); align-items: start; }
+  .p1-tools > .input { grid-column: 1 / -1; }
+  .p1-view .rows:not(.rows--flat), .p1-most { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--gutter); align-items: start; }
+  .p1-view .p1-more { max-width: 360px; }
+}
+@media (min-width: 1280px) {
+  .ref-head { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); column-gap: var(--gutter); align-items: end; }
+  .ref-head > .ref-scene { grid-column: 1 / -1; }
+  .ref-head > .ref-facts3, .ref-head > .ref-actions { max-width: none; }
+}
+/* Between 1024 and 1279 a small list shows one key card, so place and name stand on one line. */
+@media (min-width: 1024px) and (max-width: 1279px) { #ref-lists .listcard--mini > .listcard-two > :nth-child(n+2) { display: none; } #ref-lists .listcard-fan .art-fan { --art-w: 68px; } }

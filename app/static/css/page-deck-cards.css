@@ -41,7 +41,8 @@
 
 /* ---------- List sheet ---------- */
 .sheet-links { align-items: center; flex-wrap: wrap; gap: 0 14px; }
-.sheet-links a, .sheet-links .btn-link { position: relative; min-height: 32px; height: auto; display: inline-flex; align-items: center; cursor: pointer; }
+.sheet-links a { position: relative; min-height: 32px; height: auto; display: inline-flex; align-items: center; cursor: pointer; }
+.sheet-links .btn-link { position: relative; display: inline-flex; align-items: center; }
 .sheet-links a::after { content: ''; position: absolute; inset: -6px 0; }
 #list-sheet .sheet-links { padding-top: 4px; padding-bottom: 4px; row-gap: 8px; }
 #individual-list-actions { flex-wrap: wrap; width: 100%; }
@@ -54,7 +55,6 @@
 
 /* ---------- Card view on a wide screen: a popup of 960 px ---------- */
 .card-view-foot { display: flex; gap: 8px; align-items: center; justify-content: flex-end; }
-.card-view-foot .btn { min-height: 44px; }
 .card-view-links { margin-right: auto; padding: 0; }
 @media (min-width: 1024px) {
   .sheet.card-view { inset: 24px 0 auto 0; margin: 0 auto; width: min(960px, calc(100vw - 32px)); height: auto; max-height: calc(100vh - 48px); border-radius: var(--r-sheet); }
@@ -68,8 +68,7 @@
 }
 
 /* ---------- Card sheet: your count, copies bar, matchup rows ---------- */
-.cs-step { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; margin-top: 12px; padding: 4px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); font-size: var(--fs-2); font-weight: 600; }
-.cs-step-ctl { margin: 0; }
+.cs-step { display: block; margin-top: 16px; }
 .cs-copies h3 { margin: 16px 0 8px; font-size: var(--fs-2); line-height: var(--lh-2); }
 .cs-bar { display: flex; gap: 2px; height: 20px; border-radius: var(--r-mark); overflow: hidden; }
 .cs-bar i { flex: 0 1 auto; height: 100%; background: var(--g-400); }
@@ -91,15 +90,13 @@
 #picker-with .seg-btn { flex: 1 1 0; font-variant-numeric: tabular-nums; }
 .picker-wait { list-style: none; }
 
-.cs-step .bd-pick { margin: 4px 0 0; }
 
 /* ---------- Real Day 2 lists: the switch in the head ---------- */
 #featured-lists > .card-head { position: relative; }
 #featured-lists .lists-view { position: absolute; top: -7px; right: 0; padding: 2px; }
 #featured-lists .lists-view[hidden] { display: none; }
-#featured-lists .lists-view .seg-btn { position: relative; padding: 0 10px; font-size: var(--fs-1); line-height: var(--lh-1); white-space: nowrap; }
+#featured-lists .lists-view .seg-btn { position: relative; }
 #featured-lists .lists-view .seg-btn::after { content: ''; position: absolute; inset: -10px 0; }
-#featured-lists .lists-view .seg-btn.is-active { box-shadow: 0 0 0 1px var(--g-400); }
 #featured-lists .section-title .eyebrow { padding-right: 160px; }
 @media (max-width: 640px) {
   /* The switch takes its own line under the title. */
@@ -158,8 +155,8 @@
 
 /* ---------- Build actions: four in one line ---------- */
 #build-section .build-actions { gap: var(--s-2); }
-#build-section .build-actions > .btn { flex: 1 1 0; padding: 0 2px; white-space: nowrap; }
-@media (max-width: 389px) { #build-section .build-actions > .btn { font-size: var(--fs-1); } }
+#build-section .build-actions > .btn { flex: 1 1 0; }
+@media (max-width: 389px) { }
 
 /* ---------- Same 60 ---------- */
 .same60 { border-bottom: 1px solid var(--line); margin-bottom: 8px; }

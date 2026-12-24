@@ -30,10 +30,12 @@ const check = (n, ok, v) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (v !== 
         const broken = [];
         document.querySelectorAll('.qr-hero-name a, .qr-alt-name a, .qr-alt-name').forEach(e => { const w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
           for (let t = w.nextNode(); t; t = w.nextNode()) for (const m of t.data.matchAll(/\S+/g)) { const g = document.createRange(); g.setStart(t, m.index); g.setEnd(t, m.index + m[0].length); if (new Set([...g.getClientRects()].map(x => Math.round(x.top))).size > 1) broken.push(m[0]); } });
-        return { name: document.querySelector('.qr-hero-name').textContent, y, seen: !!(free && free.closest('.quiz-cta')), broken, over: document.documentElement.scrollWidth - innerWidth };
+        return { high: Math.round(cta.height), h1: document.querySelector('h1').textContent, own: document.querySelector('.qr-personality-name').textContent, name: document.querySelector('.qr-hero-name').textContent, y, seen: !!(free && free.closest('.quiz-cta')), broken, over: document.documentElement.scrollWidth - innerWidth };
       });
+      if (!k) check(width + ' px: the first title is the result, not the wait', r.h1 === r.own, r.h1);
       const n = width + ' px, text ' + text + '%, result ' + (k + 1);
       if (text === 100) check(n + ': Open deck stands above the tab bar on arrival', r.seen, [r.name, r.y]);
+      if (text === 100) check(n + ': Open deck is 56 high', r.high === 56, r.high);
       check(n + ': no name breaks inside a word', !r.broken.length && r.over <= 0, [r.name, r.broken, r.over]);
     }
     await ctx.close();

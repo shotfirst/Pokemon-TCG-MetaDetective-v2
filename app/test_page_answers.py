@@ -94,7 +94,7 @@ class PageAnswers(Season):
                     self.assertEqual(r["games"], games)
                     if games:
                         score = sum(p["record_wins"] + p["record_ties"] / 2 for p in held)
-                        self.assertAlmostEqual(r["win_rate"], score * 100 / games, delta=0.01)
+                        self.assertAlmostEqual(r["win_rate"], score * 100 / games, delta=0.0501)   # one decimal, rounded once
                     self.assertEqual(r["best_place"],
                                      min((p["final_standing"] for p in held), default=None))
                     if r["id"] != UNFINISHED:

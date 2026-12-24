@@ -1,9 +1,11 @@
-<!doctype html>
+{% from "_icons.html" import icon with context %}<!doctype html>
 <html lang="en">
 <head>
   {% set font_css = 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap' %}
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <script>/* where the face is on each card (card_faces.py): art.js crops around it */ window.MD_FACES = {{ card_faces|safe }};</script>
+  {% include '_page_art.html' %}
   {% include '_first_calls.html' %}
   <title>{% block title %}{% set pt = {'decks':'Decks','compare':'Compare divisions','players':'Players','matches':'Matches','quiz':'Deck Quiz','settings':'Settings'} %}{{ (pt[request.path.strip('/').split('/')[0]] ~ ' · MetaDetective') if request.path.strip('/').split('/')[0] in pt else 'MetaDetective, Pokémon TCG meta dashboard' }}{% endblock %}</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -25,6 +27,7 @@
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 44'%3E%3Ccircle cx='22' cy='26' r='13' fill='%23fff' stroke='%23111827' stroke-width='1.6'/%3E%3Cpath d='M9 26a13 13 0 0 1 26 0Z' fill='%23EF4444' stroke='%23111827' stroke-width='1.6'/%3E%3Cline x1='9' y1='26' x2='35' y2='26' stroke='%23111827' stroke-width='1.6'/%3E%3Ccircle cx='22' cy='26' r='3.4' fill='%23fff' stroke='%23111827' stroke-width='1.6'/%3E%3Ccircle cx='22' cy='26' r='1.4' fill='%23111827'/%3E%3Cellipse cx='22' cy='13.5' rx='11' ry='3.2' fill='%233B82F6' stroke='%23111827' stroke-width='1.4'/%3E%3Cpath d='M13 13.5Q13 7 22 7Q31 7 31 13.5Z' fill='%233B82F6' stroke='%23111827' stroke-width='1.4'/%3E%3Ccircle cx='22' cy='8.6' r='1.1' fill='%23FBBF24' stroke='%23111827' stroke-width='0.9'/%3E%3Ccircle cx='36' cy='32' r='6.2' fill='%23DBEAFE' stroke='%23111827' stroke-width='1.6'/%3E%3Cline x1='40.7' y1='36.6' x2='46' y2='42' stroke='%23111827' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E" />
   {# The page cross-fade. The browser asks for this rule before outside style sheets are read, so it stands here. #}
   <style>@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }</style>
+  <script>/* art.js: which way we walked in from the last deck */ try { var d = sessionStorage.getItem('mdArtDir'); if (d) { document.documentElement.dataset.artDir = d; sessionStorage.removeItem('mdArtDir'); setTimeout(function () { delete document.documentElement.dataset.artDir; }, 900); } } catch (e) {}</script>
   <script>['pageswap', 'pagereveal'].forEach(function (t) { addEventListener(t, function (e) { var v = e.viewTransition; if (v) [v.ready, v.finished, v.updateCallbackDone].forEach(function (p) { if (p) p.catch(function () {}); }); }); });</script>
   {# In this order; one_css (app.py) turns them into one file per page. #}
   {% set sheets %}
@@ -35,6 +38,14 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='css/system.css') }}?v={{ static_v }}" />
   {% block styles %}{% endblock %}
   <link rel="stylesheet" href="{{ url_for('static', filename='css/loading.css') }}?v={{ static_v }}" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/ui-kit.css') }}?v={{ static_v }}" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/art.css') }}?v={{ static_v }}" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/art-cards.css') }}?v={{ static_v }}" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/space.css') }}?v={{ static_v }}" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/controls.css') }}?v={{ static_v }}" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/list.css') }}?v={{ static_v }}" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/pages/p6.css') }}?v={{ static_v }}" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/pages/shell.css') }}?v={{ static_v }}" />
   {% endset %}{{ one_css(sheets) }}
 </head>
 <body data-page="{{ page or '' }}"{% if scope_off or page in ('settings', 'changelog', '') or not page %} data-scope="off"{% endif %}{% if offline_on %} data-offline="1"{% endif %}>
@@ -83,68 +94,59 @@
         <span class="brand-name">MetaDetective</span>
       </a>
     </div>
-    <!-- Mobile: show active tournament name instead of full nav -->
-    <span class="mobile-topbar-title" id="mobile-topbar-title" aria-live="polite"></span>
+    {# Untitled UI, header navigation: mark at the left edge, the pages after it, find and settings at the right edge
+       (src/untitledui/components/application/app-navigation/header-navigation.tsx). One line on every width. #}
     <nav class="topnav" aria-label="Main">
-      <a href="/" class="navlink {% if page == 'dashboard' %}active{% endif %}">Dashboard</a>
-      <a href="/decks" class="navlink {% if page == 'decks' %}active{% endif %}">Decks</a>
-      <a href="/players" class="navlink {% if page == 'players' %}active{% endif %}">Players</a>
-      <a href="/top" class="navlink {% if page == 'top' %}active{% endif %}">Top cut</a>
-      <a href="/matches" class="navlink {% if page == 'matches' %}active{% endif %}">Matches</a>
-      <a href="/compare" class="navlink {% if page == 'compare' %}active{% endif %}">Compare</a>
-      <a href="/quiz" class="navlink navlink-fun {% if page == 'quiz' %}active{% endif %}">
-        <svg class="navlink-fun-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg> Deck Quiz
-      </a>
+      {% for href, key, name in [('/', 'dashboard', 'Dashboard'), ('/decks', 'decks', 'Decks'), ('/players', 'players', 'Players'), ('/top', 'top', 'Top cut'), ('/matches', 'matches', 'Matches'), ('/compare', 'compare', 'Compare')] %}
+      <a href="{{ href }}" class="navlink{% if page == key %} active{% endif %}"{% if page == key %} aria-current="page"{% endif %}>{{ name }}</a>
+      {% endfor %}
+      <a href="/quiz" class="navlink navlink-fun{% if page == 'quiz' %} active{% endif %}"{% if page == 'quiz' %} aria-current="page"{% endif %}>Deck Quiz</a>
     </nav>
-    <button type="button" class="topbar-find" data-finder-open aria-label="Find a deck or player" aria-haspopup="dialog">
-      <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.8-3.8"/></svg>
-    </button>
-    <a href="/settings" class="topbar-gear" aria-label="Settings">
-      <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-2.8 1.17V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-2.81-1.16l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0-1.17-2.8H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.25 7.1l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9A1.65 1.65 0 0 0 10 3.09V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 2.8 1.17l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-    </a>
-    <div class="topbar-actions">
-      <button type="button" class="finder-field" data-finder-open aria-label="Find a deck or player" aria-haspopup="dialog" aria-keyshortcuts="/">
-        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.8-3.8"/></svg><span class="ff-long" aria-hidden="true">Find a deck or player</span><kbd aria-hidden="true">/</kbd>
+    <div class="topbar-acts">
+      <button type="button" class="finder-field" data-finder-open data-does="over" aria-label="Find a deck or player" aria-haspopup="dialog" aria-keyshortcuts="/">
+        {{ icon('search') }}<span class="ff-long" aria-hidden="true">Find a deck or player</span><kbd class="kbd" aria-hidden="true">/</kbd>
       </button>
-      <a href="/settings" class="iconbtn settings-link {% if page == 'settings' %}active{% endif %}"
-         title="Settings" aria-label="Settings"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-2.8 1.17V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-2.81-1.16l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0-1.17-2.8H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.25 7.1l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9A1.65 1.65 0 0 0 10 3.09V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 2.8 1.17l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></a>
+      <button type="button" class="topbar-ic topbar-find" data-finder-open data-does="over" aria-label="Find a deck or player" aria-haspopup="dialog">{{ icon('search') }}</button>
+      <a href="/settings" class="topbar-ic topbar-gear" data-does="go" aria-label="Settings"{% if page == 'settings' %} aria-current="page"{% endif %}>{{ icon('settings') }}</a>
     </div>
   </header>
 
   {% if page not in ('quiz', 'quiz_result') %}
   <div class="filters-bar" id="filters-bar">
     <div class="tournament-multi" id="tournament-multi">
-      <button type="button" class="tm-trigger" id="tm-trigger" aria-haspopup="listbox" aria-expanded="false">
-        <span class="tm-icon" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3"/></svg></span>
+      <button type="button" class="btn btn-secondary btn-md tm-trigger" data-does="over" id="tm-trigger" aria-haspopup="listbox" aria-expanded="false">
+        {{ icon('calendar') }}
         <span class="tm-label" id="tm-label">Current Meta</span>
-        <span class="tm-caret" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></span>
+        <span class="tm-caret" aria-hidden="true">{{ icon('chevron-down') }}</span>
       </button>
       <div class="tm-popover" id="tm-popover" hidden role="listbox" aria-label="Tournaments">
         <div class="tm-options" id="tm-options"><p class="tm-wait">The event list is still loading.</p></div>
       </div>
     </div>
     <div class="division-bar" id="division-bar">
-      <div class="division-tabs" role="group" aria-label="Division">
-        <button class="div-tab" data-division="all">All <span class="div-count" data-div-count="all"></span></button>
-        <button class="div-tab active" data-division="masters">Masters <span class="div-count" data-div-count="masters"></span></button>
-        <button class="div-tab" data-division="seniors">Seniors <span class="div-count" data-div-count="seniors"></span></button>
-        <button class="div-tab" data-division="juniors">Juniors <span class="div-count" data-div-count="juniors"></span></button>
+      <div class="seg division-tabs" role="group" aria-label="Division">
+        <button type="button" class="seg-item div-tab" data-does="pick" aria-pressed="false" data-division="all">All <span class="div-count" data-div-count="all"></span></button>
+        <button type="button" class="seg-item div-tab active" data-does="pick" aria-pressed="true" data-division="masters">Masters <span class="div-count" data-div-count="masters"></span></button>
+        <button type="button" class="seg-item div-tab" data-does="pick" aria-pressed="false" data-division="seniors">Seniors <span class="div-count" data-div-count="seniors"></span></button>
+        <button type="button" class="seg-item div-tab" data-does="pick" aria-pressed="false" data-division="juniors">Juniors <span class="div-count" data-div-count="juniors"></span></button>
       </div>
     </div>
     {% if supports_day %}
     <div class="filters-bar-end">
-      <div class="day-tabs" id="day-tabs" role="group" aria-label="Day filter">
-        <button class="div-tab active" data-day="all">All</button>
-        <button class="div-tab" data-day="1">Day 1</button>
-        <button class="div-tab" data-day="2">Day 2</button>
+      <div class="seg day-tabs" id="day-tabs" role="group" aria-label="Day filter">
+        <button type="button" class="seg-item div-tab active" data-does="pick" aria-pressed="true" data-day="all">All</button>
+        <button type="button" class="seg-item div-tab" data-does="pick" aria-pressed="false" data-day="1">Day 1</button>
+        <button type="button" class="seg-item div-tab" data-does="pick" aria-pressed="false" data-day="2">Day 2</button>
       </div>
     </div>
+    {% else %}
+    <div class="filters-bar-end scope-day-note" hidden></div>
     {% endif %}
     {# Mobile only (CSS): one chip replaces the tournament, division and day controls above. #}
-    <button type="button" class="scope-chip" id="scope-chip" aria-haspopup="dialog"
+    <button type="button" class="scope-chip" data-does="over" id="scope-chip" aria-haspopup="dialog"
             aria-expanded="false" aria-controls="scope-sheet">
-      <span class="scope-chip-text" id="scope-chip-text">Current Meta · Masters</span>
-      <span class="scope-chip-caret" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></span>
+      <span class="scope-chip-lines"><span class="scope-chip-text" id="scope-chip-text">Current Meta · Masters</span>{% if not supports_day %}<span class="scope-day-note" hidden></span>{% endif %}</span>
+      <span class="scope-chip-caret" aria-hidden="true">{{ icon('chevron-down') }}</span>
     </button>
   </div>
   <div class="scope-sheet-backdrop" id="scope-sheet-backdrop" hidden></div>
@@ -152,32 +154,32 @@
        aria-labelledby="scope-sheet-title" data-scope="none" hidden>
     <div class="sheet-head">
       <h2 class="sheet-title" id="scope-sheet-title" tabindex="-1">What to measure</h2>
-      <button type="button" class="sheet-close" id="scope-close" aria-label="Close">&times;</button>
+      <button type="button" class="sheet-close" data-does="close" id="scope-close" aria-label="Close">&times;</button>
     </div>
     {# Division and day stay in reach; only the list of events scrolls. #}
     <div class="scope-fixed">
       <div class="scope-group">
-        <div class="ds-label" id="scope-l-div">Division</div>
-        <div class="seg-toggle seg--fill" id="scope-divisions" role="group" aria-labelledby="scope-l-div">
-          <button type="button" class="seg-btn scope-btn" data-scope-division="all">All</button>
-          <button type="button" class="seg-btn scope-btn" data-scope-division="masters">Masters</button>
-          <button type="button" class="seg-btn scope-btn" data-scope-division="seniors">Seniors</button>
-          <button type="button" class="seg-btn scope-btn" data-scope-division="juniors">Juniors</button>
+        <div class="t-label" id="scope-l-div">Division</div>
+        <div class="seg seg-toggle seg--fill" id="scope-divisions" role="group" aria-labelledby="scope-l-div">
+          <button type="button" class="seg-item seg-btn scope-btn" data-does="pick" data-scope-division="all">All<span class="div-count" data-div-count="all"></span></button>
+          <button type="button" class="seg-item seg-btn scope-btn" data-does="pick" data-scope-division="masters">Masters<span class="div-count" data-div-count="masters"></span></button>
+          <button type="button" class="seg-item seg-btn scope-btn" data-does="pick" data-scope-division="seniors">Seniors<span class="div-count" data-div-count="seniors"></span></button>
+          <button type="button" class="seg-item seg-btn scope-btn" data-does="pick" data-scope-division="juniors">Juniors<span class="div-count" data-div-count="juniors"></span></button>
         </div>
       </div>
       {% if supports_day %}
       <div class="scope-group">
-        <div class="ds-label" id="scope-l-day">Day</div>
-        <div class="seg-toggle seg--fill" id="scope-days" role="group" aria-labelledby="scope-l-day">
-          <button type="button" class="seg-btn scope-btn" data-scope-day="all">All</button>
-          <button type="button" class="seg-btn scope-btn" data-scope-day="1">Day 1</button>
-          <button type="button" class="seg-btn scope-btn" data-scope-day="2">Day 2</button>
+        <div class="t-label" id="scope-l-day">Day</div>
+        <div class="seg seg-toggle seg--fill" id="scope-days" role="group" aria-labelledby="scope-l-day">
+          <button type="button" class="seg-item seg-btn scope-btn" data-does="pick" data-scope-day="all">All</button>
+          <button type="button" class="seg-item seg-btn scope-btn" data-does="pick" data-scope-day="1">Day 1</button>
+          <button type="button" class="seg-item seg-btn scope-btn" data-does="pick" data-scope-day="2">Day 2</button>
         </div>
       </div>
       {% endif %}
     </div>
     <div class="sheet-body scope-options" id="scope-tournaments" role="group" aria-label="Tournament"></div>
-    <div class="sheet-footer"><button type="button" class="btn btn-primary scope-apply" id="scope-apply">Apply</button></div>
+    <div class="sheet-footer"><button type="button" class="btn btn-primary btn-xl btn-block scope-apply" data-does="commit" id="scope-apply">Apply</button></div>
   </div>
   {% endif %}
 
@@ -187,36 +189,41 @@
 
   <div class="toast-host" id="toast-host" aria-live="polite"></div>
 
-  <footer class="footer">
-    <span>MetaDetective · Local Pokémon TCG meta analytics · Data via limitlesstcg.com · <a href="/changelog" class="footer-changelog-link">Changelog</a></span>
-    <a href="/settings" class="footer-settings-link">Settings</a>
+  <footer class="footer"><div class="footer-in">
+    <p class="t-label">Data from limitlesstcg.com</p>
+    <p class="t-label footer-links"><a class="btn btn-link footer-changelog-link" data-does="go" href="/changelog">Changelog</a><a class="btn btn-link footer-settings-link" data-does="go" href="/settings">Settings</a></p>
+  </div>
   </footer>
 
   <!-- Bottom navigation — mobile only, hidden via CSS on desktop -->
   <nav class="mobile-nav" aria-label="Mobile navigation">
-    <a href="/" class="mobile-nav-item {% if page == 'dashboard' %}active{% endif %}" aria-label="Dashboard">
+    <a href="/" class="mobile-nav-item{% if page == 'dashboard' %} active{% endif %}"{% if page == 'dashboard' %} aria-current="page"{% endif %} aria-label="Dashboard">
       <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
       <span>Dashboard</span>
     </a>
-    <a href="/decks" class="mobile-nav-item {% if page == 'decks' %}active{% endif %}" aria-label="Decks">
+    <a href="/decks" class="mobile-nav-item{% if page == 'decks' %} active{% endif %}"{% if page == 'decks' %} aria-current="page"{% endif %} aria-label="Decks">
       <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
       <span>Decks</span>
     </a>
-    <a href="/players" class="mobile-nav-item {% if page in ('players', 'matches', 'top') %}active{% endif %}" aria-label="Players, matches and top cut">
+    <a href="/players" class="mobile-nav-item{% if page in ('players', 'matches', 'top') %} active{% endif %}"{% if page in ('players', 'matches', 'top') %} aria-current="page"{% endif %} aria-label="Players, matches and top cut">
       <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
       <span>Players</span>
     </a>
-    <a href="/compare" class="mobile-nav-item {% if page == 'compare' %}active{% endif %}" aria-label="Compare">
+    <a href="/compare" class="mobile-nav-item{% if page == 'compare' %} active{% endif %}"{% if page == 'compare' %} aria-current="page"{% endif %} aria-label="Compare">
       <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
       <span>Compare</span>
     </a>
-    <a href="/quiz" class="mobile-nav-item {% if page == 'quiz' %}active{% endif %}" aria-label="Quiz">
+    <a href="/quiz" class="mobile-nav-item{% if page == 'quiz' %} active{% endif %}"{% if page == 'quiz' %} aria-current="page"{% endif %} aria-label="Quiz">
       <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
       <span>Quiz</span>
     </a>
   </nav>
 
   <script src="{{ url_for('static', filename='js/motion.js') }}?v={{ static_v }}"></script>
+  <script src="{{ url_for('static', filename='js/icons.js') }}?v={{ static_v }}"></script>
+  <script src="{{ url_for('static', filename='js/art.js') }}?v={{ static_v }}" defer></script>
+  <script src="{{ url_for('static', filename='js/art-cards.js') }}?v={{ static_v }}" defer></script>
+  <script src="{{ url_for('static', filename='js/vt.js') }}?v={{ static_v }}" defer></script>
   {# The shared part of main.js and this page's own (app/js_parts.py), or the whole file. #}
   {% set cut = main_js() %}{% set main_src = url_for('static', filename='js/main.js') ~ '?v=' ~ static_v %}
   <script src="{{ main_src }}{% if cut %}&amp;part=shared" data-own="{{ cut.own|join(' ') }}" data-later="{{ cut.later|join(' ') }}"{% if cut.wide %} data-wide="1"{% endif %}{% else %}"{% endif %}></script>

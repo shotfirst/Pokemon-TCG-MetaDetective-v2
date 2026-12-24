@@ -1,107 +1,88 @@
 {% extends "base.html" %}
-{% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/page-settings.css') }}?v={{ static_v }}" />{% endblock %}
-{% block content %}
 {% import '_skeleton.html' as sk %}
-<div class="tool-page">
-<div class="ds-pagehead">
-  <section class="hero">
-    <h1 class="page-title">Settings</h1>
-    <p class="page-sub">What the numbers are built from, and how fresh they are.</p>
-  </section>
-  <button id="settings-unlock-btn" class="btn btn-ghost" type="button">Unlock tools</button>
-</div>
-
-{# The answer across, then the events in two columns. #}
-<div class="ds-grid settings-grid">
-<section class="card ds-c12" id="data-summary-card">
-  <div class="card-head between">
-    <h2>Data Summary</h2>
-    <div class="row gap" style="align-items:center">
-      <span class="muted" id="refresh-last-updated">Checking the last update</span>
-    </div>
-  </div>
-  {# The answer first: are the lists in? The counts follow. #}
-  <div class="health-verdict" id="health-verdict" role="status"><span class="skeleton sk-line" aria-hidden="true"></span></div>
-  <div class="ds-stats" id="data-summary">{% for _ in range(4) %}<div class="ds-stat"><span class="skeleton sk-stat"></span></div>{% endfor %}</div>
+{% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/pages/tools.css') }}?v={{ static_v }}" />{% endblock %}
+{% block content %}
+<div class="tools">
+{# Opens on the health of the data (owner's rule): are the lists in, how much is counted, which events wait. #}
+<h1 class="t-title">Settings</h1>
+<section class="mod tools-lead" id="data-summary-card" aria-label="Health of the data">
+  <div class="health-verdict" id="health-verdict" role="status"><span class="ds-skel health-wait" aria-hidden="true"></span></div>
+  <dl class="tools-facts" id="data-summary">{% for _ in range(3) %}<div class="fact"><span class="ds-skel"></span></div>{% endfor %}</dl>
+  <p class="t-label" id="refresh-last-updated">Checking the events</p>
 </section>
 
-<section class="card ds-c12" id="data-health-card">
-  <div class="card-head between">
-    <div>
-      <h2>Events</h2>
-      <p class="muted">Which events are in the numbers, and how many decklists each has published in all divisions.</p>
-    </div>
-  </div>
-  <div id="data-health">{{ sk.rows(12, 'sk-health') }}</div>
+<section class="mod" id="data-health-card" aria-labelledby="health-h">
+  <h2 class="t-heading" id="health-h">Events</h2>
+  <div id="data-health">{{ sk.rows_m(2) }}</div>
 </section>
-</div>
 
-<details class="operator-tools" id="operator-tools">
-  <summary class="card"><span class="operator-title">Operator tools</span> <span class="operator-note">Log, set codes, refresh, back up and export</span></summary>
-
-{# To look at, no password needed. #}
-<div class="ds-grid operator-open">
-<section class="card ds-c5" id="scrape-log-card">
-  <div class="card-head between">
-    <h2>Scrape Log</h2>
-    <button id="refresh-log" class="btn btn-ghost" type="button">Reload</button>
+<div class="mod item-group rows folds tools-folds">
+  <div id="health-folds"></div>
+  <details class="fold" id="operator-tools">
+    <summary class="item" data-does="fold"><span class="item-content"><span class="item-title">Tools for the owner</span><span class="item-desc">Refresh, log, backup, export</span></span><span class="item-actions"><i class="row-chev" aria-hidden="true"></i></span></summary>
+    <div class="fold-body tools-body">
+{# To look at, no password needed. Unlocked, the table and the cache card take its place. #}
+<section class="tool sources-card" id="sources-card">
+  <div class="tool-head"><div><h3 class="t-strong">Where the numbers come from</h3>
+    <p class="t-label" id="sources-labs">Checking Limitless Labs</p></div></div>
+  <ul class="health-old sources-list" id="sources-list"></ul>
+  <p class="t-label sources-cache" id="sources-cache">Counting the card images</p>
+</section>
+<div class="operator-open">
+<section class="tool" id="scrape-log-card">
+  <div class="tool-head">
+    <h3 class="t-strong">Scrape log</h3>
+    <button id="refresh-log" class="btn btn-secondary btn-lg" data-does="commit" type="button">Reload</button>
   </div>
   <pre id="log-viewer" class="log-viewer">Loading…</pre>
 </section>
 
-<section class="card ds-c7" id="set-code-gap-card" style="display:none">
-  <div class="card-head between">
+<section class="tool" id="set-code-gap-card" style="display:none">
+  <div class="tool-head">
     <div>
-      <h2>Unmapped Set Codes</h2>
-      <p class="muted">These set codes are in your data but are not mapped in the card image lookup table.
+      <h3 class="t-strong">Unmapped set codes</h3>
+      <p class="t-label">These set codes are in your data but are not mapped in the card image lookup table.
         Card images may silently fail for decks using these sets.
         Add the missing codes to <code>app/set_codes.py</code> to fix them.</p>
     </div>
-    <button id="refresh-set-codes" class="btn btn-ghost" type="button">Recheck</button>
+    <button id="refresh-set-codes" class="btn btn-secondary btn-lg" data-does="commit" type="button">Recheck</button>
   </div>
   <div id="set-code-gap-body"></div>
 </section>
 </div>
 
-{# Locked: why, the way in, and the name of every tool that waits behind it. #}
-<div class="card operator-locked" id="operator-locked">
-  <div class="ds-note is-info" id="settings-locked-banner">
-    <span>These tools are <strong>locked</strong>. They need the admin password.</span>
-    <button id="operator-unlock-btn" class="btn btn-ghost" type="button">Unlock tools</button>
-  </div>
-  <p class="ds-quiet" id="operator-names">Inside: Refresh data, Tournament URLs, Card Image Cache, Database Backup, Data Exports.</p>
-</div>
+<p class="t-body operator-locked" id="operator-locked">Unlock the tools for: Refresh data, Tournament addresses, Card image cache, Database backup, Data exports.</p>
 
 <div id="operator-unlocked" hidden>
 
-<section class="card" id="refresh-card">
-  <div class="card-head between">
+<section class="tool" id="refresh-card">
+  <div class="tool-head">
     <div>
-      <h2>Refresh data</h2>
-      <p class="muted">Fetch any event that is pending or failed.</p>
+      <h3 class="t-strong">Refresh data</h3>
+      <p class="t-label">Fetch any event that is pending or failed.</p>
     </div>
-    <button id="refresh-all" class="btn btn-primary" type="button" disabled>
+    <button id="refresh-all" class="btn btn-primary btn-lg" data-does="commit" type="button" disabled>
       <span class="btn-spinner" aria-hidden="true"></span>
-      Refresh All Now
+      Refresh all now
     </button>
   </div>
 </section>
 
-<section class="card" id="settings-edit-card">
-  <div class="card-head between">
+<section class="tool" id="settings-edit-card">
+  <div class="tool-head">
     <div>
-      <h2>Tournament URLs</h2>
-      <p class="muted">Every event, archived ones too. Add, repair or remove one.</p>
+      <h3 class="t-strong">Tournament addresses</h3>
+      <p class="t-label">Every event, archived ones too. Add, repair or remove one.</p>
     </div>
   </div>
   <div class="ds-bar add-row" id="settings-add-row">
     <input id="new-url" class="input ds-grow" type="url"
            placeholder="https://limitlesstcg.com/tournaments/..." disabled />
-    <button id="add-tournament" class="btn btn-secondary" type="button" disabled>Add &amp; Scrape</button>
+    <button id="add-tournament" class="btn btn-secondary btn-lg" data-does="commit" type="button" disabled>Add and import</button>
   </div>
   <div class="discovery-row">
-    <div id="discovery-status-line" class="ds-quiet">Loading tournament discovery status…</div>
-    <button id="discovery-check-btn" class="btn btn-ghost" type="button" disabled>Check Limitless Labs Now</button>
+    <div id="discovery-status-line" class="t-label">Loading tournament discovery status…</div>
+    <button id="discovery-check-btn" class="btn btn-secondary btn-lg" data-does="commit" type="button" disabled>Check Limitless Labs now</button>
   </div>
   <div id="scrape-progress-banner" style="display:none" class="scrape-progress-banner">
     <div class="scrape-progress-header">
@@ -128,59 +109,60 @@
           <th></th>
         </tr>
       </thead>
-      <tbody><tr><td colspan="7" class="muted">Loading…</td></tr></tbody>
+      <tbody><tr><td colspan="7" class="t-label">Loading…</td></tr></tbody>
     </table>
   </div>
 </section>
 
-<section class="card" id="card-image-cache-card">
-  <div class="card-head between">
+<section class="tool" id="card-image-cache-card">
+  <div class="tool-head">
     <div>
-      <h2>Card Image Cache</h2>
-      <p class="muted">Resolved card image URLs are cached locally to reduce API calls. Clear the cache to force a full re-fetch on next load.</p>
+      <h3 class="t-strong">Card image cache</h3>
+      <p class="t-label">Resolved card image URLs are cached locally to reduce API calls. Clear the cache to force a full re-fetch on next load.</p>
     </div>
-    <button id="clear-image-cache-btn" class="btn btn-danger" type="button" disabled>Clear Image Cache</button>
+    <button id="clear-image-cache-btn" class="btn btn-danger btn-secondary btn-lg" data-does="destroy" type="button" disabled>Clear image cache</button>
   </div>
-  <div class="ds-stats" id="cache-stats-grid" style="--n:3">
-    <div class="ds-stat"><div class="ds-lab">Cached Entries</div><div class="ds-val" id="cache-stat-count">—</div></div>
-    <div class="ds-stat"><div class="ds-lab">Oldest Entry</div><div class="ds-val" id="cache-stat-oldest">—</div></div>
-    <div class="ds-stat"><div class="ds-lab">Newest Entry</div><div class="ds-val" id="cache-stat-newest">—</div></div>
+  <div class="tools-facts" id="cache-stats-grid">
+    <div class="fact"><span class="t-strong" id="cache-stat-count">none</span><span class="fact-lab">Cached entries</span></div>
+    <div class="fact"><span class="t-strong" id="cache-stat-oldest">none</span><span class="fact-lab">Oldest entry</span></div>
+    <div class="fact"><span class="t-strong" id="cache-stat-newest">none</span><span class="fact-lab">Newest entry</span></div>
   </div>
 </section>
 
-<section class="card" id="backup-card">
-  <div class="card-head between">
+<section class="tool" id="backup-card">
+  <div class="tool-head">
     <div>
-      <h2>Database Backup</h2>
-      <p class="muted">Daily automated backup to cloud storage. Keeps the 14 most recent dated dumps.</p>
+      <h3 class="t-strong">Database backup</h3>
+      <p class="t-label">Daily automated backup to cloud storage. Keeps the 14 most recent dated dumps.</p>
     </div>
-    <button id="backup-now-btn" class="btn btn-secondary" type="button" disabled>Backup Now</button>
+    <button id="backup-now-btn" class="btn btn-secondary btn-lg" data-does="commit" type="button" disabled>Back up now</button>
   </div>
-  <div id="backup-status-line" class="ds-quiet">Loading backup status…</div>
+  <div id="backup-status-line" class="t-label">Loading backup status…</div>
 </section>
 
-<section class="card" id="export-card">
-  <div class="card-head between">
+<section class="tool" id="export-card">
+  <div class="tool-head">
     <div>
-      <h2>Data Exports</h2>
-      <p class="muted">Download corpus snapshots for reuse by a sister app. Both exports include a generated-date stamp and stream directly — no server-side file creation.</p>
+      <h3 class="t-strong">Data exports</h3>
+      <p class="t-label">Download corpus snapshots for reuse by a sister app. Both exports include a generated-date stamp and stream directly.</p>
     </div>
   </div>
   <div class="export-grid">
-    <div class="ds-stat">
-      <div class="ds-h3">card-images.json</div>
-      <p class="ds-quiet">Set-code mapping table + every cached card-to-image-URL resolution (card name, set, number, resolved URL). Seeds a sister app image cache without re-resolving.</p>
-      <button id="export-card-images-btn" class="btn btn-secondary" type="button" disabled>Download</button>
+    <div class="export-one"><h4 class="t-strong">card-images.json</h4>
+      <p class="t-label">Set-code mapping table + every cached card-to-image-URL resolution (card name, set, number, resolved URL). Seeds a sister app image cache without re-resolving.</p>
+      <button id="export-card-images-btn" class="btn btn-secondary btn-lg" data-does="save" type="button" disabled>Download</button>
     </div>
-    <div class="ds-stat">
-      <div class="ds-h3">corpus-lite.json</div>
-      <p class="ds-quiet">Tournaments, per-tournament standings (name, division, archetype, record), and archetype card-frequency consensus. Excludes raw round-by-round match logs.</p>
-      <button id="export-corpus-btn" class="btn btn-secondary" type="button" disabled>Download</button>
+    <div class="export-one"><h4 class="t-strong">corpus-lite.json</h4>
+      <p class="t-label">Tournaments, per-tournament standings (name, division, archetype, record), and archetype card-frequency consensus. Excludes raw round-by-round match logs.</p>
+      <button id="export-corpus-btn" class="btn btn-secondary btn-lg" data-does="save" type="button" disabled>Download</button>
     </div>
   </div>
 </section>
 </div>
-</details>
+    </div>
+  </details>
+</div>
+<button id="settings-unlock-btn" class="btn btn-secondary btn-xl btn-block tools-unlock" data-does="over" type="button">Unlock tools</button>
 </div>
 
 <div class="sheet-backdrop" id="sheet-backdrop" hidden></div>
@@ -191,13 +173,12 @@
   </div>
   <form id="unlock-form" class="unlock-form" method="post" novalidate>
     <div class="sheet-body">
-      <label for="unlock-password">Admin password</label>
-      <input id="unlock-password" class="input" type="password" autocomplete="current-password" aria-describedby="unlock-error" />
+      <p class="t-label" id="unlock-lab">Admin password</p>
+      <input id="unlock-password" class="input" type="password" autocomplete="current-password" aria-labelledby="unlock-lab" aria-describedby="unlock-error" />
       <p class="unlock-error" id="unlock-error" role="alert"></p>
     </div>
     <div class="sheet-footer ds-actions">
-      <button type="button" class="btn btn-ghost" id="unlock-cancel">Cancel</button>
-      <button type="submit" class="btn btn-primary">Unlock</button>
+      <button type="submit" class="btn btn-primary btn-xl" data-does="commit">Unlock</button>
     </div>
   </form>
 </div>

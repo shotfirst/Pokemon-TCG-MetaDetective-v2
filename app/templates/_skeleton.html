@@ -1,4 +1,12 @@
-{# Grey shapes with the final sizes. The heights live in css/loading.css, one
-   class per block; main.js keeps this markup and puts it back when it needs it. #}
+{# Grey shapes in the shape of the part to come. Looks and heights: pages/shell.css, part 8. main.js keeps this markup and puts it back when it needs it.
+   Whole parts, for a new page: scene(), rows_m(5), rows_l(5), tiles(2), tiles_swipe(3), facts(), wall(8): each has the size of the real part, so nothing moves.
+   rows(n, 'sk-name'): n rows that share the height --sk-h of that name (loading.css). #}
 {% macro rows(n, cls) %}<div class="skel-list sk {{ cls }}" aria-hidden="true">{% for _ in range(n) %}<span class="skel-row"></span>{% endfor %}</div>{% endmacro %}
+{% macro rows_m(n=5) %}<div class="sk-rows" aria-hidden="true">{% for _ in range(n) %}<span class="skel-row"></span>{% endfor %}</div>{% endmacro %}
+{% macro rows_l(n=5) %}<div class="sk-rows sk-rows--l" aria-hidden="true">{% for _ in range(n) %}<span class="skel-row"></span>{% endfor %}</div>{% endmacro %}
+{% macro scene() %}<span class="sk-scene" aria-hidden="true"></span>{% endmacro %}
+{% macro tiles(n=2) %}<div class="sk-tiles" aria-hidden="true">{% for _ in range(n) %}<span class="ds-skel"></span>{% endfor %}</div>{% endmacro %}
+{% macro tiles_swipe(n=3) %}<div class="sk-tiles sk-tiles--swipe" aria-hidden="true">{% for _ in range(n) %}<span class="ds-skel"></span>{% endfor %}</div>{% endmacro %}
+{% macro facts() %}<div class="sk-facts" aria-hidden="true"><span class="ds-skel"></span><span class="ds-skel"></span><span class="ds-skel"></span></div>{% endmacro %}
+{% macro wall(n=8) %}<div class="sk-wall" aria-hidden="true">{% for _ in range(n) %}<span class="ds-skel"></span>{% endfor %}</div>{% endmacro %}
 {% macro table_rows(n, cols, cls) %}{% for _ in range(n) %}<tr class="skeleton-row {{ cls }}" aria-hidden="true">{% for _ in range(cols) %}<td><span class="skeleton"></span></td>{% endfor %}</tr>{% endfor %}{% endmacro %}

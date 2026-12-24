@@ -41,6 +41,7 @@ class DashboardMemoryTests(unittest.TestCase):
                 deck_archetype TEXT, final_standing INTEGER, record_wins INTEGER,
                 record_losses INTEGER, record_ties INTEGER, day2_flag INTEGER
             );
+            CREATE TABLE decklists (id INTEGER PRIMARY KEY, player_id INTEGER, card_name TEXT, quantity INTEGER);
             CREATE TABLE rounds (
                 tournament_id INTEGER, player1_id INTEGER, player2_id INTEGER, result TEXT
             );

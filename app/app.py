@@ -22,7 +22,7 @@ from markupsafe import Markup
 from flask_compress import Compress as _Compress
 
 from . import analytics, backup as _backup, card_image, config, db, pressure_recovery, quiz, scraper, scheduler, set_codes
-from . import deck_best, deck_snapshots, event_top, js_parts, offline, page_answers, static_squeeze
+from . import card_faces, deck_art, deck_best, deck_snapshots, event_top, js_parts, offline, page_answers, static_squeeze
 
 
 pressure_recovery.limit_heap_arenas()
@@ -72,10 +72,12 @@ def inject_static_version():
             return None
         endpoint = request.endpoint if request else None
         return js_parts.for_page(Path(app.static_folder) / "js", _STATIC_VERSION, endpoint)
-    return {"static_v": _STATIC_VERSION, "main_js": main_js, "one_css": _one_css, "offline_on": offline.on()}
+    return {"static_v": _STATIC_VERSION, "main_js": main_js, "one_css": _one_css, "offline_on": offline.on(),
+            "page_art": lambda: deck_art.for_page(request.endpoint if request else None),
+            "card_faces": card_faces.SCRIPT, "face_style": card_faces.style}
 
 
-_SHEET = re.compile(r'<link rel="stylesheet" href="/static/css/([\w-]+)\.css\?v=(\w+)" />')
+_SHEET = re.compile(r'<link rel="stylesheet" href="/static/css/((?:pages/)?[\w-]+)\.css\?v=(\w+)" />')
 
 
 def _one_css(links):
@@ -289,8 +291,17 @@ def deck_detail(archetype: str):
     except Exception:  # noqa: BLE001  the page corrects the name itself
         app.logger.exception("deck display name failed")
         shown, versions = archetype, False
+    # The scene's picture stands in the first bytes of the page: the browser asks for it
+    # before any script runs. Read from the cache only, so the page never waits for it.
+    scene_art = None
+    try:
+        if archetype != "Unknown":
+            scene_art = card_image.resolve_hint(
+                analytics._headline_card_for_archetype(archetype, None, None), cache_only=True)
+    except Exception:  # noqa: BLE001  the page loads the picture itself, as before
+        app.logger.exception("deck scene picture failed")
     return render_template("deck_detail.html", page="decks", archetype=archetype, has_versions=versions,
-                           display_name=shown, supports_day=False)
+                           display_name=shown, supports_day=False, scene_art=scene_art)
 
 
 @app.route("/players")
@@ -516,6 +527,26 @@ def _attach_card_fields(stats: list[dict], div: str | None,
         row["card_image_url"] = url
         row["card_category"] = category
     return stats
+
+
+def _deck_pictures(names, div: str | None, tids: list[int] | None) -> dict:
+    """{deck: picture address} for the decks a deck page names in its tiles and rows,
+    so the page needs no second request for them. Reads the stored hints and the
+    picture cache only, as the deck list does; a deck without a picture is left out."""
+    names = sorted({n for n in names if n})
+    if not names:
+        return {}
+    try:
+        stored = dict(analytics.read_card_hints(names, div, tids))
+        missing = [n for n in names if n not in stored]
+        if missing:
+            stored.update(analytics.compute_card_hints_bulk(missing, div, tids))
+        hints = [(stored.get(n) or (None, None))[0] for n in names]
+        urls = card_image.resolve_hints_parallel(hints, cache_only=True)
+        return {n: u for n, u in zip(names, urls) if u}
+    except Exception:  # noqa: BLE001  rows then show the deck's colour and name
+        app.logger.exception("deck pictures failed")
+        return {}
 
 
 @app.route("/api/meta")
@@ -820,6 +851,9 @@ def _deck_detail(archetype: str):
         "signals": signals,
         # The same block with one row per family: the page's default view.
         "signals_family": families,
+        # The picture of every deck these rows name, by name.
+        "pictures": _deck_pictures(
+            [r.get("opponent") for b in (signals, families) for r in ((b or {}).get("all") or [])], div, tids),
         "projection": {k: projection[k] for k in
                        ("expected_wins", "low", "high", "rounds", "coverage", "dist",
                         "likely_low", "likely_high", "likely_share")} if projection else None,
@@ -894,12 +928,21 @@ def api_event_top():
         raw = (request.args.get(name) or "").strip()
         return int(raw) if raw.isdigit() else default
     deck = (request.args.get("deck") or "").strip()
-    out = event_top.answer(num("t"), _division() or "masters", num("cut"), deck, num("n", 5))
+    out = event_top.answer(num("t"), _division() or "masters", num("cut"), deck, num("n", 5),
+                           first=request.args.get("first") == "1")
+    deck = out.get("first") or deck
     if deck and out.get("event") and out.get("has_lists"):
         # The same answer as the deck page: one table, two ways in.
         out["best"] = deck_best.best_lists(deck, out["division"], out["event"]["id"],
                                            num("n", 5), cut=out["cut"],
                                            mode=(request.args.get("mode") or "").strip())
+    # The picture of a deck is the card of the Pokemon that names it, the same one scenes and rows show.
+    rows = [d for d in out.get("decks", []) + out.get("podium", []) + ([out["picked"]] if out.get("picked") else [])
+            if d.get("archetype") and d["archetype"] != "Unknown"]
+    try:
+        analytics._fill_card_fields(rows, "archetype", out.get("division"), None)
+    except Exception:  # a picture is an extra: the places stand without it
+        app.logger.exception("event-top: card fields")
     return api_response(out)
 
 
@@ -1683,7 +1726,6 @@ def api_card_image_cache_clear():
 # ROLLBACK: delete from this line to the matching [/FEATURE] tag below,
 # then remove the two [FEATURE: deck-images-players] blocks in main.js.
 @app.route("/api/archetype-images")
-@shared_answer
 def api_archetype_images():
     """Return {archetype: {card_hint, card_image_url}} for every active archetype.
 
@@ -1693,33 +1735,21 @@ def api_archetype_images():
 
     Design notes:
     - division=None / tournament_ids=None → covers all archetypes in one call
-    - resolve_hints_parallel(..., cache_only=True) → pure SQLite reads, no
-      outbound network calls.  The nightly warmup pre-populates all entries.
+    - The answer is made in the background and kept ready (deck_art.py), so a
+      request reads memory only. The first one ever waits for that work.
     - Feature flag: set FEATURE_DECK_IMAGES_IN_PLAYER_LIST=false env var (or
       toggle config.py) to return an empty dict and disable client thumbnails.
     """
     if not config.FEATURE_DECK_IMAGES_IN_PLAYER_LIST:
         return api_response({})
-    # merge_families=False so keys match the exact deck_archetype strings stored
-    # per player in the DB (e.g. 'Dragapult Dudunsparce', not merged 'Dragapult').
-    stats = analytics.archetype_stats(
-        division=None, merge_families=False, tournament_ids=None
-    )
-    archetypes = [r["archetype"] for r in stats if r.get("archetype")]
-    hints = [
-        analytics._headline_card_for_archetype(arch, None, None)
-        for arch in archetypes
-    ]
-    urls = card_image.resolve_hints_parallel(hints, cache_only=True)
-    result = {
-        arch: {
-            "card_hint": hint,
-            "card_image_url": url,
-        }
-        for arch, hint, url in zip(archetypes, hints, urls)
-        if hint or url
-    }
-    return api_response(result)
+    held = deck_art.answer()
+    if held is None:
+        return _come_back("Pictures are still being gathered.")
+    response = app.response_class(held["body"], mimetype="application/json")
+    response.set_etag(held["etag"], weak=True)
+    if not deck_art.is_current(held):   # the new one lands in seconds: ask again next time
+        response.headers["Cache-Control"] = "no-cache"
+    return response.make_conditional(request)
 # ── [/FEATURE: deck-images-players] ──────────────────────────────────────────
 
 @app.route("/api/admin/run-set-id-check", methods=["POST"])

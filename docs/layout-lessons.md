@@ -198,3 +198,33 @@ Each lesson: the mistake, how to see it, the rule, the fix, one example from her
 - **See it:** compare `scrollWidth` with `clientWidth` of every table at 1000, 1024, 1100, 1240 and 1280, not only at the drawn widths. A shadow at the right edge in a picture is a cut column.
 - **Rule:** find the column with air (names, a drawn scale) and take it from there.
 - **Example:** Compare at 1024: 947 px in 918, the last win rate was cut. The name column went from 216 to 184.
+
+## 38. The last line of the page lives under the tab bar
+- **See it:** scroll to the very end on a phone and tap the last link. A picture of the full page hides this fault, because the bar is drawn elsewhere.
+- **Rule:** the foot of every page keeps the height of the fixed bar free.
+- **Example:** Changelog and Settings could not be tapped on any phone page. The cold reviewers missed it; the click robot found it.
+
+## 39. Finger room must not become white space
+- **See it:** make a link inside a sentence 44 px high and look at the sentence again.
+- **Rule:** the finger room is an invisible area over the line, not the height of the line. If two links stand too close, make two short lines.
+- **Example:** "Beats Dragapult 57%, Crustle 68%. Loses to" had an empty line in the middle. Both cold reviewers named it first. It is now two lines, "Beats" and "Loses to".
+
+## 40. Two pages, one fact, two numbers
+- **See it:** write down ten facts and look each one up on every page that shows it.
+- **Rule:** one rule and one rounding for each number, in one place. If two numbers must differ, say why where the bigger one stands.
+- **Example:** 10 of 12 events here and 11 of 12 there; 51.0% and 51.6%; Dragapult 25.5% and 25.6%.
+
+## 41. The picture is not what gets copied
+- **See it:** count the tiles, read the title, paste the text. Three numbers, one list.
+- **Rule:** what a person copies is what the screen shows, always. Test the three against each other.
+- **Example:** "Your list, 60 cards" showed 58.
+
+## 42. An invitation that ends in a hunt
+- **See it:** press every link that promises something and ask whether the next screen does it.
+- **Rule:** a link that says "Pin a deck" pins a deck. It does not open the page where one could start looking.
+- **Example:** the pin link opened the list of decks, which had no pin. It now opens the search and one tap pins.
+
+## 43. A fix that takes something away
+- **See it:** after each round, compare with the old version again, not with the round before.
+- **Rule:** a bigger target may not swallow another target. Check every feature once more at the end.
+- **Example:** larger rows on Matches turned the deck name into a link to the player. The feature check found it; two reviewers had praised the rows.

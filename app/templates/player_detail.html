@@ -1,97 +1,94 @@
 {% extends "base.html" %}
 {% set scope_off = true %}
-{% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/page-people.css') }}?v={{ static_v }}" /><link rel="stylesheet" href="{{ url_for('static', filename='css/page-deck-cards.css') }}?v={{ static_v }}" />{% endblock %}
 {% block title %}{{ known.name ~ " · " if known.name else "" }}MetaDetective{% endblock %}
 {% block content %}
+{# After every shared sheet, so this page's composition is the last word. #}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/pages/p5.css') }}?v={{ static_v }}" />
 {% import '_skeleton.html' as sk %}
-{# No such player: the grey shapes would only be taken away again. #}
-<div class="player-page{% if not known.name %} is-failed{% endif %}" id="player-page">
-<a class="back-link" href="/players">← All players</a>
-<div class="player-head ds-grid ds-ent">
-<section class="card ds-ent-id" aria-labelledby="player-name">
-  <div class="player-cover-frame" id="player-cover-frame"{% if not known.name %} hidden{% endif %}>
-    <img class="player-cover-card img-loading" id="player-cover-img" width="245" height="342" fetchpriority="high" alt="" />
+{% set ic = 'viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"' %}
+{# The player is one object: scene, facts, and the player's own acts in its foot. Players have no photo: the art of their deck stands for them. #}
+<div class="player-page pg p5{% if not known.name %} is-failed{% endif %}" id="player-page">
+<!-- 0 The page bar: back names the place; previous and next are the places either side in this event. -->
+<nav class="p5-pagebar" aria-label="Players">
+  <a class="btn btn-secondary btn-lg back-link" data-does="back" href="/players"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4L6 8l4 4"/></svg><span data-text>All players</span></a>
+  <div class="p5-pagebar-steps" id="player-beside">
+    <a class="btn btn-secondary btn-icon btn-lg" id="player-prev" data-does="step" aria-label="Previous player" hidden><svg {{ ic|safe }}><path d="M15 6l-6 6 6 6"/></svg></a>
+    <a class="btn btn-secondary btn-icon btn-lg" id="player-next" data-does="step" aria-label="Next player" hidden><svg {{ ic|safe }}><path d="M9 6l6 6-6 6"/></svg></a>
   </div>
-  <div class="ds-ent-text">
-    <h1 class="page-title ds-h1" id="player-name">{{ known.name or 'Player' }}</h1>
-    <p class="page-sub" id="player-meta"><span class="skeleton sk-line"></span></p>
-  </div>
-  {# Follow, the place above, the two jumps (phones and tablets), the place below. #}
-  <nav class="ds-ent-nav player-beside" id="player-beside" aria-label="This page, and the places either side in this event">
-    <div class="player-follow-slot" id="player-follow-slot"></div>
-    <div class="player-jumps">
-      <button type="button" class="btn player-jump" data-jump="rounds-card">Rounds</button>
-      <button type="button" class="btn player-jump" data-jump="decklist-card" id="jump-decklist"{% if not known.cards %} hidden{% endif %}>Decklist</button>
-    </div>
-  </nav>
-</section>
-<section class="card ds-ent-say" aria-label="Result at this event">
-  <div class="ds-verdict" id="player-stat-grid">
-    <div class="ds-stat ds-lead"><span class="skeleton sk-stat"></span></div>
-    <div class="ds-quietstats"><div class="ds-stat"><span class="skeleton sk-line"></span></div><div class="ds-stat"><span class="skeleton sk-line"></span></div></div>
-  </div>
-</section>
-</div>
-<div id="player-state"></div>
-
-{# The shapes of a wide screen, set again by playerDetail.load():
-   a long day (run across, then rounds 7 and list 5; under 15 rounds the core line stands below them), a short day (run, rounds and core 7, list 5 beside all three),
-   no list (run 7 and the reason 5, then the rounds across). #}
-<div class="player-columns ds-grid{% if not known.cards %} is-bare{% elif (known.rounds or 0) < 12 %} is-short{% elif known.rounds < 15 %} is-mid{% endif %}" id="player-columns">
-<section class="card" id="run-card" aria-label="Results round by round">
-  <div id="run-strip">{{ sk.rows(1, 'sk-strip' if (known.rounds or 0) > 9 else 'sk-strip sk-strip--one') }}</div>
-  <p class="run-key">Blue win, orange loss, grey tie</p>
-</section>
-<section class="card ds-c7" id="rounds-card">
-  <div class="card-head">
-    <h2>Round-by-Round Results</h2>
-  </div>
-  <div class="table-wrap">
-    <table class="data-table" id="rounds-table">
-      <thead>
-        <tr>
-          <th>Round</th>
-          <th>Table</th>
-          <th>Opponent</th>
-          <th>Opponent Deck</th>
-          <th class="r-usual">Usual win rate</th>
-          <th>Result</th>
-        </tr>
-      </thead>
-      <tbody>{{ sk.table_rows(known.rounds or 1, 6, 'no-hover sk-round') }}</tbody>
-    </table>
-  </div>
-  <p class="rounds-key" id="rounds-key">&nbsp;</p>
-</section>
-
-{# Holds the core line and "Same 60" on a short day; empty and away otherwise. #}
-<section class="card" id="core-card" aria-label="Against the core list"></section>
-
-<section class="card ds-c5{% if not known.cards %} is-empty{% endif %}" id="decklist-card">
-  <div class="card-head">
-    <div class="decklist-head-controls">
-      <h2>Decklist</h2>
-      <div class="seg-toggle" id="decklist-view-toggle">
-        <button class="seg-btn is-active" data-mode="list">List</button>
-        <button class="seg-btn" data-mode="gallery">Gallery</button>
+</nav>
+<section class="p5-player-head scene-pair" data-object="player:{{ player_id }}" aria-labelledby="player-name">
+  <!-- 1 The scene: the deck's art, the name, the place. A press opens the deck (the chevron says so). -->
+  <a class="scene scene--split is-lead bleed" id="player-scene" data-does="go" data-vt="deck" data-type="colorless" href="/decks">
+    <span class="scene-art"><img id="player-cover-img" width="245" height="342" fetchpriority="high" alt="" /></span>
+    <span class="scene-text">
+      <h1 class="t-title" id="player-name">{{ known.name or 'Player' }}</h1>
+      <span class="scene-num"><span class="t-number" id="player-place">&mdash;</span><span class="t-body"><span id="player-answer-text">&nbsp;</span> <i class="row-chev row-chev--go" aria-hidden="true"></i></span></span>
+    </span>
+  </a>
+  <div class="p5-head-foot scene-side">
+    <!-- 2 Three facts: plain numbers, no face. -->
+    <dl class="facts facts--flat" id="player-stat-grid" aria-label="The run in three numbers">
+      <div class="fact"><dt class="fact-num">&mdash;</dt><dd class="fact-lab">record</dd></div>
+      <div class="fact"><dt class="fact-num">&mdash;</dt><dd class="fact-lab">games won</dd></div>
+      <div class="fact"><dt class="fact-num">&mdash;</dt><dd class="fact-lab">made Day 2</dd></div>
+    </dl>
+    <p class="t-label" id="player-meta">&nbsp;</p>
+    <!-- 3 The player's own acts: one primary, three equal tiles right under it. -->
+    <div class="acts acts--1" id="player-actions" role="group" aria-label="This player's list">
+      <button class="btn btn-primary btn-xl btn-block" id="copy-decklist-btn" type="button" data-does="copy"{% if not known.cards %} hidden{% endif %}><span data-text>Copy list</span></button>
+      <div class="act-tiles">
+        <a class="act-tile" id="jump-decklist" data-does="go" href="#decklist-card"{% if not known.cards %} hidden{% endif %}><svg {{ ic|safe }}><rect x="3" y="6" width="11" height="15" rx="2"/><path d="M8 3h9a2 2 0 0 1 2 2v12"/></svg><span data-label>Cards</span></a>
+        <button class="act-tile" id="download-gallery-btn" type="button" data-does="save"{% if not known.cards %} hidden{% endif %}><svg {{ ic|safe }}><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.5"/><path d="M21 16l-5-5-8 8"/></svg><span data-label>Save image</span></button>
+        <button class="act-tile player-follow" id="player-follow-slot" type="button" data-does="pin" aria-pressed="false" disabled><svg {{ ic|safe }}><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1.1 5.8-5.3-2.8-5.3 2.8 1.1-5.8-4.3-4.1 5.9.8z"/></svg><span data-label>Follow</span></button>
       </div>
     </div>
-    <div class="decklist-head-actions ds-actions">
-      <button class="btn btn-primary" id="copy-decklist-btn" type="button">Copy list</button>
-      <button class="btn" id="download-gallery-btn" type="button">Save image</button>
-    </div>
+    <!-- 3b Desktop only, the free place beside the scene: the list's key cards as a fan; without a list, the run stands here. -->
+    <div class="scene-fill" id="player-fill"><div class="p5-fan" id="player-fan" aria-hidden="true" hidden></div></div>
   </div>
-  <div id="player-same"></div>
-  <div id="player-decklist">{{ sk.rows(12, 'sk-list') if known.cards else '&nbsp;'|safe }}</div>
+</section>
+<div id="player-state"></div>
+
+<!-- 4 The run: the heading is the finding, the strip is the day, five rounds as rows, then all. -->
+<section class="mod" id="run-card" data-object="module:run" aria-labelledby="run-h">
+  <h2 class="t-heading" id="run-h">Round by round</h2>
+  <p class="t-label mod-line" id="rounds-key" hidden></p>
+  <div class="p5-run" id="run-strip"></div>
+  <div class="p5-rounds" id="rounds-card">
+    <ul class="item-group rows rows--m p5-two p5-cols" id="rounds-list">{{ sk.rows(5, 'sk-people') }}</ul>
+    <button class="btn btn-secondary btn-xl btn-block p5-way" id="rounds-more" type="button" data-does="more" hidden><span data-text>See all rounds</span></button>
+  </div>
 </section>
 
-<section class="card ds-c12" id="also-card" aria-labelledby="also-h" hidden>
-  <div class="also-head"><h2 id="also-h">Same name, other events</h2>
-  <p class="also-note">Same name and country. It may not be the same person.</p></div>
-  <ul class="also-list" id="also-list"></ul>
-  <button type="button" class="btn btn-ghost btn-block" id="also-more" hidden></button>
+<!-- 5 The list: one object. The wall first, the plain list by a tap. Its Copy is the primary in the head. -->
+<section class="mod p5-list{% if not known.cards %} is-empty{% endif %}" id="decklist-card" data-object="list:{{ player_id }}" aria-labelledby="list-h">
+  <div class="p5-list-head mod-head">
+    <h2 class="t-heading" id="list-h">The 60 cards</h2>
+    <p class="t-label" id="list-line" hidden></p>
+    <div class="seg seg--lg" id="decklist-view-toggle" role="group" aria-label="Show the list as"{% if not known.cards %} hidden{% endif %}>
+      <button class="seg-item" type="button" data-mode="gallery" data-does="pick" aria-pressed="true">Cards</button>
+      <button class="seg-item" type="button" data-mode="list" data-does="pick" aria-pressed="false">List view</button>
+    </div>
+  </div>
+  <div class="p5-list-body" id="player-decklist"></div>
+  <div class="p5-way" id="player-same"></div>
 </section>
-</div>
+
+<!-- 6 Same name, other events: Masters only. -->
+<section class="mod" id="also-card" data-object="module:also" aria-labelledby="also-h" hidden>
+  <h2 class="t-heading" id="also-h">Same name, other events</h2>
+  <p class="t-label mod-line">Same name and country. It may not be the same person.</p>
+  <div class="item-group rows rows--m p5-two" id="also-list"></div>
+  <button type="button" class="btn btn-secondary btn-xl btn-block p5-way" id="also-more" data-does="more" hidden></button>
+</section>
+
+<!-- 7 The numbers: closed at first. -->
+<section class="mod" id="player-numbers">
+  <div class="item-group rows folds">
+    <details class="fold"><summary class="item" data-does="fold"><span class="item-content"><span class="item-title">The numbers</span><span class="item-desc">Record, event and how we count</span></span><span class="item-actions"><i class="row-chev" aria-hidden="true"></i></span></summary>
+      <div class="fold-body"><dl class="numbers" id="numbers-list"></dl><p class="t-label" id="numbers-usual">Usual win rate: how often this deck beats that deck, from 100 games on.</p></div>
+    </details>
+  </div>
+</section>
 </div>
 
 <input type="hidden" id="player-id-data" value="{{ player_id }}" />

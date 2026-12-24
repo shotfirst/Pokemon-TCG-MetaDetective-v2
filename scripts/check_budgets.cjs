@@ -4,7 +4,7 @@
 const { chromium } = require('playwright');
 const http = require('http');
 const base = process.argv[2] || 'http://127.0.0.1:5001';
-const LIMIT = { jsKB: 140, cssKB: 50, numbersMs: 2500, shift: 0.05, taskMs: 150, answerMs: 300 };
+const LIMIT = { jsKB: 140, cssKB: 50, numbersMs: 2500, firstPicKB: 350, pagePicKB: 1536, shift: 0.05, taskMs: 150, answerMs: 300 };
 let failures = 0;
 const check = (n, ok, v) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (v !== undefined ? ' [' + JSON.stringify(v) + ']' : '')); if (!ok) failures++; };
 
@@ -42,6 +42,36 @@ const get = path => new Promise((done, fail) => {
     await context.close();
   }
 
+  // 1b. Pictures: what the first phone screen shows, and all a page asks for from top to foot.
+  for (const path of pages) {
+    const context = await browser.newContext(phone), p = await context.newPage(), size = new Map(), reads = [];
+    p.on('response', r => {
+      if (r.request().resourceType() !== 'image') return;
+      reads.push(r.body().then(b => size.set(r.url(), b.length), () => {}));
+    });
+    await p.goto(base + path); await p.waitForTimeout(3500); await Promise.all(reads);
+    const first = await p.evaluate(() => {
+      const out = new Set();
+      for (const e of document.querySelectorAll('body *')) {
+        const r = e.getBoundingClientRect();
+        if (r.width < 1 || r.height < 1 || r.bottom <= 0 || r.top >= innerHeight || r.right <= 0 || r.left >= innerWidth) continue;
+        if (!e.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) continue;
+        if (e.tagName === 'IMG' && e.currentSrc) out.add(e.currentSrc);
+        for (const m of getComputedStyle(e).backgroundImage.matchAll(/url\("([^"]+)"\)/g)) out.add(m[1]);
+      }
+      return [...out];
+    });
+    const height = await p.evaluate(() => document.documentElement.scrollHeight);
+    for (let y = 0; y < Math.min(height, 20000); y += 600) { await p.evaluate(v => window.scrollTo(0, v), y); await p.waitForTimeout(150); }
+    await p.waitForTimeout(1500); await Promise.all(reads);
+    const kb = list => Math.round(list.reduce((n, u) => n + (size.get(u) || 0), 0) / 1024);
+    const all = kb([...size.keys()]);
+    if (first.length) check(path + ' pictures can be measured', first.some(u => size.get(u) > 0), first.length);
+    check(path + ' pictures on the first phone screen under ' + LIMIT.firstPicKB + ' KB', kb(first) <= LIMIT.firstPicKB, kb(first));
+    check(path + ' pictures on the whole page under ' + LIMIT.pagePicKB + ' KB', all <= LIMIT.pagePicKB, all);
+    await context.close();
+  }
+
   // 2. First visit to the dashboard on "Fast 3G" with the processor four times slower.
   const context = await browser.newContext(phone), p = await context.newPage();
   const cdp = await context.newCDPSession(p);
@@ -54,7 +84,7 @@ const get = path => new Promise((done, fail) => {
     new PerformanceObserver(l => l.getEntries().forEach(e => { window.__b.task = Math.max(window.__b.task, e.duration); })).observe({ type: 'longtask', buffered: true });
     // The first insight card or field line that carries a percentage.
     const look = () => {
-      const hit = [...document.querySelectorAll('#insights-carousel .insight-slide:not(.insight-slide--skeleton), #scatter-bar-list .bar-row')]
+      const hit = [...document.querySelectorAll('#insights-carousel .insight-slide:not(.insight-slide--skeleton), #scatter-bar-list .bar-row, #scatter-bar-list details.row-l > summary')]
         .some(el => /\d%/.test(el.textContent) && el.getClientRects().length);
       if (hit) window.__b.numbers = performance.now();
       else requestAnimationFrame(look);

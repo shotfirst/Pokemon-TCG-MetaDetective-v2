@@ -9,6 +9,7 @@ from __future__ import annotations
 from typing import Optional
 
 from . import analytics, db
+from .field_math import rate1, round1
 
 _DIVISIONS = ("masters", "seniors", "juniors")
 _DIVISION_ORDER = {d: i for i, d in enumerate(_DIVISIONS)}
@@ -18,12 +19,7 @@ _GROUPED_MAX_ROWS = 1000
 
 
 def _pct(part, whole, digits=2):
-    return round(part * 100.0 / whole, digits) if whole else None
-
-
-def _rate(wins, losses, ties, digits=2):
-    games = wins + losses + ties
-    return round((wins + 0.5 * ties) * 100.0 / games, digits) if games else None
+    return (round1(part * 100.0 / whole) if digits == 1 else round(part * 100.0 / whole, digits)) if whole else None
 
 
 def _city(location):
@@ -109,7 +105,7 @@ def _history_uncached(archetype, division=None, tournament_ids=None):
             "players": e["known"],
             "deck_players": e["deck"] if listed else None,
             "share": _pct(e["deck"], e["everyone"] if unknown else e["known"]),
-            "win_rate": _rate(e["wins"], e["losses"], e["ties"]),
+            "win_rate": rate1(e["wins"], e["losses"], e["ties"]),
             "games": e["wins"] + e["losses"] + e["ties"],
             "day2_rate": _pct(e["deck_day2"], e["deck"]) if e["day2"] else None,
             "field_day2_rate": _pct(e["known_day2"], e["known"]) if e["day2"] else None,
@@ -192,11 +188,11 @@ def _by_round_uncached(archetype, division=None, tournament_ids=None):
             "still_in": e["still_in"],
             "meetings": e["meetings"],
             "games": sum(e["record"]),
-            "win_rate": _rate(*e["record"], digits=1),
+            "win_rate": rate1(*e["record"]),
             "thin": e["meetings"] < _ROUND_THIN,
             "opponents": [{
                 "opponent": name, "display_name": analytics.deck_display_name(name),
-                "share": _pct(o[3], e["named"], 1), "win_rate": _rate(*o[:3], digits=1),
+                "share": _pct(o[3], e["named"], 1), "win_rate": rate1(*o[:3]),
                 "games": sum(o[:3]), "meetings": o[3],
             } for name, o in top],
         })
@@ -391,7 +387,7 @@ def matchup_by_version(archetype: str, opponent: str, division: Optional[str] = 
 
         def line(w, lost, t):
             return {"wins": w, "losses": lost, "ties": t, "games": w + lost + t,
-                    "win_rate": _rate(w, lost, t, digits=1)}
+                    "win_rate": rate1(w, lost, t)}
         versions = [{"version": v, **line(*rec)} for v, rec in tally.items()]
         versions.sort(key=lambda r: (-r["games"], r["version"]))
         total = [sum(rec[i] for rec in tally.values()) for i in range(3)]

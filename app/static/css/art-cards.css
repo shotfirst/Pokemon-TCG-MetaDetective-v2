@@ -1,0 +1,131 @@
+/* art.css: the card table. Parts any page can use with one class or data attribute.
+   How to use each, image sizes and cost: art/dir-b.md. Script: js/art.js.
+   Motion is transform and opacity only, 120 to 400 ms, ease out. Reduce motion: still pictures. */
+
+/* ---------- deck colour: --deck is "r g b", set by data-art-tint or MetaScope.art.tint() ---------- */
+:root { --deck: 100 116 139; --art-step: 45ms; }
+
+/* ---------- card: <span class="art-card"><img></span> ---------- */
+.art-card { --glow: rgb(var(--deck)); position: relative; display: block; flex: 0 0 auto; width: var(--art-w, 72px); aspect-ratio: 245 / 342; border-radius: var(--r-art); background: rgb(var(--deck) / .28); box-shadow: var(--el-1); isolation: isolate;
+  transform: translate3d(var(--art-x, 0), var(--art-y, 0), 0) rotate(var(--art-rot, 0deg)); transition: transform var(--t-base) var(--e-out); }
+.art-card > img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; opacity: 0; transition: opacity var(--t-base) var(--e-out); }
+.art-card.is-in > img, .art-card > img.loaded { opacity: 1; }
+/* missing picture: the deck's colour with its name, never a broken icon */
+.art-card.is-missing { display: grid; place-items: end start; background: rgb(var(--deck) / .26); }
+.art-card.is-missing > b { padding: 6%; font-size: var(--fs-1); line-height: var(--lh-1); font-weight: 700; color: var(--ink); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
+.art-card--row.is-missing > b { display: none; }
+
+/* ---------- glow: soft light in the deck's colour, only under the finger, on arrival or when selected ---------- */
+.art-card::before, .card-glow { content: ''; position: absolute; inset: -22%; z-index: -1; border-radius: 50%; pointer-events: none; opacity: 0; /* ds-ok: a pool of light is round */
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--glow, rgb(var(--deck))) 60%, transparent) 35%, transparent 100%); transition: opacity var(--t-move) var(--e-out); } /* ds-ok: the glow behind a card picture */
+.card-glow { z-index: 0; }
+.art-card.is-selected::before, .art-card:active::before, .is-lit > .card-glow, .card-glow.is-on { opacity: 1; }
+@media (hover: hover) {
+  :is(a, button, [role=button], .art-fan, .art-stand, .insight-slide):hover > .art-card::before, .art-card:hover::before, .insight-slide:hover .card-glow { opacity: 1; }
+  .art-card:hover, :is(a, button, [role=button]):hover > .art-card:not(.art-card--row) { transform: translate3d(var(--art-x, 0), calc(var(--art-y, 0px) - 6px), 0) rotate(var(--art-rot, 0deg)) scale(1.04); z-index: 3; }
+  .art-card[data-art-tilt]:hover { transform: perspective(700px) translate3d(var(--art-x, 0), calc(var(--art-y, 0px) - 6px), 0) rotateX(calc((.5 - var(--py, .5)) * 14deg)) rotateY(calc((var(--px, .5) - .5) * 14deg)) rotate(var(--art-rot, 0deg)) scale(1.04); transition-duration: var(--t-fast); }
+}
+.art-card:active { transform: translate3d(var(--art-x, 0), calc(var(--art-y, 0px) - 3px), 0) rotate(var(--art-rot, 0deg)) scale(1.02); }
+
+/* ---------- sheen: <i class="art-sheen"> inside a card or any [data-art-sheen] box; follows --px (0..1) ---------- */
+.art-sheen { position: absolute; inset: 0; z-index: 2; overflow: hidden; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity var(--t-base) var(--e-out); }
+.art-sheen::before { content: ''; position: absolute; inset: -40% -60%; transform: translate3d(calc((var(--px, .5) - .5) * 120%), calc((var(--py, .5) - .5) * 40%), 0);
+  background: linear-gradient(112deg, transparent 38%, rgb(255 255 255 / .14) 44%, rgb(255 255 255 / .5) 50%, rgb(190 220 255 / .22) 55%, transparent 62%); } /* ds-ok: light on a card picture */
+:is(.art-card, [data-art-sheen]).is-under > .art-sheen, .art-card:active > .art-sheen { opacity: 1; }
+.is-swept > .art-sheen { opacity: 1; } .is-swept > .art-sheen::before { animation: art-sweep 400ms var(--e-out) both; }
+@keyframes art-sweep { from { transform: translate3d(-70%, 0, 0); } to { transform: translate3d(70%, 0, 0); } }
+
+/* ---------- stack: data-art-stack="2|3|4" draws the copies under the top card ---------- */
+.art-card[data-art-stack] { margin: 0 calc((var(--stk) - 1) * 2px) calc((var(--stk) - 1) * 2px) 0; }
+.art-card[data-art-stack="2"] { --stk: 2; box-shadow: 2px 2px 0 -0.5px var(--card), 2px 2px 0 0 var(--line-2), var(--el-1); } /* ds-ok: the edges of the cards under it */
+.art-card[data-art-stack="3"] { --stk: 3; box-shadow: 2px 2px 0 -0.5px var(--card), 2px 2px 0 0 var(--line-2), 4px 4px 0 -0.5px var(--card), 4px 4px 0 0 var(--line-2), var(--el-1); } /* ds-ok: the edges of the cards under it */
+.art-card[data-art-stack="4"] { --stk: 4; box-shadow: 2px 2px 0 -0.5px var(--card), 2px 2px 0 0 var(--line-2), 4px 4px 0 -0.5px var(--card), 4px 4px 0 0 var(--line-2), 6px 6px 0 -0.5px var(--card), 6px 6px 0 0 var(--line-2), var(--el-1); } /* ds-ok: the edges of the cards under it */
+
+/* ---------- deal in: children of .art-deal arrive one after the other (set --i; art.js does) ---------- */
+.art-deal > * { animation: art-deal 320ms var(--e-out) backwards; animation-delay: calc(var(--i, 0) * var(--art-step)); }
+@keyframes art-deal { from { opacity: 0; transform: translate3d(0, 14px, 0) rotate(-4deg) scale(.94); } }
+
+/* ---------- fan: .art-fan > .art-card (art.js sets --art-rot, --art-y) ---------- */
+.art-fan { position: relative; display: flex; align-items: flex-end; justify-content: center; padding: 12px calc(var(--art-w, 72px) * .3) 6px; isolation: isolate; }
+.art-fan > .art-card + .art-card { margin-left: calc(var(--art-w, 72px) * -0.68); }
+.art-fan > .art-card { transform-origin: 50% 120%; }
+.art-fan > .art-card.is-lead { z-index: 2; }
+.art-fan > .card-glow { inset: -6% -4% -10%; opacity: .55; }
+.art-fan .art-card > img { width: 100%; height: 100%; max-width: none; }
+
+/* ---------- wall: .art-wall > item (.art-card, .qty or .art-n, .name) ---------- */
+.art-wall { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--art-w, 60px), 1fr)); gap: var(--s-3) var(--s-2); }
+.art-wall .art-card { width: 100%; }
+.art-n, .art-wall .qty { position: absolute; top: -6px; left: -6px; z-index: 4; min-width: 1.5rem; height: 1.5rem; padding: 0 var(--s-1); display: grid; place-items: center; border-radius: var(--r-full); background: var(--ink); color: var(--on-dark); font-size: var(--fs-2); line-height: 1; font-weight: 800; font-variant-numeric: tabular-nums; box-shadow: 0 0 0 2px var(--card); } /* ds-ok: ring that parts the count from the picture */
+
+/* ---------- standing cards on a shelf: size = how often, light = win or lose ---------- */
+.art-shelf { display: flex; align-items: flex-end; gap: var(--s-2); margin-top: var(--s-3); padding: var(--s-2) 0 0; }
+.art-stand { position: relative; flex: 0 1 auto; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 0 0 var(--s-1); border: 0; background: none; color: inherit; font: inherit; cursor: pointer; border-radius: var(--r-ctl); min-height: var(--h-lg); }
+.art-stand > .art-card { max-width: 100%; }
+.art-stand > .art-light { display: block; width: 120%; max-width: none; height: 14px; margin: -7px 0 0; border-radius: 50%; background: radial-gradient(closest-side, var(--glow) 0%, color-mix(in srgb, var(--glow) 45%, transparent) 55%, transparent 100%); opacity: .9; } /* ds-ok: the light under a standing card, round and soft */
+.art-stand.is-win { --glow: var(--fav); } .art-stand.is-lose { --glow: var(--unfav); } .art-stand.is-even { --glow: var(--even); }
+.art-stand.is-win > .art-card, .art-stand.is-lose > .art-card, .art-stand.is-even > .art-card { --glow: inherit; }
+.art-stand.is-soft > .art-card { opacity: .55; }
+.art-stand-name { max-width: 100%; font-size: var(--fs-1); line-height: var(--lh-1); color: var(--ink-2); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.art-stand-rate { font-size: var(--fs-2); line-height: var(--lh-2); font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.is-win > .art-stand-rate { color: var(--fav-text); } .is-lose > .art-stand-rate { color: var(--unfav-text); } .is-even > .art-stand-rate { color: var(--ink-2); }
+.art-shelf-note { margin: var(--s-1) 0 0; font-size: var(--fs-1); line-height: var(--lh-1); color: var(--ink-3); }
+.art-shelf-line { height: 1px; background: var(--line); margin-top: -1px; }
+
+/* ---------- row picture: a card in every row that names a card or a deck ---------- */
+.art-card--row { --art-w: 28px; box-shadow: none; }
+.art-card--row::before { inset: -40%; }
+@media (hover: hover) { :is(a, button, [role=button], tr, .card-row):hover .art-card--row { transform: scale(1.18); } :is(a, button, [role=button], tr, .card-row):hover .art-card--row::before { opacity: 1; }
+  :is(a, button, [role=button], tr, li):hover > :is(img.arch-thumb, .ds-art) { transform: scale(1.1); } }
+img.arch-thumb, .ds-art { transition: transform var(--t-fast) var(--e-out), opacity var(--t-base) var(--e-out); }
+.signal-name:has(> .art-card), .bd-name:has(> .art-card) { display: flex; align-items: center; gap: var(--s-2); min-width: 0; }
+
+/* ====================== where the parts stand ====================== */
+
+/* Deck page head: the deck's key cards, fanned */
+.dvh-left:has(> .art-fan) { background: none !important; }
+.dvh-left > .art-fan { --art-w: 104px; }
+.dvh-left > .art-fan .dvh-card-img { opacity: 1; }
+.dvh-left > .art-fan > .art-card { width: var(--fan-w, 104px); } .dvh-left > .art-fan { --fan-w: 104px; }
+@media (max-width: 1279px) and (min-width: 641px) { .dvh-left > .art-fan { --art-w: 84px; --fan-w: 84px; } }
+@media (max-width: 640px) {
+  .ds-grid > .card.ds-ent-id:has(.art-fan) { grid-template-columns: 96px minmax(0, 1fr) auto; }
+  .dvh-left > .art-fan { --art-w: 56px; --fan-w: 56px; padding: 6px 10px 0 8px; }
+  .dvh-left > .art-fan > .art-card + .art-card { margin-left: -39px; }
+}
+
+/* Deck page: the core of the list as a wall of cards with counts */
+.core-grid.art-wall { --art-w: 58px; padding-top: var(--s-2); }
+.art-wall > .core-type-head { margin-bottom: calc(-1 * var(--s-1)); }
+.art-wall > .core-row { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto; align-content: start; gap: var(--s-1); height: auto; padding: 0 0 2px; }
+.art-wall > .core-row .name { text-align: center; color: var(--ink-2); }
+.art-wall > .core-row.is-none > .art-card { opacity: .35; }
+.art-wall > .core-row.is-diff .qty { background: var(--act); color: var(--on-dark); }
+.core-grid.art-deal { --art-step: 18ms; }
+
+/* Dashboard: the insight cards are real cards again (desktop; the phone already opens on big art) */
+@media (min-width: 1024px) {
+  .insight-slide { min-height: 13.5rem; }
+  .insight-slide-bg { --art-w: 104px; inset: var(--s-4) auto auto var(--s-4); width: var(--art-w); height: auto; aspect-ratio: 245 / 342; border-radius: var(--r-art); background-position: center; background-size: cover; box-shadow: var(--el-2); transform: rotate(-3deg); transition: transform var(--t-base) var(--e-out), opacity var(--t-move) var(--e-out); z-index: 1; }
+  .insight-face-front .insight-slide-content { margin-left: calc(104px + var(--s-5)); }
+  .insight-face-front > .card-glow { inset: 0 auto auto 0; width: 190px; height: 190px; }
+  .is-pinned > .insight-slide { min-height: 14.375rem; }
+}
+@media (min-width: 1280px) {
+  .insight-slide-bg { --art-w: 132px; } .insight-face-front .insight-slide-content { margin-left: calc(132px + var(--s-5)); }
+  .insight-face-front > .card-glow { width: 230px; height: 230px; }
+  .insight-face-front .ic-stat { font-size: var(--fs-6); line-height: var(--lh-6); }
+}
+@media (min-width: 1024px) and (hover: hover) { .insight-slide:hover .insight-slide-bg { transform: translate3d(0, -4px, 0) rotate(0deg) scale(1.03); } }
+#insights-carousel.art-deal > .insight-slide { animation-name: art-deal-flat; }
+@keyframes art-deal-flat { from { opacity: 0; transform: translate3d(0, 16px, 0); } }
+
+/* ---------- Reduce motion: still pictures ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .art-deal > *, .is-swept > .art-sheen::before { animation: none !important; }
+  .art-card, .art-card[data-art-tilt]:hover, .art-card:hover, .art-card:active, .insight-slide-bg, .insight-slide:hover .insight-slide-bg, img.arch-thumb, .ds-art, .art-card--row { transition: none !important; }
+  .art-card:hover, .art-card[data-art-tilt]:hover, .art-card:active, :is(a, button, [role=button]):hover > .art-card:not(.art-card--row) { transform: translate3d(var(--art-x, 0), var(--art-y, 0), 0) rotate(var(--art-rot, 0deg)) !important; }
+  :is(a, button, [role=button], tr, .card-row):hover .art-card--row, :is(a, button, [role=button], tr, li):hover > :is(img.arch-thumb, .ds-art) { transform: none !important; }
+  .insight-slide:hover .insight-slide-bg { transform: rotate(-3deg) !important; }
+  .art-sheen { display: none; }
+}

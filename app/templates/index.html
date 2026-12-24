@@ -2,13 +2,17 @@
 {% block styles %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/page-dashboard.css') }}?v={{ static_v }}" />
 <link rel="stylesheet" href="{{ url_for('static', filename='css/page-dashboard-2.css') }}?v={{ static_v }}" />
+<link rel="stylesheet" href="{{ url_for('static', filename='css/page-dash-ref.css') }}?v={{ static_v }}" />
+<link rel="stylesheet" href="{{ url_for('static', filename='css/pages/p2.css') }}?v={{ static_v }}" />
+<link rel="stylesheet" href="{{ url_for('static', filename='css/pages/r5.css') }}?v={{ static_v }}" />
 {% endblock %}
 {% block content %}
 {% import '_skeleton.html' as sk %}
 <section class="hero ds-pagehead">
   <div>
-    <h1 class="page-title">Meta Overview</h1>
-    <p class="page-sub">What people play, what beats it, and what makes Day 2, from the latest events.</p>
+    <h1 class="page-title">Meta overview</h1>
+    <button type="button" class="btn btn-icon btn-secondary btn-md page-why" data-does="why" aria-label="What this page shows" aria-describedby="page-sub" title="What people play, what beats it, and what makes Day 2, from the latest events."><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.67" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="10" r="8"/><path d="M10 13.5V10M10 6.5h.01"/></svg></button>
+    <p class="page-sub" id="page-sub">What people play, what beats it, and what makes Day 2, from the latest events.</p>
   </div>
   <p class="measured-line" data-measured>&nbsp;</p>
   <p class="saved-line" id="saved-line" role="status" hidden></p>
@@ -18,19 +22,19 @@
      scroll, and the position marks follow the scroll. -->
 <section class="insights-carousel-card">
   <div class="ic-head">
-    <h2 class="ds-h2">Key Meta Insights</h2>
-    <a class="pin-invite only-wide" href="/decks?chip=all" data-finder-pick aria-haspopup="dialog">Pin a deck to see your nine rounds here</a>
+    <h2 class="ds-h2">Key meta insights</h2>
+    <a class="btn btn-secondary btn-lg pin-invite only-wide" href="/decks?chip=all" data-finder-pick data-does="over" aria-haspopup="dialog">Pin your deck</a>
     <div class="ic-pos">
       <span class="ic-count" id="insights-count"></span>
-      <div class="carousel-dots" id="insights-dots"></div>
+      <div class="seg seg--lg seg--fill" id="insights-dots" role="group" aria-label="Which insight"></div>
     </div>
-    <div class="carousel-controls">
-      <button class="iconbtn" id="insights-prev" type="button" aria-label="Previous insight"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3 5 8l5 5"/></svg></button>
-      <button class="iconbtn" id="insights-next" type="button" aria-label="Next insight"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg></button>
+    <div class="carousel-controls btn-group-step" role="group" aria-label="Insights">
+      <button class="btn btn-icon btn-secondary btn-lg" id="insights-prev" type="button" data-does="step" data-acts-on="group:slides" aria-label="Previous insight"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.67" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.5 15 7.5 10l5-5"/></svg></button>
+      <button class="btn btn-icon btn-secondary btn-lg" id="insights-next" type="button" data-does="step" data-acts-on="group:slides" aria-label="Next insight"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.67" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7.5 15 5-5-5-5"/></svg></button>
     </div>
   </div>
   <div class="insights-carousel-viewport">
-    <div class="insights-carousel-track" id="insights-carousel" aria-live="polite">
+    <div class="insights-carousel-track" id="insights-carousel" aria-live="polite" data-object="group:slides">
       <div class="insight-slide insight-slide--skeleton"></div>
       <div class="insight-slide insight-slide--skeleton"></div>
       <div class="insight-slide insight-slide--skeleton"></div>
@@ -48,11 +52,11 @@
   <div class="card field-card" id="field-card" role="region" aria-label="What you will face">
     <div class="card-head">
       <div>
-        <h2>What you will face</h2>
-        <a class="pin-invite only-phone" href="/decks?chip=all" data-finder-pick aria-haspopup="dialog">Pin a deck to see your nine rounds here</a>
+        <h2 class="t-heading" data-copy="dashboard.field">What you will face</h2>
+        <a class="btn btn-secondary btn-xl btn-block pin-invite only-phone" href="/decks?chip=all" data-finder-pick data-does="over" aria-haspopup="dialog">Pin your deck</a>
         <script>try { if (localStorage.getItem('mdMyDeck')) document.querySelectorAll('.pin-invite').forEach(e => { e.hidden = true; }); } catch (e) {}</script>
       </div>
-      <a class="btn btn-sm field-all" href="/decks?chip=all">All decks</a>
+      <a class="btn btn-secondary btn-xl btn-block see-all field-all" data-does="go" href="/decks?chip=all">All decks</a>
     </div>
     <div class="field-list">
       <div class="field-heads" aria-hidden="true">
@@ -63,31 +67,20 @@
       <p class="field-hint">Arrows: share in the last 3 events.</p>
     </div>
   </div>
-  <div class="card ds-c8 chart-card">
-    <div class="card-head">
-      <div>
-        <h2>Popularity vs. Win Rate</h2>
-        <p class="card-sub">Share of players (log scale) against win rate. Right of the 2% line is popular. A bigger dot means more players.</p>
-      </div>
-      <button class="btn" id="open-meta-chart-btn" type="button">Full chart</button>
+  <div class="mod chart-card" data-object="module:map">
+    <div class="mod-head">
+      <h2 class="t-heading" id="map-title">&nbsp;</h2>
+      <button type="button" class="btn btn-icon btn-secondary btn-lg mod-why" data-does="why" data-why="map" aria-haspopup="dialog" aria-label="How to read this chart"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.67" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="10" r="8"/><path d="M10 13.5V10M10 6.5h.01"/></svg></button>
     </div>
-    <div id="meta-scatter" class="chart ds-fill--chart" role="img" aria-label="Scatter chart of share of players against win rate. The deck table below lists the same numbers.">{{ sk.rows(1, 'sk-chart') }}</div>
-    <div class="chart-foot">
-      <p class="chart-legend" id="scatter-legend" hidden>Consistency score: <span class="key key--low"></span>under 45 <span class="key key--mid"></span>45 to 70 <span class="key key--high"></span>over 70</p>
-      <div class="chart-controls">
-        <button class="btn btn-sm chart-toggle" id="scatter-color-btn" type="button" aria-pressed="false">Colour by consistency</button>
-        <button class="btn btn-sm chart-toggle" id="scatter-all-btn" type="button" aria-pressed="false">Show all</button>
-      </div>
-    </div>
+    <div id="meta-scatter" class="chart ds-fill--chart" role="group" aria-label="Map of share of players against win rate. Each picture or dot is a deck and opens it. The deck table lists the same numbers.">{{ sk.rows(1, 'sk-chart') }}</div>
+    <button class="btn btn-secondary btn-xl see-all" id="open-meta-chart-btn" type="button" data-does="go" aria-haspopup="dialog">See the full chart</button>
   </div>
-  <div class="card ds-c4 picks-card">
+  <div class="mod picks-card" data-object="module:picks">
     <details class="callouts-details" id="callouts-details">
       <summary class="callouts-summary fold-line"><span class="fold-text"><strong>Highlighted decks</strong><span class="sum-preview" id="callouts-preview"></span></span></summary>
-      <div class="card-head picks-head">
-        <div>
-          <h2>Highlighted decks</h2>
-          <p class="card-sub">Win rate weighted by what you will face.</p>
-        </div>
+      <div class="mod-head picks-head">
+        <h2 id="picks-title" class="t-heading">Decks worth a look</h2>
+        <button type="button" class="btn btn-icon btn-secondary btn-lg mod-why" data-does="why" data-why="picks" aria-haspopup="dialog" aria-label="What Sleeper, Overplayed and Sweet Spot mean"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.67" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="10" r="8"/><path d="M10 13.5V10M10 6.5h.01"/></svg></button>
       </div>
       <aside class="callout-stack" id="callout-stack" aria-label="Highlighted decks">
         {{ sk.rows(3, 'sk-callouts') }}
@@ -99,99 +92,81 @@
 </section>
 
 <!-- Row 3: Head-to-Head Matchup Matrix — full width (desktop) / ranked list (mobile) -->
-<section class="card" id="matchup-matrix-section">
-  <div class="card-head mx-head">
-    <div>
-      <h2><span class="mx-wide">Head-to-head matchup matrix</span><span class="mx-phone">Matchups by deck</span></h2>
-      <p class="muted mx-phone">The matchups that count most, by how often you meet them.</p>
-      <p class="muted mx-wide">Row deck's win rate against the column deck, most played decks only. Colour starts at 20 games; dashed cells have under 100. Pick a cell for matches, or a deck name to focus its row.</p>
-      <p class="mx-headline" id="mx-headline">&nbsp;</p>
-    </div>
-    <div class="mx-legend" role="img" aria-label="Colour key, from row deck loses to row deck wins: orange under 40, 40 to 45, 45 to 47, grey even, blue 53 to 55, 55 to 60, over 60 percent">
-      <span class="mx-legend-end">Loses</span>
-      <span class="mx-sw mx-l3">&lt;40</span><span class="mx-sw mx-l2">40 to 45</span><span class="mx-sw mx-l1">45 to 47</span><span class="mx-sw mx-e">Even</span><span class="mx-sw mx-w1">53 to 55</span><span class="mx-sw mx-w2">55 to 60</span><span class="mx-sw mx-w3">60+</span>
-      <span class="mx-legend-end">Wins</span>
-    </div>
+<section class="mod" id="matchup-matrix-section" data-object="module:board" aria-labelledby="mx-headline">
+  <div class="mod-head mx-head">
+    <h2 class="t-heading mx-headline" id="mx-headline">&nbsp;</h2>
+    <button type="button" class="btn btn-icon btn-secondary btn-lg mod-why" data-does="why" data-why="board" aria-haspopup="dialog" aria-label="How to read the matchup board"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.67" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="10" r="8"/><path d="M10 13.5V10M10 6.5h.01"/></svg></button>
   </div>
-  <div id="mobile-matchup-list" class="mobile-matchup-list" aria-label="Matchups by deck">{{ sk.rows(9, 'sk-mlist') }}</div>
   <!-- Desktop: full matrix grid -->
   <div id="matchup-matrix" class="matrix-wrap">{{ sk.rows(12, 'sk-matrix') }}</div>
 </section>
 
 <!-- Row 2b: Day 1 → Day 2 Conversion Rate module -->
-<section class="card" id="conversion-card">
-  <div class="card-head">
-    <div>
-      <h2>Day 1 → Day 2 Conversion</h2>
-      <p class="card-sub">Share of each deck's Day 1 players who reached Day 2, and how its win rate moved.</p>
-    </div>
-    <button class="btn" id="open-conversion-modal-btn" type="button">Full table</button>
+<section class="pairs-section" id="pairs-section" aria-labelledby="pairs-title">
+  <h2 id="pairs-title" class="t-heading">Best and worst matchups</h2>
+  <div id="pairs-list" class="pairs-list">{{ sk.rows(1, 'sk-pairs') }}</div>
+</section>
+
+<section class="mod" id="conversion-card" data-object="module:day2" aria-labelledby="conv-title-line">
+  <div class="mod-head">
+    <h2 id="conv-title-line" class="t-heading">&nbsp;</h2>
+    <button type="button" class="btn btn-icon btn-secondary btn-lg mod-why" data-does="why" data-why="day2" aria-haspopup="dialog" aria-label="How Day 2 is counted"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.67" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="10" r="8"/><path d="M10 13.5V10M10 6.5h.01"/></svg></button>
   </div>
   <div id="conversion-grid" class="conversion-grid">
     {{ sk.rows(5, 'sk-conv') }}
   </div>
-  <p class="cv-top"><a id="cv-top" href="/top">Who made the top cut</a></p>
+  <button class="btn btn-secondary btn-xl btn-block see-all" data-does="go" aria-haspopup="dialog" id="open-conversion-modal-btn" type="button">See all decks in Day 2</button>
 </section>
 
 
 <!-- The last row: the ten most played, and the Clefairy advice, six columns each while closed.
      An open one takes all twelve and the other follows under it, so no hole opens beside it. -->
-<div class="ds-grid dash-folds" id="dash-folds">
-<section class="card ds-c6 fold-card" id="archetype-summary-card">
-  <h2 class="sr-only">All decks</h2>
-  <details class="archetype-details" id="archetype-details">
-    <summary class="archetype-summary fold-line"><span class="fold-ic" aria-hidden="true"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 4h.01M2 8h.01M2 12h.01M6 4h8M6 8h8M6 12h8"/></svg></span><span class="fold-text"><strong>Top 10 decks</strong><span class="sum-preview" id="top10-preview"></span></span></summary>
-    <p class="card-sub fold-note">Top 10 by usage. Open the full table to search, split families into versions, and see every deck.</p>
-    <div class="table-wrap">
-    <table class="data-table sortable" id="archetype-table">
-      <thead>
-        <tr>
-          <th data-sort="archetype">Deck</th>
-          <th data-sort="player_count" data-numeric>Players</th>
-          <th data-sort="usage_share" data-numeric>Usage %</th>
-          <th data-sort="win_rate" data-numeric>Win Rate</th>
-          <th data-sort="cut_index" data-numeric class="col-cut">Cut</th>
-          <th data-sort="avg_placing" data-numeric>Avg Placing</th>
-          <th data-sort="day2_conversion" data-numeric class="col-day2">Day 2 %</th>
-          <th data-sort="consistency_score" data-numeric
-              title="Consistency Score (0–100): how reliably this deck performs across players. Higher = more reproducible win rate, lower = highly player-dependent. Computed from variance of per-player win rates, weighted by sample size.">Consistency</th>
-        </tr>
-      </thead>
-      <tbody>
-        {{ sk.table_rows(10, 8, 'sk-arch') }}
-      </tbody>
-    </table>
-    </div>
-  </details>
-  <button class="btn fold-btn" id="open-archetype-modal-btn" type="button">All decks</button>
-  <div id="summary-state" class="block-state"></div>
+<section class="podium-section" id="podium-section" data-object="module:cut" aria-labelledby="podium-title">
+  <h2 id="podium-title" class="t-heading">Best placed at the last event</h2>
+  <div id="podium" class="podium is-waiting"></div>
+  <a class="btn btn-secondary btn-xl btn-block see-all podium-link" data-does="go" id="podium-link" href="/top">See the top cut</a>
 </section>
 
-<!-- Row 2: Anti-Meta-Meta — Lillie's Clefairy ex module -->
-<section class="card ds-c6 fold-card" id="anti-meta-card">
-  <details class="amm-details" id="amm-details">
-    <summary class="amm-summary fold-line"><span class="amm-line-art" aria-hidden="true"></span><span class="fold-text"><strong>Tech card check: Lillie's Clefairy ex</strong><span id="amm-preview">Should you play it? Open to see.</span></span></summary>
-  <div class="amm-section-head">
-    <h2>The Anti-Meta-Meta</h2>
-    <p class="muted">Should you run it at this tournament? Target coverage by division, plus prize-out odds.</p>
-  </div>
-  <div class="amm-layout">
-    <!-- Left: full-bleed card art hero with gradient overlay + text -->
-    <div class="amm-hero">
-      <div class="amm-card-bg" style="background-image:url('https://images.pokemontcg.io/sv9/56_hires.png')"></div>
-      <div class="amm-hero-overlay"></div>
-      <div class="amm-hero-content">
-        <h2 class="amm-title">Lillie's Clefairy ex</h2>
-        <p class="amm-subtitle">Psychic-type · Dragon &amp; Fighting weakness</p>
-      </div>
+<div class="item-group rows folds dash-folds" id="dash-folds">
+<section class="fold-row" id="archetype-summary-card" data-object="module:top10">
+  <h2 class="sr-only">All decks</h2>
+  <details class="fold archetype-details" id="archetype-details">
+    <summary class="item" data-does="fold"><span class="item-content"><span class="item-title">Top 10 decks</span><span class="item-desc" id="top10-preview">&nbsp;</span></span><span class="item-actions"><i class="row-chev" aria-hidden="true"></i></span></summary>
+    <div class="fold-body">
+    <div class="table-wrap">
+    <table class="table view-head" id="archetype-table"><thead><tr><th data-sort="archetype">Deck</th><th data-sort="player_count" data-numeric>Players</th><th data-sort="usage_share" data-numeric>Share</th><th data-sort="win_rate" data-numeric>Win rate</th><th data-sort="cut_index" data-numeric>Top 32 for size</th><th data-sort="avg_placing" data-numeric data-first="asc">Average place</th><th data-sort="day2_conversion" data-numeric>Day 2</th><th data-sort="consistency_score" data-numeric>Steady</th></tr></thead></table>
+        <div class="item-group rows rows--m view-list" id="archetype-rows">{{ sk.rows(10, 'sk-arch') }}</div>
     </div>
+    <button class="btn btn-secondary btn-xl btn-block see-all" id="open-archetype-modal-btn" type="button" data-does="go" aria-haspopup="dialog">See all decks</button>
+    </div>
+  </details>
+  <div id="summary-state" class="block-state"></div>
+</section>
+  <details class="fold mm-fold" id="mm-fold"><summary class="item" data-does="fold"><span class="item-content"><span class="item-title">All matchups by deck</span><span class="item-desc">Pick a deck, see every opponent</span></span><span class="item-actions"><i class="row-chev" aria-hidden="true"></i></span></summary>
+  <div class="fold-body"><div id="mobile-matchup-list" class="mobile-matchup-list" aria-label="Matchups by deck">{{ sk.rows(9, 'sk-mlist') }}</div></div>
+  </details>
+<a class="item fold-go" id="chart-fold" href="/?view=chart" data-does="go"><span class="item-content"><span class="item-title">Share against win rate</span><span class="item-desc">How popular, how good</span></span><span class="item-actions"><i class="row-chev row-chev--go" aria-hidden="true"></i></span></a>
+<section class="fold-row" id="anti-meta-card" data-object="module:tech">
+  <details class="fold amm-details" id="amm-details">
+    <summary class="item" data-does="fold"><span class="item-content"><span class="item-title">Tech card check: Lillie's Clefairy ex</span><span class="item-desc" id="amm-preview">Is it worth a slot?</span></span><span class="item-actions"><i class="row-chev" aria-hidden="true"></i></span></summary>
+  <div class="fold-body">
+  <div class="amm-layout">
+    <span class="card-pic amm-pic"><img src="https://images.pokemontcg.io/sv9/56_hires.png" alt="Lillie's Clefairy ex" loading="lazy" onload="this.classList.add('is-in')"></span>
     <!-- Right: stats columns -->
     <div class="amm-stats" id="amm-stats">
       {{ sk.rows(3, 'sk-amm') }}
     </div>
   </div>
+  </div>
   </details>
 </section>
+<details class="fold numbers-fold" id="numbers-fold">
+  <summary class="item" data-does="fold"><span class="item-content"><span class="item-title">The numbers</span><span class="item-desc">Events, players and how we count</span></span><span class="item-actions"><i class="row-chev" aria-hidden="true"></i></span></summary>
+  <div class="fold-body">
+  <dl class="numbers numbers-list" id="numbers-list"></dl>
+  <a class="btn btn-secondary btn-lg see-all" data-does="go" href="/decks/Unknown">Players without a list</a>
+  </div>
+</details>
 </div>
 
 <script>
@@ -207,7 +182,7 @@
     try { kept = sessionStorage.getItem('mdFold:' + id); } catch (e) { /* private mode */ }
     var fold = document.getElementById(id);
     // On wider screens the highlighted decks have no line to fold to.
-    fold.open = id === 'callouts-details' && !phone.matches ? true : kept === '1';
+    fold.open = id === 'callouts-details' ? true : kept === '1';   // the highlighted decks are a module on every width
     if (fold.open && id !== 'callouts-details') document.getElementById('dash-folds').classList.add('has-open');
   });
   window.MDPlaceField = function () {
@@ -224,6 +199,19 @@
 </script>
 
 <!-- Existing matchup-detail modal (unchanged) -->
+<script>document.getElementById('chart-fold').addEventListener('click', function (e) { e.preventDefault(); var b = document.getElementById('open-meta-chart-btn'); if (b) b.click(); });</script>
+
+<!-- What explains stands behind the one i of each module: one sheet, the part that was asked for. -->
+<div id="dash-why-sheet" class="sheet" data-scope="none" role="dialog" aria-modal="true" aria-labelledby="dash-why-title" hidden>
+  <div class="sheet-head"><h3 class="sheet-title" id="dash-why-title" tabindex="-1">How to read this</h3><button type="button" class="sheet-close" aria-label="Close">×</button></div>
+  <div class="sheet-body help-body">
+    <section data-why-part="board"><h4>The matchup board</h4><p>Each cell is the win rate of the deck in its row against the deck in its column. Blue wins, orange loses, grey is even.</p><p>Colour starts at 20 games. A dashed cell has under 100 games.</p><p>Press a cell for its matches. Press a deck's name to see what it beats and loses to. Press a picture above a column to sort by that deck.</p><p>Share: the bar is as long as the deck's share of players, its number at the end. The arrow beside it says how many points that share went up or down in the last 3 events.</p><p>Win rate: the small bar under the number starts at the 50% mark. Blue to the right is above 50%, orange to the left is below.</p></section>
+    <section data-why-part="day2"><h4>Who makes Day 2</h4><p>The share of each deck's Day 1 players who reached Day 2, for decks with 30 or more Day 1 players.</p><p id="why-day2-line"></p><p>Blue is above the average, orange below, grey within 1.5 points. Under 100 players, the gap could be chance.</p></section>
+    <section data-why-part="map"><h4>Share against win rate</h4><p>Further right: more players, on a scale that doubles. Further up: wins more. Above the dashed line a deck wins more than half.</p><p>The rate is the deck's win rate against this field, weighted by what you will face: the same number as on its tile and its page. A deck without that number shows its plain win rate.</p><p>The decks in the heading are lit and named: over 2% of players, and clearly above 50%. Other popular decks are grey pictures, the rest grey dots. Point at one, or tap it, for its name and numbers. A picture opens its deck.</p><p>Every picture stands at its own share and rate. Where two would cover each other, one steps aside a little: a short line and a dot show its true place.</p><p>This map starts at 1% of players. The full chart has every deck.</p></section>
+    <section data-why-part="picks"><h4>Decks worth a look</h4><p>Sleeper: few players, strong results. Overplayed: many players, under 50%. Sweet Spot: many players and winning.</p><p>The rate is weighted by what you will face. A deck needs 30 players and 100 games.</p></section>
+  </div>
+</div>
+
 <div id="matchup-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="mm-title">
   <div class="modal-backdrop" data-close></div>
   <div class="modal-panel">
@@ -240,7 +228,7 @@
   <div class="modal-backdrop" data-close></div>
   <div class="modal-panel modal-panel-fs">
     <header class="modal-head">
-      <h3 id="conv-title">Day 1 → Day 2 conversion by deck</h3>
+      <h3 id="conv-title">How decks did on Day 2</h3>
       <div class="modal-toolbar">
         <div class="seg-toggle" id="conv-modal-seg" role="tablist" aria-label="Group by">
           <button type="button" class="seg-btn is-active" data-mode="family">Families</button>
@@ -260,22 +248,10 @@
       </div>
     </header>
     <div class="modal-body modal-body-fs">
-      <p class="cv-modal-note">Decks with 30 or more Day 1 players. “Few” marks under 100.</p>
+      <p class="t-label view-note">Decks with 30 or more Day 1 players.</p>
       <div class="table-wrap">
-        <table class="data-table sortable" id="conversion-modal-table">
-          <thead>
-            <tr>
-              <th data-sort="archetype">Deck</th>
-              <th data-sort="players_d1" data-numeric>Day&nbsp;1 Players</th>
-              <th data-sort="day2s" data-numeric>Day&nbsp;2</th>
-              <th data-sort="conv_pct" data-numeric><span class="cv-desk">Conv.&nbsp;%</span><span class="cv-pair">Day&nbsp;2</span></th>
-              <th data-sort="d1_wr" data-numeric><span class="cv-desk">Day&nbsp;1 WR</span><span class="cv-pair">Win rate</span></th>
-              <th data-sort="d2_wr" data-numeric>Day&nbsp;2 WR</th>
-              <th data-sort="delta_wr" data-numeric>WR change</th>
-            </tr>
-          </thead>
-          <tbody><tr><td colspan="7" class="muted">Loading…</td></tr></tbody>
-        </table>
+        <table class="table view-head" id="conversion-modal-table"><thead><tr><th data-sort="archetype">Deck</th><th data-sort="players_d1" data-numeric>Day 1 players</th><th data-sort="day2s" data-numeric>Day 2 players</th><th data-sort="conv_pct" data-numeric>Day 2 rate</th><th data-sort="d1_wr" data-numeric>Win rate, Day 1</th><th data-sort="d2_wr" data-numeric>Win rate, Day 2</th><th data-sort="delta_wr" data-numeric>Change</th></tr></thead></table>
+        <div class="item-group rows rows--m view-list" id="conversion-modal-rows"></div>
       </div>
     </div>
   </div>
@@ -286,7 +262,7 @@
   <div class="modal-backdrop" data-close></div>
   <div class="modal-panel modal-panel-fs">
     <header class="modal-head">
-      <h3 id="mc-title">Popularity vs. Win Rate</h3>
+      <h3 id="mc-title">Share against win rate</h3>
       <div class="modal-toolbar">
         <div class="seg-toggle" role="group" aria-label="Variant grouping">
           <button type="button" data-mode="family" class="seg-btn is-active">Families</button>
@@ -294,7 +270,7 @@
         </div>
         <input type="search" id="meta-chart-search" class="input" placeholder="Highlight a deck…" aria-label="Highlight a deck" />
         <span class="chart-count" id="meta-chart-count" role="status"></span>
-        <button class="btn btn-ghost chart-toggle" id="chart-color-btn" type="button" aria-pressed="false">Colour by consistency</button>
+        <button class="btn btn-ghost chart-toggle" id="chart-color-btn" type="button" aria-pressed="false">Colour by steady results</button>
         <button class="btn btn-ghost chart-toggle" id="chart-all-btn" type="button" aria-pressed="false">Show all</button>
         <button class="iconbtn" data-close aria-label="Close">×</button>
       </div>
@@ -302,7 +278,7 @@
     <div class="modal-body modal-body-fs">
       <div id="meta-chart-fullscreen" class="chart chart-fullscreen"></div>
       <p class="chart-legend" id="chart-legend" hidden>Consistency score: <span class="key key--low"></span>under 45 <span class="key key--mid"></span>45 to 70 <span class="key key--high"></span>over 70</p>
-      <div class="chart-list-head" aria-hidden="true"><span>Decks on the chart</span><span>Share, win rate</span></div>
+      <div class="chart-list-head" aria-hidden="true"><span>Decks on the chart</span><span>Share, rate against this field</span></div>
       <ul class="chart-list" id="meta-chart-list"></ul>
     </div>
   </div>
@@ -324,10 +300,10 @@
           <option value="player_count:desc">Players</option>
           <option value="usage_share:desc">Share</option>
           <option value="win_rate:desc">Win rate</option>
-          <option value="cut_index:desc">Cut</option>
+          <option value="cut_index:desc">Top 32 for size</option>
           <option value="avg_placing:asc">Best average placing</option>
           <option value="day2_conversion:desc">Day 2 %</option>
-          <option value="consistency_score:desc">Consistency</option>
+          <option value="consistency_score:desc">Steady results</option>
           <option value="archetype:asc">Name</option>
           <option value="custom" disabled hidden>Custom</option>
         </select></label>
@@ -337,25 +313,11 @@
     <div class="modal-body modal-body-fs">
       <div id="archetype-modal-state" class="block-state"></div>
       <div class="table-wrap">
-        <table class="data-table sortable" id="archetype-modal-table">
-          <thead>
-            <tr>
-              <th data-sort="archetype">Deck</th>
-              <th data-sort="player_count" data-numeric>Players</th>
-              <th data-sort="usage_share" data-numeric>Usage %</th>
-              <th data-sort="win_rate" data-numeric>Win Rate</th>
-              <th data-sort="cut_index" data-numeric>Cut</th>
-              <th data-sort="avg_placing" data-numeric>Avg Placing</th>
-              <th data-sort="day2_conversion" data-numeric class="col-day2">Day 2 %</th>
-              <th data-sort="consistency_score" data-numeric
-              title="Consistency Score (0–100): how reliably this deck performs across players. Higher = more reproducible win rate, lower = highly player-dependent. Computed from variance of per-player win rates, weighted by sample size.">Consistency</th>
-            </tr>
-          </thead>
-          <tbody><tr><td colspan="8" class="muted">Loading…</td></tr></tbody>
-          <tbody id="archetype-modal-tail-tbody" hidden></tbody>
-        </table>
+        <table class="table view-head" id="archetype-modal-table"><thead><tr><th data-sort="archetype">Deck</th><th data-sort="player_count" data-numeric>Players</th><th data-sort="usage_share" data-numeric>Share</th><th data-sort="win_rate" data-numeric>Win rate</th><th data-sort="cut_index" data-numeric>Top 32 for size</th><th data-sort="avg_placing" data-numeric data-first="asc">Average place</th><th data-sort="day2_conversion" data-numeric>Day 2</th><th data-sort="consistency_score" data-numeric>Steady</th></tr></thead></table>
+        <div class="item-group rows rows--m view-list" id="archetype-modal-rows"></div>
+        <div class="item-group rows rows--m view-list" id="archetype-modal-tail-tbody" hidden></div>
         <div id="archetype-modal-longtail" class="longtail-disclosure" hidden>
-          <button type="button" class="longtail-btn" id="archetype-modal-longtail-btn">Show long tail</button>
+          <button type="button" class="btn btn-secondary btn-xl btn-block" data-does="more" id="archetype-modal-longtail-btn">Show more decks</button>
         </div>
       </div>
       <div id="archetype-modal-unknown" class="modal-note"></div>
@@ -367,5 +329,26 @@
 {% block scripts %}
 <script>
   document.addEventListener('DOMContentLoaded', () => MetaScope.dashboard.init());
+  /* The numbers: the facts that explain or prove, in one fold. They are read from the lines the page already fills. */
+  (function () {
+    var fold = document.getElementById('numbers-list'); if (!fold) return;
+    var phone = matchMedia('(max-width: 640px)');
+    var txt = function (q) { var e = document.querySelector(q); return e ? e.textContent.replace(/\s+/g, ' ').trim() : ''; };
+    function paint() {
+      var rows = [], m = txt('.measured-line').split(' \u00b7 ');
+      if (m[0]) rows.push(['Events', m[0].replace(/^Measured from /, '')]);
+      if (m[1]) rows.push(['Players', m[1].replace(/ players$/, '')]);
+      if (m[2]) rows.push(['Cut', m[2]]);
+      var note = document.querySelector('#field-note .unknown-note-text'); if (note) rows.push(['Without a list', note.textContent.replace(/\s+/g, ' ').trim()]);
+      var move = txt('#field-move'); if (move) rows.push(['Share, last events', move]);
+      var cv = txt('#conversion-grid .cv-note'); if (cv) rows.push(['Day 2', cv]);
+      rows.push(['How it is measured', txt('.page-sub') + ' Win rates count wins over wins and losses; a deck is ranked from 30 players and 100 games.']);
+      var html = rows.map(function (r) { return '<div' + (r[1].length > 22 ? ' class="is-long"' : '') + '><dt>' + r[0] + '</dt><dd>' + r[1].replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</dd></div>'; }).join('');
+      if (fold.innerHTML !== html) fold.innerHTML = html;
+      var cd = document.getElementById('callouts-details'); if (cd && phone.matches && !cd.open) cd.open = true;
+      var mm = document.getElementById('mm-fold'); if (mm && !phone.matches && !mm.open) mm.open = true;
+    }
+    paint(); new MutationObserver(function () { requestAnimationFrame(paint); }).observe(document.getElementById('main'), { childList: true, subtree: true, characterData: true });
+  })();
 </script>
 {% endblock %}

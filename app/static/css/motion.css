@@ -36,14 +36,13 @@ a:not([class]):active, .archetype-link:active, .player-link:active, .mrow-player
 
 /* The row that leads away stays lit until the next page is there. */
 body :is(.bar-row, .cv-row, .signal-row, .cmp-row, .core-row, .featured-tile, .callout-card, .deck-nav-card, .ver-row, .dvh-chip).is-going, body tr.is-going > td { background-color: var(--press) !important; }
-body .btn.is-going { opacity: .7; }
 .btn.is-said { pointer-events: none; }
 .m-tint, tr.m-tint > td { animation: m-tint var(--t-hold) var(--e-in); }
 body :is(button, .btn, select, input):disabled { cursor: default; }
 
 @media (hover: hover) {
   body :is(#decks-table, #compare-table, #players-table, #rounds-table, #matchup-table, #archetype-table, #archetype-modal-table, #conversion-modal-table) tbody tr:not(.no-hover, .deck-row-detail):hover > td { background-color: var(--hover); }
-  body .chip:not(.is-active):not(:disabled):hover, body .player-jump:hover, body .div-toggle-pill:hover, body .featured-tile:hover, body .iconbtn:hover { background-color: var(--hover); border-color: var(--blue-300); }
+  body .player-jump:hover, body .div-toggle-pill:hover, body .featured-tile:hover { background-color: var(--hover); border-color: var(--blue-300); }
 
   body .featured-tile:hover { box-shadow: 0 0 0 1px var(--blue-300); }
   body :is(th.sortable-th, th[data-sort]):hover { color: var(--ink); box-shadow: var(--ring-sel); }
@@ -65,11 +64,10 @@ body select:not(:disabled):active { border-color: var(--blue-600); }
 :is(.bar-row, .cv-row, .signal-row, .cmp-row, .version-row, .picker-row, .cmp-gaprow, .wins-line, .ver-row, .bd-cell, .card-row[role=button], .run-cell, .flex-row, .core-row, .sbs-card, .br-opp, .finder-row, .win-go, .win-p, .person-open, .also-row, .scope-opt, .tm-opt, .unknown-note, .matrix-cell, .rseg, th, summary, .insight-open, .ic-flip, .ic-unflip, .division-cell):focus-visible { outline: 2px solid var(--blue-600); outline-offset: -2px; box-shadow: inset 0 0 0 3px var(--g-0); }
 
 /* ---------- 2 Select: one pill slides. motion.js sets --x --y --w --h ---------- */
-.seg-toggle, .division-tabs, .day-tabs { position: relative; isolation: isolate; }
+.seg-toggle { position: relative; isolation: isolate; }
 .has-thumb::before { content: ''; position: absolute; left: 0; top: 0; z-index: -1; width: var(--w); height: var(--h); transform: translate(var(--x), var(--y)); pointer-events: none; }
 
 .has-thumb.is-ready::before { transition: transform var(--t-base) var(--e-out), width var(--t-base) var(--e-out); }
-body .has-thumb > .seg-btn.is-active, body .has-thumb > .div-tab.active { background-color: transparent; box-shadow: none; }
 
 /* ---------- 3 Expand: the height is animated by motion.js; chevrons turn with it ---------- */
 .row-expand svg, details > summary::after, details > summary .chev { transition: transform var(--t-move) var(--e-move); }
@@ -119,29 +117,14 @@ img.m-seen, img.m-seen.loaded { opacity: 1 !important; transition: none !importa
 .toast { animation: m-toast var(--t-base) var(--e-out); transition: opacity var(--t-fast) var(--e-in), transform var(--t-fast) var(--e-in); }
 .toast.is-leaving { opacity: 0; transform: translateY(8px); }
 
-.footer a { display: inline-block; padding: 14px 0; margin: -14px 0; } /* 44 px to tap, no taller to look at */
-
 /* ---------- Touch screens up to 900 px, and phones on their side: targets of 44 px ---------- */
 @media (min-width: 641px) and (max-width: 900px) and (pointer: coarse), (max-height: 500px) and (pointer: coarse) {
   body :is(.btn, .chip, .pin-btn, .iconbtn, .navlink, .player-jump, .longtail-btn, .cards-link, .sheet-links a, select, .input) { min-height: 44px; }
-  .topbar .navlink { display: inline-flex; align-items: center; }
 }
-/* A phone on its side has 390 px of height: one bar of 48 px carries the mark, the
-   scope and the pages, and hides as the page scrolls down. */
+/* A phone on its side has 390 px of height: the head of the page is one line (the bar itself: pages/shell.css, 10). */
 @media (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
-  .topbar { display: flex; align-items: center; height: 48px; min-height: 48px; padding: 0 8px 0 max(12px, env(safe-area-inset-left)); gap: 0; box-sizing: border-box; }
-  .topbar .brand-name, .topbar .mobile-topbar-title, .topbar .topnav a:is([href="/matches"], [href="/top"]), .topbar .navlink-fun-icon, .topbar .topbar-actions, .mobile-nav { display: none; }
-  .topbar .brand-svg { width: 32px; height: 29px; }
-  .topbar .topnav { display: flex; flex: 0 0 auto; width: auto; margin: 0 0 0 auto; padding: 0; gap: 0; overflow: visible; }
-  .topbar .topnav .navlink { display: inline-flex; align-items: center; min-height: 44px; padding: 0 9px; font-size: var(--fs-2); white-space: nowrap; }
-  .topbar .topbar-gear { display: inline-flex; align-items: center; justify-content: center; position: static; flex: 0 0 44px; width: 44px; height: 44px; transform: none; }
-  .filters-bar { position: fixed; top: 0; left: calc(max(12px, env(safe-area-inset-left)) + 40px); right: auto; width: calc(100vw - 480px - env(safe-area-inset-left)); max-width: 380px; min-width: 150px; height: 48px; padding: 2px 0; border: 0; background: transparent; z-index: 101; }
-  .filters-bar .scope-chip { height: 44px; font-size: var(--fs-1); }
-  .scope-chip-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
   body { padding-bottom: 0; }
-  .toast-host { bottom: calc(8px + env(safe-area-inset-bottom)); }
   .page { padding-top: 4px; }
-  .page > .card, .page .card { padding-top: 12px; }
   .page .insights-carousel-track > .insight-slide, .page .insight-slide--skeleton { height: 236px; min-height: 0; }
   .page .insight-slide-content { padding: 12px 16px; gap: 2px; }
   .hero { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; margin: 0; padding-top: 0; padding-bottom: 0; }
@@ -161,5 +144,3 @@ body[data-page=quiz] .brand-name { animation: brand-rainbow-shift 12s linear inf
   body *:active { scale: none !important; }
   .is-first .brand-name, body[data-page=quiz] .brand-name { animation: none !important; }
 }
-/* Small tablets: seven words do not fit the bar. Top cut stands beside Standings and Matches there, as on a phone. */
-@media (min-width: 641px) and (max-width: 767px) { .topbar .topnav a[href="/top"] { display: none; } }

@@ -230,7 +230,7 @@
   }
 
   /* ---------- 2 Select ---------- */
-  const GROUPS = '.seg-toggle, .division-tabs, .day-tabs', ON = ':scope > .seg-btn.is-active, :scope > .div-tab.active';
+  const GROUPS = '.seg-toggle', ON = ':scope > .seg-btn.is-active';
   const ro = window.ResizeObserver && new ResizeObserver(l => thumbs(l.map(x => x.target)));
   // Every group is measured first and written after, so the page is laid out once.
   // A group seen for the first time waits for the observer: it answers after the
@@ -261,7 +261,7 @@
       l.forEach(m => {
         if (m.type === 'childList') { m.addedNodes.forEach(n => groupsIn(n).forEach(g => hit.add(g))); return; }
         const c = m.target.classList;
-        if (c.contains('seg-btn') || c.contains('div-tab')) { const p = m.target.closest(GROUPS); if (p) hit.add(p); }
+        if (c.contains('seg-btn')) { const p = m.target.closest(GROUPS); if (p) hit.add(p); }
       });
       if (hit.size) thumbs(Array.from(hit));
     }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });

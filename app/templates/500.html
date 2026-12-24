@@ -1,14 +1,12 @@
 {% extends "base.html" %}
-{% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/page-settings.css') }}?v={{ static_v }}" />{% endblock %}
+{% from "_icons.html" import icon with context %}
+{% block title %}Something went wrong · MetaDetective{% endblock %}
+{% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/pages/tools.css') }}?v={{ static_v }}" />{% endblock %}
 {% block content %}
-<div class="tool-col error-page">
-<section class="ds-pagehead">
-  <div class="hero">
-    <h1 class="page-title">500: server error</h1>
-    <p class="page-sub">Something went wrong. Check the scrape log in <a href="/settings">Settings</a>. Try again in a moment, or go to another page.</p>
-  </div>
-  <button type="button" class="btn btn-primary" onclick="location.reload()">Try again</button>
-</section>
+<div class="tools">
+<h1 class="t-title">Something went wrong on our side</h1>
+<p class="t-body tools-say">Try again in a moment. The log stands in <a class="btn btn-link" data-does="go" href="/settings">Settings</a>.</p>
+<button type="button" class="btn btn-primary btn-xl tools-act" data-does="commit" onclick="location.reload()">Try again</button>
 {% include "_places.html" %}
 </div>
 {% endblock %}

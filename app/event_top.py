@@ -12,6 +12,7 @@ from typing import Optional
 
 from . import analytics, chance, db
 from .deck_best import CUTS, _cut_for
+from .field_math import round1
 
 REST_MIN = 20   # other lists of the deck needed before a share is printed as a percent
 THIN = 20       # games under which a matchup rate is not printed
@@ -42,7 +43,7 @@ def _record(w, l, t):
 
 
 def answer(tournament: Optional[int], division: Optional[str], cut: Optional[int] = None,
-           deck: Optional[str] = None, n: int = 5) -> dict:
+           deck: Optional[str] = None, n: int = 5, first: bool = False) -> dict:
     n = max(2, min(8, int(n or 5)))
     division = division or "masters"
     evs = events(division)
@@ -76,29 +77,44 @@ def answer(tournament: Optional[int], division: Optional[str], cut: Optional[int
     out["has_lists"] = bool(event["lists"])
 
     # ---- 1. who made the cut, by deck, against its share of the field ----
+    # Shares are of the players whose deck is known, as on every page, and so are the
+    # places a share is held against. Only the row of players without a list is of all.
+    known = sum(1 for p in players if p["family"] != "Unknown")
+    slots = sum(1 for p in in_cut if p["family"] != "Unknown")
+    out["known"] = known
     plays, cuts = Counter(p["family"] for p in players), Counter(p["family"] for p in in_cut)
     tests = max(1, len([d for d in cuts if d != "Unknown"]))
     for name, hits in cuts.most_common():
-        share = plays[name] / field if field else 0
+        base, places = (field, len(in_cut)) if name == "Unknown" else (known, slots)
+        share = plays[name] / base if base else 0
         out["decks"].append({
             "archetype": name, "name": analytics.deck_display_label(name),
-            "in_cut": hits, "players": plays[name], "share": round(share * 100, 1),
-            "by_share": round(len(in_cut) * share, 1),
+            "in_cut": hits, "players": plays[name], "share": round1(round(share * 100, 2)),
+            "by_share": round1(places * share),
             # Bonferroni over the decks in the cut: one false claim in 20 pages.
-            "more": name != "Unknown" and chance.more_than_its_share(hits, len(in_cut), share, tests),
+            "more": name != "Unknown" and chance.cut_verdict(hits, slots, share, tests) == "more",
             "best": min(p["place"] for p in in_cut if p["family"] == name),
         })
     out["decks"].sort(key=lambda d: (-d["in_cut"], d["best"]))
+    # The podium: the three best placed players and what they played. A place without a list keeps its step.
+    out["podium"] = [{
+        "place": p["place"], "player_id": p["id"], "name": p["name"],
+        "archetype": p["family"], "deck": analytics.deck_display_label(p["family"]),
+        "record": _record(p["w"], p["l"], p["t"]),
+    } for p in sorted(placed, key=lambda p: p["place"])[:3]]
+    # A wide screen opens the first deck beside the list: its lists go in this same answer.
+    if first and out["has_lists"] and (not deck or deck not in {p["arch"] for p in players} | set(plays)):
+        deck = out["first"] = next((d["archetype"] for d in out["decks"] if d["archetype"] != "Unknown"), None)
     # The deck somebody asked for has its row too, also when it missed the cut or
     # is one version of a family above: the page shows its lists beside this list.
     if deck and all(d["archetype"] != deck for d in out["decks"]):
         own = [p for p in players if deck in (p["arch"], p["family"])]
         if own:
-            share = len(own) / field
+            share = len(own) / known if known else 0
             hits = sum(1 for p in own if p["place"] and p["place"] <= cut)
             out["picked"] = {
                 "archetype": deck, "name": analytics.deck_display_label(deck),
-                "in_cut": hits, "players": len(own), "share": round(share * 100, 1),
-                "by_share": round(len(in_cut) * share, 1), "more": False,
+                "in_cut": hits, "players": len(own), "share": round1(round(share * 100, 2)),
+                "by_share": round1(slots * share), "more": False,
                 "best": min((p["place"] for p in own if p["place"]), default=None)}
     return out

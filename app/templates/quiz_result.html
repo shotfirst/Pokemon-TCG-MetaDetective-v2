@@ -1,88 +1,68 @@
 {% extends "base.html" %}
-{% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/page-quiz.css') }}?v={{ static_v }}" />{% endblock %}
+{% from "_icons.html" import icon with context %}
+{% import '_skeleton.html' as sk %}
+{% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/pages/quiz.css') }}?v={{ static_v }}" />{% endblock %}
 {% block content %}
 <section class="quiz-result-stage" id="quiz-result-stage" data-token="{{ token }}">
-  <!-- Loading state: the final shape in grey -->
+  {# Waiting: the scene, the button, the four tiles, in grey #}
   <div class="quiz-result-loading" id="quiz-result-loading" aria-busy="true">
-    <h1 class="sr-only" role="status">Loading your result…</h1>
-    <div class="ds-grid" aria-hidden="true">
-      <div class="card ds-c4 qr-sk-you"><span class="ds-skel"></span></div>
-      <div class="card ds-c8 qr-sk-deck"><span class="ds-skel"></span><span class="ds-skel"></span><span class="ds-skel"></span></div>
-      <div class="card ds-c4 qr-sk-alt"><span class="ds-skel"></span></div>
-      <div class="card ds-c4 qr-sk-alt"><span class="ds-skel"></span></div>
-      <div class="card ds-c4 qr-sk-alt"><span class="ds-skel"></span></div>
-    </div>
+    <h1 class="sr-only" role="status">Loading your result</h1>
+    <div class="bleed">{{ sk.scene() }}</div>
+    <div class="qr-acts" aria-hidden="true"><span class="ds-skel qr-sk-btn"></span><div class="qr-sk-acts"><span class="ds-skel"></span><span class="ds-skel"></span><span class="ds-skel"></span><span class="ds-skel"></span></div></div>
   </div>
 
-  <!-- Error state -->
-  <div class="quiz-result-error hidden" id="quiz-result-error" hidden>
-    <div class="card">
-      <h1 class="ds-h2">We couldn't load that result</h1>
-      <p class="quiz-sub">The link may be invalid or expired. Try the quiz again.</p>
-      <div class="ds-actions">
-        <a class="btn quiz-cta" href="/quiz">Take the quiz</a>
-        <a class="btn" href="/decks?chip=all">All decks</a><a class="btn" href="/">Dashboard</a>
-      </div>
-    </div>
+  <div class="quiz-result-error empty hidden" id="quiz-result-error" hidden>
+    <span class="feat-icon feat-icon--lg" aria-hidden="true">{{ icon('link') }}</span>
+    <div class="empty-content"><h1 class="empty-title">This result did not load</h1><p class="empty-desc">The link may be old.</p></div>
+    <div class="empty-foot"><a class="btn btn-secondary btn-lg" data-does="go" href="/decks?chip=all">All decks</a><a class="btn btn-primary btn-lg quiz-cta" data-does="go" href="/quiz">Take the quiz</a></div>
   </div>
 
-  <!-- Result content (rendered by JS) -->
-  <div class="quiz-result ds-grid hidden" id="quiz-result-content" hidden>
-    <!-- Who you are: 4. The deck: 8 -->
-    <div class="ds-stack ds-c4 qr-side">
-    <header class="card qr-personality">
-      <div id="qr-personality"></div>
-    </header>
-    <!-- Your answers: the last card, open on a wide screen where the page stays short -->
-    <section class="card qr-answers">
-      <details class="ds-acc">
-        <summary class="qr-answers-summary">Your quiz answers</summary>
-        <div class="ds-acc-body"><div class="qr-answers-grid" id="qr-answers-grid"></div></div>
+  <div class="quiz-result hidden" id="quiz-result-content" hidden>
+    {# The deck: its picture, who you are, its name, the match; the acts right under it #}
+    <section class="qr-hero" id="qr-hero"></section>
+
+    <section class="mod" aria-labelledby="qr-alts-h">
+      <h2 class="t-heading" id="qr-alts-h">Other decks that fit you</h2>
+      <div class="tiles-swipe qr-alts-grid" id="qr-alts-grid"></div>
+    </section>
+
+    <div class="mod item-group rows folds">
+      <details class="fold qr-answers">
+        <summary class="item" data-does="fold"><span class="item-content"><span class="item-title">Your answers</span><span class="item-desc" id="qr-answers-n">10 questions, and why this deck</span></span><span class="item-actions"><i class="row-chev" aria-hidden="true"></i></span></summary>
+        <div class="fold-body"><div id="qr-personality"></div><ol class="qr-answers-grid" id="qr-answers-grid"></ol></div>
       </details>
-      <div class="qr-actions"><a class="btn" href="/quiz" id="qr-retake-btn">Try again</a></div>
-    </section>
+      <details class="fold qr-numbers">
+        <summary class="item" data-does="fold"><span class="item-content"><span class="item-title">The numbers</span><span class="item-desc">This deck in three divisions</span></span><span class="item-actions"><i class="row-chev" aria-hidden="true"></i></span></summary>
+        <div class="fold-body" id="qr-divisions"></div>
+      </details>
     </div>
-    <section class="card ds-c8 qr-hero" id="qr-hero"></section>
-
-    <!-- The same deck in the three divisions -->
-    <section class="card ds-c12 qr-divisions" id="qr-divisions"></section>
-
-    <!-- Alternatives -->
-    <section class="card ds-c12 qr-alts">
-      <div class="card-head"><h2 class="qr-section-title">Other decks that fit you</h2><span class="ds-quiet qr-scope">All divisions, current meta</span></div>
-      <div class="qr-alts-grid" id="qr-alts-grid"></div>
-    </section>
   </div>
 </section>
 
-<!-- Decklist modal -->
+<!-- The list of the deck, or of one of the others -->
 <div class="qr-modal hidden" id="qr-modal" data-scope="none" hidden role="dialog" aria-modal="true" aria-labelledby="qr-modal-title">
   <div class="qr-modal-backdrop" id="qr-modal-backdrop"></div>
-  <div class="qr-modal-card">
+  <div class="qr-modal-card" data-object="list:quiz">
     <div class="qr-modal-head">
       <h2 class="sheet-title" id="qr-modal-title">Decklist</h2>
       <button class="qr-modal-close" id="qr-modal-close" type="button" aria-label="Close">×</button>
     </div>
-    <div class="qr-modal-body" id="qr-modal-body">
-      <div class="muted">Loading…</div>
-    </div>
+    <div class="qr-modal-body" id="qr-modal-body"></div>
     <div class="qr-modal-foot">
-      <button class="btn btn-primary" id="qr-modal-copy" type="button">Copy list <span class="btn-sub">for TCG Live</span></button>
-      <button class="btn" id="qr-modal-download" type="button">Download .txt</button>
+      <button class="btn btn-secondary btn-xl" id="qr-modal-download" data-does="save" type="button">Download</button>
+      <button class="btn btn-primary btn-xl" id="qr-modal-copy" data-does="copy" type="button">Copy list</button>
     </div>
   </div>
 </div>
 
-<!-- Shown only when the browser will not copy -->
 <div class="sheet-backdrop" id="sheet-backdrop" hidden></div>
-<!-- Wide screens, when the open answers would make the page too long: they open at the side -->
-<div class="sheet" id="qr-answers-sheet" role="dialog" aria-modal="true" aria-labelledby="qr-answers-title" data-scope="none" hidden>
-  <div class="sheet-head">
-    <h2 class="sheet-title" id="qr-answers-title" tabindex="-1">Your quiz answers</h2>
-    <button type="button" class="sheet-close" aria-label="Close">&times;</button>
-  </div>
-  <div class="sheet-body"></div>
+{# One of the other decks: what it is, its list, its page #}
+<div class="sheet sheet--dialog" id="qr-alt-sheet" role="dialog" aria-modal="true" aria-labelledby="qr-alt-title" data-scope="none" hidden>
+  <div class="sheet-head"><h2 class="sheet-title" id="qr-alt-title" tabindex="-1">Deck</h2><button type="button" class="sheet-close" aria-label="Close">&times;</button></div>
+  <div class="sheet-body" id="qr-alt-body"></div>
+  <div class="sheet-footer"><button type="button" class="btn btn-secondary btn-xl" data-does="over" data-action="view-decklist" id="qr-alt-list">See the list</button><a class="btn btn-primary btn-xl" data-does="go" id="qr-alt-go" href="/decks">Open deck</a></div>
 </div>
+{# Shown only when the browser will not copy #}
 <div class="sheet sheet--dialog" id="qr-copy-sheet" role="dialog" aria-modal="true" aria-labelledby="qr-copy-title" data-scope="none" hidden>
   <div class="sheet-head">
     <h2 class="sheet-title" id="qr-copy-title" tabindex="-1">Copy</h2>

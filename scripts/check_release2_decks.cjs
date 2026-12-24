@@ -7,88 +7,85 @@ const check = (n, ok, v) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (v !== 
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, args: ['--no-sandbox'] });
   const m = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
   await m.goto(base + '/decks', { waitUntil: 'networkidle' });
-  await m.waitForSelector('tr.deck-row[data-archetype]');
+  const ROW = 'details.deck-row[data-archetype]';
+  await m.waitForSelector(ROW);
   await m.waitForTimeout(500);
-  const info = await m.evaluate(() => {
-    const main = document.querySelector('main.page').getBoundingClientRect().top + window.scrollY;
-    const row = document.querySelector('tr.deck-row[data-archetype]');
-    const r = row.getBoundingClientRect();
+  const info = await m.evaluate(ROW => {
+    const main = document.querySelector('main').getBoundingClientRect().top + window.scrollY;
+    const row = document.querySelector(ROW), sum = row.querySelector('summary');
+    const r = sum.getBoundingClientRect();
     const scrolls = Array.from(document.querySelectorAll('main *')).filter(e => {
       const cs = getComputedStyle(e);
       return /(auto|scroll)/.test(cs.overflowY + cs.overflowX) && (e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth + 1);
     }).map(e => e.className || e.tagName);
-    const cols = getComputedStyle(row).gridTemplateColumns;
-    const chips = Array.from(document.querySelectorAll('#decks-chips .chip:not([hidden])')).map(c => c.getBoundingClientRect().height);
-    const cells = row.querySelectorAll('td');
-    return { topFromContent: r.top + window.scrollY - main, h: r.height, scrolls, cols, chips,
+    const art = sum.querySelector('.item-media').getBoundingClientRect();
+    const tools = ['decks-sort', 'decks-filters'].map(id => { const e = document.getElementById(id); return e && e.offsetParent ? e.getBoundingClientRect().height : 0; });
+    return { topFromContent: r.top + window.scrollY - main, h: r.height, art: [Math.round(art.width), Math.round(art.height)], scrolls, tools,
+      tags: [...document.querySelectorAll('[data-decks-chips] .tag')].filter(c => c.offsetParent).length,
       docW: document.documentElement.scrollWidth,
-      visible: Array.from(cells).filter(c => c.offsetParent !== null).map(c => c.className),
-      rows: document.querySelectorAll('tr.deck-row[data-archetype]').length,
-      band: document.querySelectorAll('.cut-cell .band-chip').length };
-  });
-  // v4: phones gained a Sort by row and a one-line filter rule above the list.
-  check('mobile first row top <= 360', info.topFromContent <= 360, Math.round(info.topFromContent));
-  // Loop 1 package C: phone rows are 64 px, desktop rows 52 px.
-  check('mobile row height 64', Math.round(info.h) === 64, info.h);
-  check('mobile grid 1fr 74 60 32', /74px 60px 32px$/.test(info.cols), info.cols);
+      parts: ['.item-title', '.bar', '.row-num'].map(q => [...sum.querySelectorAll(q)].filter(x => x.offsetParent).length),
+      rows: document.querySelectorAll(ROW).length };
+  }, ROW);
+  // Wave 2: the field strip stands above the list; rows are Row L (96, art 96 by 72, name, bar, one number).
+  check('mobile first row starts by 450', info.topFromContent <= 450, Math.round(info.topFromContent));
+  check('mobile row height 96', Math.round(info.h) === 96, info.h);
+  check('mobile row art 96 by 72', info.art[0] === 96 && info.art[1] === 72, info.art.join(' by '));
   check('mobile zero inner scroll areas', info.scrolls.length === 0, info.scrolls.join('|'));
-  check('mobile chips 44 px', info.chips.every(h => Math.round(h) === 44), info.chips.join(','));
+  check('mobile two controls, sort and Filters, 44 px or more', info.tools.every(h => h >= 43.5) && info.tags === 0, info.tools.join(',') + ', tags ' + info.tags);
   check('mobile no horizontal page scroll', info.docW <= 390, info.docW);
-  check('mobile visible cells are 4', info.visible.length === 4, info.visible.join('|'));
-  check('rows rendered', info.rows >= 10, info.rows);
-  // Loop 1 package C: the long tail opens 25 rows at a time, with Hide beside it.
+  check('mobile a row holds name, bar and one number', info.parts.join('|') === '1|1|1', info.parts.join('|'));
+  check('rows at rest are 10', info.rows === 10, info.rows);
+  // Ten rows, then 25 more at a time, or all, then Show fewer.
   await m.click('#decks-longtail-btn');
-  const more = await m.$$eval('tr.deck-row[data-archetype]', e => e.length);
+  const more = await m.$$eval(ROW, e => e.length);
   check('long tail adds 25 rows', more === info.rows + 25, more);
-  check('long tail says how many are left', /^Show 25 more \d+ left$/.test(await m.$eval('#decks-longtail-btn', e => e.textContent)));
-  const total = Number((await m.$eval('#decks-longtail-all', e => e.textContent)).match(/^Show all (\d+) /)[1]);
+  check('long tail button keeps its words', /^Show 25 more$/.test((await m.$eval('#decks-longtail-btn', e => e.textContent)).trim()));
   await m.click('#decks-longtail-all');
-  check('one press opens the whole long tail', (await m.$$eval('tr.deck-row[data-archetype]', e => e.length)) === info.rows + total && /tail=all/.test(m.url()), total);
+  const ranked = await m.evaluate(() => MetaScope.decksList.state.stats.filter(r => r.archetype !== 'Unknown').length);
+  const opened = await m.$$eval(ROW, e => e.length);
+  check('one press opens the whole list', opened === ranked && /tail=all/.test(m.url()), opened + ' of ' + ranked);
   await m.click('#decks-longtail-hide');
-  check('Hide closes the long tail', (await m.$$eval('tr.deck-row[data-archetype]', e => e.length)) === info.rows);
-  // expand
-  await m.click('tr.deck-row .row-expand');
+  check('Show fewer closes the long tail', (await m.$$eval(ROW, e => e.length)) === info.rows);
+  // expand: the opened row has its facts and four tiles two by two
+  await m.click(ROW + ' > summary');
+  await m.waitForTimeout(400);
   const open = await m.evaluate(() => {
-    const o = document.querySelector('tr.deck-row-detail:not([hidden])');
+    const o = document.querySelector('details.deck-row[open] .row-more');
     if (!o) return null;
-    const t = o.querySelector('.deck-pick--detail');
-    const tick = t ? t.getBoundingClientRect().height : 0;
-    return { tick, rest: o.getBoundingClientRect().height - (t ? tick + parseFloat(getComputedStyle(t).marginTop) : 0) };
+    const tiles = [...o.querySelectorAll('.act-tile')].filter(t => t.offsetParent).map(t => { const r = t.getBoundingClientRect(); return [Math.round(r.x), Math.round(r.y), Math.round(r.height), t.textContent.trim()]; });
+    return { facts: o.querySelectorAll('.row-facts > div').length, tiles };
   });
-  // v4: the detail also holds Into field and Versions.
-  // Loop 3 package Q: below them, the tick that picks a deck for side by side.
-  // Loop 4: one more line of 44 px, Copy list and Best 5 lists.
-  check('detail row 140 to 156 px above the tick', open !== null && open.rest >= 139.5 && open.rest <= 156, open && open.rest);
-  check('the tick is a 44 px target', open !== null && open.tick >= 44, open && open.tick);
-  await m.click('tr.deck-row:nth-of-type(3) .row-expand').catch(() => {});
-  const openCount = await m.$$eval('.row-expand[aria-expanded="true"]', e => e.length);
+  check('opened row holds six facts', open !== null && open.facts === 6, open && open.facts);
+  check('opened row: four tiles, two by two', open !== null && open.tiles.length === 4 && new Set(open.tiles.map(t => t[0])).size === 2 && new Set(open.tiles.map(t => t[1])).size === 2, open && JSON.stringify(open.tiles));
+  check('Compare is a tile of 72', open !== null && open.tiles.some(t => t[3] === 'Compare' && t[2] >= 72), open && JSON.stringify(open.tiles.map(t => t[2])));
+  await m.click(ROW + ':not([open]) > summary >> nth=1').catch(() => {});
+  const openCount = await m.$$eval('details.deck-row[open]', e => e.length);
   check('one detail open at a time', openCount === 1, openCount);
-  // sort by cut index tap
-  await m.click('th.col-cut');
-  const first = await m.$eval('tr.deck-row .cut-main', e => e.textContent);
-  check('tap cut header sorts desc', parseFloat(first) >= 1.0, first);
-  // chips
-  await m.click('[data-chip="rising"]');
-  const risingRows = await m.$$eval('tr.deck-row[data-archetype] .deck-sub .trend-up', e => e.length);
-  const allRows = await m.$$eval('tr.deck-row[data-archetype]', e => e.length);
-  check('Rising chip filters to up trend', risingRows === allRows, risingRows + '/' + allRows);
-  // The two shares of a rising deck stay on one line; the head says what the second one is.
-  const twoLines = await m.$$eval('tr.deck-row[data-archetype] .deck-sub', e => e.filter(x => x.getBoundingClientRect().height > 20).length);
-  check('Rising: both shares on one line, "last 3" in the head', !twoLines && await m.$eval('#decks-table .m-hint', e => !!e.offsetParent && /last 3/.test(e.textContent)), twoLines);
-  await m.click('[data-chip="under2"]');
-  const u2 = await m.$$eval('tr.deck-row[data-archetype] .deck-sub', e => e.map(x => parseFloat(x.textContent)));
-  check('Under 2% chip: every row under 2', u2.every(v => v < 2), u2.length + ' rows');
-  const shown = await m.evaluate(() => MetaScope.decksList.state.stats.filter(r => r.usage_share < 2 && r.cut_slots >= 3 && r.cut_events >= 2).length);
-  const chipName = await m.$eval('[data-chip="under2"]', e => e.offsetParent ? e.textContent.trim() : 'hidden');
-  check('the chip keeps its name and its rule', u2.length === shown && /^Under 2% share/.test(chipName), chipName + ', rule gives ' + shown);
-  // v4: phone sort covers hidden columns, state sits in the address
-  await m.click('[data-chip="all"]');
-  await m.selectOption('#decks-sort', 'day2_conversion');
-  // The sorted value leads in the middle column, under its own head.
-  check('phone Sort by shows the sorted number', await m.$$eval('tr.deck-row .lead-main', e => e.length > 50 && e[0].offsetParent !== null));
-  check('phone head names the sorted value', (await m.$eval('#decks-table .th-lead', e => e.textContent)) === 'Day 2');
+  // sort through the sort chip
+  const num = () => m.$$eval('details.deck-row .row-num', e => e.map(x => parseFloat(x.textContent)).filter(n => !Number.isNaN(n)));
+  await m.selectOption('#decks-sort', 'cut_index'); await m.waitForTimeout(500);
+  const cut = await num();
+  check('Top 32 for its size sorts desc', cut.length > 1 && cut[0] >= 1.0 && cut[0] >= cut[1], cut.slice(0, 3).join(','));
+  await m.selectOption('#decks-sort', 'usage_share'); await m.waitForTimeout(400);
+  // filters in the sheet
+  const filter = async key => { await m.click('#decks-filters'); await m.waitForSelector('#decks-filter-sheet.is-open'); await m.click('#decks-filter-sheet [data-chip="' + key + '"]'); await m.waitForTimeout(600);
+    if (await m.$('#decks-filter-sheet.is-open')) { await m.keyboard.press('Escape'); await m.waitForTimeout(400); } };
+  await filter('rising');
+  const rising = await m.$$eval(ROW, e => e.map(x => x.dataset.archetype));
+  const upOnly = await m.evaluate(names => names.filter(n => { const r = MetaScope.decksList.pickRow(n); return !(r && r.trend && r.trend.direction === 'up'); }), rising);
+  check('Rising filters to up trend', rising.length > 0 && upOnly.length === 0, upOnly.join('|'));
+  check('the filter stays in the address', /chip=rising/.test(m.url()), m.url());
+  await filter('under2');
+  const u2 = await m.evaluate(ROW => [...document.querySelectorAll(ROW)].map(x => MetaScope.decksList.pickRow(x.dataset.archetype).usage_share), ROW);
+  check('Small, but in the top 32: every row under 2', u2.every(v => v < 2), u2.length + ' rows');
+  const rule = await m.evaluate(() => MetaScope.decksList.state.stats.filter(r => r.usage_share < 2 && r.cut_slots >= 3 && r.cut_events >= 2).length);
+  check('the filter keeps its name and its rule', u2.length === Math.min(rule, 10) || u2.length === rule, u2.length + ' shown, rule gives ' + rule);
+  await filter('all');
+  await m.selectOption('#decks-sort', 'day2_conversion'); await m.waitForTimeout(500);
+  check('the row shows the sorted number', (await num()).length >= 5);
+  check('the sort chip names the sorted value', /Day 2/.test(await m.$eval('#decks-sort', e => e.options[e.selectedIndex].textContent)));
   check('sort kept in the address', /sort=day2_conversion/.test(m.url()), m.url());
-  check('Unknown is never a ranked row', await m.$$eval('tr.deck-row[data-archetype="Unknown"]', e => e.length === 0));
+  check('Unknown is never a ranked row', await m.$$eval('details.deck-row[data-archetype="Unknown"]', e => e.length === 0));
   // Every fold of a deck page open: the page stays as wide as the phone.
   const ph = await (await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })).newPage();
   await ph.goto(base + '/decks/Slowking', { waitUntil: 'networkidle' });
@@ -99,26 +96,32 @@ const check = (n, ok, v) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (v !== 
   // desktop
   const dsk = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
   await dsk.goto(base + '/decks', { waitUntil: 'networkidle' });
-  await dsk.waitForSelector('tr.deck-row[data-archetype]');
-  const heads = await dsk.$$eval('#decks-table thead th', t => t.filter(x => x.offsetParent !== null).map(x => x.childNodes[0].textContent.trim()));
-  check('desktop headers', heads.join('|') === 'Deck|Players|Usage %|Win Rate|Vs this field|Cut index|Avg finish|Day 2 %|Consistency', heads.join('|'));
-  const rowH = await dsk.$eval('tr.deck-row[data-archetype]', e => e.getBoundingClientRect().height);
-  check('desktop row 52 px', Math.round(rowH) === 52, rowH);
-  const chipH = await dsk.$eval('#decks-chips .chip', e => e.getBoundingClientRect().height);
-  check('desktop chip 32 px', Math.round(chipH) === 32, chipH);
-  // The bar for two decks comes with the first tick and says what is missing.
+  await dsk.waitForSelector('details.deck-row[data-archetype]'); await dsk.waitForTimeout(800);
+  // Desktop: Row L with two numbers in 8 columns, the picked deck in 4.
+  const d = await dsk.evaluate(() => {
+    const row = document.querySelector('details.deck-row > summary'), list = document.querySelector('.p3-list'), rail = document.getElementById('decks-rail'), grid = document.querySelector('.p3-grid');
+    const tag = [...document.querySelectorAll('[data-decks-chips] .tag')].find(x => x.offsetParent);
+    return { nums: [...row.querySelectorAll('.row-num')].filter(x => x.offsetParent).length, share: list.getBoundingClientRect().width / grid.getBoundingClientRect().width,
+      rail: rail && rail.offsetParent ? rail.getBoundingClientRect().width / grid.getBoundingClientRect().width : 0, chip: tag ? tag.getBoundingClientRect().height : 0 };
+  });
+  check('desktop row holds two numbers', d.nums === 2, d.nums);
+  check('desktop list in 8 columns, picked deck in 4', d.share > 0.6 && d.share < 0.7 && d.rail > 0.28 && d.rail < 0.36, d.share.toFixed(2) + ' and ' + d.rail.toFixed(2));
+  check('desktop chip 40 px', Math.round(d.chip) === 40, d.chip);
+  // The bar for two decks comes with the first Compare and says what is missing.
   const bar = () => dsk.evaluate(() => { const b = document.getElementById('pick-bar'); return [!b.hidden && !!b.offsetParent || getComputedStyle(b).display !== 'none', document.getElementById('pick-names').textContent, document.getElementById('pick-go').disabled].join('|'); });
-  const tick = n => dsk.locator('#decks-table .deck-pick--row .deck-pick-box').nth(n).click();
+  const tick = async n => { await dsk.locator('details.deck-row > summary').nth(n).click(); await dsk.locator('#decks-rail .deck-pick').click(); };
   await tick(0); await dsk.waitForTimeout(400);
-  const one = await bar(); check('one tick: the bar asks for one more', /^true\|.+\. Pick one more to compare\|true$/.test(one), one);
+  const one = await bar(); check('one Compare: the bar asks for one more', /^true\|.+\. Pick one more to compare\|true$/.test(one), one);
   await tick(1); await dsk.waitForTimeout(400);
-  const both = await bar(); check('two ticks: the same bar, ready', /^true\|.+ and .+\|false$/.test(both), both);
+  const both = await bar(); check('two: the same bar, ready', /^true\|.+ and .+\|false$/.test(both), both);
   await tick(1); await tick(0); await dsk.waitForTimeout(500);
-  check('no tick: no bar', /^false/.test(await bar()), await bar());
+  check('none picked: no bar', /^false/.test(await bar()), await bar());
   // Small grey counts can be read: 4.5 to 1 or more.
-  const ratio = await dsk.$eval('#decks-table .band-thin', e => { const c = getComputedStyle(e), l = t => { const v = t.match(/[\d.]+/g).slice(0, 3).map(x => { x /= 255; return x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4; }); return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]; };
-    const a = l(c.color) + .05, b = l(c.backgroundColor) + .05; return Math.max(a, b) / Math.min(a, b); });
-  check('grey cut counts have contrast', ratio >= 4.5, ratio.toFixed(2));
+  const ratio = await dsk.evaluate(() => { const l = t => { const v = t.match(/[\d.]+/g).slice(0, 3).map(x => { x /= 255; return x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4; }); return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]; };
+    const bg = e => { for (; e; e = e.parentElement) { const c = getComputedStyle(e).backgroundColor, m = c.match(/[\d.]+/g); if (m && (m.length < 4 || +m[3] > .5)) return c; } return 'rgb(255,255,255)'; };
+    const all = [...document.querySelectorAll('.p3-list .item-desc, .p3-list .t-label, #decks-rail dt, .p3-cols span')].filter(e => e.offsetParent && e.textContent.trim());
+    return Math.min(21, ...all.map(e => { const a = l(getComputedStyle(e).color) + .05, b = l(bg(e)) + .05; return Math.max(a, b) / Math.min(a, b); })); });
+  check('grey counts and labels have contrast', ratio >= 4.5, ratio.toFixed(2));
   await browser.close();
   process.exit(failures ? 1 : 0);
 })();

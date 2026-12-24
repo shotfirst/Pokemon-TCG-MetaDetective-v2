@@ -1,0 +1,46 @@
+{# Best lists: one block for the deck page and /top (package P4). The lists are objects (js/list.js, css/list.css): the picked one stands in
+   front with its own foot. How many, which, and of which event: one button, one sheet. Law: study/COMPONENT-LOGIC.md. #}
+{% from "_icons.html" import icon %}
+{% import '_skeleton.html' as sk %}
+{% macro section(page, deck='', name='') %}
+<section class="mod best" id="best-lists" data-page="{{ page }}" data-object="module:best"{% if deck %} data-deck="{{ deck }}" data-name="{{ name or deck }}"{% endif %}{% if page == 'top' %} hidden{% endif %} aria-labelledby="best-headline">
+  {% if page == 'deck' %}
+  <nav class="p7-viewbar" aria-label="Compare card by card"><a class="btn btn-secondary btn-lg" data-does="back" href="/decks/{{ deck | urlencode }}#best-lists"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4L6 8l4 4"/></svg><span data-text>{{ name or deck }}</span></a><span class="t-label p7-viewbar-what">Compare cards</span></nav>
+  {% endif %}
+  <h2 class="t-heading" id="best-headline" tabindex="-1"><span class="skeleton best-wait"></span></h2>
+  <div class="best-bar"><button class="btn btn-secondary btn-lg" id="best-choose" type="button" data-does="over" aria-haspopup="dialog" aria-controls="best-choose-sheet">{{ icon('filter', 20, 'leading') }}<span data-text>Choose lists</span></button></div>
+  <div class="ref-lists" id="ref-lists"></div>
+  <div class="seg seg--lg seg--fill best-view" id="best-view" role="group" aria-label="Show">
+    <button class="seg-item" type="button" data-does="pick" data-view="cards" aria-pressed="true">Cards</button>
+    <button class="seg-item" type="button" data-does="pick" data-view="rounds" aria-pressed="false">Matchups</button>
+  </div>
+  <div id="best-body">{{ sk.rows(5, 'sk-best') }}</div>
+  {% if page == 'deck' %}
+  <div class="item-group rows rows--m best-other"><a class="item row-m" id="best-other" data-does="go" href="/decks/{{ deck|urlencode }}?view=lists"><span class="item-content"><span class="item-title">Lists from other events</span><span class="item-desc" id="best-other-sub">All divisions</span></span><span class="item-actions"><i class="row-chev row-chev--go" aria-hidden="true"></i></span></a></div>
+  {% endif %}
+</section>
+{% endmacro %}
+
+{% macro sheet(page) %}
+<div class="sheet" id="best-choose-sheet" role="dialog" aria-modal="true" aria-labelledby="best-choose-title" data-scope="none" hidden>
+  <div class="sheet-head"><h2 class="sheet-title" id="best-choose-title" tabindex="-1">Choose lists</h2><button class="sheet-close" type="button" data-does="close" aria-label="Close">&times;</button></div>
+  <div class="sheet-body best-choose">
+    <p class="t-label" id="best-size-lab">How many</p>
+    <div class="seg seg--lg seg--fill" id="best-size" role="group" aria-labelledby="best-size-lab">
+      <button class="seg-item" type="button" data-does="pick" data-size="3" aria-pressed="false">3 lists</button>
+      <button class="seg-item" type="button" data-does="pick" data-size="5" aria-pressed="true">5 lists</button>
+      <button class="seg-item" type="button" data-does="pick" data-size="8" aria-pressed="false">8 lists</button>
+    </div>
+    <p class="t-label" id="best-mode-lab">Which</p>
+    <div class="seg seg--lg seg--fill" id="best-slot" role="group" aria-labelledby="best-mode-lab">
+      <button class="seg-item" type="button" data-does="pick" data-mode="placed" aria-pressed="true">Best placed</button>
+      <button class="seg-item" type="button" data-does="pick" data-mode="alike" aria-pressed="false">Most alike</button>
+    </div>
+    {% if page == 'deck' %}
+    <label class="t-label" for="best-event">Event</label>
+    <select class="select best-event" id="best-event" data-does="pick" disabled><option>Newest event with lists</option></select>
+    {% endif %}
+  </div>
+  <div class="sheet-footer"><button class="btn btn-primary btn-xl btn-block" id="best-choose-done" type="button" data-does="commit"><span data-text>Show 5 lists</span></button></div>
+</div>
+{% endmacro %}

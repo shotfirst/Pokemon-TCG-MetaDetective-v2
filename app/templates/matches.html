@@ -1,3 +1,63 @@
-{% extends "players.html" %}
-{% set people_view = 'matches' %}
-{% set search_id = 'filter-keyword' %}
+{% extends "base.html" %}
+{# Who beat whom (package P6). A page of its own: the last final as a scene of two decks, then the rounds as rows with art.
+   Everything is drawn by MetaScope.matches in main.js; composition in css/pages/p6.css. #}
+{% from "_icons.html" import icon %}
+{% block content %}
+<div class="ma-page" id="people" data-mode="matches" data-view="matches">
+<header class="ma-top">
+  <h1 class="t-title" id="people-title">Matches</h1>
+  <nav class="tabs tabs--md" id="players-mode" aria-label="Players view">
+    <a class="tab" href="/players" data-mode="standings" data-does="pick">Standings</a>
+    <a class="tab" href="/matches" data-mode="matches" data-does="pick" aria-selected="true" aria-current="page">Matches</a>
+    <a class="tab" id="people-topcut" href="/top" data-does="pick">Top cut</a>
+  </nav>
+</header>
+
+{# The lead: the last final, or the record of the deck or the player that is picked. Its place is kept from the first frame. #}
+<div class="ma-lead" id="matches-lead"{% if request.args.get('round') or (request.args.get('q') and not request.args.get('archetype')) %} hidden{% endif %}>
+  <div class="ma-lead-main" id="matches-pick"><div class="skeleton ma-scene ma-scene--wait" aria-hidden="true"></div></div>
+  <div class="ma-side" id="matches-side"></div>
+</div>
+<section class="mod ma-names" id="matches-names" hidden></section>
+
+<section class="mod ma-list" aria-labelledby="people-count">
+  <div class="ma-bar">
+    <h2 class="t-heading" id="people-count" aria-live="polite">Latest matches</h2>
+    <div class="ma-find" id="ma-find"></div>
+    <button type="button" class="btn btn-secondary btn-lg" id="matches-more" data-does="filter" aria-haspopup="dialog" aria-controls="people-filters">{{ icon('filter') }}<span class="mm-say">Filters</span></button>
+  </div>
+  <div class="ma-tags" id="matches-tags" hidden></div>
+  <div id="people-state">
+    <div class="ma-skel" aria-hidden="true">{% for _ in range(6) %}<div class="ma-skel-row"><span class="skeleton"></span><span class="skeleton"></span><span class="skeleton"></span></div>{% endfor %}</div>
+  </div>
+  <div id="players-matches" hidden><div id="matches-list"></div></div>
+  <p class="t-label ma-shown" id="matches-shown"></p>
+  <button class="btn btn-secondary btn-xl btn-block" id="players-more" type="button" data-does="more" hidden>Show 25 more</button>
+</section>
+
+<section class="mod matches-low" id="matches-decks" hidden></section>
+<div class="mod" id="matches-notice" role="status" hidden></div>
+</div>
+
+{# The one filter sheet. It answers at once; its button says how many matches are left and closes it. #}
+<div class="sheet ma-filters" id="people-filters" role="dialog" aria-modal="true" aria-labelledby="ma-filters-title" data-scope="none" hidden>
+  <div class="sheet-head"><h2 class="sheet-title" id="ma-filters-title" tabindex="-1">Filters</h2>
+    <button class="sheet-close btn btn-icon btn-secondary btn-lg" type="button" data-does="close" aria-label="Close">{{ icon('close') }}</button></div>
+  <div class="sheet-body ma-fields">
+    <div id="ma-find-home"><label class="input-wrap" id="ma-search">{{ icon('search') }}<input type="search" id="filter-keyword" placeholder="Player or deck" aria-label="Player or deck" data-does="filter" autocomplete="off" /></label></div>
+    {% for id, label, first in [('filter-archetype', 'Deck', 'All decks'), ('filter-against', 'Against', 'All other decks'), ('filter-result', 'Result', 'All results'), ('filter-round', 'Round', 'All rounds'), ('filter-tournament', 'Event', 'All events')] %}
+    <div class="ma-field"{% if id == 'filter-against' %} hidden{% endif %}><span class="t-label" id="{{ id }}-l">{{ label }}</span>
+      <span class="select-wrap"><select id="{{ id }}" class="select" data-does="pick" aria-labelledby="{{ id }}-l"><option value="">{{ first }}</option></select>{{ icon('chevron-down') }}</span></div>
+    {% endfor %}
+    <p class="t-label" id="tournament-hint" hidden>The event is set at the top of the page.</p>
+  </div>
+  <div class="sheet-footer"><div class="acts">
+    <button type="button" class="btn btn-secondary btn-xl" id="ma-clear" data-does="filter" hidden>Clear filters</button>
+    <button type="button" class="btn btn-primary btn-xl" id="ma-done" data-does="commit">Show matches</button>
+  </div></div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>document.addEventListener('DOMContentLoaded', () => MetaScope.matches.init());</script>
+{% endblock %}

@@ -1,0 +1,50 @@
+{# Card art without a wait. The server writes the picture of every deck into the page
+   (2 KB packed, deck_art.py keeps the text ready), so no scene and no row waits for
+   /api/archetype-images, and the pictures of the first screen are asked for before
+   the numbers are in. mdArtUrl is the one rule for the size of a picture file. #}
+<script>
+(function () {
+  var base = 'https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/';
+  // On a test machine the stand-in pictures know only the plain address (mdArtSizes = true switches the sizes on).
+  if (window.mdArtSizes == null) window.mdArtSizes = !/^(localhost|127\.)/.test(location.hostname);
+  var phone = window.matchMedia('(max-width: 640px)').matches;
+  // The card site keeps every card 136 (_XS), 274 (_SM), 460 (_LG) and 734 wide (the plain scan).
+  // px = the width the whole card is drawn at. A phone holds many pictures at once: there 1.31 points
+  // for each px are enough for a face, and the file weighs a third.
+  window.mdArtUrl = function (url, px) {
+    if (!url || !px || !window.mdArtSizes || !/limitlesstcg[^/]*\/tpci\/.+_R_[A-Z]{2}\.png$/.test(url)) return url;
+    var w = px * Math.min(window.devicePixelRatio || 1, phone ? 1.31 : 2);
+    var size = w <= 136 ? '_XS' : w <= 274 ? '_SM' : w <= 460 ? '_LG' : '';
+    return size ? url.replace(/\.png$/, size + '.png') : url;
+  };
+  {% set art = page_art() %}{% if art %}
+  var full = function (s) { return /^https?:/.test(s) ? s : base + s + '_R_EN.png'; };
+  var short = {{ art.all }}, all = window.mdArt = {};
+  for (var n in short) {
+    var url = full(short[n][0]), m = /\/([^/]+)_0*([^/_]+)_R_EN\.png$/.exec(url);
+    all[n] = { card_image_url: url, card_hint: short[n][1] ? { card_name: short[n][1], card_set: m && m[1], card_number: m && m[2] } : null };
+  }
+  try {
+    var first = {{ art.first }}, q = new URLSearchParams(location.search), S = sessionStorage, L = localStorage;
+    var DIV = /^(all|masters|seniors|juniors)$/, div = (q.get('division') || '').toLowerCase();
+    if (!DIV.test(div)) div = [S.getItem('mdDivision'), L.getItem('mdDivision')].filter(function (d) { return DIV.test(d); })[0] || 'masters';
+    // Only for the view a page opens on: another event, a search or a list shows other decks first.
+    var bare = !['t', 'q', 'archetype', 'deck', 'tournament', 'view', 'sort', 'chip', 'round', 'result', 'd'].some(function (k) { return q.get(k); });
+    var stored = S.getItem('mdTournamentIds') || L.getItem('mdTournamentIds') || '[]';
+    var mine = {{ (request.endpoint == 'home')|tojson if request else 'false' }} && L.getItem('mdMyDeck');
+    if (first && bare && !mine && stored === '[]' && S.getItem('mdScope') !== 'last6w') {
+      var px = { scene: phone ? 330 : 640, tile: phone ? 312 : 320, row: phone ? 200 : 130 }, asked = {};
+      (first[div] || []).forEach(function (f, i) {
+        var u = mdArtUrl(full(f[0]), px[f[1]]);
+        if (asked[u]) return;
+        asked[u] = 1;
+        var l = document.createElement('link');
+        l.rel = 'preload'; l.as = 'image'; l.href = u;
+        l.setAttribute('fetchpriority', i ? 'auto' : 'high');
+        document.head.appendChild(l);
+      });
+    }
+  } catch (e) { /* storage is closed: the page asks for its pictures itself */ }
+  {% endif %}
+})();
+</script>

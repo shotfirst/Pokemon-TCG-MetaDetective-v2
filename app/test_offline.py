@@ -50,6 +50,6 @@ def test_nothing_private_or_live_is_ever_kept():
 
 def test_own_page_needs_only_files_with_a_stamp():
     html = client.get("/offline").get_data(as_text=True)
-    assert "You're offline" in html
+    assert "You are offline" in html   # words of study/copy.json
     files = re.findall(r'(?:src|href)="(/static/[^"]+)"', html)
     assert files and all("?v=" + web._STATIC_VERSION in f for f in files)

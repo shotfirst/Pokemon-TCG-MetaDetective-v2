@@ -1,136 +1,159 @@
 {% extends "base.html" %}
 {% block title %}{{ 'Players without a list' if archetype == 'Unknown' else display_name or archetype }} · MetaDetective{% endblock %}
-{% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/page-deck.css') }}?v={{ static_v }}" /><link rel="stylesheet" href="{{ url_for('static', filename='css/page-deck-build.css') }}?v={{ static_v }}" /><link rel="stylesheet" href="{{ url_for('static', filename='css/page-matchups.css') }}?v={{ static_v }}" /><link rel="stylesheet" href="{{ url_for('static', filename='css/page-deck-cards.css') }}?v={{ static_v }}" /><link rel="stylesheet" href="{{ url_for('static', filename='css/page-deck-best.css') }}?v={{ static_v }}" />{% endblock %}
+{% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/page-deck.css') }}?v={{ static_v }}" /><link rel="stylesheet" href="{{ url_for('static', filename='css/page-deck-build.css') }}?v={{ static_v }}" /><link rel="stylesheet" href="{{ url_for('static', filename='css/page-matchups.css') }}?v={{ static_v }}" /><link rel="stylesheet" href="{{ url_for('static', filename='css/page-deck-cards.css') }}?v={{ static_v }}" /><link rel="stylesheet" href="{{ url_for('static', filename='css/page-deck-best.css') }}?v={{ static_v }}" />
+<link rel="stylesheet" href="{{ url_for('static', filename='css/pages/p4.css') }}?v={{ static_v }}" />{% endblock %}
 {% block content %}
+{% from "_icons.html" import icon %}
+{% import '_best_lists.html' as best %}
+{# After every shared sheet (art.css and space.css follow the page's own block in base.html), so this page's rules are the last word. #}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/page-deck-ref.css') }}?v={{ static_v }}" />
+<link rel="stylesheet" href="{{ url_for('static', filename='css/pages/p1.css') }}?v={{ static_v }}" />
+{# The scene's picture is asked for with the page itself (found by the browser's first scan), not after the numbers. #}
+{% if scene_art %}<link rel="preload" as="image" href="{{ scene_art }}" fetchpriority="high" />{% endif %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/pages/p7.css') }}?v={{ static_v }}" />
+<script>/* Before the first frame: a full view with its own address (?view=edit, ?view=compare) shows only its own part. */ (function () { var m = /[?&]view=(edit|compare)(?:&|$)/.exec(location.search); if (m) document.getElementById('main').classList.add('is-view', 'view-' + m[1]); })();</script>
 {% import '_skeleton.html' as sk %}
 {% if archetype == 'Unknown' %}<script>/* Before the first frame: this page is a head and two cards. */ document.getElementById('main').classList.add('is-unknown');</script>{% endif %}
-<!-- The head stands on the same 7 and 5 as the page: who it is and what you can do, beside the answer. -->
-<div class="ds-grid ds-ent deck-top">
-<section class="card ds-ent-id" id="deck-vitals-hero">
-  <div class="dvh-left"><img class="ds-art ds-art--lg dvh-card-img" id="dvh-card-img" width="245" height="342" fetchpriority="high" alt="" aria-hidden="true" /></div>
-  <div class="ds-ent-text dvh-center">
-    <a class="back-link dvh-back" href="/decks?chip=all"><svg class="dvh-back-chev" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4L6 8l4 4"/></svg>All decks<span class="dvh-back-pos" id="deck-position"></span></a>
-    <h1 class="ds-h1 dvh-archetype" id="deck-title">{{ 'Players without a list' if archetype == 'Unknown' else display_name or archetype }}</h1>
-    <p class="disambig" id="deck-alias" hidden></p>
-    <p class="dvh-sub" id="deck-summary"><span class="skeleton dvh-skel"></span></p>
-    <p class="dvh-sample" id="deck-sample">&nbsp;</p>
-    <p class="record-line" id="record-line">&nbsp;</p>
-    <p class="deck-beats" id="deck-beats">&nbsp;</p>
-  </div>
-  <div class="ds-ent-nav dvh-right">
-    <button class="ds-tile deck-nav-card deck-nav-card--prev" id="deck-prev-btn" type="button" aria-label="Previous deck" disabled>
-      <img class="ds-art dnc-thumb" id="deck-prev-thumb" width="245" height="342" alt="" aria-hidden="true" />
-      <span class="dnc-body"><span class="ds-lab">Previous</span><span class="dnc-name" id="deck-prev-label"></span></span>
+<!-- 0 The page bar (COMPONENT-LOGIC: back and step act on the page): back names the place; previous and next carry the neighbour's art. -->
+<nav class="ref-bar" aria-label="Decks">
+  <a class="btn btn-secondary btn-lg back-link dvh-back" data-does="back" href="/decks?chip=all"><svg class="dvh-back-chev" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4L6 8l4 4"/></svg><span data-text>All decks</span></a>
+  <span class="ref-bar-pos dvh-back-pos" id="deck-position"></span>
+  <div class="ds-ent-nav dvh-right ref-bar-nav">
+    <button class="btn btn-secondary btn-icon btn-lg deck-nav-card deck-nav-card--prev" id="deck-prev-btn" type="button" data-does="step" aria-label="Previous deck" disabled>
       <svg class="dnc-arrow" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4L6 8l4 4"/></svg>
+      <img class="dnc-thumb" id="deck-prev-thumb" width="245" height="342" alt="" aria-hidden="true" />
+      <span class="dnc-body"><span class="ds-lab">Previous</span><span class="dnc-name" id="deck-prev-label"></span></span>
     </button>
-    <button class="ds-tile deck-nav-card deck-nav-card--next" id="deck-next-btn" type="button" aria-label="Next deck" disabled>
-      <img class="ds-art dnc-thumb" id="deck-next-thumb" width="245" height="342" alt="" aria-hidden="true" />
+    <button class="btn btn-secondary btn-icon btn-lg deck-nav-card deck-nav-card--next" id="deck-next-btn" type="button" data-does="step" aria-label="Next deck" disabled>
+      <img class="dnc-thumb" id="deck-next-thumb" width="245" height="342" alt="" aria-hidden="true" />
       <span class="dnc-body"><span class="ds-lab">Next</span><span class="dnc-name" id="deck-next-label"></span></span>
       <svg class="dnc-arrow" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg>
     </button>
   </div>
-  <button class="btn dvh-vbtn" id="deck-versions-btn" type="button" aria-haspopup="dialog"{{ '' if has_versions else ' hidden' }}>
-    <span class="dvv-name" id="deck-versions-name"></span><span class="dvv-sub" id="deck-versions-sub"></span>
-    <svg class="chev" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg>
-  </button>
-  <div class="dvh-chips" id="deck-version-chips" role="group" aria-label="Versions of this deck"{{ '' if has_versions else ' hidden' }}></div>
+</nav>
+<!-- The deck head is one object: scene, facts, and the deck's own actions in its foot. -->
+<section class="ref-head" data-object="deck:{{ archetype }}" aria-labelledby="deck-title">
+<!-- 1 The scene: who this is and the one answer. Ground level: nothing on it is pressed. -->
+<header class="ref-scene"{% if archetype != 'Unknown' %} data-art-scene="#dvh-card-img" data-art-bleed data-art-room data-art-name="{{ display_name or archetype }}" data-art-remember="{{ display_name or archetype }}"{% endif %} id="deck-vitals-hero">
+  <div class="ref-scene-say">
+    <h1 class="dvh-archetype" id="deck-title">{{ 'Players without a list' if archetype == 'Unknown' else display_name or archetype }}</h1>
+    <p class="disambig" id="deck-alias" hidden></p>
+    <p class="ref-answer" id="ref-answer"><span class="ref-num" id="ref-num">&mdash;</span><span class="ref-num-lab" id="ref-num-lab">wins against the field</span></p>
+  </div>
+  <div class="dvh-left ref-scene-cards" aria-hidden="true"><img class="ds-art ds-art--lg dvh-card-img" id="dvh-card-img" width="245" height="342" fetchpriority="high" loading="eager" decoding="async"{% if scene_art %} src="{{ scene_art }}"{% endif %} alt="" /></div>
+</header>
+<!-- 2 Three facts: plain numbers, no face (a fact is not an act). One i at the right end explains all three. art-ref.js fills them from The numbers. -->
+<div class="ref-facts3" id="ref-facts3" role="group" aria-label="The deck in three numbers">
+  <p class="ref-fact"><b id="ref-fact-tier">&mdash;</b><span>overall</span></p>
+  <p class="ref-fact"><b id="ref-fact-share">&mdash;</b><span>of the field</span></p>
+  <p class="ref-fact"><b id="ref-fact-day2">&mdash;</b><span>make Day 2</span></p>
+  <button class="btn btn-secondary btn-icon btn-lg" id="ref-facts-why" type="button" data-does="why" aria-haspopup="dialog" aria-label="How these numbers are counted" title="How these numbers are counted"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/></svg></button>
+</div>
+<!-- 3 The deck's own actions, in its foot: whose list as a line, one primary, three equal action tiles right under it. -->
+<div class="ref-actions acts acts--1" id="deck-actions" role="group" aria-label="A list of this deck in hand">
+  <p class="ref-best-line">Best list: <span class="da-whose">&nbsp;</span></p>
+  <button class="btn btn-primary btn-xl btn-block" id="da-copy" type="button" data-does="copy" disabled><span class="da-label" data-text>Copy best list</span></button>
+  <div class="act-tiles">
+    <a class="act-tile" id="da-best" data-does="go" href="#best-lists"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6h.01M4 12h.01M4 18h.01"/></svg><span data-label>Best 5 lists</span></a>
+    <a class="act-tile" id="da-edit" data-does="edit" href="?view=edit"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg><span data-label>Edit</span></a>
+    <button class="act-tile" id="deck-pin" type="button" data-does="pin" aria-pressed="false">
+      <svg class="pin-off" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4h6l-1 6 3 3H7l3-3z"/><path d="M12 13v7"/></svg>
+      <svg class="pin-on" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+      <span class="pin-text" data-label>Pin deck</span>
+    </button>
+  </div>
+</div>
 </section>
 
-<div class="ds-actions deck-actions" id="deck-actions" role="group" aria-label="A list of this deck in hand">
-  <button class="btn btn-primary" id="da-copy" type="button" disabled><span class="da-label">Copy best list</span><span class="btn-sub da-whose">&nbsp;</span></button>
-  <a class="btn" id="da-best" href="#best-lists">Best 5 lists</a>
-  <button class="btn" id="da-edit" type="button" disabled>Edit</button>
-  <button class="btn" id="deck-pin" type="button" aria-pressed="false">
-    <svg class="pin-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4h6l-1 6 3 3H7l3-3z"/><path d="M12 13v7"/></svg>
-    <svg class="pin-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
-    <span class="pin-text">Pin deck</span>
-  </button>
-</div>
-
-<section class="card ds-ent-say" id="deck-say" aria-label="Deck verdict">
-  <div class="ds-verdict" id="verdict-strip">
-    <button class="ds-stat ds-lead verdict-tile" type="button" data-explain="field"><span class="ds-val" id="verdict-field">&mdash;</span><span class="ds-lab verdict-label" id="verdict-field-label">vs the field (weighted)</span></button>
-    <div class="ds-quietstats">
-      <button class="ds-stat verdict-tile" type="button" data-explain="tier"><span class="ds-val" id="verdict-tier">&mdash;</span><span class="ds-lab verdict-label">by share and results</span></button>
-      <button class="ds-stat verdict-tile" type="button" data-explain="trend"><span class="ds-val" id="verdict-trend">&mdash;</span><span class="ds-lab verdict-label" id="verdict-trend-label">field share, last 3 events</span></button>
-      <button class="ds-stat verdict-tile" type="button" data-explain="day2"><span class="ds-val" id="verdict-day2">&mdash;</span><span class="ds-lab verdict-label">make Day 2</span></button>
-    </div>
-  </div>
-  <div class="record-block" id="record-block">
-    <div class="record-top">
-      <span class="ds-label">Raw win rate by division</span>
-      <a class="btn-link" id="compare-link" href="/compare?archetype={{ archetype | urlencode }}">Compare divisions</a>
-    </div>
-    <div class="ds-parts division-strip" id="division-strip" role="group" aria-label="This deck by division">
-      <button class="ds-tile division-cell" type="button" data-division="masters"><span class="div-chip div-chip--masters">Masters</span><span class="div-cell-text"><span class="skeleton div-cell-skel"></span></span></button>
-      <button class="ds-tile division-cell" type="button" data-division="seniors"><span class="div-chip div-chip--seniors">Seniors</span><span class="div-cell-text"><span class="skeleton div-cell-skel"></span></span></button>
-      <button class="ds-tile division-cell" type="button" data-division="juniors"><span class="div-chip div-chip--juniors">Juniors</span><span class="div-cell-text"><span class="skeleton div-cell-skel"></span></span></button>
-    </div>
-  </div>
+<!-- 4 What it beats and what beats it: one heading that says it, two tiles a side (ground: tiles-2). deck-p1.js draws them. -->
+<section class="ref-mod" id="ref-beats" data-object="module:beats" aria-labelledby="ref-beats-h" hidden>
+  <h2 class="t-heading" id="ref-beats-h">Best and worst matchups</h2>
+  <p class="deck-beats is-waiting" id="deck-beats" hidden>&nbsp;</p>
+  <div class="tiles-2 p1-pairs" id="ref-pairs"></div>
 </section>
-</div>
 <div class="ds-grid" id="unknown-deck-note" role="note" hidden></div>
 <div id="deck-error" hidden></div>
 
 <div class="ds-grid deck-columns">
-<section class="card ds-c7" id="matchup-signals">
-  <div class="card-head">
-    <h2 class="section-title"><span class="eyebrow">Your matchups</span><span class="headline" hidden></span><span class="headline-sub" hidden></span></h2>
-    <div class="seg-toggle grain-toggle" role="group" aria-label="Group opponents by">
-      <button class="seg-btn is-active" type="button" data-grain="family" aria-pressed="true">Families</button>
-      <button class="seg-btn" type="button" data-grain="variant" aria-pressed="false">Versions</button>
+<section class="ref-mod" id="matchup-signals" data-object="module:rounds" aria-labelledby="ref-rounds-h">
+  <h2 class="section-title ref-src"><span class="eyebrow">Your matchups</span><span class="headline" hidden></span><span class="headline-sub" hidden></span></h2>
+  <!-- 5 Your rounds: the heading is the finding, the bar, one way on to the full view. -->
+  <div class="p1-head"><h2 class="t-heading" id="ref-rounds-h">Your rounds</h2>
+    <button class="btn btn-secondary btn-icon btn-lg" id="p1-rounds-why" type="button" data-does="why" aria-haspopup="dialog" aria-label="How the wins spread" title="How the wins spread" hidden><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/></svg></button></div>
+  <div class="g12 p1-level">
+    <div class="c8 p1-col">
+      <div class="rounds" id="rounds-strip"><div class="rounds-head"><h3>Your rounds</h3></div><span class="skel-row rounds-skel"></span></div>
+      <dl class="facts facts--flat p1-wide" id="p1-round-facts" hidden></dl>
+      <a class="btn btn-secondary btn-xl btn-block see-all" id="ref-rounds-more" data-does="go" data-p1-view="rounds" href="?view=rounds">Who you will meet</a>
     </div>
+    <div class="c4 p1-col p1-wide" id="p1-meet"></div>
   </div>
-  <div class="rounds" id="rounds-strip"><div class="rounds-head"><h3>Your rounds</h3></div><span class="skel-row rounds-skel"></span></div>
-  <div id="signals-body">{{ sk.rows(12, 'sk-signals') }}</div>
 </section>
-<script>/* Before the first frame: on a phone the rates by division stand under the matchups. */
-(function () {
-  var block = document.getElementById('record-block'), say = document.getElementById('deck-say'), under = document.getElementById('matchup-signals');
-  var phone = window.matchMedia('(max-width: 640px)'), place = function () { (phone.matches ? under : say).appendChild(block); };
-  place(); if (phone.addEventListener) phone.addEventListener('change', place);
-})();</script>
 
-<section class="card ds-c5" id="build-section">
+<!-- 6 Matchups: five rows that open in place, then the full view. -->
+<section class="ref-mod" id="ref-matchups" data-object="module:matchups" aria-labelledby="ref-matchups-h">
+  <h2 class="t-heading" id="ref-matchups-h">Matchups</h2>
+  <div class="seg seg--lg seg--fill seg-toggle grain-toggle p1-seg" role="group" aria-label="Group opponents by">
+    <button class="seg-item seg-btn is-active" type="button" data-does="pick" data-grain="family" aria-pressed="true">Families</button>
+    <button class="seg-item seg-btn" type="button" data-does="pick" data-grain="variant" aria-pressed="false">Versions</button>
+  </div>
+  <div id="signals-body">{{ sk.rows(5, 'sk-signals') }}</div>
+</section>
+
+<section class="ref-mod" id="build-section">
+  <nav class="p7-viewbar" aria-label="Your list"><a class="btn btn-secondary btn-lg" id="p7-back" data-does="back" href="/decks/{{ archetype | urlencode }}"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4L6 8l4 4"/></svg><span data-text>{{ display_name or archetype }}</span></a><span class="t-label p7-viewbar-what">Your list</span></nav>
+{% if request.args.get('view') == 'edit' %}
+  {# ?view=edit, the editor: the list is the page itself. Phone: title, cards, the counter as the fixed foot. Desktop: cards in 8 columns, and in 4 the list's own column that stays in view: title, counter with Fill and Copy, what was done with its way back, the tiles, Reset apart. #}
+  <div class="p7-edit">
+    <div class="p7-edit-main" data-object="list:cards">
+      <div id="consensus-list">{{ sk.rows(14, 'sk-core') }}</div>
+    </div>
+    <aside class="p7-edit-side card" data-slot="card" data-object="list:yours" aria-label="Your list">
+      <div class="card-head">
+    <h2 class="section-title"><span class="eyebrow">Start your list</span><span class="headline" hidden></span></h2>
+  </div>
+      <div id="p7-bar-host"></div>
+      <div class="acts acts--1 build-actions" role="group" aria-label="Your list">
+        <button class="btn btn-primary btn-xl btn-block" id="copy-consensus-btn" hidden type="button" data-does="copy" disabled>Copy list</button>
+        <div class="act-tiles">
+          <button class="act-tile" id="share-build-btn" type="button" data-does="share" disabled><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4M8 8l4-4 4 4"/><path d="M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/></svg><span data-label>Share</span></button>
+          <button class="act-tile" id="download-consensus-btn" type="button" data-does="save" hidden disabled><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.5"/><path d="M21 16l-5-5-8 8"/></svg><span class="act-tile-label" data-label>Save image</span></button>
+          <button class="act-tile" id="core-gallery" type="button" data-does="over" aria-haspopup="dialog" disabled><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="11" height="15" rx="2"/><path d="M8 3h9a2 2 0 0 1 2 2v12"/></svg><span class="act-tile-label" data-label>Cards</span></button>
+        </div>
+      </div>
+      <div id="p7-reset-host"></div>
+    </aside>
+  </div>
+{% else %}
   <div class="card-head">
     <h2 class="section-title"><span class="eyebrow">Start your list</span><span class="headline" hidden></span></h2>
   </div>
-  <div id="consensus-list">{{ sk.rows(14, 'sk-core') }}</div>
-  <div class="btn-row build-actions">
-    <button class="btn btn-ghost" id="copy-consensus-btn" type="button" disabled>Copy list</button>
-    <button class="btn btn-ghost" id="share-build-btn" type="button" disabled>Share</button>
-    <button class="btn btn-ghost" id="download-consensus-btn" type="button" hidden disabled>Save image</button>
-    <button class="btn btn-ghost" id="core-gallery" type="button" disabled>Card view</button>
-  </div>
-</section>
-
-<!-- Best lists: all 12 columns on desktop. pg4 owns everything inside this section. -->
-<section class="card ds-c12 best" id="best-lists" data-deck="{{ archetype }}" data-name="{{ display_name or archetype }}">
-  <div class="best-head">
-    <h2 class="section-title best-title"><span class="ds-label eyebrow" id="best-eyebrow">Best lists</span><span class="headline" id="best-headline"><span class="skeleton best-wait"></span></span></h2>
-    <div class="best-controls">
-      <select class="select best-event" id="best-event" aria-label="Event" disabled><option>Newest event with lists</option></select>
-      <div class="seg-toggle best-size" id="best-size" role="group" aria-label="How many lists">
-        <button class="seg-btn" type="button" data-size="3" aria-pressed="false">3</button>
-        <button class="seg-btn is-active" type="button" data-size="5" aria-pressed="true">5</button>
-        <button class="seg-btn" type="button" data-size="8" aria-pressed="false">8</button>
-      </div>
-      <div class="best-modes" id="best-slot">
-        <div class="seg-toggle" role="group" aria-label="Which lists">
-          <button class="seg-btn is-active" type="button" data-mode="placed" aria-pressed="true">Best placed</button>
-          <button class="seg-btn" type="button" data-mode="alike" aria-pressed="false">Most alike</button>
-        </div>
-        <div class="seg-toggle" role="group" aria-label="Show">
-          <button class="seg-btn is-active" type="button" data-view="cards" aria-pressed="true">Cards</button>
-          <button class="seg-btn" type="button" data-view="rounds" aria-pressed="false">Matchups</button>
+  <!-- The builder's list is one object (shadcn card): the wall, the count with Fill on it, and its own actions in its foot. -->
+  <article class="card listcard listcard--own" data-slot="card" data-object="list:yours" aria-label="Your list">
+    <div class="card-content" data-slot="card-content">
+      <div id="consensus-list">{{ sk.rows(14, 'sk-core') }}</div>
+      <button class="btn btn-secondary btn-xl btn-block" id="ref-wall-more" type="button" data-does="more" aria-expanded="false" aria-controls="consensus-list" hidden><span data-label>See all cards</span></button>
+    </div>
+    <div class="card-footer" data-slot="card-footer">
+      <div class="acts acts--1 build-actions" role="group" aria-label="Your list">
+        <button class="btn btn-primary btn-xl btn-block" id="copy-consensus-btn" type="button" data-does="copy" disabled>Copy list</button>
+        <div class="act-tiles">
+          <a class="act-tile" id="p7-edit" data-does="edit" href="?view=edit"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg><span data-label>Edit</span></a>
+          <button class="act-tile" id="share-build-btn" type="button" data-does="share" disabled><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4M8 8l4-4 4 4"/><path d="M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/></svg><span data-label>Share</span></button>
+          <button class="act-tile" id="download-consensus-btn" type="button" data-does="save" hidden disabled><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.5"/><path d="M21 16l-5-5-8 8"/></svg><span class="act-tile-label" data-label>Save image</span></button>
+          <button class="act-tile" id="core-gallery" type="button" data-does="over" aria-haspopup="dialog" disabled><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="11" height="15" rx="2"/><path d="M8 3h9a2 2 0 0 1 2 2v12"/></svg><span class="act-tile-label" data-label>Cards</span></button>
         </div>
       </div>
     </div>
-  </div>
-  <div id="best-body">{{ sk.rows(9, 'sk-best') }}</div>
-  <details class="ds-acc best-more" id="best-more">
-    <summary>Lists from other events and divisions</summary>
-<section class="card" id="featured-lists">
+  </article>
+{% endif %}
+</section>
+
+<!-- Best lists: all 12 columns on desktop. pg4 owns everything inside this section. -->
+{{ best.section('deck', archetype, display_name or archetype) }}
+<!-- The lists that differ and every Day 2 list live in the view /decks/<deck>?view=lists (P4); here they wait unseen, so the scripts that fill them stay as they are. -->
+<div class="best-store" id="best-store" hidden>
+<section class="ref-in" id="featured-lists">
   <div class="card-head">
     <h2 class="section-title"><span class="eyebrow">Real Day 2 lists</span><span class="headline" hidden></span></h2>
     <div class="seg-toggle lists-view" id="lists-view" role="group" aria-label="Show the lists as" hidden>
@@ -142,51 +165,144 @@
   <button class="btn btn-ghost btn-block" id="players-browse" type="button" disabled>Browse all lists</button>
   <select id="player-select" class="select sr-only-select" aria-label="Choose a Day Two player"></select>
 </section>
-  </details>
-</section>
+</div>
 
-<section class="card ds-c12" id="version-section">
+<div class="g12 p1-level p1-pair">
+<section class="ref-mod c6" id="version-section" data-object="module:versions">
   <div class="card-head">
     <h2 class="section-title"><span class="eyebrow">Pick your version</span><span class="headline" hidden></span></h2>
   </div>
   <div id="version-body">{{ sk.rows(3, 'sk-version') }}</div>
+  <!-- All versions of the deck: one way on, last in the section. -->
+  <button class="btn btn-secondary btn-xl btn-block see-all dvh-vbtn" id="deck-versions-btn" type="button" data-does="over" aria-haspopup="dialog"{{ '' if has_versions else ' hidden' }}>
+    <span class="dvv-name" id="deck-versions-name"></span><span class="dvv-sub" id="deck-versions-sub" hidden></span>
+  </button>
+  <div class="dvh-chips" id="deck-version-chips" role="group" aria-label="Versions of this deck" hidden></div>
 </section>
-
-<section class="card ds-c6" id="day2-delta">
-  <details id="day2-delta-details">
-    <summary id="day2-delta-summary">Day 2 changes</summary>
-    <p class="muted card-sub">Cards that gained or lost ground among lists that made Day 2.</p>
-    <div id="day2-delta-body"></div>
-  </details>
-</section>
-
-<section class="card ds-c6" id="deck-details">
-  <details id="deck-details-details">
-    <summary>The full numbers</summary>
-    <p class="muted card-sub">Where players finished and what the deck is made of. The cut is the top 32 of each division.</p>
-    <div class="stat-grid" id="deck-stat-grid"></div>
-    <div class="deck-viz-grid">
-      <div class="viz-tile" id="viz-standings-tile">
-        <div class="viz-tile-head">
-          <h3>Where it finishes</h3>
-          <div class="seg-toggle viz-toggle" id="standings-view-toggle" role="tablist" aria-label="Standings view">
-            <button class="seg-btn is-active" data-mode="bar" role="tab" aria-selected="true">Bar</button>
-            <button class="seg-btn" data-mode="table" role="tab" aria-selected="false">Table</button>
-          </div>
-        </div>
-        <div id="viz-standings-bar" class="viz-chart"></div>
-        <div id="viz-standings-table" class="viz-table-wrap" hidden></div>
-        <p class="muted viz-foot" id="viz-standings-foot">How this deck's players finished across all tracked events.</p>
-      </div>
-      <div class="viz-tile" id="viz-cardtype-tile">
-        <div class="viz-tile-head"><h3>The average 60 cards</h3></div>
-        <div id="viz-cardtype-donut" class="viz-chart"></div>
-        <p class="muted viz-foot">Averaged across every submitted decklist.</p>
-      </div>
-    </div>
-  </details>
+<!-- Wide screens: what Day 2 players changed stands here, beside the versions (deck-p1.js moves the one block). Phone: inside The numbers. -->
+<section class="ref-mod c6 p1-wide" id="p1-day2-slot" data-object="module:day2" aria-labelledby="p1-day2-h">
+  <h2 class="t-heading" id="p1-day2-h">What Day 2 players changed</h2>
+  <div id="p1-day2-home"></div>
 </section>
 </div>
+
+
+<!-- 9 The numbers: every fact that explains or proves, closed. -->
+<div class="ref-mod" id="p1-numbers-mod">
+<div class="item-group rows folds p1-numbers" data-object="module:numbers">
+<details class="fold" id="ref-numbers">
+  <summary class="item" data-does="fold"><span class="item-content"><span class="item-title">The numbers</span><span class="item-desc">Tier, share, Day 2, record, divisions</span></span><span class="item-actions"><i class="row-chev" aria-hidden="true"></i></span></summary>
+  <div class="fold-body p1-proof">
+    <!-- Three groups of facts (wide: three columns). deck-p1.js writes them from the deck's own answer. -->
+    <div class="g12 p1-groups" id="p1-numbers"></div>
+    <div id="p1-left">
+    <section class="p1-block" id="record-block" aria-labelledby="p1-div-h">
+      <h3 class="t-strong" id="p1-div-h">By division</h3>
+      <dl class="facts facts--flat" id="p1-division-facts"></dl>
+      <p class="t-label mod-line" id="p1-division-line" hidden></p>
+      <div class="seg seg--lg seg--fill seg-toggle division-strip" id="division-strip" role="group" aria-label="Show this page for">
+        <button class="seg-item seg-btn division-cell" type="button" data-does="pick" aria-pressed="false" data-division="masters">Masters</button>
+        <button class="seg-item seg-btn division-cell" type="button" data-does="pick" aria-pressed="false" data-division="seniors">Seniors</button>
+        <button class="seg-item seg-btn division-cell" type="button" data-does="pick" aria-pressed="false" data-division="juniors">Juniors</button>
+      </div>
+    </section>
+    <section id="p1-count" aria-labelledby="p1-count-h">
+      <h3 class="t-strong" id="p1-count-h">How we count</h3>
+      <p class="t-body p1-note">The expected win rate weighs each matchup by how often that deck is met. A matchup is called clear from 100 games when the gap to 50% is more than chance gives. Blue is a rate above 50%, orange one below, grey is too close or too few games to call. The top cut is the best 32 places of each division at an event.</p>
+    </section>
+    <div class="p1-halves p1-ways">
+      <a class="btn btn-secondary btn-lg" id="compare-link" data-does="go" href="/compare?archetype={{ archetype | urlencode }}">Compare divisions</a>
+      <a class="btn btn-secondary btn-lg" id="deck-matches-link" data-does="go" href="/matches?deck={{ archetype | urlencode }}">See the matches</a>
+    </div>
+    </div>
+    <div class="p1-block" id="p1-day2-back">
+<section class="p1-block" id="day2-delta">
+  <h3 class="t-strong">What Day 2 players changed</h3>
+  <div id="day2-delta-body"></div>
+</section>
+    </div>
+    <section class="p1-block" id="p1-finish" aria-labelledby="p1-finish-h" hidden>
+      <h3 class="t-strong" id="p1-finish-h">Where it finishes</h3>
+      <div class="seg seg--lg seg--fill seg-toggle" id="p1-finish-view" role="group" aria-label="Show as">
+        <button class="seg-item seg-btn is-active" type="button" data-does="pick" data-mode="bar" aria-pressed="true">Bar</button>
+        <button class="seg-item seg-btn" type="button" data-does="pick" data-mode="table" aria-pressed="false">Table</button>
+      </div>
+      <div id="p1-finish-rows"></div>
+      <p class="t-label mod-line" id="p1-finish-note"></p>
+    </section>
+    <!-- What main.js still writes its numbers into; read by the parts above and by the scene, never shown. -->
+    <div id="p1-old" hidden>
+      <section id="deck-say"><div id="verdict-strip">
+        <button class="verdict-tile" type="button" data-explain="field"><span id="verdict-field">&mdash;</span><span id="verdict-field-label">vs the field (weighted)</span></button>
+        <button class="verdict-tile" type="button" data-explain="tier"><span id="verdict-tier">&mdash;</span><span class="verdict-label"></span></button>
+        <button class="verdict-tile" type="button" data-explain="trend"><span id="verdict-trend">&mdash;</span><span id="verdict-trend-label">field share, last 3 events</span></button>
+        <button class="verdict-tile" type="button" data-explain="day2"><span id="verdict-day2">&mdash;</span><span class="verdict-label"></span></button>
+      </div><p id="verdict-why">&nbsp;</p></section>
+      <span id="deck-summary"></span><span id="deck-sample">&nbsp;</span><span id="record-line">&nbsp;</span>
+    </div>
+  </div>
+</details>
+</div>
+</div>
+</div>
+
+<!-- Full views with an address (?view=matchups, ?view=rounds). The page bar names where Back goes. deck-p1.js draws the rows. -->
+<section class="ref-mod p1-view" id="view-matchups" data-object="module:all-matchups" aria-labelledby="vm-h" hidden>
+  <nav class="p1-view-bar" aria-label="Back"><a class="btn btn-secondary btn-lg" data-does="back" data-p1-back href="/decks/{{ archetype | urlencode }}"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4L6 8l4 4"/></svg><span data-text>{{ display_name or archetype }}</span></a></nav>
+  <h1 class="t-heading" id="vm-h">All matchups</h1>
+  <div class="p1-tools">
+    <input type="search" id="matchup-search" class="input input-lg" data-does="filter" placeholder="Find a deck" aria-label="Find a deck" />
+    <div class="p1-halves">
+      <select class="select" id="vm-filter" data-does="pick" aria-label="Show"></select>
+      <select class="select" id="matchup-sort-one" data-does="sort" aria-label="Sort matchups">
+        <option value="faced">Sort: Most faced</option>
+        <option value="rate">Sort: Win rate</option>
+        <option value="swing">Sort: Matters most</option>
+        <option value="games:desc">Sort: Most games</option>
+        <option value="games:asc">Sort: Fewest games</option>
+        <option value="win_rate:desc">Sort: Rate, high first</option>
+        <option value="win_rate:asc">Sort: Rate, low first</option>
+        <option value="rounds_of_9:asc">Sort: Least faced</option>
+        <option value="opponent:asc">Sort: Name A to Z</option>
+        <option value="opponent:desc">Sort: Name Z to A</option>
+      </select>
+    </div>
+    <div class="seg seg--lg seg--fill seg-toggle grain-toggle" id="matchup-grain" role="group" aria-label="Group opponents by">
+      <button class="seg-item seg-btn is-active" type="button" data-does="pick" data-grain="family" aria-pressed="true">Families</button>
+      <button class="seg-item seg-btn" type="button" data-does="pick" data-grain="variant" aria-pressed="false">Versions</button>
+    </div>
+  </div>
+  <div id="vm-rows"></div>
+  <p class="t-label mod-line" id="matchup-note" hidden></p>
+</section>
+
+<section class="ref-mod p1-view" id="view-rounds" data-object="module:who-you-meet" aria-labelledby="vr-h" hidden>
+  <nav class="p1-view-bar" aria-label="Back"><a class="btn btn-secondary btn-lg" data-does="back" data-p1-back href="/decks/{{ archetype | urlencode }}"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4L6 8l4 4"/></svg><span data-text>{{ display_name or archetype }}</span></a></nav>
+  <h1 class="t-heading" id="vr-h">Who you will meet</h1>
+  <div class="p1-tools">
+    <div class="seg seg--lg seg--fill seg-toggle" id="round-tabs" role="group" aria-label="View">
+      <button type="button" class="seg-item seg-btn is-active" data-does="pick" data-tab="day" aria-pressed="true">Expected day</button>
+      <button type="button" class="seg-item seg-btn" data-does="pick" data-tab="rounds" aria-pressed="false">Real rounds</button>
+    </div>
+    <div class="p1-stack" data-round-foot>
+      <div class="seg seg--lg seg--fill seg-toggle" id="round-field" role="group" aria-label="Field">
+        <button type="button" class="seg-item seg-btn is-active" data-does="pick" data-field="1" aria-pressed="true">Day 1 field</button>
+        <button type="button" class="seg-item seg-btn" data-does="pick" data-field="2" aria-pressed="false">Day 2 field</button>
+      </div>
+      <select id="round-event-size" class="select" data-does="pick" aria-label="Event"><option value="avg">Average event</option></select>
+    </div>
+  </div>
+  <div id="round-whole">
+    <p class="t-body" id="round-summary"></p>
+    <p class="t-label mod-line" id="round-note" hidden>Day 2 field is built from players who reached Day 2, since rounds are not tagged by day.</p>
+    <div id="round-rows"></div>
+    <p class="t-label mod-line" id="round-est" hidden></p>
+  </div>
+  <div id="round-by" hidden>
+    <div id="by-round-head"></div>
+    <div id="by-round-rows"></div>
+  </div>
+</section>
 
 <div class="sheet-backdrop" id="sheet-backdrop" hidden></div>
 
@@ -234,100 +350,6 @@
   <div class="sheet-body" id="wins-body"></div>
 </div>
 
-<div class="sheet" id="matchup-sheet" role="dialog" aria-modal="true" aria-labelledby="matchup-sheet-title" hidden>
-  <div class="sheet-head"><span class="sheet-title" id="matchup-sheet-title" tabindex="-1">All matchups</span>
-    <div class="seg-toggle grain-toggle" id="matchup-grain" role="group" aria-label="Group opponents by">
-      <button class="seg-btn is-active" type="button" data-grain="family" aria-pressed="true">Families</button>
-      <button class="seg-btn" type="button" data-grain="variant" aria-pressed="false">Versions</button>
-    </div><button class="sheet-close" type="button" aria-label="Close">&times;</button></div>
-  <div class="sheet-body">
-    <div class="matchup-tools">
-    <input type="search" id="matchup-search" class="input sheet-search" placeholder="Filter decks" aria-label="Filter decks" />
-    <select class="select" id="matchup-sort-one" aria-label="Sort matchups">
-      <option value="faced">Most faced</option>
-      <option value="rate">By rate</option>
-      <option value="swing">Biggest impact</option>
-      <option value="games:desc">Games &#9660;</option>
-      <option value="games:asc">Games &#9650;</option>
-      <option value="win_rate:desc">Rate &#9660;</option>
-      <option value="win_rate:asc">Rate &#9650;</option>
-      <option value="rounds_of_9:asc">Faced &#9650;</option>
-      <option value="opponent:asc">Name A-Z</option>
-      <option value="opponent:desc">Name Z-A</option>
-      <option value="wins:desc" hidden>Record &#9660;</option>
-      <option value="wins:asc" hidden>Record &#9650;</option>
-    </select>
-    <div class="seg-toggle" id="matchup-sort" role="group" aria-label="Sort matchups">
-      <button class="seg-btn is-active" type="button" data-sort="faced">Most faced</button>
-      <button class="seg-btn" type="button" data-sort="rate">By rate</button>
-      <button class="seg-btn" type="button" data-sort="swing">Biggest impact</button>
-      <select class="sort-more" id="matchup-sort-more" aria-label="More ways to sort">
-        <option value="">More</option>
-        <option value="games:desc">Games &#9660;</option>
-        <option value="games:asc">Games &#9650;</option>
-        <option value="win_rate:desc">Rate &#9660;</option>
-        <option value="win_rate:asc">Rate &#9650;</option>
-        <option value="rounds_of_9:asc">Faced &#9650;</option>
-        <option value="rounds_of_9:desc" hidden>Faced &#9660;</option>
-        <option value="opponent:asc">Name A-Z</option>
-        <option value="opponent:desc">Name Z-A</option>
-      </select>
-    </div>
-    <div class="chip-row" id="matchup-chips" role="group" aria-label="Matchup filter">
-      <button class="chip" type="button" data-filter="all">All</button>
-      <button class="chip is-active" type="button" data-filter="signals">Key matchups</button>
-      <button class="chip" type="button" data-filter="wins">Wins</button>
-      <button class="chip" type="button" data-filter="struggles">Struggles</button>
-      <button class="chip" type="button" data-filter="even">Even</button>
-      <button class="chip" type="button" data-filter="thin">Thin</button>
-    </div>
-    </div>
-    <div class="table-wrap">
-      <table class="data-table sortable" id="matchup-table">
-        <thead><tr>
-          <th data-sort="opponent">Opponent</th>
-          <th data-sort="win_rate" data-numeric>Rate</th>
-          <th data-sort="games" data-numeric>Games</th>
-          <th data-sort="wins" data-numeric title="Wins, losses, ties">Record</th>
-          <th data-sort="rounds_of_9" data-numeric>Faces</th>
-          <th>Cards</th>
-        </tr></thead>
-        <tbody></tbody>
-      </table>
-    </div>
-    <p class="muted matchup-note" id="matchup-note" hidden></p>
-  </div>
-</div>
-
-<div class="sheet" id="round-sheet" role="dialog" aria-modal="true" aria-labelledby="round-sheet-title" hidden>
-  <div class="sheet-head"><span class="sheet-title" id="round-sheet-title" tabindex="-1">Who you will meet</span><button class="sheet-close" type="button" aria-label="Close">&times;</button></div>
-  <div class="round-tabs">
-    <div class="seg-toggle" id="round-tabs" role="group" aria-label="View">
-      <button type="button" class="seg-btn is-active" data-tab="day" aria-pressed="true">Expected day</button>
-      <button type="button" class="seg-btn" data-tab="rounds" aria-pressed="false">Real rounds</button>
-    </div>
-  </div>
-  <div class="sheet-body">
-    <div id="round-whole">
-      <p class="round-summary" id="round-summary"></p>
-      <p class="muted round-note" id="round-note" hidden>Day 2 field is built from players who reached Day 2, since rounds are not tagged by day.</p>
-      <div id="round-rows"><div class="muted decklist-state">Loading&hellip;</div></div>
-      <p class="muted round-est" id="round-est" hidden></p>
-    </div>
-    <div id="round-by" hidden>
-      <div id="by-round-head"></div>
-      <div id="by-round-rows"></div>
-    </div>
-  </div>
-  <div class="sheet-footer round-footer">
-    <div class="seg-toggle" id="round-field" role="group" aria-label="Field">
-      <button type="button" class="seg-btn is-active" data-field="1">Day 1 field</button>
-      <button type="button" class="seg-btn" data-field="2">Day 2 field</button>
-    </div>
-    <select id="round-event-size" class="select" aria-label="Event size"><option value="avg">Average</option></select>
-  </div>
-</div>
-
 <div class="sheet" id="player-sheet" role="dialog" aria-modal="true" aria-labelledby="player-sheet-title" hidden>
   <div class="sheet-head"><span class="sheet-title" id="player-sheet-title" tabindex="-1">All Day 2 lists</span><button class="sheet-close" type="button" aria-label="Close">&times;</button></div>
   <div class="sheet-body">
@@ -350,35 +372,75 @@
   </div>
 </div>
 
-<div class="sheet" id="list-sheet" role="dialog" aria-modal="true" aria-labelledby="list-sheet-title" hidden>
+<div class="sheet" id="list-sheet" role="dialog" aria-modal="true" aria-labelledby="list-sheet-title" data-object="list:viewer" hidden>
   <div class="sheet-head">
     <span class="sheet-title" id="list-sheet-title" tabindex="-1">Decklist</span>
-    <button class="sheet-close" type="button" aria-label="Close">&times;</button>
+    <button class="sheet-close" type="button" data-does="close" aria-label="Close">&times;</button>
   </div>
-  <div class="sheet-links" id="list-sheet-links"></div>
-  <div class="sheet-body"><div id="list-same"></div><div id="individual-list"></div></div>
-  <div class="sheet-footer">
-    <div class="decklist-head-controls" id="baseline-list-actions" hidden>
-      <button class="btn btn-sm btn-ghost" id="copy-core-sheet" type="button">Copy list</button>
-      <button class="btn btn-sm btn-ghost" id="download-core-sheet" type="button">Save image</button>
+  <!-- The list, then the ways on from it as rows with a chevron (study/feature-map.md A3-45). Its acts stand in its own foot: one primary, the rest under it. -->
+  <div class="sheet-body"><div id="list-same"></div><div id="individual-list"></div><nav class="item-group rows p7-ways" id="list-sheet-links" aria-label="More about this list"></nav></div>
+  <div class="sheet-footer p7-viewer-foot">
+    <div class="acts acts--2" id="baseline-list-actions" role="group" aria-label="This list" hidden>
+      <button class="btn btn-secondary btn-xl" id="download-core-sheet" type="button" data-does="save">Save image</button>
+      <button class="btn btn-primary btn-xl" id="copy-core-sheet" type="button" data-does="copy">Copy list</button>
     </div>
-    <div class="decklist-head-controls" id="individual-list-actions" hidden>
-      <button class="btn btn-primary" id="start-from-list" type="button" hidden>Start from this list</button>
-      <div class="seg-toggle" id="individual-view-toggle" role="group" aria-label="Individual view">
-        <button class="seg-btn is-active" data-mode="list">List</button>
-        <button class="seg-btn" data-mode="gallery">Gallery</button>
+    <div class="acts acts--1" id="individual-list-actions" role="group" aria-label="This list" hidden>
+      <div class="seg seg--lg seg--fill seg-toggle" id="individual-view-toggle" role="group" aria-label="Show the list as">
+        <button class="seg-item seg-btn is-active" type="button" data-does="pick" data-mode="list" aria-pressed="true">List</button>
+        <button class="seg-item seg-btn" type="button" data-does="pick" data-mode="gallery" aria-pressed="false">Cards</button>
       </div>
-      <button class="btn btn-sm btn-ghost" id="individual-card-view" type="button">Card view</button>
-      <button class="btn btn-sm btn-ghost" id="copy-individual-btn" type="button" hidden disabled>Copy list</button>
-      <button class="btn btn-sm btn-ghost" id="download-individual-btn" type="button" hidden disabled>Save image</button>
+      <button class="btn btn-primary btn-xl btn-block" id="copy-individual-btn" type="button" data-does="copy" hidden disabled>Copy list</button>
+      <div class="acts acts--2">
+        <button class="btn btn-secondary btn-xl" id="start-from-list" type="button" data-does="edit" hidden>Edit this list</button>
+        <button class="btn btn-secondary btn-xl" id="download-individual-btn" type="button" data-does="save" hidden disabled>Save image</button>
+      </div>
+      <button class="btn btn-secondary btn-xl btn-block" id="individual-card-view" type="button" data-does="over" aria-haspopup="dialog">Card view</button>
     </div>
   </div>
 </div>
 
 <input type="hidden" id="archetype-data" value="{{ archetype }}" />
+<!-- View: lists from other events and divisions (P4, js/lists-view.js). Its own address, ?view=lists; the bar leads back to the deck. -->
+<section class="pg-view" id="view-lists" data-object="module:lists" aria-labelledby="view-lists-head" hidden>
+  <nav class="view-bar" aria-label="Back"><a class="btn btn-secondary btn-lg" data-does="back" href="/decks/{{ archetype|urlencode }}#best-lists">{{ icon('arrow-left', 20, 'leading') }}<span data-text>{{ display_name or archetype }}</span></a></nav>
+  <section class="mod mod--first" aria-labelledby="view-lists-head">
+    <h1 class="t-heading" id="view-lists-head"><span class="skeleton best-wait"></span></h1>
+    <p class="t-label mod-line" id="view-lists-line" hidden></p>
+    <ul class="item-group rows rows--m lv-rows" id="lv-featured" hidden></ul>
+  </section>
+  <section class="mod" id="view-lists-all" data-object="module:all-lists" aria-labelledby="lv-all-head">
+    <h2 class="t-heading" id="lv-all-head">Every list</h2>
+    <div class="lv-bar" role="group" aria-label="Find a list">
+      <label class="input-wrap lv-search">{{ icon('search', 20) }}<input type="search" id="lv-search" data-does="filter" placeholder="Player or event" aria-label="Player or event" autocomplete="off"></label>
+      <button class="btn btn-secondary btn-lg" id="lv-filters" type="button" data-does="filter" aria-haspopup="dialog" aria-controls="lv-sheet">{{ icon('filter', 20, 'leading') }}<span data-text>Filters</span></button>
+    </div>
+    <p class="t-label mod-line" id="lv-count" role="status"></p>
+    <div id="lv-list"></div>
+  </section>
+</section>
+<div class="sheet" id="lv-sheet" role="dialog" aria-modal="true" aria-labelledby="lv-sheet-title" data-scope="none" hidden>
+  <div class="sheet-head"><h2 class="sheet-title" id="lv-sheet-title" tabindex="-1">Filters</h2><button class="sheet-close" type="button" data-does="close" aria-label="Close">&times;</button></div>
+  <div class="sheet-body best-choose">
+    <label class="t-label" for="lv-div">Division</label>
+    <select class="select" id="lv-div" data-does="pick"><option value="">All divisions</option><option value="masters">Masters</option><option value="seniors">Seniors</option><option value="juniors">Juniors</option></select>
+    <p class="t-label" id="lv-top-lab">Place</p>
+    <div class="seg seg--lg seg--fill" id="lv-top" role="group" aria-labelledby="lv-top-lab">
+      <button class="seg-item" type="button" data-does="pick" data-top="8" aria-pressed="false">Top 8</button>
+      <button class="seg-item" type="button" data-does="pick" data-top="32" aria-pressed="false">Top 32</button>
+      <button class="seg-item" type="button" data-does="pick" data-top="0" aria-pressed="true">Any place</button>
+    </div>
+  </div>
+  <div class="sheet-footer"><button class="btn btn-primary btn-xl btn-block" id="lv-done" type="button" data-does="commit"><span data-text>Show lists</span></button></div>
+</div>
+{{ best.sheet('deck') }}
 {% endblock %}
 
 {% block scripts %}
+<script src="{{ url_for('static', filename='js/list.js') }}?v={{ static_v }}"></script>
+<script src="{{ url_for('static', filename='js/deck-p1.js') }}?v={{ static_v }}"></script>
+<script src="{{ url_for('static', filename='js/art-ref.js') }}?v={{ static_v }}" defer></script>
+<script src="{{ url_for('static', filename='js/p7-compare.js') }}?v={{ static_v }}"></script>
 <script src="{{ url_for('static', filename='js/deck-best.js') }}?v={{ static_v }}"></script>
+<script src="{{ url_for('static', filename='js/lists-view.js') }}?v={{ static_v }}"></script>
 <script>document.addEventListener('DOMContentLoaded', () => { MetaScope.deckDetail.init(); MetaScope.deckBest.init(); });</script>
 {% endblock %}

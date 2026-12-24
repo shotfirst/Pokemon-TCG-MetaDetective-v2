@@ -10,8 +10,6 @@
 .matchup-tools .sheet-search { flex: 1 1 180px; min-width: 0; margin: 0; height: var(--h-md); }
 .sheet .seg-toggle#matchup-sort { margin: 0; max-width: 100%; }
 #matchup-chips { flex: 1 1 100%; min-width: 0; margin: 0; padding: 0; }
-#matchup-sort-one { display: none; }
-#matchup-sort-one { height: var(--h-md); font: inherit; font-size: var(--fs-2); font-weight: 600; color: var(--ink-2); cursor: pointer; }
 .sort-more { height: auto; min-height: 0; font: inherit; font-size: var(--fs-2); font-weight: 600; color: var(--ink-2); cursor: pointer; } /* as tall as its neighbours in the control */
 .sort-more { width: 76px; padding: 0 4px 0 10px; border: 0; border-radius: var(--r-ctl); background: transparent; }
 .sort-more.is-active { background: var(--card); color: var(--ink); box-shadow: var(--el-1); width: 128px; }
@@ -29,7 +27,6 @@
 .matchup-below-floor .archetype-link { color: var(--ink-2) !important; }
 #matchup-table tr.mt-few > td { height: 28px; padding: 0 8px; background: var(--fill); border-bottom: 1px solid var(--line); font-size: var(--fs-1); font-weight: 600; line-height: var(--lh-1); color: var(--ink-2); }
 #matchup-table .mt-empty p { margin: 0 0 8px; }
-#matchup-table .mt-empty .btn { min-height: 44px; }
 #matchup-table .cards-link { font-size: var(--fs-2); font-weight: 600; text-decoration: none; border-radius: var(--r-ctl); padding: 0 4px; }
 @media (hover: hover) { #matchup-table .cards-link:hover { background: var(--fill); } }
 
@@ -45,12 +42,11 @@
   .matchup-tools { margin-bottom: 0; }
   .matchup-tools .sheet-search { flex: 1 1 0; }
   .sheet .seg-toggle#matchup-sort { display: none; }
-  #matchup-sort-one { display: block; flex: 0 0 132px; width: 132px; min-width: 0; padding: 0 28px 0 8px; border: 1px solid var(--line-2); border-radius: var(--r-ctl); background-color: var(--card); color: var(--ink); }
   /* One row under the search that runs on to the side, so the first matchup stays high; the fade says there is more. */
   .sheet #matchup-chips { flex: 1 1 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-right: var(--s-5);
     -webkit-mask-image: linear-gradient(90deg, var(--g-900) calc(100% - 28px), transparent); mask-image: linear-gradient(90deg, var(--g-900) calc(100% - 28px), transparent); } /* ds-ok: more to the side */
   #matchup-chips::-webkit-scrollbar { display: none; }
-  #matchup-chips .chip { flex: 0 0 auto; white-space: nowrap; }
+  #matchup-chips .chip { flex: 0 0 auto; }
 
   #matchup-table, #matchup-table tbody { display: block; }
   #matchup-table thead { display: none; } /* rows are cards here: the sort control above does the job */
@@ -84,7 +80,6 @@
   #matchup-sheet .m-head .sheet-close { grid-column: 4; grid-row: 1; height: var(--h-lg); }
   #matchup-sheet .m-head .sheet-scope { grid-column: 1 / -1; grid-row: 2; margin: 0; }
   #matchup-sheet .sheet-head .grain-toggle { padding: 2px; }
-  #matchup-sheet .sheet-head .grain-toggle .seg-btn { padding: 0 8px; }
   #matchup-sheet .sheet-body { padding-top: 2px; }
 }
 
@@ -93,9 +88,8 @@
   .matchup-tools { flex-wrap: nowrap; }
   .matchup-tools .sheet-search { flex: 1 1 140px; }
   .sheet .seg-toggle#matchup-sort { display: none; }
-  #matchup-sort-one { display: block; flex: 0 0 132px; width: 132px; min-width: 0; padding: 0 28px 0 8px; border: 1px solid var(--line-2); border-radius: var(--r-ctl); background-color: var(--card); color: var(--ink); }
   .sheet #matchup-chips { flex: 2 1 0; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-right: 24px;
     -webkit-mask-image: linear-gradient(90deg, var(--g-900) calc(100% - 28px), transparent); mask-image: linear-gradient(90deg, var(--g-900) calc(100% - 28px), transparent); } /* ds-ok: more to the side */
-  #matchup-chips .chip { flex: 0 0 auto; white-space: nowrap; }
+  #matchup-chips .chip { flex: 0 0 auto; }
   #matchup-table thead th { position: static; }
 }

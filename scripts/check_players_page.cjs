@@ -20,52 +20,59 @@ function check(name, ok, detail) {
   page.on('pageerror', e => errors.push(String(e)));
 
   await page.goto(base + '/players?division=masters', { waitUntil: 'domcontentloaded' });
-  // Nothing chosen: one row per event. "All finishes" opens the table.
-  await page.waitForSelector('#winners-list .win-row', { timeout: 60000 });
-  const events = await page.evaluate(async () => (await (await fetch('/api/winners?division=masters')).json()).data.length);
-  const winRows = await page.locator('#winners-list .win-row').count();
-  check('players: opens on one winners row per event', winRows === events && await page.locator('#players-standings').isHidden(), winRows + '/' + events);
-  await page.click('#winners-all');
-  await page.waitForSelector('#players-table tbody tr[data-id]', { timeout: 60000 });
+  // Nothing chosen: both on one page. A tile per event's winner, then the standings.
+  await page.waitForSelector('#winners-list a.tile', { timeout: 60000 });
+  const ROWS = '#players-rows > li > details.row-m';
+  await page.waitForSelector(ROWS, { timeout: 60000 });
   await page.waitForTimeout(800);
-  const rows = await page.locator('#players-table tbody tr[data-id]').count();
-  const height = await page.evaluate(() => document.documentElement.scrollHeight);
-  check('players: 40 rows on first paint', rows === 40, rows);
-  check('players: scrollHeight <= 4000 at 390', height <= 4000, height);
-  const badLinks = await page.evaluate(() => [...document.querySelectorAll('#players-table tbody tr[data-id]')]
-    .filter(tr => { const a = tr.querySelector('a.player-link'); return !a || !a.getAttribute('href').startsWith('/players/'); }).length);
-  check('players: every name is a /players/ link', badLinks === 0, badLinks);
-  const moreVisible = await page.locator('#players-more').isVisible();
-  if (moreVisible) {
-    await page.click('#players-more');
-    await page.waitForTimeout(300);
-    const after = await page.locator('#players-table tbody tr[data-id]').count();
-    check('players: #players-more adds exactly 40 rows', after === 80, after);
-  } else {
-    console.log('NOTE: fewer than 51 players in dev, #players-more hidden');
-  }
-  // A star: 44 px, kept on this device.
-  const star = page.locator('#players-table tbody tr[data-id] .follow-star').first();
+  const events = await page.evaluate(async () => (await (await fetch('/api/winners?division=masters')).json()).data);
+  const won = events.filter(e => e.top && e.top.length).length;
+  if (await page.locator('#winners-earlier').count()) { await page.click('#winners-earlier'); await page.waitForTimeout(600); }
+  const tiles = await page.locator('#winners-list a.tile[href^="/players/"]').count();
+  check('players: one winner tile per event with a winner', tiles === won, tiles + '/' + won);
+  check('players: an event without places is named', won === events.length || await page.locator('#winners-none').isVisible(), (events.length - won) + ' without');
+  const order = await page.evaluate(() => [document.getElementById('players-winners'), document.getElementById('people-list')].map(e => e.checkVisibility() ? Math.round(e.getBoundingClientRect().top) : null));
+  check('players: winners first, standings on the same page', order[0] !== null && order[1] !== null && order[0] < order[1], order.join());
+  const count = () => page.locator(ROWS).count();
+  check('players: 10 rows on first paint', await count() === 10, await count());
+  await page.click('#players-more'); await page.waitForTimeout(600);
+  check('players: Show 25 more adds exactly 25 rows', await count() === 35, await count());
+  check('players: Show all is offered', await page.locator('#players-all').isVisible());
+  // The name and the star stand in the opened row: Open player, and Follow at 48 px.
+  const top = page.locator(ROWS).first();
+  const id = await top.getAttribute('data-id');
+  await top.locator('summary').click(); await page.waitForTimeout(500);
+  const href = await top.locator('a.player-link').getAttribute('href').catch(() => '');
+  check('players: the opened row has Open player', href === '/players/' + id, href);
+  const star = top.locator('[data-follow]');
   const box = await star.boundingBox();
-  check('players: the star is a 44 px target', box.width >= 44 && box.height >= 44, box.width + 'x' + box.height);
+  check('players: the star in the opened row is a 48 px target', !!box && box.width >= 48 && box.height >= 48, box && Math.round(box.width) + 'x' + Math.round(box.height));
   await star.click();
   await page.waitForTimeout(600);
   const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('mdFollow:v1') || '[]').length);
-  check('players: a star is kept and listed', kept === 1 && await page.locator('#follow-list .follow-row').count() === 1, kept);
-  await page.locator('#follow-list .follow-star').first().click();
-  await page.waitForTimeout(400);
+  check('players: a star is kept and listed', kept === 1 && await page.locator('#follow-list > *').count() === 1, kept);
+  await star.click();
+  await page.waitForTimeout(600);
   check('players: unfollow empties the list', await page.locator('#players-follow').isHidden());
+  await page.goto(base + '/players/' + id, { waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('[data-follow]', { timeout: 60000 }); await page.waitForTimeout(800);
+  const own = await page.locator('[data-follow]').first().boundingBox();
+  check('player page: the star is a 48 px target', !!own && own.width >= 48 && own.height >= 48, own && Math.round(own.width) + 'x' + Math.round(own.height));
+  await page.goto(base + '/players?division=masters', { waitUntil: 'domcontentloaded' });
+  await page.waitForSelector(ROWS, { timeout: 60000 }); await page.waitForTimeout(500);
 
   const searchPh = await page.getAttribute('#players-search', 'placeholder');
   check('players: search placeholder', searchPh === 'Player name', searchPh);
-  const mode = await page.locator('#players-mode .seg-btn').allInnerTexts();
-  check('players: Standings, Matches, Top cut', mode.join('|') === 'Standings|Matches|Top cut', mode.join('|'));
+  const mode = await page.locator('#players-mode .tab').allInnerTexts();
+  check('players: Standings, Matches, Top cut', mode.map(x => x.trim()).join('|') === 'Standings|Matches|Top cut', mode.join('|'));
   await page.click('#players-mode [data-mode="matches"]');
-  // v4: phones get the shared match row (a list), desktop keeps the table.
-  const MROWS = '#matches-list .mrow, #matches-table tbody tr:not(.match-group)';
-  await page.waitForSelector(MROWS, { timeout: 15000 });
+  const MROWS = '#matches-list details.ma-row';
+  await page.waitForSelector(MROWS, { timeout: 30000 });
+  await page.waitForTimeout(500);
   const mrows = await page.locator(MROWS).count();
-  check('players: matches mode renders <= 50 rows', mrows > 0 && mrows <= 50, mrows);
+  check('players: matches mode opens on 10 versus rows', mrows === 10, mrows);
+  await page.click('#players-more'); await page.waitForTimeout(1500);
+  check('players: Show 25 more adds 25 matches', await page.locator(MROWS).count() === mrows + 25, await page.locator(MROWS).count());
   check('players: standings hidden in matches mode', await page.locator('#players-standings').isHidden());
 
   // Mobile nav.
@@ -90,18 +97,19 @@ function check(name, ok, detail) {
   check('matches?archetype= applies', true);
   await page.goto(base + '/compare?archetype=Dragapult', { waitUntil: 'domcontentloaded' });
   // The deck's own row opens and the whole list stays (loop 1, package G).
-  await page.waitForFunction(() => document.querySelectorAll('#compare-tbody tr').length > 3, null, { timeout: 30000 });
-  await page.waitForFunction(() => document.querySelector('.compare-m [aria-expanded="true"], #compare-tbody [aria-expanded="true"]'), null, { timeout: 15000 }).catch(() => {});
+  await page.waitForFunction(() => document.querySelectorAll('#compare-m-body details.cmp-item').length > 3, null, { timeout: 30000 });
+  await page.waitForFunction(() => document.querySelector('#compare-m-body details.cmp-item[open]'), null, { timeout: 15000 }).catch(() => {});
   await page.waitForTimeout(300);
   check('compare?archetype= applies', await page.evaluate(() => (document.getElementById('compare-search').value === '') &&
-    [...document.querySelectorAll('[aria-expanded="true"]')].some(b => /Dragapult/.test((b.closest('tr, li, .cmp-row') || b).textContent))));
+    [...document.querySelectorAll('#compare-m-body details.cmp-item[open]')].some(d => /Dragapult/.test(d.dataset.arch))));
 
-  // Decks list tooltip and dashboard link.
-  await page.setViewportSize({ width: 1440, height: 900 }); // Consistency column is hidden on phones by design
+  // About this number (the consistency blend): a 44 px button and a sheet with the words.
   await page.goto(base + '/decks?division=masters', { waitUntil: 'domcontentloaded' });
-  await page.waitForSelector('th.col-cons .info-tip');
-  const tip = await page.evaluate(() => { const b = document.querySelector('th.col-cons .info-tip'); const r = b.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height), b.dataset.tip]; });
-  check('decks: 16 px info icon with tooltip text', tip[0] === 16 && tip[1] === 16 && tip[2].startsWith('A 0 to 100 blend: 40% win rate'), tip.slice(0, 2).join('x'));
+  await page.waitForSelector('#decks-help', { timeout: 30000 }); await page.waitForTimeout(800);
+  const tip = await page.locator('#decks-help').boundingBox();
+  await page.click('#decks-help'); await page.waitForTimeout(500);
+  const said = await page.locator('[role="dialog"]:visible').first().innerText().catch(() => '');
+  check('decks: About this number is a 44 px target with the text of the blend', tip.width >= 44 && tip.height >= 44 && said.includes('A 0 to 100 blend: 40% win rate'), Math.round(tip.width) + 'x' + Math.round(tip.height));
   await page.goto(base + '/?division=masters', { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('a.insight-open', { timeout: 60000 });
   const open = await page.evaluate(() => [...document.querySelectorAll('a.insight-open')].map(a => a.getAttribute('href')));

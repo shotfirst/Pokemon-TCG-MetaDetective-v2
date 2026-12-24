@@ -100,6 +100,21 @@ def chance_of_at_least(hits: int, draws: int, p: float) -> float:
     return max(0.0, 1.0 - sum(exactly(k) for k in range(hits)))
 
 
+def cut_verdict(hits: int, places: int, share: float, decks: int) -> str:
+    """"more", "fewer" or "": a deck's places in a cut against its share of the field.
+
+    One answer for the list of decks and for the page of one deck: `decks` is
+    how many made the cut, and each of them was looked at.
+    """
+    if not places or not share:
+        return ""
+    if hits > places * share and more_than_its_share(hits, places, share, decks):
+        return "more"
+    if hits < places * share and more_than_its_share(places - hits, places, 1 - share, decks):
+        return "fewer"
+    return ""
+
+
 def more_than_its_share(hits: int, draws: int, p: float, tests: int,
                         false_claims: float = FALSE_CLAIMS) -> bool:
     """True when `hits` in `draws` beats chance `p`, with `tests` candidates tried."""

@@ -19,8 +19,10 @@
 | Latest winners | Top of Players | Who won, and with what? |
 | Answer first | Compare and Matches | What is the difference? What is this deck's record? |
 | Beats and loses to | Top card of a deck page on a phone | Which matchups are good and bad? |
-| Usual win rate per round | Player page | Was that round expected or an upset? |
 | Find a deck or player | Top bar, or press / | Where is it, and what beats it? |
+| Upset marks and usual rate | Player page rounds | Which results went against the odds? |
+| Archived events and sources | Settings, no password needed | Where do the numbers come from? |
+| Pages without a network | Every page opened before, except Settings and the quiz | Can I still read it in the hall? `MD_OFFLINE=0` turns it off |
 | Two decks side by side | Tick two on Decks | Which one is better? |
 | Lists side by side | Deck page, Lists from other events and divisions | How do Day 2 lists differ? |
 
@@ -66,9 +68,11 @@
 
 | Check | Result |
 |---|---|
-| Unit tests, 24 December | 291 pass |
+| Unit tests, 24 December | 320 pass, on Python 3.11 and 3.13 |
 | Sideways scroll | None at 360, 390, 768, 1024 and 1440 wide on the pages measured |
-| Page scripts | All 14 pages in the last merge check opened at 1440 and 390 without script errors |
+| Page scripts | 21 check scripts pass on the final build |
+| Features of version 3.2.0 | 219 compared with the old version: none missing. 16 work differently |
+| Every control pressed | More than 2,000 controls on phone and desktop, no script errors |
 | Deck page height, desktop | 2,486 to 2,694 px across 24 decks |
 | Data | A full size copy with invented player names |
 
@@ -77,10 +81,11 @@
 | Limit | Detail |
 |---|---|
 | Not tested | Real card art, real phones, Safari, screen readers, a paste into the real TCG Live |
-| Speed targets missed | First dashboard numbers took 4.6 to 6.2 s on a simulated slow phone. The target is 2.5 s. Script size and longest pause also miss |
-| Checks after the redesign | Not every page check script finished. A whole page audit was still running |
+| Speed | On a simulated slow phone, first numbers come in 2.1 to 2.7 s; the target is 2.5 s. The longest pause on the dashboard is still over its limit |
 | Database | New columns only. If the live site runs PostgreSQL, someone must add them by hand first |
 | Real data | The first run on real data is the Replit preview |
 | Version pages | The tier uses the whole family's cut figure. This needs a decision |
 | Keyboard | The dots on the Decks map cannot be reached. The list has every deck |
 | Search | Short, broad player searches can feel slow |
+| Offline | The event list, the quiz, Settings and card pictures are not kept |
+| Large text | At 360 wide and 130% text, the win rate touches the cuts badge on Decks |

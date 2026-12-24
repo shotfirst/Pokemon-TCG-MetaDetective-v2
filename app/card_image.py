@@ -228,8 +228,13 @@ def _status(
     }
 
 
-def resolve_hint_status(hint: Optional[dict], cache_only: bool = False) -> dict:
-    """Resolve a card hint without collapsing pending and failed states."""
+_ASK = object()
+
+
+def resolve_hint_status(hint: Optional[dict], cache_only: bool = False, record=_ASK) -> dict:
+    """Resolve a card hint without collapsing pending and failed states.
+
+    *record* is its row of the picture cache (or None) when the caller read it already."""
     if not hint:
         return _status("unrecoverable", hint, error="missing_hint")
     if not all(_exact_identity(hint)):
@@ -239,7 +244,8 @@ def resolve_hint_status(hint: Optional[dict], cache_only: bool = False) -> dict:
         return _status("unrecoverable", hint, error="missing_set_identity")
 
     key = _cache_key(hint)
-    record = db.get_cached_card_image_record(key)
+    if record is _ASK:
+        record = db.get_cached_card_image_record(key)
     record_source = (record or {}).get("source") or _source_for_url(
         (record or {}).get("image_url")
     )
@@ -380,6 +386,18 @@ def resolve_hints_parallel(
     the scraper warm-up path).
     """
     if cache_only:
-        return [resolve_hint(h, cache_only=True) for h in hints]
+        keys = [_cache_key(h) if h and all(_exact_identity(h)) else None for h in hints]
+        held = db.get_cached_card_image_records([k for k in keys if k])
+        # One answer per card: a miss is queued once, however many decks show it.
+        done: dict = {}
+        out = []
+        for hint, key in zip(hints, keys):
+            if key is None:
+                out.append(None)
+                continue
+            if key not in done:
+                done[key] = resolve_hint_status(hint, cache_only=True, record=held.get(key)).get("url")
+            out.append(done[key])
+        return out
     with ThreadPoolExecutor(max_workers=max_workers) as pool:
         return list(pool.map(resolve_hint, hints))

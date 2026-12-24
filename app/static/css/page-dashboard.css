@@ -77,10 +77,7 @@
 .ic-unit { font-size: var(--fs-1); line-height: var(--lh-1); color: var(--w-6); }
 .ic-arch { margin-top: var(--s-1); font-size: var(--fs-3); line-height: var(--lh-3); font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Buttons over a picture are glass. */
-.insight-face .btn, .insight-face .iconbtn { border-color: var(--w-3); background: var(--w-2); color: var(--on-dark); box-shadow: none; white-space: nowrap; }
 .insight-face .insight-open { background: var(--w-3); border-color: transparent; }
-.insight-face :is(.btn, .iconbtn):hover { background: var(--w-3); color: var(--on-dark); border-color: var(--w-4); }
-.insight-face :is(.btn, .iconbtn):active { background: var(--w-1); }
 .insight-face .ds-actions { flex-wrap: nowrap; }
 .insight-face :focus-visible { outline-color: var(--g-0); }
 
@@ -131,16 +128,14 @@
   .ic-badge, .ic-days { min-height: 20px; padding: 0 6px; background: var(--fill); color: var(--ink-2); }
   .ic-text { margin: auto 0; }
   .ic-unit, .mine-thin { color: var(--ink-2); }
-  .insight-face .btn, .insight-face .insight-open, .insight-face .iconbtn { border-color: var(--line-2); background: var(--card); color: var(--ink); box-shadow: var(--el-1); }
-  .insight-face :is(.btn, .iconbtn):hover { background: var(--hover); color: var(--ink); border-color: var(--line-2); } .insight-face :is(.btn, .iconbtn):active { background: var(--press); }
+  .insight-face .insight-open { border-color: var(--line-2); background: var(--card); color: var(--ink); box-shadow: var(--el-1); }
   .insight-face :focus-visible { outline-color: var(--focus-c); }
-  .insight-face .ds-actions > .btn { min-height: var(--h-md); }
   .insight-back-content { padding: var(--s-3) var(--s-4); gap: var(--s-1); }
   .ic-badge-back { background: none; padding: 0; } .insight-face-back .deck-act { color: var(--act); min-height: var(--h-sm); padding: 0 var(--s-2); }
   .ic-badge-back, .ic-fact dt, .ic-day-split, .ic-counters, .mine-list em { color: var(--ink-3); } .ic-fact { min-height: 20px; border-color: var(--line); }
-  @media (max-width: 1279px) { .insight-slide-bg { width: 80px; } .insight-face-front .insight-slide-content { margin-left: calc(80px + var(--s-4)); padding: var(--s-4) var(--s-3); } .insight-face-front .ds-actions > .btn { padding: 0 var(--s-1); } }
+  @media (max-width: 1279px) { .insight-slide-bg { width: 80px; } .insight-face-front .insight-slide-content { margin-left: calc(80px + var(--s-4)); padding: var(--s-4) var(--s-3); } }
   /* Two buttons do not fit beside the picture when four cards share the row: one over the other. */
-  .mine-card .ds-actions { flex-direction: column; } .mine-card .ds-actions > .btn { flex: none; min-height: var(--h-sm); }
+  .mine-card .ds-actions { flex-direction: column; } .mine-card .ds-actions > .btn { flex: none; }
   .mine-card .insight-slide-content { gap: var(--s-2); }
 }
 
@@ -173,6 +168,7 @@
 .field-move:empty { display: none; }
 .field-hint { margin: 0; padding-top: var(--s-1); font-size: var(--fs-1); line-height: var(--lh-1); color: var(--ink-3); }
 .field-list:has(.skel-row) .field-move:empty { display: block; height: 24px; box-sizing: border-box; }   /* its line is held while the rows are grey */
+@media (max-width: 640px) { .field-list:has(.skel-row) .field-move:empty { height: 56px; } }
 .field-move span { white-space: nowrap; } .field-move a { font-weight: 600; color: var(--ink); }
 .field-list.has-you .field-head, .field-list.has-you .bar-row { grid-template-columns: 28px minmax(0, 1fr) auto 40px 3.25rem; }
 .field-list.has-you .field-head > span.field-you { text-align: center; }
@@ -233,30 +229,7 @@
 .field-note:empty { display: none; }
 .unknown-checked { white-space: nowrap; }
 
-/* ---------- The last row: two folds on six columns each; an open one takes all twelve ---------- */
-.dash-folds > .fold-card { position: relative; padding: var(--s-1); }
-@media (min-width: 641px) { .dash-folds.has-open > .fold-card { grid-column: 1 / -1; } .dash-folds.has-open > .is-behind { order: 7; } }
-.page summary.fold-line { display: flex; align-items: center; gap: var(--s-3); box-sizing: border-box; height: auto; min-height: var(--row-lg); padding: var(--s-2) calc(var(--pad) - var(--s-1)); border-radius: var(--r-ctl); font-size: var(--fs-2); line-height: var(--lh-2); font-weight: 400; color: var(--ink); list-style: none; cursor: pointer; transition: background-color var(--t-fast) var(--e-out); }
-.page .fold-line::-webkit-details-marker { display: none; }
-.page summary.fold-line:hover { background: var(--hover); } .page summary.fold-line:active { background: var(--press); }
-.fold-ic, .amm-line-art { display: flex; align-items: center; justify-content: center; flex: 0 0 28px; height: 40px; border-radius: var(--r-art); background: var(--fill) center / cover no-repeat; color: var(--ink-2); }
-.amm-line-art { background-image: url('https://images.pokemontcg.io/sv9/56.png'); }
-.fold-text { min-width: 0; } .fold-text strong { display: block; font-size: var(--fs-3); line-height: var(--lh-3); font-weight: 700; }
-.fold-text .sum-preview, #amm-preview { display: block; font-size: var(--fs-2); line-height: var(--lh-2); color: var(--ink-2); }
-/* Beside its button the three names would take three lines on a tablet: the title says enough, screen readers keep them. */
-@media (min-width: 641px) and (max-width: 1023px) { .fold-text .sum-preview { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; } }
-/* The way to every deck stands left of the chevron. */
-#archetype-details > summary { padding-right: calc(var(--pad) - var(--s-1)); } #archetype-details .fold-text { padding-right: 9rem; }
-.fold-btn { position: absolute; top: 1rem; right: calc(var(--pad) + var(--s-5)); } .is-state > .fold-btn { display: none; }
-.fold-note { margin: 0; padding: var(--s-2) calc(var(--pad) - var(--s-1)); }
-.fold-card .table-wrap { padding: 0 calc(var(--pad) - var(--s-1)) var(--s-2); }
 #summary-state { margin: var(--s-3); }
-@media (max-width: 640px) {
-  .page summary.fold-line { padding: var(--s-2); min-height: 56px; gap: var(--s-2); } .page .fold-text strong { font-size: var(--fs-2); line-height: var(--lh-2); }
-  .page .fold-text .sum-preview, #amm-preview { font-size: var(--fs-1); line-height: var(--lh-1); }
-  #archetype-details .fold-text { padding-right: 8.5rem; }
-  .fold-btn { top: 10px; right: calc(var(--pad) + 1.75rem); } .page .fold-note { padding: var(--s-1) var(--s-2) var(--s-2); }
-}
 
 /* ---------- Clefairy, open ---------- */
 .amm-section-head { padding: var(--s-2) var(--s-4) var(--s-4); border: 0; } .amm-section-head h2 { font-size: var(--fs-4); line-height: var(--lh-4); }
@@ -265,6 +238,7 @@
 #anti-meta-card :is(.amm-col-hdr, .amm-pct-sub, .amm-pct-label, .amm-prize-label, .amm-prize-copies, .amm-prize-note, .amm-subtitle, .amm-rec-badge) { font-size: var(--fs-1); }
 .amm-combined-row, .amm-prize { background: var(--fill-2); border-color: var(--line); } .amm-combined-row { margin-top: var(--s-2); padding: var(--s-2); }
 .amm-combined-label-cell, .amm-prize-pct { color: var(--ink); } .amm-prize-pct { font-weight: 800; line-height: var(--lh-4); } .amm-prize-em { color: var(--ink-2); } .amm-prize-sep { background: var(--line); }
+.amm-why { margin: var(--s-2) 0 0; font-size: var(--fs-1); line-height: var(--lh-1); color: var(--ink-2); }
 .amm-prize, .amm-rec { margin-top: var(--s-2); padding: var(--s-3); } .amm-prize-label { margin-bottom: var(--s-2); } .amm-rec-badge { min-height: 20px; padding: 0 6px; line-height: 20px; font-weight: 600; }
 .amm-row-even { background: none; } .amm-target-row { border-top: 1px solid var(--line); } .amm-target-row:hover { background: var(--hover); }
 .amm-combined-cell .amm-pct-main { color: var(--ink); } .amm-divider { display: none; }
@@ -321,7 +295,7 @@
   :is(#archetype-modal, #conversion-modal) .m-head > .modal-toolbar { grid-area: 2 / 1 / 3 / 3; display: grid; grid-template-columns: minmax(0, 1fr) 148px; gap: 8px; padding: 8px 8px 0 0; }
   :is(#archetype-modal, #conversion-modal) .seg-toggle { grid-column: 1 / -1; }
   :is(#archetype-modal, #conversion-modal) .seg-btn { flex: 1 1 0; }
-  :is(#archetype-modal, #conversion-modal) .modal-toolbar .input { width: 100%; min-width: 0; height: 44px; }
+  :is(#archetype-modal, #conversion-modal) .modal-toolbar .input { width: 100%; min-width: 0; }
   #archetype-modal .am-sort span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 }
 .modal-note { padding-top: 12px; }
@@ -359,7 +333,6 @@
   #archetype-modal-table td:nth-child(6)::before { content: 'avg '; }
   #archetype-modal-table td:nth-child(7)::before { content: 'Day 2 '; }
   #archetype-modal-table td:nth-child(8)::before { content: 'Consistency '; }
-  #archetype-modal-table td .badge { font-size: var(--fs-1); }
 }
 
 /* Phone anti meta: the deck name wraps beside three narrow number columns. */
@@ -375,18 +348,18 @@
 .am-sort { display: none; }
 @media (max-width: 640px) {
   .am-sort { display: flex; align-items: center; gap: 8px; width: 100%; font-size: var(--fs-1); color: var(--ink-3); }
-  .am-sort .select { flex: 1; min-height: 44px; }
+  .am-sort .select { flex: 1; }
   #archetype-modal-table thead th:nth-child(2), #archetype-modal-table thead th:nth-child(n+6) { display: none; }
   #archetype-modal-table thead tr::after { content: none; }
   #archetype-modal-table th:nth-child(5), #archetype-modal-table td:nth-child(5) { flex-basis: 64px; }
-  #archetype-modal-table .badge, #archetype-modal-table .band-chip { white-space: nowrap; }
+  #archetype-modal-table .band-chip { white-space: nowrap; }
 }
 
 /* Narrowest phones: the small numbers stay on one line. */
 @media (max-width: 374px) {
   #archetype-modal-table tr { column-gap: 3px; }
   #archetype-modal-table td:nth-child(2), #archetype-modal-table td:nth-child(n+6) { padding-left: 0; padding-right: 0; }
-  #archetype-modal-table td:nth-child(8) .badge { min-width: 0; padding: 0 4px; }
+  #archetype-modal-table td:nth-child(8) .badge { min-width: 0; }
 }
 
 /* No room beside the number: the letter stands under it, on the same right edge. */
@@ -395,12 +368,12 @@
 @media (max-width: 640px) {
   #meta-chart-modal .modal-toolbar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding-right: var(--s-2); }
   #meta-chart-modal .modal-toolbar > .input { width: 100%; min-width: 0; } #meta-chart-modal .modal-toolbar > .chart-toggle { min-width: 0; padding: 0 var(--s-1); white-space: normal; line-height: var(--lh-1); font-size: var(--fs-1); }
-  #meta-chart-modal .modal-toolbar .seg-btn { flex: 1 1 0; padding: 0 var(--s-1); } #meta-chart-modal .chart-count:not(:empty) { grid-column: 1 / -1; }
+  #meta-chart-modal .modal-toolbar .seg-btn { flex: 1 1 0; } #meta-chart-modal .chart-count:not(:empty) { grid-column: 1 / -1; }
 }
 /* Tablet chart popup: every tool on one row under the title. */
 @media (min-width: 641px) and (max-width: 1023px) {
   #meta-chart-modal #meta-chart-search { flex: 1 1 120px; width: auto; min-width: 0; }
-  #meta-chart-modal .chart-toggle { padding: 0 var(--s-3); } #meta-chart-modal .seg-btn { padding: 0 var(--s-2); }
+  #meta-chart-modal .chart-toggle { padding: 0 var(--s-3); }
 }
 
 /* Narrowest phones: the popup drops its thumbnails so names and versions fit. */
@@ -437,7 +410,7 @@
   .page .insight-face-front .ic-text { grid-area: 2 / 1; align-self: end; }
   .page .mine-barbox { grid-area: 3 / 1; }
   .page .insight-face-front .ic-actions { grid-area: 1 / 2 / 4; flex-direction: column; justify-content: space-between; margin: 0; }
-  .page .insight-face-front .ic-actions > .btn { flex: 0 0 auto; min-height: 44px; white-space: normal; font-size: var(--fs-1); line-height: var(--lh-1); }
+  .page .insight-face-front .ic-actions > .btn { flex: 0 0 auto; }
   .page .ic-stat { font-size: var(--fs-5); line-height: 2rem; } .page .ic-arch { margin: 0; font-size: var(--fs-2); line-height: var(--lh-2); }
   .page .mine-i { right: 124px; }
   .page .insight-back-content { overflow-y: auto; }

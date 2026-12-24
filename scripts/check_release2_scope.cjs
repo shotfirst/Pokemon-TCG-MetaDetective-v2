@@ -15,6 +15,9 @@ const check = (n, ok, v) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (v !== 
     const want = path === '/compare' ? 'masters' : 'masters';
     check(path + ' division active masters', active === want, active);
     check(path + ' measured line', /^Measured from \d+( of \d+)? events? · [\d,]+ players · top 32 cut/.test(line || ''), line);
+    // It is not a line of the first screen: it stands in The numbers (a closed fold or the sheet behind About this number).
+    const kept = await page.$eval('[data-measured]', e => !!e.closest('#numbers-fold, .numbers-fold, details, [role="dialog"]')).catch(() => false);
+    check(path + ' measured line stands in The numbers', kept);
   }
   // Last 6 weeks
   await page.goto(base + '/decks', { waitUntil: 'networkidle' });
@@ -31,7 +34,7 @@ const check = (n, ok, v) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (v !== 
   check('last6w url', /t=last6w/.test(url), url);
   const m6 = line.match(/^Measured from (\d+)(?: of (\d+))? events?/) || [];
   check('last6w measured matches the picker count', (m6[2] || m6[1]) === events, line + ' | picker ' + events);
-  const rows = await page.$$eval('#decks-table tbody tr', r => r.length);
+  const rows = await page.$$eval('#decks-table details.deck-row', r => r.length);
   check('last6w decks rows', rows > 5, rows);
   await page.goto(base + '/decks/Basic', { waitUntil: 'networkidle' });
   const l2 = await page.textContent('#tm-label');

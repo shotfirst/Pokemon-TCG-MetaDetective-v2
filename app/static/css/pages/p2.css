@@ -1,0 +1,236 @@
+/* pages/p2.css: the dashboard below the first screen (package P2, wave 2).
+   Composition only: grid, gap, order, which part stands where. The parts themselves are space.css (mod, rows, fold, tile, bar),
+   art.css (art, lit) and ui-kit.css (btn, see-all, sheet). No colour, type size, shadow or radius is made here: tokens only.
+   Phone order: slide > field > best and worst > Day 2 > highlighted > last cut > folds.
+   Desktop: lead 8 + tiles 4 > board 12 > Day 2 8 + podium 4 > map 8 + highlighted 4 > folds 8. */
+
+/* ---------- every width ---------- */
+body[data-page="dashboard"] .mod-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s-4); margin: 0; padding: 0; border: 0; min-height: 0; }
+body[data-page="dashboard"] .mod-head > .t-heading { flex: 1 1 auto; min-width: 0; margin: 0; }
+body[data-page="dashboard"] .mod-head > .mod-why { flex: none; }
+body[data-page="dashboard"] :is(#matchup-matrix-section, #conversion-card, .chart-card, .picks-card) { padding: 0; }
+body[data-page="dashboard"] #field-note { display: none; }                       /* players without a list: in The numbers */
+body[data-page="dashboard"] #callouts-details > summary { display: none; }
+body[data-page="dashboard"] .pick-what { margin: 0; }
+body[data-page="dashboard"] .picks-head > h2 { display: block; }
+body[data-page="dashboard"] #dash-folds > a.item { border-top: 1px solid var(--hair); }
+body[data-page="dashboard"] #dash-why-sheet [hidden] { display: none; }
+body[data-page="dashboard"] #dash-why-sheet .help-body p { margin: 0 0 var(--s-3); }
+/* Day 2: five rows, the way on last */
+body[data-page="dashboard"] #conversion-card { display: flex; flex-direction: column; }
+body[data-page="dashboard"] #conversion-grid { order: 1; margin: var(--gap-head) 0 0; padding: 0; }
+body[data-page="dashboard"] #conversion-grid .cv-cols.rows { display: flex; flex-direction: column; gap: 0; padding: 0; }
+body[data-page="dashboard"] #conversion-grid .cv-face ~ .cv-face { border-top: 1px solid var(--hair); }
+body[data-page="dashboard"] #open-conversion-modal-btn { order: 2; }
+/* folds: one list of closed rows */
+body[data-page="dashboard"] #dash-folds { margin-top: var(--gap-mod); }
+body[data-page="dashboard"] #dash-folds .fold-row { margin: 0; padding: 0; border-radius: 0; background: none; box-shadow: none; min-height: 0; }
+body[data-page="dashboard"] #dash-folds .fold-row > details { display: block; padding: 0; }
+body[data-page="dashboard"] #dash-folds a.item { --row-h: var(--row-m); }
+body[data-page="dashboard"] #dash-folds .fold-body > .see-all { margin-top: var(--s-4); }
+body[data-page="dashboard"] #dash-folds .table-wrap { padding: 0; overflow-x: auto; }
+body[data-page="dashboard"] #dash-folds .numbers { padding: 0; }
+body[data-page="dashboard"] #dash-folds .amm-section-head { margin: 0 0 var(--s-4); padding: 0; }
+
+/* the map itself is drawn by charts.js and dressed by pages/r5.css */
+body[data-page="dashboard"] #meta-scatter { position: relative; }
+
+/* deck lists of the full views and the Top 10 fold: the ground's Row M; a phone shows the one number that is sorted by */
+body[data-page="dashboard"] .view-list { --rows-out: 0px; margin-inline: 0; background: none; box-shadow: none; }
+body[data-page="dashboard"] .view-list > .view-row + .view-row { border-top: 1px solid var(--hair); }
+body[data-page="dashboard"] .view-head { display: none; }
+body[data-page="dashboard"] .view-nums { display: block; flex: none; }
+body[data-page="dashboard"] .view-num { display: none; text-align: right; font-size: var(--fs-body); line-height: var(--lh-body); font-variant-numeric: tabular-nums; color: var(--ink); }
+body[data-page="dashboard"] .view-num.is-on { display: block; font-weight: var(--w-semi); }
+body[data-page="dashboard"] :is(.view-empty, .view-note) { margin: 0; padding: var(--s-4) 0; }
+body[data-page="dashboard"] :is(#conversion-modal, #archetype-modal) .modal-body-fs { padding: 0 var(--edge) var(--s-5); }
+body[data-page="dashboard"] :is(#conversion-modal, #archetype-modal, #dash-folds) .table-wrap { overflow: visible; padding: 0; }
+body[data-page="dashboard"] #archetype-modal-longtail { margin: var(--s-4) 0 0; padding: 0; border: 0; }
+body[data-page="dashboard"] #insights-carousel > .insight-slide:not(:first-child) .ic-badge { color: var(--ink); }
+
+body[data-page="dashboard"] .amm-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-5); margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; overflow: visible; min-height: 0; }
+body[data-page="dashboard"] .amm-pic { width: calc(2 * var(--art-l-w)); }
+body[data-page="dashboard"] .amm-stats { padding: 0; min-width: 0; }
+@media (min-width: 641px) { body[data-page="dashboard"] .amm-layout { grid-template-columns: calc(2 * var(--art-l-w)) minmax(0, 1fr); column-gap: var(--gutter, var(--s-5)); align-items: start; } }
+/* tablet: one column in the order of the wide page */
+@media (min-width: 641px) and (max-width: 1023px) {
+  body[data-page="dashboard"] .page { display: flex; flex-direction: column; }
+  body[data-page="dashboard"] .page > * { order: 20; } body[data-page="dashboard"] .page > .hero { order: 0; } body[data-page="dashboard"] .page > .insights-carousel-card { order: 1; } body[data-page="dashboard"] .page > #matchup-matrix-section { order: 2; }
+  body[data-page="dashboard"] .page > #conversion-card { order: 3; } body[data-page="dashboard"] .page > #podium-section { order: 4; } body[data-page="dashboard"] .page > .dash-row-3 { order: 5; } body[data-page="dashboard"] .page > #dash-folds { order: 6; }
+}
+
+body[data-page="dashboard"] .pin-invite::after { content: none; }
+body[data-page="dashboard"] .btn.pin-invite { font-size: var(--fs-body); line-height: var(--lh-body); font-weight: var(--w-semi); color: var(--ink); }
+body[data-page="dashboard"] .pin-invite[hidden] { display: none; }
+body[data-page="dashboard"] #field-card .pin-invite { margin-top: var(--gap-sib); }
+/* late parts keep their height while they load, so nothing under them moves */
+body[data-page="dashboard"] .podium.is-waiting { min-height: calc(2 * var(--row-l)); }
+body[data-page="dashboard"] #pairs-list > .sk-pairs { min-height: calc(3 * var(--row-l)); }
+body[data-page="dashboard"] #podium-title:empty::before, body[data-page="dashboard"] #pairs-title:empty::before { content: '\00a0'; }
+
+/* ====================== Phone ====================== */
+@media (max-width: 640px) {
+  body[data-page="dashboard"] #matchup-matrix-section { display: none; }        /* the board is a wide part; the phone has the fold line "All matchups by deck" */
+  body[data-page="dashboard"] .page > #dash-folds { order: 9; }
+  body[data-page="dashboard"] #dash-folds :is(.fold-body, .block-state) { padding-left: var(--edge); padding-right: var(--edge); }
+  body[data-page="dashboard"] .picks-card .mod-head { margin: 0; }
+}
+@media (min-width: 641px) {
+  body[data-page="dashboard"] :is(#mm-fold, #chart-fold) { display: none; }      /* the board and the map stand on the page */
+  body[data-page="dashboard"] #matchup-matrix { margin-top: var(--gap-head); }
+  body[data-page="dashboard"] #matchup-matrix-section .mx-headline { display: block; visibility: visible; }
+}
+@media (min-width: 641px) and (max-width: 1023px) {
+  body[data-page="dashboard"] #podium-section { display: block; }
+  body[data-page="dashboard"] #dash-folds { margin-inline: 0; }
+}
+
+/* ====================== The board, from 641 ====================== */
+@media (min-width: 641px) {
+  /* ---- the board: 12, the one module of its screen ---- */
+  body[data-page="dashboard"] .page > #matchup-matrix-section { order: 2; margin-top: var(--s-8); }
+  body[data-page="dashboard"] #matchup-matrix .mx-scroll { overflow: visible; max-height: none; }
+  body[data-page="dashboard"] #matchup-matrix .matrix-grid.mx-board { --mx-row: calc(var(--art-m-h) + var(--s-2)); grid-template-columns: 13.5rem 8rem 4.5rem repeat(var(--mx-n), minmax(0, 1fr)); grid-auto-rows: auto; gap: 0; align-items: stretch; min-width: 0; }
+  body[data-page="dashboard"] #matchup-matrix .mx-board :is(.mx-corner, .mx-stat-head, .matrix-col-label-wrap) { position: static; display: flex; flex-direction: row; align-items: flex-end; justify-content: flex-start; height: auto; padding: 0 0 var(--s-2); border: 0; background: none; max-height: none; overflow: visible; font-size: var(--fs-label); line-height: var(--lh-label); color: var(--grey); }
+  body[data-page="dashboard"] #matchup-matrix .mx-board .mx-stat-head { justify-content: flex-end; padding-right: var(--s-3); white-space: nowrap; }
+  body[data-page="dashboard"] #matchup-matrix .mx-board .matrix-col-label-wrap { flex-direction: column; align-items: center; justify-content: flex-end; padding-inline: var(--s-1); margin: 0; border-radius: 0; }
+  body[data-page="dashboard"] #matchup-matrix .mx-board .mx-colbtn { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: var(--s-1); flex: none; width: 100%; height: auto; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: var(--r-pic); box-shadow: none; background: none; color: var(--grey); cursor: pointer; }
+  body[data-page="dashboard"] #matchup-matrix .mx-board .mx-colbtn > .art { width: 100%; transition: transform var(--t-release) var(--e-out), box-shadow var(--t-release) var(--e-out); }
+  body[data-page="dashboard"] #matchup-matrix .mx-board .mx-colbtn:hover > .art { transform: translateY(-2px); box-shadow: var(--depth-2); }
+  body[data-page="dashboard"] #matchup-matrix .mx-board .mx-colbtn:active > .art { transform: translateY(var(--press)); }
+  body[data-page="dashboard"] #matchup-matrix .mx-board .mx-colbtn:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: var(--r-pic); }
+  body[data-page="dashboard"] #matchup-matrix .mx-board .mx-sortmark { display: grid; place-items: center; height: var(--s-4); opacity: 0; transition: opacity var(--t-release) var(--e-out); }
+  body[data-page="dashboard"] #matchup-matrix .mx-board :is(.mx-colbtn:hover, .mx-colbtn:focus-visible, .is-sorted .mx-colbtn) .mx-sortmark { opacity: 1; }
+  body[data-page="dashboard"] #matchup-matrix .mx-board .is-sorted .mx-colbtn { color: var(--primary); }
+  body[data-page="dashboard"] #matchup-matrix .mx-board .matrix-col-label-wrap:is(.is-sorted, .is-lit, .is-pair) { background: none; }
+  body[data-page="dashboard"] #matchup-matrix .mx-board .is-sorted .mx-colbtn > .art, body[data-page="dashboard"] #matchup-matrix .mx-board .matrix-col-label-wrap:is(.is-lit, .is-pair) .art { outline: 2px solid var(--ink); outline-offset: 1px; }
+  /* a row: the deck opens in place (chevron down), its share, its win rate, then the cells */
+  body[data-page="dashboard"] #matchup-matrix .mx-board .matrix-axis-label { position: static; display: block; padding: 0 var(--s-2) 0 0; overflow: visible; background: none; text-align: left; min-width: 0; }
+  body[data-page="dashboard"] #matchup-matrix .mx-board .mx-rowbtn { display: flex; flex: 1 1 auto; flex-wrap: nowrap; align-items: center; justify-content: flex-start; gap: var(--s-3); width: 100%; box-shadow: none; font: inherit; height: var(--mx-row); min-height: var(--mx-row); margin: 0; padding: 0 var(--s-2) 0 0; border: 0; border-radius: var(--r-pic); background: none; color: var(--ink); text-align: left; cursor: pointer; }
+  body[data-page="dashboard"] #matchup-matrix .mx-board .mx-rowbtn:hover, body[data-page="dashboard"] #matchup-matrix .mx-board .matrix-axis-label:is(.is-lit, .is-focus, .is-pair) .mx-rowbtn { background: var(--color-bg-primary_hover); }
+  body[data-page="dashboard"] #matchup-matrix .mx-board .mx-rowbtn::after { content: none; }   /* this row opens in place: its own chevron points down */
+  body[data-page="dashboard"] #matchup-matrix .mx-board .mx-rowbtn > .art { width: var(--art-m-w); height: var(--art-m-h); aspect-ratio: auto; }
+  body[data-page="dashboard"] #matchup-matrix .mx-board .mx-row-names { display: flex; flex: 1 1 0%; flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; min-width: 0; overflow: hidden; }
+  body[data-page="dashboard"] #matchup-matrix .mx-board .matrix-row-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; max-width: 100%; overflow: hidden; white-space: normal; font-size: var(--fs-body); line-height: var(--lh-label); font-weight: var(--w-semi); color: var(--ink); }
+  body[data-page="dashboard"] #matchup-matrix .mx-board .is-focus .matrix-row-text { color: var(--ink); font-weight: var(--w-semi); }
+  body[data-page="dashboard"] #matchup-matrix .mx-board .matrix-axis-label.is-focus .row-chev { transform: rotate(180deg); }
+  body[data-page="dashboard"] #matchup-matrix .mx-board .mx-stat { position: relative; display: flex; align-items: center; justify-content: flex-end; gap: var(--s-2); min-height: var(--mx-row); padding: 0 var(--s-3) 0 0; font-size: var(--fs-body); line-height: var(--lh-body); font-variant-numeric: tabular-nums; color: var(--ink); }
+  body[data-page="dashboard"] #matchup-matrix .mx-board .mx-stat b { font-weight: var(--w-semi); white-space: nowrap; }
+  body[data-page="dashboard"] #matchup-matrix .mx-board .mx-stat.is-dim { opacity: .55; }
+  body[data-page="dashboard"] #matchup-matrix .mx-board .mx-share { flex: 1 1 0; min-width: 0; }
+  body[data-page="dashboard"] #matchup-matrix .mx-board .mx-share u[hidden] { display: none; }
+  body[data-page="dashboard"] #matchup-matrix .mx-board .mx-stat--wr small { position: absolute; right: var(--s-3); bottom: 0; font-size: var(--fs-label); line-height: var(--lh-label); color: var(--grey); }
+  body[data-page="dashboard"] #matchup-matrix .mx-board .mx-stat--wr.is-few b { color: var(--grey); font-weight: 400; }
+  body[data-page="dashboard"] #matchup-matrix .mx-board .matrix-cell { min-height: var(--art-m-h); height: var(--art-m-h); margin: var(--s-1) 2px; padding: 0; align-self: center; scroll-margin-top: 160px; }
+  body[data-page="dashboard"] #matchup-matrix .mx-board .matrix-cell .wr { font-size: var(--fs-body); line-height: var(--lh-label); font-weight: var(--w-semi); }
+  body[data-page="dashboard"] #matchup-matrix .mx-board .matrix-cell .rec { font-size: var(--fs-label); line-height: var(--lh-label); }
+  body[data-page="dashboard"] #matchup-matrix .mx-board .matrix-cell.is-colsort:not(.diag):not(.is-pair) { box-shadow: 0 0 0 1px var(--ink); z-index: 1; }
+  body[data-page="dashboard"] #matchup-matrix .mx-board .mx-pinline { grid-column: 1 / -1; height: 2px; margin: var(--s-1) 0; background: var(--ink); }
+  /* the opened row: one sentence and the way on, inside the row */
+  body[data-page="dashboard"] #matchup-matrix .mx-board .mx-line { grid-column: 1 / -1; box-sizing: border-box; display: flex; align-items: center; gap: var(--s-5); margin: 0; padding: var(--s-2) 0 var(--s-4) calc(var(--art-m-w) + var(--s-3)); }
+  body[data-page="dashboard"] #matchup-matrix .mx-board .mx-line[hidden] { display: none; }
+  body[data-page="dashboard"] #matchup-matrix .mx-board .mx-line-text { flex: 1 1 auto; margin: 0; font-size: var(--fs-body); line-height: var(--lh-body); color: var(--ink); font-variant-numeric: tabular-nums; }
+  body[data-page="dashboard"] #matchup-matrix .mx-board .mx-line-one { white-space: nowrap; }
+  body[data-page="dashboard"] #matchup-matrix .mx-board .mx-line-opp { display: inline; padding: 0; font: inherit; vertical-align: baseline; }
+  body[data-page="dashboard"] #matchup-matrix .mx-board .mx-line-opp b.is-favorable { color: var(--fav-text); } body[data-page="dashboard"] #matchup-matrix .mx-board .mx-line-opp b.is-unfavorable { color: var(--unfav-text); }
+  body[data-page="dashboard"] #matchup-matrix .mx-board .mx-line > .btn { flex: none; }
+  /* foot: one key at the left, one way on at the right */
+  body[data-page="dashboard"] #matchup-matrix .mx-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--gutter); margin-top: var(--s-5); }
+  body[data-page="dashboard"] #matchup-matrix .mx-foot .see-all { flex: none; width: auto; margin: 0; }
+  body[data-page="dashboard"] :is(#conversion-card, .chart-card, #podium-section, #dash-folds) .see-all { align-self: flex-start; width: auto; }
+  body[data-page="dashboard"] .mx-key { display: flex; align-items: center; gap: 2px; margin: 0; }
+  body[data-page="dashboard"] .mx-key > span:first-child { margin-right: var(--s-2); } body[data-page="dashboard"] .mx-key > span:last-child { margin-left: var(--s-2); }
+  body[data-page="dashboard"] .mx-key > .mx-sw { display: block; width: var(--s-5); height: var(--s-3); min-width: 0; padding: 0; }
+  body[data-page="dashboard"] #matchup-matrix .mx-hidden-note { margin: var(--s-1) 0 0; padding: 0; }
+}
+/* tablet: the board keeps deck, share and the cells; the field list above it goes, the board carries it */
+@media (min-width: 641px) and (max-width: 1023px) {
+  body[data-page="dashboard"] #field-card { display: none; }
+  body[data-page="dashboard"] #matchup-matrix .matrix-grid.mx-board { --mx-row: var(--art-m-h); grid-template-columns: 168px 56px repeat(var(--mx-n), minmax(0, 1fr)); }
+  body[data-page="dashboard"] #matchup-matrix .mx-board :is(.mx-stat--wr, .mx-stat-head--wr, .mx-share > i, .mx-trend, .mx-head-move) { display: none; }
+  body[data-page="dashboard"] #matchup-matrix .mx-board .mx-rowbtn { gap: var(--s-2); }
+  body[data-page="dashboard"] #matchup-matrix .mx-board .mx-rowbtn > .art { width: calc(var(--art-m-w) * .75); height: calc(var(--art-m-h) * .75); }
+  body[data-page="dashboard"] #matchup-matrix .mx-board .mx-stat { padding-right: var(--s-2); }
+  body[data-page="dashboard"] #matchup-matrix .mx-board .matrix-cell { margin-inline: 1px; }
+  body[data-page="dashboard"] .dash-row-3 { margin-top: var(--gap-mod); }
+  body[data-page="dashboard"] .dash-row-3 > .picks-card { margin-top: var(--gap-mod); }
+  body[data-page="dashboard"] #meta-scatter { height: calc(4 * var(--row-l)); margin-top: var(--gap-head); }
+  body[data-page="dashboard"] #callout-stack { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gap-sib); margin-top: var(--gap-head); }
+  body[data-page="dashboard"] :is(#conversion-card, #podium-section, #matchup-matrix-section) { margin-top: var(--gap-mod); }
+  body[data-page="dashboard"] #podium-section .podium { margin-top: var(--gap-head); }
+}
+
+/* ====================== Desktop: 12 columns, gutter 24, 96 between modules ====================== */
+@media (min-width: 1024px) {
+  /* ---- slide arrows: beside the dots, under the lead, only when more insights exist than fit ---- */
+  body[data-page="dashboard"] .page > .insights-carousel-card { display: flex; flex-direction: column; }
+  body[data-page="dashboard"] .page > #matchup-matrix-section { margin-top: var(--s-7); }
+  body[data-page="dashboard"] .insights-carousel-card .ic-head { order: 2; display: flex; align-items: center; justify-content: flex-start; gap: var(--s-4); margin: 0; padding: 0; min-height: 0; position: static; pointer-events: auto; }
+  body[data-page="dashboard"] .insights-carousel-card .ic-head > * { margin-top: var(--s-4); }
+  body[data-page="dashboard"] .insights-carousel-card .ic-head :is(h2, .ic-pos) { display: none; }
+  body[data-page="dashboard"] .insights-carousel-card .ic-head .pin-invite { order: 2; margin-left: auto; width: auto; }
+  body[data-page="dashboard"] .insights-carousel-card .carousel-controls { display: none; gap: var(--gap-sib); }
+  body[data-page="dashboard"] .insights-carousel-card.has-steps .carousel-controls { display: flex; }
+  body[data-page="dashboard"] #insights-carousel > :nth-child(n + 4) { display: none; }                 /* lead and two tiles; the arrows bring the others forward */
+  body[data-page="dashboard"] #insights-carousel:has(> :nth-child(4)) > :not(:first-child) { grid-row: span 3; }
+
+  /* ---- Day 2 on 8, the last cut on 4 ---- */
+  body[data-page="dashboard"] #conversion-card { order: 3; grid-column: span 6; }
+  body[data-page="dashboard"] #conversion-grid .item { padding-block: var(--s-2); }
+  body[data-page="dashboard"] #podium-section { order: 4; grid-column: span 6; align-self: stretch; display: flex; flex-direction: column; }
+  body[data-page="dashboard"] #podium-section .podium { grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr) minmax(0, 1fr); column-gap: var(--gutter); justify-content: stretch; margin-top: var(--gap-head); }
+  body[data-page="dashboard"] #podium-section .see-all { margin-top: auto; }
+  /* the head of a deck list: the table head sorts; every number has its column */
+  body[data-page="dashboard"] .view-head { display: table; width: 100%; margin: 0; border: 0; background: none; }
+  body[data-page="dashboard"] .view-head > thead { display: block; }
+  body[data-page="dashboard"] .view-head > thead > tr { display: flex; align-items: flex-end; padding: 0 calc(var(--s-5) + var(--s-3)) 0 0; }
+  body[data-page="dashboard"] .view-head > thead > tr > th { flex: 0 0 var(--view-col); width: var(--view-col); box-sizing: border-box; padding-inline: 0; text-align: right; white-space: normal; }
+  body[data-page="dashboard"] .view-head > thead > tr > th:first-child { flex: 1 1 0; width: auto; text-align: left; }
+  body[data-page="dashboard"] :is(.modal, #dash-folds) { --view-col: 96px; }
+  body[data-page="dashboard"] .view-nums { display: grid; grid-template-columns: repeat(var(--n), var(--view-col)); }
+  body[data-page="dashboard"] .view-num { display: block; }
+
+  /* ---- the map on 8, three decks worth a look on 4, same height ---- */
+  body[data-page="dashboard"] .page > .dash-row-3 { --map-h: calc(5 * var(--row-l)); order: 5; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--gutter); align-items: start; }
+  body[data-page="dashboard"] .dash-row-3 > .chart-card { grid-column: span 7; margin: 0; }
+  body[data-page="dashboard"] .dash-row-3 > .picks-card { grid-column: span 5; margin: 0; }
+  body[data-page="dashboard"] .dash-row-3 > #field-state { grid-column: 1 / -1; }
+  body[data-page="dashboard"] #meta-scatter { position: relative; height: var(--map-h); min-height: 0; margin: var(--gap-head) 0 0; padding: 0; }
+  body[data-page="dashboard"] #callout-stack { display: flex; flex-direction: column; gap: var(--gap-sib); height: calc(var(--map-h) + var(--s-4) + var(--s-7)); margin: var(--gap-head) 0 0; padding: 0; }
+  body[data-page="dashboard"] #callout-stack > .tile { flex: 1 1 0; flex-direction: row; align-items: stretch; min-height: 0; margin: 0; }
+  body[data-page="dashboard"] #callout-stack > .tile > .art { flex: 0 0 45%; width: 45%; aspect-ratio: auto; min-height: 0; border-radius: var(--r-tile) 0 0 var(--r-tile); }
+  body[data-page="dashboard"] #callout-stack > .tile > .tile-text { flex: 1 1 auto; justify-content: center; padding: var(--s-4); }
+  /* ---- folds: one list on 8 ---- */
+  body[data-page="dashboard"] .page > #dash-folds { order: 6; grid-column: 1 / -1; margin-top: var(--gap-mod); box-shadow: inset 0 1px 0 var(--hair), inset 0 -1px 0 var(--hair); }
+}
+
+/* Wave 3, law 1: in the phone list of one deck's matchups the rate stands right after the name, not at the far end of the row. */
+body[data-page="dashboard"] .matrix-deck-body .signal-row { grid-template-columns: fit-content(62%) minmax(0, 1fr) 20px; column-gap: var(--s-3); }
+body[data-page="dashboard"] .matrix-deck-body .signal-rate { justify-self: start; text-align: left; }
+body[data-page="dashboard"] .matrix-deck-body .signal-sub { grid-column: 1 / span 2; }
+/* The full views on the phone show one number a row and no column head: the number comes to the name, the chevron keeps the far end. */
+@media (max-width: 1023px) {
+  body[data-page="dashboard"] .rows .item > .item-content:not(:has(> .bar)):has(+ .view-nums) { order: 3; flex: 1 1 0; }
+  body[data-page="dashboard"] .rows .item > .item-content:not(:has(> .bar)) + .view-nums { order: 2; flex: none; min-width: 3.5rem; text-align: left; }
+  body[data-page="dashboard"] .rows .item > .item-content:not(:has(> .bar)) + .view-nums ~ * { order: 4; }
+}
+/* R5: share and win rate in the board, readable without a key.
+   Share: a bar as long as the share, its number at the bar's end, then the move of the last events as an arrow with its points.
+   Win rate: the number, under it a small bar that starts at the 50% mark. */
+@media (min-width: 641px) {
+  body[data-page="dashboard"] #matchup-matrix .mx-board .mx-share { flex: 1 1 0; min-width: 0; display: flex; align-items: center; justify-content: flex-start; gap: var(--s-2); }
+  body[data-page="dashboard"] #matchup-matrix .mx-board .mx-share > i { flex: 0 0 auto; width: calc((100% - 3.75rem) * var(--k, 0)); min-width: 4px; height: 4px; border-radius: 2px; background: var(--type, var(--color-neutral-500)); }
+  body[data-page="dashboard"] #matchup-matrix .mx-board .mx-stat-head--share { justify-content: flex-start; gap: var(--s-2); }
+  body[data-page="dashboard"] #matchup-matrix .mx-board .mx-head-share { flex: 1 1 0; }
+  body[data-page="dashboard"] #matchup-matrix .mx-board :is(.mx-trend, .mx-head-move) { display: none; flex: 0 0 5.75rem; white-space: nowrap; }
+  body[data-page="dashboard"] #matchup-matrix .mx-board .mx-trend { font-size: var(--fs-label); line-height: var(--lh-label); color: var(--ink-2); }
+  body[data-page="dashboard"] #matchup-matrix .mx-board .mx-trend--flat { color: var(--grey); }
+  body[data-page="dashboard"] #matchup-matrix .mx-board .mx-stat--wr { flex-direction: column; align-items: flex-end; justify-content: center; gap: var(--s-1); }
+  body[data-page="dashboard"] #matchup-matrix .mx-board .mx-half { width: 2.75rem; }
+  body[data-page="dashboard"] #matchup-matrix .mx-board .mx-half > u { top: -3px; bottom: -3px; }
+  body[data-page="dashboard"] #matchup-matrix .mx-board .mx-stat--wr.is-few .mx-half { visibility: hidden; }
+}
+@media (min-width: 1280px) {
+  body[data-page="dashboard"] #matchup-matrix .matrix-grid.mx-board { grid-template-columns: 13.5rem 13rem 4.5rem repeat(var(--mx-n), minmax(0, 1fr)); }
+  body[data-page="dashboard"] #matchup-matrix .mx-board :is(.mx-trend, .mx-head-move) { display: block; }
+}

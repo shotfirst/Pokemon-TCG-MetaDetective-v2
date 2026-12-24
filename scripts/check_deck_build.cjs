@@ -14,16 +14,18 @@ const check = (name, ok, detail) => { console.log((ok ? 'PASS ' : 'FAIL ') + nam
 
 (async () => {
   const browser = await chromium.launch();
-  const open = async (deck, division, width, before) => {
+  // view: 'edit' opens the list editor, a view with its own address (wave 2: study/checks-to-change.md, check_deck_build 53 to 107).
+  const open = async (deck, division, width, before, view) => {
     const ctx = await browser.newContext({ viewport: { width, height: width < 700 ? 844 : 900 }, isMobile: width < 700, hasTouch: width < 700 });
     await ctx.addInitScript(() => { window.__copied = ''; Object.defineProperty(navigator, 'clipboard', { value: { writeText: async t => { window.__copied = t; } } }); });
     const page = await ctx.newPage();
     page.errs = [];
     page.on('pageerror', e => page.errs.push(String(e)));
     if (before) await before(page);
-    await page.goto(base + '/decks/' + encodeURIComponent(deck) + '?division=' + division, { waitUntil: 'domcontentloaded' });
+    await page.goto(base + '/decks/' + encodeURIComponent(deck) + '?division=' + division + (view ? '&view=' + view : ''), { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('#consensus-list .core-grid', { timeout: 60000 });
-    await page.waitForFunction(() => /#|yet|not load/.test(document.querySelector('#da-copy .da-whose').textContent), null, { timeout: 60000 });
+    if (view) await page.waitForSelector('#bd-go', { timeout: 60000 });
+    else await page.waitForFunction(() => /#|yet|not load/.test((document.querySelector('#deck-actions .da-whose') || {}).textContent || ''), null, { timeout: 60000 });
     return page;
   };
   const press = (page, sel) => page.evaluate(s => document.querySelector(s).click(), sel);
@@ -52,13 +54,13 @@ const check = (name, ok, detail) => { console.log((ok ? 'PASS ' : 'FAIL ') + nam
   const same = (label, r, want) => {
     check(label + ': tiles and copied text are the same cards', r.tiles === r.text, r);
     check(label + ': heads, tiles, total, bar agree' + (want ? ' on ' + want : ''), r.heads === r.sums && [r.copied, r.total, r.bar].every(x => x === r.n) && (!want || r.n === want), r);
-    check(label + ': the title and the button fit the count', r.n === 60 ? r.title === 'Your 60 is ready' && /^(Copy list|Copied 60)/.test(r.go) : r.go === 'Fill ' + (60 - r.n) && (r.title.includes('are yours') || r.title.includes((60 - r.n) + (r.n === 59 ? ' card to go' : ' cards to go')) || /start from these/.test(r.title)), r);
+    check(label + ': the title and the button fit the count', r.n === 60 ? r.title === 'Your 60 is ready' && /^(Copy your 60|Copied 60)/.test(r.go) : r.go === 'Fill ' + (60 - r.n) && (r.title.includes('are yours') || r.title.includes((60 - r.n) + (r.n === 59 ? ' card to go' : ' cards to go')) || /start from these/.test(r.title)), r);
     check(label + ': the button in Fill\'s place never resets', r.act === (r.n === 60 ? 'copy' : 'fill'), r.act);
   };
   const plus = '#flex-top .bd-row [data-bd-step="1"]:not([aria-disabled])';
 
   for (const division of ['masters', 'juniors']) for (const deck of DECKS) {
-    const page = await open(deck, division, division === 'masters' ? 390 : 1440), l = deck + ' ' + division;
+    const page = await open(deck, division, division === 'masters' ? 390 : 1440, null, 'edit'), l = deck + ' ' + division;
     same(l + ', core', await read(page));
     // Fill, and a second tap at once in the same place.
     await press(page, '#bd-go'); await press(page, '#bd-go');
@@ -102,12 +104,20 @@ const check = (name, ok, detail) => { console.log((ok ? 'PASS ' : 'FAIL ') + nam
       const gone = await read(page);
       check(l + ': taken out, the core again', gone.text === core.text && gone.tiles === core.tiles, gone);
     }
-    await press(page, '#da-edit');
-    same(l + ', Edit', await read(page), await page.evaluate(() => MetaScope.deckBest && MetaScope.deckBest.top ? 60 : 0));
+    check(l + ': the stepper never stands on the count', await page.evaluate(() => [...document.querySelectorAll('#consensus-list .wall-card')].filter(c => c.offsetHeight).every(c => { const b = c.querySelector('.qty-badge'), s = c.querySelector('.bd-step'), a = c.querySelector('.art-card'); if (!b || !s || !a) return false; const rb = b.getBoundingClientRect(), rs = s.getBoundingClientRect(), ra = a.getBoundingClientRect(); return rb.bottom <= ra.bottom + 1 && rb.right <= ra.right + 1 && rb.top >= ra.top && rs.top >= ra.bottom - 1; })));
     check(l + ': no page errors', !page.errs.length, page.errs);
     await page.context().close();
+    // Edit in the deck's head takes the best list along and opens the editor.
+    const head = await open(deck, division, division === 'masters' ? 390 : 1440);
+    await head.waitForFunction(() => MetaScope.deckBest && (MetaScope.deckBest.top || MetaScope.deckBest.failed || MetaScope.deckBest.data), null, { timeout: 30000 }).catch(() => {});
+    const want = await head.evaluate(() => MetaScope.deckBest && MetaScope.deckBest.top ? 60 : 0);
+    await Promise.all([head.waitForURL(/view=edit/, { timeout: 30000 }), press(head, '#da-edit')]);
+    await head.waitForSelector('#bd-go', { timeout: 60000 });
+    same(l + ', Edit', await read(head), want);
+    await head.context().close();
   }
 
+  if (process.env.BUILD_ONLY) { await browser.close(); console.log(failures ? failures + ' failed' : 'all good'); process.exit(failures ? 1 : 0); }   // the list editor alone; what follows is the deck page
   // Phone: the answer to "who do I beat" in the head, a tap opens the pair.
   let page = await open(DECKS[0], 'masters', 390);
   const beats = await page.evaluate(() => {
@@ -115,7 +125,7 @@ const check = (name, ok, detail) => { console.log((ok ? 'PASS ' : 'FAIL ') + nam
     return { text: p.textContent, bottom: r.bottom, rows: side('wins') + side('struggles'), names: [...p.querySelectorAll('button')].map(b => b.firstChild.data.trim()),
       order: !!(document.getElementById('signals-body').compareDocumentPosition(document.getElementById('record-block')) & 4) };
   });
-  check('phone head: ' + beats.text, /^(Beats|Loses to) .+\d%\.$/.test(beats.text) && beats.bottom < 400, beats);
+  check('phone head: ' + beats.text, /^(Beats|Loses to) .+\d%$/.test(beats.text) && beats.bottom < 400, beats);
   check('phone head: every deck in it stands in the list below', beats.names.every(n => beats.rows.includes(n)), beats.names);
   check('phone: rates by division under the matchups', beats.order);
   // Your 9 rounds: one target of 44 px over the whole bar.

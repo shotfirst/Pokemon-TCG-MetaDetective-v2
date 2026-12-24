@@ -1,0 +1,178 @@
+/* page-dash-ref.css: the dashboard on the system (space.css, art.css, ui-kit.css), to the drawing in study/PLAN-v2.md section 3.
+   This file only PLACES parts and quiets the older dashboard sheets under them; it draws no part of its own.
+   Phone order: slide (scene 400, actions under it) > field (5 Row L, see all) > best and worst (3 segments, 2 tiles) > Day 2 (5 Row L)
+   > highlighted (tiles to swipe) > the last cut (podium) > folds (5 rows of 72).
+   Desktop: lead 8 + tiles 4 > board 12 > Day 2 8 + podium 4 > map 8 + highlighted 4 > folds 6 + 6 > the numbers 12. */
+body[data-page="dashboard"] { --slide-h: 380px; }
+
+/* ---------- every width: a module is a section of the page ---------- */
+body[data-page="dashboard"] :is(#field-card, #pairs-section, #conversion-card, .picks-card, #podium-section) { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; min-height: 0; }
+body[data-page="dashboard"] :is(#field-card, #pairs-section, #conversion-card, .picks-card, #podium-section) h2 { margin: 0; font-size: var(--fs-heading); line-height: var(--lh-heading); font-weight: var(--w-bold); letter-spacing: 0; color: var(--ink); max-width: var(--text-max); text-wrap: balance; }
+body[data-page="dashboard"] #callouts-details > summary { display: none; }
+body[data-page="dashboard"] .pin-invite.t-label { margin: var(--s-3) 0 0; } body[data-page="dashboard"] .pin-invite.t-label[hidden] { display: none; }
+body[data-page="dashboard"] .pin-invite.t-label > a { color: var(--ink); font-weight: var(--w-semi); text-decoration: underline; text-underline-offset: 3px; }
+body[data-page="dashboard"] .pair-panel[hidden] { display: none; }
+body[data-page="dashboard"] #pairs-list > .seg { display: flex; width: 100%; margin-top: var(--gap-head); } body[data-page="dashboard"] #pairs-list > .seg > .seg-btn { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; display: block; text-align: center; }
+body[data-page="dashboard"] #pairs-list > .pair-panel { margin-top: var(--gap-sib); }
+body[data-page="dashboard"] .podium { margin-top: var(--gap-head); }
+/* the slide: a scene; its picture is a background the older loader sets. Order in the words: label, NAME, NUMBER, what the number is. */
+body[data-page="dashboard"] #insights-carousel .insight-face-front.scene { height: 100%; border: 0; border-radius: 0; box-shadow: none; background: var(--ground); color: #fff; }
+body[data-page="dashboard"] #insights-carousel .insight-face-front > .card-glow, body[data-page="dashboard"] #insights-carousel .insight-face-front .insight-slide-overlay { display: none; }
+body[data-page="dashboard"] #insights-carousel .insight-face-front .insight-slide-bg.scene-art { inset: 0; width: auto; height: auto; aspect-ratio: auto; border-radius: 0; box-shadow: none; transform: none; scale: none; z-index: 0; background-color: transparent; }
+body[data-page="dashboard"] #insights-carousel .insight-face-front .insight-slide-content { position: absolute; inset: 0; z-index: 2; display: block; margin: 0; padding: 0; max-width: none; text-shadow: none; }
+body[data-page="dashboard"] #insights-carousel .insight-face-front .ic-text.scene-text { position: absolute; inset: auto var(--edge) var(--s-5) var(--edge); display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-end; gap: 0; margin: 0; }
+body[data-page="dashboard"] #insights-carousel .insight-face-front .ic-tags { position: static; margin: 0 0 var(--s-2); padding: 0; display: flex; gap: var(--s-2); }
+body[data-page="dashboard"] #insights-carousel .insight-face-front .ic-days { padding: 2px 10px; border-radius: 9999px; background: rgb(255 255 255 / .16); color: #fff; font-size: var(--fs-label); line-height: var(--lh-label); font-weight: 500; }
+body[data-page="dashboard"] #insights-carousel .insight-face-front .ic-arch { display: flex; align-items: center; gap: var(--s-1); max-width: 100%; margin: 0; font-size: var(--fs-heading); line-height: var(--lh-heading); font-weight: var(--w-bold); color: #fff; text-shadow: none; }
+body[data-page="dashboard"] #insights-carousel .insight-face-front .ic-num { display: flex; flex-direction: column; margin: 0; }
+body[data-page="dashboard"] #insights-carousel .insight-face-front .ic-stat { margin: 0; font-size: var(--fs-number); line-height: var(--lh-number); font-weight: var(--w-bold); letter-spacing: var(--ls-number); color: #fff; text-shadow: none; white-space: nowrap; }
+body[data-page="dashboard"] #insights-carousel .insight-face-front .ic-unit { margin: 0; font-size: var(--fs-body); line-height: var(--lh-body); font-weight: 400; color: #fff; opacity: 1; text-shadow: none; }
+body[data-page="dashboard"] #insights-carousel .insight-slide.has-art::after { display: none; }
+body[data-page="dashboard"] #insights-carousel .insight-slide { cursor: pointer; }
+body[data-page="dashboard"] .slide-acts { display: grid; grid-template-columns: 1fr 1fr; column-gap: var(--s-3); }
+body[data-page="dashboard"] .slide-acts > .btn { width: 100%; min-width: 0; }
+body[data-page="dashboard"] .slide-acts > .btn:only-child { grid-column: 1 / -1; }
+
+/* ====================== Phone ====================== */
+@media (max-width: 640px) {
+  body[data-page="dashboard"] .page { display: flex; flex-direction: column; gap: 0; padding: 0 var(--edge) var(--s-7); }
+  body[data-page="dashboard"] .page > * { order: 20; }
+  /* no page label above a scene: the title stays for screen readers */
+  body[data-page="dashboard"] .page > .hero { order: 0; margin: 0; padding: 0; min-height: 0; display: block; }
+  body[data-page="dashboard"] .hero > div { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  body[data-page="dashboard"] .hero .measured-line { display: none; }
+
+  /* ---- 1 The slide: full bleed; above it the words that say which one; the two actions under it ---- */
+  body[data-page="dashboard"] .page > .insights-carousel-card { order: 1; position: relative; margin: 0 calc(-1 * var(--edge)); padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; display: block; }
+  body[data-page="dashboard"] .insights-carousel-card .ic-head { position: static; margin: 0; padding: 0 var(--edge); min-height: 0; display: block; }
+  body[data-page="dashboard"] .insights-carousel-card .ic-head :is(h2, .ic-count, .carousel-controls, .pin-invite) { display: none; }
+  body[data-page="dashboard"] .insights-carousel-card .ic-pos { display: block; pointer-events: auto; }
+  body[data-page="dashboard"] .insights-carousel-viewport { margin: 0; overflow: hidden; }
+  body[data-page="dashboard"] #insights-carousel { display: flex; gap: 0; padding: 0; margin: 0; scroll-padding: 0; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; align-items: flex-start; }
+  body[data-page="dashboard"] #insights-carousel > :is(.insight-slide, .insight-slide--skeleton) { flex: 0 0 100%; width: 100%; height: auto; min-height: 0; border-radius: 0; scroll-snap-align: start; display: block; margin: 0; }
+  body[data-page="dashboard"] #insights-carousel > .insight-slide--skeleton { height: calc(var(--slide-h) + var(--s-4) + 48px); }
+  body[data-page="dashboard"] #insights-carousel .insight-slide-inner { position: relative; height: var(--slide-h); }
+  body[data-page="dashboard"] #insights-carousel .insight-face { border-radius: 0; border: 0; box-shadow: none; }
+  body[data-page="dashboard"] .slide-acts { margin: var(--s-4) var(--edge) 0; }
+
+  /* ---- 2 What you will face ---- */
+  body[data-page="dashboard"] .page > .dash-row-3 { display: contents; }
+  body[data-page="dashboard"] #field-card, body[data-page="dashboard"] #field-state { order: 2; }
+  body[data-page="dashboard"] #field-card { margin: var(--gap-mod) 0 0; display: flex; flex-direction: column; }
+  body[data-page="dashboard"] #field-card .card-head, body[data-page="dashboard"] #field-card .card-head > div { display: contents; }
+  body[data-page="dashboard"] #field-card h2 { order: 0; }
+  body[data-page="dashboard"] #field-card .field-list { order: 1; margin: var(--gap-head) 0 0; padding: 0; }
+  body[data-page="dashboard"] #field-card .field-all { order: 2; }
+  body[data-page="dashboard"] #field-card .pin-invite { order: 3; }
+  body[data-page="dashboard"] #field-card :is(.field-heads, .field-move, .field-hint) { display: none; }
+  body[data-page="dashboard"] #scatter-bar-list.rows { margin: 0 calc(-1 * var(--edge)); padding: 0; gap: 0; }
+  body[data-page="dashboard"] #scatter-bar-list.rows > li { margin: 0; padding: 0; min-height: 0; background: none; }
+  body[data-page="dashboard"] #field-note { display: none; }   /* it stands in The numbers */
+
+  /* ---- 3 Best and worst, 4 Day 2, 5 Highlighted, 6 The last cut ---- */
+  body[data-page="dashboard"] #pairs-section { order: 3; margin: var(--gap-mod) 0 0; }
+  body[data-page="dashboard"] #conversion-card { order: 4; margin: var(--gap-mod) 0 0; display: flex; flex-direction: column; }
+  body[data-page="dashboard"] #conversion-grid { order: 1; margin: var(--gap-head) 0 0; }
+  body[data-page="dashboard"] #open-conversion-modal-btn { order: 2; }
+  body[data-page="dashboard"] #conversion-grid .cv-cols.rows { display: flex; flex-direction: column; gap: 0; padding: 0; }
+  body[data-page="dashboard"] #conversion-grid .cv-face ~ .cv-face { border-top: 1px solid var(--hair); }
+  body[data-page="dashboard"] .picks-card { order: 5; margin: var(--gap-mod) 0 0; display: block; }
+  body[data-page="dashboard"] #callout-stack { display: flex; flex-direction: row; align-items: stretch; gap: var(--s-3); margin: var(--gap-head) calc(-1 * var(--edge)) 0; padding: 0 var(--edge) var(--s-2); overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: var(--edge); scrollbar-width: none; }
+  body[data-page="dashboard"] #callout-stack::-webkit-scrollbar { display: none; }
+  body[data-page="dashboard"] #callout-stack > .tile { flex: 0 0 240px; scroll-snap-align: start; margin: 0; }
+  body[data-page="dashboard"] #podium-section { order: 6; margin: var(--gap-mod) 0 0; }
+
+}
+
+@media (min-width: 641px) and (max-width: 1023px) { body[data-page="dashboard"] :is(#pairs-section, #podium-section) { display: none; } body[data-page="dashboard"] .slide-acts { margin-top: var(--s-3); } }
+
+/* ====================== Desktop: 12 columns of 78, gutter 24, content 1200, 96 between modules ====================== */
+@media (min-width: 1024px) {
+  body[data-page="dashboard"] .page { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--gutter); row-gap: 0; align-items: start; max-width: calc(var(--content) + 2 * var(--edge)); margin: 0 auto; padding: var(--s-6) var(--edge) var(--s-9); }
+  body[data-page="dashboard"] .page > * { order: 20; grid-column: 1 / -1; min-width: 0; }
+  body[data-page="dashboard"] .page > :is(section, .ds-grid, details) { margin-top: var(--gap-mod); margin-bottom: 0; }
+  body[data-page="dashboard"] .page > .hero { order: 0; margin: 0 0 var(--s-5); display: block; }
+  body[data-page="dashboard"] .hero > div { display: flex; align-items: center; gap: var(--s-4); }
+  body[data-page="dashboard"] .hero .page-title { margin: 0; font-size: var(--fs-title); line-height: var(--lh-title); font-weight: var(--w-bold); letter-spacing: var(--ls-title); }
+  body[data-page="dashboard"] .hero .page-sub { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }   /* the sentence stands behind the i */
+  body[data-page="dashboard"] .hero .measured-line { display: none; }   /* it stands in The numbers */
+
+  /* ---- the lead: slide on 8, the other insights as tiles on 4 (art left 160, text right, on plain ground) ---- */
+  body[data-page="dashboard"] .page > .insights-carousel-card { order: 1; margin-top: 0; padding: 0; border: 0; background: none; box-shadow: none; display: block; }
+  body[data-page="dashboard"] .insights-carousel-card .ic-head { display: none; }
+  body[data-page="dashboard"] .insights-carousel-viewport { margin: 0; overflow: visible; }
+  body[data-page="dashboard"] #insights-carousel { --lead-h: 520px; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); gap: var(--gutter); height: var(--lead-h); margin: 0; padding: 0; overflow: visible; }
+  body[data-page="dashboard"] #insights-carousel > :is(.insight-slide, .insight-slide--skeleton) { position: relative; flex: none; width: auto; height: auto; min-height: 0; margin: 0; grid-column: span 4; border-radius: var(--r-tile); }
+  body[data-page="dashboard"] #insights-carousel > :first-child { grid-column: span 8; grid-row: 1 / span 6; }
+  body[data-page="dashboard"] #insights-carousel > :not(:first-child) { grid-row: span 3; }
+  body[data-page="dashboard"] #insights-carousel:has(> :nth-child(4)) > :not(:first-child) { grid-row: span 2; }
+  body[data-page="dashboard"] #insights-carousel .insight-slide-inner { position: absolute; inset: 0; height: auto; }
+  body[data-page="dashboard"] #insights-carousel .insight-face { border-radius: var(--r-tile); overflow: hidden; border: 0; }
+  /* the lead: a split. The words and the actions on flat ground at the left; the picture at the right dissolves to the left through one mask. */
+  body[data-page="dashboard"] #insights-carousel > .insight-slide:first-child .insight-face-front.scene { --fade-dir: to left; --fade-a: 34%; --fade-b: 58%; --face-x: 70; --face-y: 40; }
+  body[data-page="dashboard"] #insights-carousel > .insight-slide:first-child .insight-face-front .insight-slide-bg.scene-art { inset: 0; width: auto; height: auto; }
+  body[data-page="dashboard"] #insights-carousel > .insight-slide:first-child .insight-face-front .ic-text.scene-text { inset: auto auto calc(var(--s-7) + 48px + var(--s-6)) var(--s-7); width: 44%; }
+  body[data-page="dashboard"] #insights-carousel > .insight-slide:first-child > .slide-acts { position: absolute; z-index: 3; left: var(--s-7); bottom: var(--s-7); width: 360px; }
+  body[data-page="dashboard"] #insights-carousel > .insight-slide.is-flipped > .slide-acts { visibility: hidden; }
+  /* the other insights: tiles. One can press them: level 1, and the chevron after the name says so. */
+  body[data-page="dashboard"] #insights-carousel > .insight-slide:not(:first-child) { background: var(--color-bg-primary); box-shadow: var(--depth-1); transition: box-shadow var(--t-release) var(--e-out), transform var(--t-release) var(--e-out); }
+  body[data-page="dashboard"] #insights-carousel > .insight-slide:not(:first-child):hover { box-shadow: var(--depth-2); transform: translateY(-2px); }
+  body[data-page="dashboard"] #insights-carousel > .insight-slide:not(:first-child):active { transform: translateY(var(--press)); box-shadow: var(--depth-1); }
+  body[data-page="dashboard"] #insights-carousel > .insight-slide:not(:first-child) .insight-face-front.scene { background: none; color: var(--ink); --fade-a: 100%; --fade-b: 100%; }
+  body[data-page="dashboard"] #insights-carousel > .insight-slide:not(:first-child) .insight-face-front.scene::after { display: none; }
+  body[data-page="dashboard"] #insights-carousel > .insight-slide:not(:first-child) .insight-face-front .insight-slide-bg.scene-art { inset: 0 auto 0 0; width: 160px; height: auto; -webkit-mask-image: none; mask-image: none; --face-x: 50; --face-y: 46; background-color: var(--tint); border-radius: var(--r-tile) 0 0 var(--r-tile); }
+  body[data-page="dashboard"] #insights-carousel > .insight-slide:not(:first-child) .insight-face-front .insight-slide-content { inset: 0 var(--s-4) 0 calc(160px + var(--s-4)); display: flex; flex-direction: column; justify-content: center; }
+  body[data-page="dashboard"] #insights-carousel > .insight-slide:not(:first-child) .insight-face-front .ic-text.scene-text { position: static; }
+  body[data-page="dashboard"] #insights-carousel > .insight-slide:not(:first-child) .insight-face-front .ic-tags { margin-bottom: var(--s-1); }
+  body[data-page="dashboard"] #insights-carousel > .insight-slide:not(:first-child) .insight-face-front .ic-arch { font-size: var(--fs-body); line-height: var(--lh-body); font-weight: var(--w-semi); color: var(--ink); }
+  body[data-page="dashboard"] #insights-carousel > .insight-slide:not(:first-child) .insight-face-front .ic-arch > .row-chev { color: var(--grey); width: 16px; height: 16px; -webkit-mask-size: 16px 16px; mask-size: 16px 16px; }
+  body[data-page="dashboard"] #insights-carousel > .insight-slide:not(:first-child) .insight-face-front .ic-num { flex-direction: row; flex-wrap: wrap; align-items: baseline; column-gap: var(--s-2); }
+  body[data-page="dashboard"] #insights-carousel > .insight-slide:not(:first-child) .insight-face-front .ic-stat { font-size: var(--fs-heading); line-height: var(--lh-heading); letter-spacing: 0; color: var(--ink); }
+  body[data-page="dashboard"] #insights-carousel > .insight-slide:not(:first-child) .insight-face-front .ic-unit { font-size: var(--fs-label); line-height: var(--lh-label); color: var(--grey); }
+  body[data-page="dashboard"] #insights-carousel > .insight-slide:not(:first-child) > .slide-acts { display: none; }
+  body[data-page="dashboard"] .page > #matchup-matrix-section { margin-top: var(--s-8); }   /* 64 after the lead, so the next heading shows */
+
+}
+
+/* ---------- small holds against the older sheets ---------- */
+/* Which insight is shown, in words one can press (the kit's segment), above the picture it changes. No dots: a dot says nothing and is too small to press. Wide: all insights are in view. */
+body[data-page="dashboard"] .ic-pos { position: static; display: block; width: auto; height: auto; margin: 0; padding: var(--s-3) 0; background: none; }
+body[data-page="dashboard"] .ic-pos > .ic-count { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+body[data-page="dashboard"] #insights-dots { display: flex; width: 100%; min-height: 44px; } body[data-page="dashboard"] #insights-dots:empty { visibility: hidden; }
+body[data-page="dashboard"] #insights-dots > .seg-item { flex: 1 1 0; min-width: 0; justify-content: center; }
+@media (min-width: 1024px) { body[data-page="dashboard"] .ic-pos { display: none; } }
+@media (max-width: 1023px) { body[data-page="dashboard"] #insights-carousel .insight-face-front .ic-badge:not(.ic-days) { display: none; } }   /* the segment above says it */
+body[data-page="dashboard"] .hero .page-why { display: none; }
+@media (min-width: 641px) { body[data-page="dashboard"] #pairs-section { display: none; } }   /* the board carries every pair on wide screens */
+@media (min-width: 1024px) {
+  body[data-page="dashboard"] .hero .page-why { display: inline-flex; }
+  body[data-page="dashboard"] #insights-carousel > .insight-slide:first-child, body[data-page="dashboard"] #insights-carousel > .insight-slide:first-child .insight-face { border-radius: var(--r-tile); overflow: hidden; }
+}
+body[data-page="dashboard"] #insights-carousel .insight-face-front .ic-suffix { font-size: var(--fs-heading); line-height: var(--lh-heading); font-weight: var(--w-bold); letter-spacing: 0; }
+body[data-page="dashboard"] #insights-carousel > .insight-slide:not(:first-child) .insight-face-front .ic-suffix { font-size: var(--fs-body); line-height: var(--lh-body); font-weight: var(--w-semi); }
+@media (max-width: 640px) { body[data-page="dashboard"] :is(#field-card, #conversion-card) { gap: 0; row-gap: 0; } body[data-page="dashboard"] #field-card .field-list { display: block; gap: 0; } }
+
+/* ---------- the older sections carry the class "card", which now is the kit's card: here they are modules, so its inner padding, gap and clip are off ---------- */
+body[data-page="dashboard"] .page :is(section, div).card > * { padding-left: 0; padding-right: 0; }
+body[data-page="dashboard"] :is(#field-card, #conversion-card, .picks-card, #archetype-summary-card, #anti-meta-card, #matchup-matrix-section) { gap: 0; overflow: visible; }
+body[data-page="dashboard"] :is(#field-card, #conversion-card, .picks-card) > .card-head, body[data-page="dashboard"] .picks-head { padding: 0; border: 0; }
+@media (max-width: 640px) {
+  body[data-page="dashboard"] #conversion-grid { padding: 0; }
+  body[data-page="dashboard"] #conversion-grid .cv-cols.rows { margin: 0 calc(-1 * var(--edge)); }
+}
+@media (min-width: 1024px) {
+  body[data-page="dashboard"] #field-card { display: none; }   /* wide: the board carries share and win rate of every deck */
+  body[data-page="dashboard"] .chart-card > * { padding-left: 0; padding-right: 0; }
+}
+body[data-page="dashboard"] .btn.see-all { margin-top: var(--s-4); }
+
+/* ====================== Between phone and desktop (641 to 1023): the slides stand side by side to swipe, 440 wide, the next one shows ====================== */
+@media (min-width: 641px) and (max-width: 1023px) {
+  body[data-page="dashboard"] .page > .insights-carousel-card { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+  body[data-page="dashboard"] .insights-carousel-viewport { margin: 0 calc(-1 * var(--edge)); overflow: hidden; }
+  body[data-page="dashboard"] #insights-carousel { display: flex; align-items: flex-start; gap: var(--s-5); margin: 0; padding: 0 var(--edge) var(--s-2); overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: var(--edge); scrollbar-width: none; }
+  body[data-page="dashboard"] #insights-carousel > :is(.insight-slide, .insight-slide--skeleton) { flex: 0 0 440px; width: 440px; height: auto; min-height: 0; margin: 0; border-radius: var(--r-tile); scroll-snap-align: start; display: block; }
+  body[data-page="dashboard"] #insights-carousel .insight-slide-inner { position: relative; height: var(--slide-h); border-radius: var(--r-tile); overflow: hidden; }
+  body[data-page="dashboard"] #insights-carousel .insight-face { border-radius: var(--r-tile); border: 0; box-shadow: none; overflow: hidden; }
+  body[data-page="dashboard"] #insights-carousel .insight-face-front .ic-text.scene-text { inset: auto var(--s-5) var(--s-5) var(--s-5); }
+}
