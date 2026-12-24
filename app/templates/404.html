@@ -5,10 +5,10 @@
 <section class="card center-card">
   {% if deck_query %}
   <h1>No deck called “{{ deck_query }}”</h1>
-  {% if closest %}
-  <p class="muted">Did you mean one of these?</p>
+  {% if closest or popular %}
+  <p class="muted">{% if closest %}Did you mean {{ 'this' if closest | length == 1 else 'one of these' }}?{% else %}Most played{% endif %}</p>
   <div class="error-actions closest-decks">
-    {% for d in closest %}<a class="btn btn-ghost" href="/decks/{{ d.archetype | urlencode }}">{{ d.label }}</a>{% endfor %}
+    {% for d in closest or popular %}<a class="btn btn-ghost" href="/decks/{{ d.archetype | urlencode }}">{{ d.label }}</a>{% endfor %}
   </div>
   {% endif %}
   {% else %}

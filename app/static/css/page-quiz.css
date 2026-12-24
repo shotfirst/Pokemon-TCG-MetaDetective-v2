@@ -89,3 +89,5 @@ body[data-page="quiz"] .page { overflow-x: clip; }   /* the slide-in must not wi
 }
 
 .qr-caveat { margin: 12px 0 0; padding: 10px 12px; border-radius: 8px; background: var(--fill); color: var(--ink-2); font-size: 14px; line-height: 20px; }
+
+@media (min-width: 641px) { .qr-div-stats { display: grid; grid-template-columns: 78px 76px 112px 112px; gap: 4px 8px; }  .qr-div-row { grid-template-columns: 96px minmax(0, 1fr) auto; } }

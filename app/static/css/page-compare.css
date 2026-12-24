@@ -126,3 +126,9 @@ body[data-page="compare"] #scope-sheet .scope-group:has(#scope-divisions) { disp
 @media (min-width: 641px) and (max-width: 1100px) { .compare-table.hide-lift .col-track { width: 180px; min-width: 176px; } }
 
 #compare-card.is-empty .cmp-sort, #compare-card.is-empty .cmp-top, #compare-card.is-empty .cmp-more { display: none !important; }
+
+.compare-help > summary { list-style: none; justify-content: space-between; }
+.compare-help > summary::-webkit-details-marker { display: none; }
+.compare-help > summary::after { content: ""; width: 8px; height: 8px; margin-right: 8px; border-right: 2px solid var(--ink-2); border-bottom: 2px solid var(--ink-2); transform: rotate(45deg); transition: transform .16s; }
+.compare-help[open] > summary::after { transform: rotate(225deg); }
+@media (min-width: 641px) and (max-width: 1100px) { .compare-table .cmp-scale span:nth-child(2) { display: none; } }

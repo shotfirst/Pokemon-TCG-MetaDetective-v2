@@ -150,8 +150,14 @@ def deck_detail(archetype: str):
         app.logger.exception("deck name check failed")
         known = True
     if not known:
-        return render_template("404.html", deck_query=archetype,
-                               closest=analytics.closest_decks(archetype)), 404
+        closest, popular = analytics.closest_decks(archetype), []
+        if not closest:
+            try:
+                popular = analytics.most_played_decks()
+            except Exception:  # noqa: BLE001  the page still has its find box
+                app.logger.exception("most played decks failed")
+        return render_template("404.html", deck_query=archetype, closest=closest,
+                               popular=popular), 404
     return render_template("deck_detail.html", page="decks", archetype=archetype,
                            supports_day=False)
 
@@ -498,7 +504,11 @@ def api_deck_detail(archetype: str):
     families = analytics.deck_family_signals(archetype, division=div, tournament_ids=tids)
     featured = analytics.featured_lists(archetype, division=div, tournament_ids=tids)
     day2 = analytics.day2_delta(archetype, division=div, tournament_ids=tids)
-    top_version = (choices or [None])[0]
+    # Choices, trends and card effects are worked out for the whole family. On a
+    # version page they are facts about other lists too: say so, advise nothing.
+    borrowed = fam != archetype and len(analytics._archetypes_for_label(fam)) > 1
+    own_choices = [] if borrowed else choices
+    top_version = (own_choices or [None])[0]
     for tile in featured:
         tile["version_label"] = None
         if top_version and abs(top_version.get("delta_wr") or 0) >= deck_signals.HEADLINE_MIN_DELTA:
@@ -534,8 +544,8 @@ def api_deck_detail(archetype: str):
         "matchups": deck_signals.headline_matchups(families),
         "matchups_versions": deck_signals.headline_matchups(signals),
         "matchups_sub": deck_signals.headline_matchups_sub(projection),
-        "build": deck_signals.headline_build(consensus["summary"], choices),
-        "version": deck_signals.headline_version(choices),
+        "build": deck_signals.headline_build(consensus["summary"], own_choices),
+        "version": deck_signals.headline_version(own_choices),
         "lists": deck_signals.headline_lists(featured, day2),
     }
     rounds = analytics.division_rounds(div, tids)
@@ -549,6 +559,9 @@ def api_deck_detail(archetype: str):
         "day2_list_count": day2["day2_lists"],
         "divisions": divisions,
         "version_choices": choices,
+        # Set when choices, card_trend and card effects cover more than this deck.
+        "choices_scope": {"archetype": fam, "display_name": analytics.deck_display_name(fam)}
+                         if borrowed else None,
         "card_trend": trend,
         "card_lift_available": lift_ok if flags.get("card_lift", True) else None,
         "choices_computed": bool(sup),

@@ -277,3 +277,42 @@
   #archetype-modal-table td:nth-child(8)::before { content: 'Cons. '; }
   #archetype-modal-table td .badge { font-size: 12px; }
 }
+
+/* Phone insight card: still the big art, short enough that the field list starts above the fold. */
+@media (max-width: 640px) {
+  .page .insights-carousel-track > .insight-slide, .page .insight-slide--skeleton { aspect-ratio: auto; height: 290px; min-height: 0; }
+  .page .insight-slide-bg { background-position: center 16%; }
+  .page .insight-slide-overlay { background: linear-gradient(180deg, rgba(15,23,42,0) 22%, rgba(15,23,42,0.72) 40%, rgba(15,23,42,0.95) 56%, rgba(15,23,42,0.98) 100%); }
+  .page > .insights-carousel-card { padding: 8px 12px 8px; margin-bottom: 8px; }
+  .page .insights-carousel-card .card-head { padding-bottom: 0; margin-bottom: 4px; }
+  .page > .dash-row-3 { padding-top: 8px; }
+}
+
+/* Phone anti meta: the deck name wraps beside three narrow number columns. */
+@media (max-width: 640px) {
+  #anti-meta-card .amm-hdr-spacer, #anti-meta-card .amm-combined-label-cell { width: auto; flex: 1 1 0; min-width: 0; }
+  #anti-meta-card .amm-row-id { width: auto; flex: 1 1 0; min-width: 0; }
+  #anti-meta-card .amm-target-name { white-space: normal; min-width: 0; overflow-wrap: anywhere; line-height: 16px; }
+  #anti-meta-card .amm-row-stats, #anti-meta-card .amm-hdr-stats { flex: 0 0 auto; }
+  #anti-meta-card .amm-col-cell, #anti-meta-card .amm-col-hdr { flex: 0 0 60px; }
+}
+
+/* Phone, all-decks popup: one header line; the other sorts move to a select. */
+.am-sort { display: none; }
+@media (max-width: 640px) {
+  .am-sort { display: flex; align-items: center; gap: 8px; width: 100%; font-size: 12px; color: var(--ink-3); }
+  .am-sort .select { flex: 1; min-height: 44px; }
+  #archetype-modal-table thead th:nth-child(2), #archetype-modal-table thead th:nth-child(n+6) { display: none; }
+  #archetype-modal-table thead tr::after { content: none; }
+  #archetype-modal-table th:nth-child(5), #archetype-modal-table td:nth-child(5) { flex-basis: 64px; }
+  #archetype-modal-table .badge, #archetype-modal-table .band-chip { white-space: nowrap; }
+}
+
+/* Narrowest phones: the popup drops its thumbnails so names and versions fit. */
+@media (max-width: 374px) { #archetype-modal-table .arch-name-cell .arch-thumb { display: none; } }
+
+/* Tablet: the top ten table fits without cutting its last column. */
+@media (min-width: 641px) and (max-width: 1023px) {
+  #archetype-table th, #archetype-table td { padding-left: 6px; padding-right: 6px; }
+  #archetype-table .band-chip { white-space: nowrap; }
+}

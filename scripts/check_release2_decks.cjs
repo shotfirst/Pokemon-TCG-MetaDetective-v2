@@ -29,7 +29,7 @@ const check = (n, ok, v) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (v !== 
   // v4: phones gained a Sort by row and a one-line filter rule above the list.
   check('mobile first row top <= 360', info.topFromContent <= 360, Math.round(info.topFromContent));
   check('mobile row height 56', Math.round(info.h) === 56, info.h);
-  check('mobile grid 1fr 66 60 36', /66px 60px 36px$/.test(info.cols), info.cols);
+  check('mobile grid 1fr 74 60 32', /74px 60px 32px$/.test(info.cols), info.cols);
   check('mobile zero inner scroll areas', info.scrolls.length === 0, info.scrolls.join('|'));
   check('mobile chips 44 px', info.chips.every(h => Math.round(h) === 44), info.chips.join(','));
   check('mobile no horizontal page scroll', info.docW <= 390, info.docW);
@@ -66,7 +66,7 @@ const check = (n, ok, v) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (v !== 
   await dsk.goto(base + '/decks', { waitUntil: 'networkidle' });
   await dsk.waitForSelector('tr.deck-row[data-archetype]');
   const heads = await dsk.$$eval('#decks-table thead th', t => t.filter(x => x.offsetParent !== null).map(x => x.childNodes[0].textContent.trim()));
-  check('desktop headers', heads.join('|') === 'Deck|Players|Usage %|Win Rate|Into field|Cut index|Avg Placing|Day 2 %|Consistency', heads.join('|'));
+  check('desktop headers', heads.join('|') === 'Deck|Players|Usage %|Win Rate|Vs this field|Cut index|Avg finish|Day 2 %|Consistency', heads.join('|'));
   const chipH = await dsk.$eval('#decks-chips .chip', e => e.getBoundingClientRect().height);
   check('desktop chip 32 px', Math.round(chipH) === 32, chipH);
   await browser.close();

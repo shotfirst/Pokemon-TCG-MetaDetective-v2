@@ -285,7 +285,10 @@ def recommend_archetypes(vector: dict, available: list[dict], top_k: int = 4) ->
     for stat in available:
         prof = _profile_for(stat["archetype"])
         d = _dist(vector, prof["v"])
-        scored.append({**stat, "_d": d, "blurb": prof["blurb"]})
+        # The plain list of a family carries the family's name. Say so, or its
+        # share looks wrong beside the family page it links to.
+        plain = any(o["archetype"].startswith(stat["archetype"] + " ") for o in available)
+        scored.append({**stat, "_d": d, "blurb": prof["blurb"], "no_partner": plain})
     for s in scored:
         s["fit"] = s["fit_score"] = round(100 * (1 - s.pop("_d") / _MAX_FIT_DISTANCE), 1)
     scored.sort(key=lambda s: (-s["fit"], -(s.get("win_rate") or 0)))

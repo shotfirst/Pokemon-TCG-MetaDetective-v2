@@ -2594,13 +2594,37 @@ def is_family_label(label: str) -> bool:
     return any(_family_of(n) == label for n in _archetypes_for_label(label))
 
 
+SIMILAR_NAME = 0.6
+
+
+def _name_likeness(want: str, name: str) -> float:
+    """0 to 1: how alike two names are, as a whole or by one long word."""
+    import difflib
+    def ratio(a, b):
+        return difflib.SequenceMatcher(None, a, b).ratio()
+    # Short words ("box", "ex", "n's") say nothing about which deck was meant.
+    words = max((ratio(a, b) for a in want.split() if len(a) > 3
+                 for b in name.split() if len(b) > 3), default=0)
+    # One shared word must be nearly right to count on its own.
+    return max(ratio(want, name), words * 0.95 if words >= 0.75 else 0)
+
+
+def most_played_decks(n: int = 3) -> list[dict]:
+    """[{archetype, display_name, label}]: the biggest named Masters decks."""
+    rows = sorted((r for r in archetype_stats(division="masters", merge_families=True)
+                   if not r.get("is_unknown")), key=lambda r: -(r.get("usage_share") or 0))
+    return [{"archetype": r["archetype"], "display_name": deck_display_name(r["archetype"]),
+             "label": deck_display_name(r["archetype"])} for r in rows[:n]]
+
+
 def closest_decks(label: str, n: int = 3) -> list[dict]:
     """[{archetype, display_name, label}]: the decks a mistyped name most likely meant.
+
+    Only names at least SIMILAR_NAME alike; an empty list when nothing is close.
 
     A family and its only version are one deck, so they are offered once. Where
     a family has several versions the label says which of the two a page is.
     """
-    import difflib
     _archetypes_for_label(label)
     shown = {}  # what to compare -> page to open
     for raw in _archetypes_for_label_all_names:
@@ -2610,14 +2634,10 @@ def closest_decks(label: str, n: int = 3) -> list[dict]:
         shown.setdefault(fam.lower(), fam)
         shown.setdefault(raw.lower(), raw)
     want = " ".join((label or "").replace("-", " ").replace("_", " ").lower().split())
-    # Whole names first, then any single word of a name ("gholdengo box").
     score = {}
     for key, page in shown.items():
-        whole = difflib.SequenceMatcher(None, want, key).ratio()
-        word = max((difflib.SequenceMatcher(None, a, b).ratio()
-                    for a in want.split() for b in key.split()), default=0)
-        score[page] = max(score.get(page, 0), whole, word * 0.95)
-    top = sorted(score, key=lambda p: (-score[p], len(p), p))
+        score[page] = max(score.get(page, 0), _name_likeness(want, key))
+    top = sorted((p for p in score if score[p] >= SIMILAR_NAME), key=lambda p: (-score[p], len(p), p))
     out, seen = [], set()
     for p in top:
         fam = _family_of(p)
@@ -2627,7 +2647,7 @@ def closest_decks(label: str, n: int = 3) -> list[dict]:
             continue
         seen.add(page)
         name = deck_display_name(page)
-        label = name if not several else f"{name}, all versions" if page == fam else f"{name}, version"
+        label = name if not several else f"{name} (all versions)" if page == fam else f"{name} (version)"
         out.append({"archetype": page, "display_name": name, "label": label})
         if len(out) == n:
             break

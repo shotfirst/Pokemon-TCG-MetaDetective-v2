@@ -121,10 +121,6 @@
   <div class="scope-sheet" id="scope-sheet" role="dialog" aria-modal="true"
        aria-label="Choose scope" hidden>
     <div class="scope-group">
-      <div class="scope-group-label">Tournament</div>
-      <div class="scope-options" id="scope-tournaments"></div>
-    </div>
-    <div class="scope-group">
       <div class="scope-group-label">Division</div>
       <div class="scope-seg" id="scope-divisions">
         <button type="button" class="scope-btn" data-scope-division="all">All</button>
@@ -143,6 +139,10 @@
       </div>
     </div>
     {% endif %}
+    <div class="scope-group scope-group-fill">
+      <div class="scope-group-label">Tournament</div>
+      <div class="scope-options" id="scope-tournaments"></div>
+    </div>
     <button type="button" class="btn btn-primary scope-apply" id="scope-apply">Apply</button>
   </div>
   {% endif %}

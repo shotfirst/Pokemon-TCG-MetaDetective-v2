@@ -386,7 +386,16 @@ class DeckNameTests(Season):
             self.assertEqual(res.status_code, 404, wrong)
             self.assertEqual(analytics.closest_decks(wrong)[0]["archetype"], want)
             self.assertIn("Find a deck", res.get_data(as_text=True))
-        self.assertEqual(len(analytics.closest_decks("zzz")), 3)
+        # Nothing alike: no guess, the most played decks instead.
+        for wrong in ("zzz", "Nopedeck", "Xylophone Box"):
+            self.assertEqual(analytics.closest_decks(wrong), [], wrong)
+            body = self.client.get(f"/decks/{wrong}").get_data(as_text=True)
+            self.assertIn("Most played", body)
+            self.assertNotIn("Did you mean", body)
+        top = analytics.most_played_decks()
+        field = Counter(analytics._family_of(r[0]) for r in self.sql(
+            "SELECT deck_archetype FROM players WHERE division='masters' AND deck_archetype != 'Unknown'"))
+        self.assertEqual({d["archetype"] for d in top}, {d for d, _n in field.most_common(3)})
 
     def test_suggestions_never_repeat_a_label(self):
         for wrong in ("Basic Bx", "Festival Leed", "Dragapul", "Lucario Harri", "zzz", "Crustl"):
@@ -397,8 +406,8 @@ class DeckNameTests(Season):
         self.assertEqual(analytics.closest_decks("Basic Bx")[0],
                          {"archetype": "Basic", "display_name": "Basic Box", "label": "Basic Box"})
         labels = {d["archetype"]: d["label"] for d in analytics.closest_decks("Dragapul", 4)}
-        self.assertEqual(labels["Dragapult"], "Dragapult, all versions")
-        self.assertEqual(labels["Dragapult Dusknoir"], "Dragapult Dusknoir, version")
+        self.assertEqual(labels["Dragapult"], "Dragapult (all versions)")
+        self.assertEqual(labels["Dragapult Dusknoir"], "Dragapult Dusknoir (version)")
 
     def test_any_case_goes_to_the_real_name(self):
         for typed, want in (("dragapult", "/decks/Dragapult"), ("DRAGAPULT  dusknoir", "/decks/Dragapult%20Dusknoir"),
@@ -429,6 +438,25 @@ class DeckNameTests(Season):
                          {"Dragapult Dusknoir": True, "Dragapult": False, "Basic Box": False, "Slowking": False})
         self.assertEqual(rank["Dragapult Dusknoir"]["display_name"], "Dragapult")
         self.assertEqual(rank["Dragapult Dusknoir"]["position"], rank["Dragapult"]["position"])
+
+    def test_version_page_labels_the_familys_choices(self):
+        with patch.multiple(deck_choices, MIN_SIDE=5, LIFT_MIN_GAMES_VS=5, LIFT_MIN_SIDE_GAMES=1):
+            deck_choices.compute_for_deck("Dragapult", "masters", "current")
+        row = {"card_name": "Dreepy", "split_kind": "A", "delta_wr": -6.0, "with_wr": 45.0,
+               "without_wr": 51.0, "with_players": 200, "without_players": 200, "total_lists": 400}
+        with patch.object(deck_choices, "read_version_choices", return_value=[row]):
+            family = self.get("/api/decks/Dragapult?division=masters")
+            version = self.get("/api/decks/Dragapult Dusknoir?division=masters")
+            only = self.get("/api/decks/Basic Box?division=masters")
+        self.assertIsNone(family["choices_scope"])
+        self.assertIsNone(only["choices_scope"])  # one version: the family is this deck
+        self.assertIn("Dreepy", family["headlines"]["build"])
+        self.assertEqual(version["choices_scope"], {"archetype": "Dragapult", "display_name": "Dragapult"})
+        self.assertEqual(version["version_choices"], family["version_choices"])
+        self.assertNotIn("Dreepy", version["headlines"]["build"])
+        self.assertIsNone(version["headlines"]["version"])
+        self.assertTrue(any(t["version_label"] for t in family["featured_lists"]))
+        self.assertFalse(any(t["version_label"] for t in version["featured_lists"]))
 
     def test_expected_rounds_keep_four_places(self):
         from .deck_signals import expected_faces

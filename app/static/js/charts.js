@@ -248,6 +248,9 @@
   // grey mean the same thing here as on every other page.
   let _mxTip = null;
   let _mxBound = false;
+  // Under MX_RATE games a cell shows only its count; under MX_BAND it shows a
+  // grey rate with no band colour.
+  const MX_RATE = 10, MX_BAND = 20;
 
   function mxEl(tag, cls, text) {
     const e = document.createElement(tag);
@@ -267,8 +270,8 @@
     const ui = MetaScope.ui;
     _mxTip.textContent = '';
     _mxTip.appendChild(mxEl('div', 'mx-tip-title', info.a + ' vs ' + info.b));
-    if (info.rate == null) {
-      _mxTip.appendChild(mxEl('div', 'mx-tip-line', ui.num(info.games) + ' games. A rate needs 5.'));
+    if (info.rate == null || info.games < MX_RATE) {
+      _mxTip.appendChild(mxEl('div', 'mx-tip-line', ui.num(info.games) + ' games. A rate needs ' + MX_RATE + '.'));
     } else {
       _mxTip.appendChild(mxEl('div', 'mx-tip-rate mx-tip-rate--' + ui.bucket(info.rate), info.rate.toFixed(1) + '% win rate'));
       _mxTip.appendChild(mxEl('div', 'mx-tip-line', ui.num(info.wins) + 'W ' + ui.num(info.losses) + 'L ' +
@@ -326,8 +329,16 @@
         : '<div class="muted" style="padding:14px">Not enough match data yet for a matchup matrix.</div>';
       return;
     }
-    const arches = kept.map(x => x.a);
-    const cells = kept.map(r => kept.map(c => data.matrix[r.i][c.i]));
+    // A deck with no matchup of MX_BAND games has nothing to compare.
+    const solid = kept.filter(r => kept.some(c => c.i !== r.i && ((data.matrix[r.i][c.i] || {}).games || 0) >= MX_BAND));
+    const hidden = kept.length - solid.length;
+    const note = hidden ? hidden + (hidden === 1 ? ' deck is' : ' decks are') + ' hidden: no matchup with ' + MX_BAND + ' games yet.' : '';
+    if (!solid.length) {
+      host.innerHTML = '<div class="muted mx-hidden-note">' + note + '</div>';
+      return;
+    }
+    const arches = solid.map(x => x.a);
+    const cells = solid.map(r => solid.map(c => data.matrix[r.i][c.i]));
     const n = arches.length;
     const label = a => a.display_name || a.name;
     const pinned = a => ui.myDeck.is(a.name);
@@ -412,12 +423,17 @@
         c.dataset.i = i; c.dataset.j = j;
         c.tabIndex = firstCell ? 0 : -1;
         firstCell = false;
-        if (x.rate == null) {
+        if (x.rate == null || x.games < MX_RATE) {
           c.classList.add('empty');
           c.setAttribute('aria-disabled', 'true');
           c.setAttribute('aria-label', x.a + ' against ' + x.b + ': not enough games, ' + x.games + ' played');
-          c.appendChild(mxEl('span', 'wr', '—'));
           c.appendChild(mxEl('span', 'rec', 'n=' + x.games));
+        } else if (x.games < MX_BAND) {
+          c.classList.add('matrix-cell--low');
+          c.appendChild(mxEl('span', 'wr', x.rate.toFixed(0) + '%'));
+          c.appendChild(mxEl('span', 'rec', 'n=' + x.games));
+          c.setAttribute('aria-label', x.a + ' against ' + x.b + ': ' + x.rate.toFixed(1) + '% win rate from only ' + x.games + ' games. Show matches.');
+          c.addEventListener('click', () => { mxHideTip(); openPair(i, j); });
         } else {
           const thin = x.games < ui.THIN_GAMES;
           const step = ui.step(Math.round(x.rate)); // the colour follows the number shown
@@ -553,6 +569,7 @@
     host.textContent = '';
     host.appendChild(scroll);
     host.appendChild(panel);
+    if (note) host.appendChild(mxEl('p', 'muted mx-hidden-note', note));
     if (!_mxBound) {
       _mxBound = true;
       window.addEventListener('scroll', mxHideTip, { passive: true, capture: true });

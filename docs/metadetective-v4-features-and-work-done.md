@@ -49,7 +49,7 @@
 1. Events that publish lists late are checked again, at most every 12 hours, until they are 60 days old.
 2. Failed decklists get another try each day.
 3. The server gives finished memory back before it turns a visitor away. In a test of 477 requests, 8 at a time, the old version refused 164 and v4 refused 4.
-4. All database changes are additions. Nothing is deleted or rewritten.
+4. The database structure did not change, so going back to 3.2.0 is safe.
 
 ## Checked
 

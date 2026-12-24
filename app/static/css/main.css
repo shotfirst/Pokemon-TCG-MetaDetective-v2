@@ -2181,8 +2181,10 @@ td.match-player-winner .match-player-name {
   display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 6px;
   font-size: 13px;
 }
+.callout-stats .cs-pair { white-space: nowrap; }
+.callout-stats { column-gap: 12px; }
 .callout-stats .cs-num { font-weight: 700; color: var(--text); }
-.callout-stats .cs-lbl { color: var(--text-muted); font-size: 11px; }
+.callout-stats .cs-lbl { color: var(--text-muted); font-size: 12px; }
 .callout-stats .cs-sep { color: var(--text-muted); padding: 0 2px; }
 .callout-tagline {
   font-size: 12px; color: var(--text-muted); margin-top: 6px; line-height: 1.4;
@@ -2741,8 +2743,8 @@ td.match-player-winner .match-player-name {
 
   /* ----- Footer: show Settings link ----- */
   .footer {
-    display: flex; justify-content: space-between; align-items: center;
-    padding: 14px 16px calc(14px + env(safe-area-inset-bottom));
+    display: flex; flex-direction: column; gap: 0; align-items: center; text-align: center;
+    padding: 8px 16px calc(14px + env(safe-area-inset-bottom));
   }
   .footer-settings-link { display: inline; font-size: 13px; color: var(--text-muted); }
 
@@ -3662,13 +3664,17 @@ td.match-player-winner .match-player-name {
   .scope-sheet-backdrop:not([hidden]) { display: block; }
   .scope-sheet {
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 301;
-    max-height: 82vh; overflow-y: auto;
+    height: 85vh; overflow-y: auto;
     padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
     background: var(--surface); border-radius: 16px 16px 0 0;
     box-shadow: 0 -8px 32px rgba(0, 0, 0, 0.25);
   }
-  .scope-sheet:not([hidden]) { display: block; }
-  .scope-group { margin-bottom: 14px; }
+  .scope-sheet:not([hidden]) { display: flex; flex-direction: column; }
+  .scope-group { margin-bottom: 14px; flex: 0 0 auto; }
+  /* The tournament list takes the spare height; Apply stays at the foot. */
+  .scope-group-fill { flex: 1 0 176px; display: flex; flex-direction: column; height: 0; }
+  .scope-group-fill .scope-options { flex: 1; min-height: 0; max-height: none; }
+  .scope-apply { flex: 0 0 auto; }
   .scope-group-label {
     font-size: 12px; font-weight: 600; letter-spacing: 0.06em;
     text-transform: uppercase; color: var(--text-muted); margin-bottom: 6px;
@@ -4031,8 +4037,8 @@ body.sheet-open { overflow: hidden; }
   min-height: 48px; height: 48px; cursor: pointer; list-style: none; font-size: 14px; font-weight: 600;
 }
 .matrix-deck > summary::-webkit-details-marker { display: none; }
-.matrix-deck > summary::after { content: "\25BE"; color: var(--text-muted); margin-left: 8px; }
-.matrix-deck[open] > summary::after { transform: rotate(180deg); }
+.matrix-deck > summary::after { content: ""; flex: 0 0 auto; width: 8px; height: 8px; margin: -4px 4px 0 8px; border: solid #4B5563; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.matrix-deck[open] > summary::after { margin-top: 4px; transform: rotate(225deg); }
 .md-meta { margin-left: auto; font-size: 12px; font-weight: 500; color: var(--text-muted); }
 .signal-row--thin .signal-bar { opacity: 0.5; }
 .signal-row--thin .signal-fill { background: #9CA3AF; }

@@ -55,7 +55,7 @@ body[data-page="decks"] .longtail-btn { min-height: 44px; }
   #decks-table thead { position: sticky; top: calc(var(--topbar-h, 52px) + 53px); z-index: 5; background: #fff; }
   #filters-bar.filters-bar-hidden ~ main #decks-table thead { top: 0; }
   #decks-table thead tr { height: auto; min-height: 44px; border-bottom: 1px solid var(--line); }
-  #decks-table thead th { position: static; border: 0; background: transparent; font-size: 11px; white-space: nowrap; min-height: 44px; display: flex; align-items: center; }
+  #decks-table thead th { position: static; border: 0; background: transparent; font-size: 12px; white-space: nowrap; min-height: 44px; display: flex; align-items: center; }
   #decks-table thead th.col-wr, #decks-table thead th.col-cut { justify-content: center; }
   #decks-table thead th.col-more { display: block; }
   #decks-table thead th[data-sort]::after { content: none; }
@@ -74,7 +74,7 @@ body[data-page="decks"] .longtail-btn { min-height: 44px; }
   #decks-table .deck-barline { display: block; margin-top: 3px; }
   #decks-table .deck-barline .share-bar { height: 4px; }
   #decks-table .deck-metric { display: block; font-size: 12px; line-height: 16px; color: var(--ink-2); }
-  #decks-table .wr-games { font-size: 11px; line-height: 14px; white-space: nowrap; letter-spacing: -.01em; }
+  #decks-table .wr-games { font-size: 12px; line-height: 14px; white-space: nowrap; letter-spacing: -.01em; }
   #decks-table .arch-name-cell > :last-child { flex: 1 1 auto; min-width: 0; }
   #decks-table td { border: 0; }
   #decks-table .wr-cell, #decks-table .cut-cell { padding: 0; }
@@ -101,3 +101,11 @@ body[data-page="decks"] .longtail-btn { min-height: 44px; }
 .help-grades th { width: 40px; }
 @media (max-width: 640px) { #decks-table thead tr, #decks-table tr.deck-row { grid-template-columns: minmax(0, 1fr) 66px 60px 36px; } }
 @media (min-width: 641px) { .decks-tools { display: none; } }
+
+.decks-key { margin: 12px 0 0; font-size: 12px; line-height: 16px; color: var(--ink-3); }
+#decks-table .band-chip { font-size: 12px; }
+@media (max-width: 640px) { #decks-table thead tr, #decks-table tr.deck-row { grid-template-columns: minmax(0, 1fr) 74px 60px 32px; } }
+
+#decks-table .row-expand { display: inline-flex; align-items: center; justify-content: center; color: var(--ink-2); padding: 0; }
+#decks-table .badge.muted { background: var(--fill); color: var(--ink-2); }
+@media (max-width: 640px) { #decks-table .deck-sub { white-space: nowrap; letter-spacing: -.02em; } }

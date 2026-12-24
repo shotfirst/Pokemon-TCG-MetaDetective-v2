@@ -58,6 +58,12 @@
 #matchup-matrix .matrix-cell--thin .matrix-fill { inset: 0; }
 #matchup-matrix .matrix-cell.empty { border: 1px dashed #D1D5DB; background: #fff; color: var(--ink-3); cursor: default; }
 #matchup-matrix .matrix-cell.diag { background: #fff; color: #9CA3AF; cursor: default; }
+#matchup-matrix .matrix-cell.matrix-cell--low { border: 1px dashed #D1D5DB; background: var(--fill); color: var(--ink-3); }
+#matchup-matrix .matrix-cell--low .wr { font-weight: 500; }
+.mx-hidden-note { margin: 8px 0 0; padding: 0; font-size: 12px; line-height: 18px; }
+.md-caption { margin: 0 0 4px; font-size: 12px; line-height: 16px; color: var(--ink-3); }
+.signal-row--low .signal-rate { color: var(--ink-3); font-weight: 500; }
+.signal-row--tiny .signal-bar { visibility: hidden; }
 #matchup-matrix .matrix-cell.is-lit { box-shadow: 0 0 0 1px var(--ink); z-index: 1; }
 #matchup-matrix button.matrix-cell:hover { box-shadow: 0 0 0 2px var(--ink); z-index: 1; }
 #matchup-matrix button.matrix-cell:focus-visible { box-shadow: var(--focus); z-index: 1; }
@@ -168,13 +174,10 @@
   .cv-base { justify-self: start; column-gap: 4px; flex-wrap: nowrap; }
   .cv-base > span + span::before { margin-right: 4px; }
   .cv-wr { justify-self: end; flex-direction: row; gap: 6px; }
-  .cv-col + .cv-col { display: none; }
-  .cv-cols.is-open .cv-col + .cv-col { display: block; }
   .cv-cols:not(.is-open) .cv-row--more { display: none; }
   .cv-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 6px; font-size: 12px; line-height: 16px; color: var(--ink-3); }
   .cv-more { display: flex; flex: 0 0 auto; justify-content: center; min-height: 44px; padding: 0 14px; border: 1px solid var(--line); }
   .cv-note { display: none; }
-  .cv-cols.is-open ~ .cv-note { display: block; }
 }
 
 /* ---------- Matchup popup ---------- */
@@ -219,3 +222,24 @@
   #conversion-modal td:first-child .cv-link { display: inline-block; max-width: 100%; white-space: normal; vertical-align: middle; }
   #conversion-modal .family-pill { display: none; }
 }
+
+/* Phone matchup list: each closed row names its best and worst matchup. */
+.mx-phone { display: none; }
+@media (max-width: 640px) {
+  .mx-head .mx-wide { display: none; }
+  #matchup-matrix-section .card-head .muted.mx-phone { display: block; margin: 0; font-size: 12px; line-height: 16px; }
+  .mx-head .mx-phone { display: block; }
+  .md-text { display: flex; flex-direction: column; flex: 1 1 0; min-width: 0; }
+  .md-text .md-name { line-height: 18px; }
+  .matrix-deck > summary { height: auto; min-height: 52px; padding: 2px 0; }
+  .md-bw { display: flex; flex-direction: column; min-width: 0; font-size: 12px; line-height: 15px; font-weight: 500; color: var(--ink-3); }
+  .md-bw > span { display: flex; gap: 3px; min-width: 0; white-space: nowrap; }
+  .md-bw b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .md-bw em { font-style: normal; font-weight: 700; }
+  .md-bw .is-win em { color: var(--fav-text); }
+  .md-bw .is-loss em { color: var(--unfav-text); }
+  /* Eight decks, then the rest on request: two-line rows stay inside the page budget. */
+  .mobile-matchup-list:not(.is-all) > .matrix-deck--more { display: none; }
+  .md-more { width: 100%; justify-content: center; min-height: 44px; margin-top: 8px; border: 1px solid var(--line); }
+}
+@media (min-width: 641px) { .md-more { display: none; } }

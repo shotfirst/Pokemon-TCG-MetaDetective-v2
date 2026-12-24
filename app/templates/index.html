@@ -75,8 +75,9 @@
 <section class="card" id="matchup-matrix-section">
   <div class="card-head mx-head">
     <div>
-      <h2>Head-to-Head Matchup Matrix</h2>
-      <p class="muted">Row deck's win rate against the column deck, most played decks only. Cells need 5 games; dashed cells have under 100. Pick a cell for matches, or a deck name to focus its row.</p>
+      <h2><span class="mx-wide">Head-to-Head Matchup Matrix</span><span class="mx-phone">Matchups by deck</span></h2>
+      <p class="muted mx-phone">Open a deck to see who it beats.</p>
+      <p class="muted mx-wide">Row deck's win rate against the column deck, most played decks only. Colour starts at 20 games; dashed cells have under 100. Pick a cell for matches, or a deck name to focus its row.</p>
     </div>
     <div class="mx-legend" role="img" aria-label="Colour key, from row deck loses to row deck wins: orange under 40, 40 to 45, 45 to 47, grey even, blue 53 to 55, 55 to 60, over 60 percent">
       <span class="mx-legend-end">Loses</span>
@@ -263,6 +264,16 @@
           <button type="button" data-mode="variant" class="seg-btn">Versions</button>
         </div>
         <input type="search" id="archetype-modal-search" class="input" placeholder="Search archetype…" aria-label="Search decks" />
+        <label class="am-sort"><span>Sort by</span><select id="archetype-modal-sort" class="select">
+          <option value="player_count:desc">Players</option>
+          <option value="usage_share:desc">Share</option>
+          <option value="win_rate:desc">Win rate</option>
+          <option value="cut_index:desc">Cut</option>
+          <option value="avg_placing:asc">Best average placing</option>
+          <option value="day2_conversion:desc">Day 2 %</option>
+          <option value="consistency_score:desc">Consistency</option>
+          <option value="archetype:asc">Name</option>
+        </select></label>
         <button class="iconbtn" data-close aria-label="Close">×</button>
       </div>
     </header>
