@@ -1,0 +1,197 @@
+/* Players, one player, matches. Loads after main.css and ui.css. */
+.people, .player-page { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+
+/* ---------- Controls ---------- */
+.people-bar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.people-bar .people-search { flex: 1 1 240px; min-width: 0; height: 44px; }
+.people-bar .seg-toggle { flex: 0 0 auto; align-items: stretch; }
+.people-bar .seg-btn { min-height: 44px; padding: 0 16px; font-size: 14px; }
+.people-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px; margin-bottom: 8px; }
+.people-filters .select { width: 100%; min-width: 0; min-height: 44px; }
+.people-sort { display: flex; gap: 4px; min-width: 0; }
+.people-sort .select { flex: 1 1 auto; }
+.people-sort .btn { flex: 0 0 44px; min-height: 44px; padding: 0; justify-content: center; font-size: 16px; }
+.people[data-mode="matches"] .standings-only, .people[data-mode="standings"] .matches-only { display: none; }
+.people-hint { margin: 0 0 8px; font-size: 12px; color: var(--ink-3); }
+.people-count { margin: 0 0 8px; min-height: 16px; font-size: 12px; line-height: 16px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.people-notice { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-bottom: 8px; padding: 8px 12px; border: 1px dashed #9CA3AF; border-radius: 8px; background: var(--fill-2); font-size: 14px; line-height: 20px; color: var(--ink-2); }
+.people-notice strong { color: var(--ink); font-weight: 600; }
+.people-notice .btn { min-height: 44px; background: #fff; }
+.people #players-more { margin-top: 12px; min-height: 44px; }
+.people-top { position: fixed; right: 16px; bottom: 24px; z-index: 40; min-height: 44px; border-radius: 999px; background: var(--ink); color: #fff; font-size: 14px; }
+.people-top:hover { background: #000; color: #fff; }
+.no-list { color: var(--ink-3) !important; font-weight: 500 !important; }
+.partial-tag { display: inline-block; margin-left: 8px; padding: 0 6px; border: 1px dashed #9CA3AF; border-radius: 999px; font-size: 11px; line-height: 16px; color: var(--ink-2); white-space: nowrap; }
+.ev-short { display: none; }
+.players-table:not(.all-divisions) .c-div { color: var(--ink-3); }
+.empty-row td .btn { margin-left: 8px; min-height: 44px; }
+
+/* ---------- Tables: sticky header once nothing scrolls sideways ---------- */
+@media (min-width: 900px) {
+  .people .table-wrap { overflow: visible; }
+  .people .data-table th { top: calc(var(--topbar-h, 0px) + var(--people-bar-h, 0px)); }
+  .people .data-table thead th { z-index: 3; }
+}
+#matches-table { table-layout: fixed; }
+#matches-table th:nth-child(1) { width: 64px; }
+#matches-table th.mt-res { width: 112px; text-align: center; }
+#matches-table th.mt-div { width: 96px; }
+#matches-table:not(.all-divisions) th.mt-div, #matches-table:not(.all-divisions) td.mt-div { width: 0; padding: 0; font-size: 0; }
+#matches-table td { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#matches-table td.mt-res { text-align: center; }
+#matches-table td.mt-name a { color: var(--ink-2); }
+#matches-table td.mt-name.is-winner a { color: var(--ink); font-weight: 700; }
+#matches-table .match-group th { position: static; padding: 12px 12px 8px; font-size: 14px; text-transform: none; letter-spacing: 0; color: var(--ink); background: var(--fill); }
+
+/* ---------- Matches on narrow screens: the shared match row ---------- */
+.match-event-h { position: sticky; top: calc(var(--topbar-h, 0px) + var(--people-bar-h, 0px)); z-index: 5; margin: 0; padding: 8px 0; background: var(--surface); border-bottom: 1px solid var(--line); font-size: 14px; line-height: 20px; font-weight: 700; }
+.match-event + .match-event { margin-top: 12px; }
+#matches-list .mrow { grid-template-rows: auto auto; padding: 4px 0; row-gap: 0; }
+#matches-list .mrow-side { grid-row: 1 / 3; }
+#matches-list .mrow-side:first-child { grid-column: 1; }
+#matches-list .mrow-side:nth-of-type(3) { grid-column: 3; }
+#matches-list .mrow-res { grid-column: 2; grid-row: 1; align-self: end; margin-bottom: 4px; }
+#matches-list .mrow-meta { grid-column: 2; grid-row: 2; align-self: start; padding-top: 4px; white-space: nowrap; }
+#matches-list .mrow-deck { display: block; line-height: 28px; }
+/* Long names wrap to a second line instead of being cut. */
+#matches-list .mrow-player { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow: hidden; min-height: 32px; padding: 7px 0; line-height: 18px; }
+#matches-list .mrow-deck a { display: block; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---------- Player page ---------- */
+.player-page .back-link { display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; }
+.player-page .hero { padding-top: 0; }
+.player-jumps { display: flex; gap: 8px; margin-top: 12px; }
+.player-jump { min-height: 44px; padding: 0 16px; border: 1px solid var(--line); border-radius: 999px; background: #fff; color: var(--ink); font-size: 14px; font-weight: 600; cursor: pointer; }
+.player-page #player-stat-grid { margin: 0; }
+#rounds-card, #decklist-card { scroll-margin-top: 12px; }
+.player-page .seg-btn, .player-page .decklist-head-actions .btn { min-height: 44px; }
+.player-page.is-failed > :not(.hero):not(#player-state) { display: none; }
+.player-page.is-failed .player-jumps, .player-page.is-failed #player-meta { display: none; }
+#player-state .btn { display: inline-flex; align-items: center; }
+#rounds-table .result-pill { font-size: 12px; white-space: nowrap; letter-spacing: 0; text-transform: none; }
+#rounds-table .result-pill.win { background: #DBEAFE; color: var(--blue-700); }
+#rounds-table .result-pill.loss { background: #FFEDD5; color: #9A3412; }
+#rounds-table .result-pill.tie { background: var(--fill); color: var(--ink-2); }
+#rounds-table .result-pill.none { background: #fff; border: 1px dashed #9CA3AF; color: var(--ink-2); }
+#rounds-table tr.res-win td:first-child { box-shadow: inset 3px 0 0 var(--fav); }
+#rounds-table tr.res-loss td:first-child { box-shadow: inset 3px 0 0 var(--unfav); }
+#rounds-table tr.res-tie td:first-child { box-shadow: inset 3px 0 0 var(--even); }
+#decklist-card.is-empty .decklist-head-actions, #decklist-card.is-empty .seg-toggle { display: none; }
+.player-nolist { margin: 0; font-size: 14px; color: var(--ink-2); }
+#player-decklist .card-row { grid-template-columns: 40px minmax(0, 1fr); min-height: 36px; }
+#player-decklist .card-row > span:empty { display: none; }
+#player-decklist .card-set-badge { font-size: 11px; }
+@media (min-width: 1024px) {
+  #player-decklist.is-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 32px; align-items: start; }
+}
+
+/* ---------- Phone ---------- */
+@media (max-width: 640px) {
+  .people .page-sub { font-size: 12px; }
+  .people .hero { padding-top: 0; }
+  .people-card { padding: 12px; }
+  .people-bar .seg-toggle { flex: 1 1 100%; }
+  .people-bar .seg-btn { flex: 1 1 0; }
+  .people-bar .people-search { flex: 1 1 100%; }
+  .people-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .people-filters .select { font-size: 14px; padding-left: 8px; padding-right: 4px; }
+  .people-top { right: 12px; bottom: calc(72px + env(safe-area-inset-bottom)); }
+  .people .table-wrap { overflow: visible; }
+
+  /* Standings: two lines. Place, player, flag, record / deck, event. */
+  #players-table, #players-table tbody { display: block; width: 100%; }
+  #players-table thead { display: none; }
+  #players-table tr[data-id] {
+    display: grid; grid-template-columns: 34px fit-content(58%) minmax(0, 1fr) auto;
+    grid-template-areas: "place name ctry rec" "place deck deck event";
+    column-gap: 6px; align-items: center; height: 60px; border-bottom: 1px solid var(--line);
+  }
+  #players-table tr[data-id] td { display: block; padding: 0; border: 0; min-width: 0; }
+  #players-table .c-place { grid-area: place; text-align: left; }
+  #players-table .place-trophy { display: flex; flex-direction: column; align-items: center; line-height: 16px; width: 24px; }
+  #players-table .place-num { font-size: 12px; font-weight: 700; }
+  #players-table .c-name { grid-area: name; }
+  #players-table .c-ctry { grid-area: ctry; font-size: 14px; }
+  #players-table .ctry-code { display: none; }
+  #players-table .c-rec { grid-area: rec; text-align: right; font-size: 14px; font-weight: 600; }
+  #players-table .c-deck { grid-area: deck; }
+  #players-table .c-event { grid-area: event; text-align: right; font-size: 12px; white-space: nowrap; }
+  #players-table tr[data-id] td.c-div { display: none; }
+  #players-table .player-link { display: block; line-height: 30px; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #players-table .arch-name-cell { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  #players-table .arch-thumb { flex: 0 0 auto; width: 20px; height: 28px; }
+  #players-table .archetype-link { display: block; flex: 1 1 auto; min-width: 0; line-height: 28px; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #players-table .ev-full { display: none; }
+  #players-table .ev-short { display: inline; }
+  #players-table .partial-tag { display: block; margin: 0; border: 0; padding: 0; line-height: 14px; }
+  #players-table .empty-row, #players-table .empty-row td { display: block; }
+
+  /* Rounds: opponent and result on line one, their deck and table on line two. */
+  #rounds-table, #rounds-table tbody { display: block; width: 100%; }
+  #rounds-table thead { display: none; }
+  #rounds-table tbody tr:not(.empty-row) {
+    display: grid; grid-template-columns: 40px minmax(0, 1fr) auto;
+    grid-template-areas: "round opp res" "round deck table";
+    column-gap: 8px; align-items: center; padding: 2px 0; border-bottom: 1px solid var(--line);
+  }
+  #rounds-table tbody tr:not(.empty-row) td { display: block; padding: 0; border: 0; min-width: 0; }
+  #rounds-table .r-round { grid-area: round; align-self: stretch; display: flex !important; align-items: center; padding-left: 8px !important; font-weight: 700; font-size: 14px; }
+  #rounds-table .r-opp { grid-area: opp; font-size: 14px; }
+  #rounds-table .r-opp a, #rounds-table .r-deck a { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #rounds-table .r-opp a { line-height: 34px; }
+  #rounds-table .r-deck { grid-area: deck; font-size: 12px; }
+  #rounds-table .r-deck a { line-height: 30px; }
+  #rounds-table .r-res { grid-area: res; text-align: right; }
+  #rounds-table .r-table { grid-area: table; text-align: right; font-size: 12px; color: var(--ink-3); }
+  #rounds-table .r-table::before { content: 'Table '; }
+  #rounds-table .r-table.is-empty { display: none; }
+  #rounds-table .empty-row, #rounds-table .empty-row td { display: block; }
+
+  #player-decklist .card-row { min-height: 44px; }
+  .player-page #player-stat-grid .stat-card { padding: 12px 8px; }
+  .player-page .decklist-head-controls { width: 100%; justify-content: space-between; }
+  .player-page .decklist-head-actions { width: 100%; }
+  .player-page .decklist-head-actions .btn { flex: 1 1 0; justify-content: center; }
+}
+
+/* ---------- Phone: first result higher ---------- */
+@media (max-width: 640px) {
+  .people, .player-page { gap: 12px; }
+  .people .page-title { font-size: 20px; line-height: 28px; margin: 0; }
+  .people-bar .people-search, .people-filters .select, .people-sort .btn { min-height: 44px; height: 44px; }
+  .people-bar .seg-toggle { min-height: 52px; }
+  .people-notice { flex-wrap: nowrap; font-size: 12px; line-height: 16px; gap: 8px; }
+  .people-notice .btn { flex: 0 0 auto; padding: 0 12px; font-size: 14px; }
+  .player-page #rounds-card, .player-page #decklist-card { padding: 12px; }
+  .player-page .page-title { font-size: 20px; line-height: 28px; }
+  .player-page .player-jumps { margin-top: 8px; }
+  .player-page #player-stat-grid .stat-label { font-size: 12px; letter-spacing: 0; text-transform: none; margin-bottom: 2px; }
+  .player-page #player-stat-grid .stat-value { font-size: 20px; }
+}
+
+/* ---------- Chips this page touches are 12px; record badges read as words ---------- */
+.partial-tag, #player-decklist .card-set-badge { font-size: 12px; }
+.player-page .badge, .people .badge { font-size: 12px; }
+#player-meta .archetype-link { display: inline-block; padding: 8px 4px; margin: -8px -4px; }
+
+/* ---------- Tablet: the table fits without scrolling sideways ---------- */
+@media (min-width: 641px) and (max-width: 1023px) {
+  .people-card #players-table th, .people-card #players-table td { padding-left: 8px; padding-right: 8px; }
+  #players-table:not(.all-divisions) th:nth-child(3), #players-table:not(.all-divisions) td.c-div,
+  #players-table.all-divisions th:nth-child(3), #players-table.all-divisions td.c-div { display: none; }
+  #players-table .ev-full, #players-table .ctry-code { display: none; }
+  #players-table .ev-short { display: inline; }
+}
+
+/* The phone scope bar slides away on the way down; headings move up with it. */
+@media (max-width: 640px) { body:has(#filters-bar.filters-bar-hidden) .match-event-h { top: 0; } }
+
+#matches-list .mrow--bare { padding: 2px 0; }
+#matches-list .mrow--bare .mrow-deck { display: none; }
+#matches-list .mrow--bare .mrow-side { grid-row: 1; }
+#matches-list .mrow--bare .mrow-res { grid-row: 1; margin-bottom: 0; align-self: center; }
+#matches-list .mrow-round { padding: 10px 0 4px; font-size: 12px; line-height: 16px; font-weight: 600; color: var(--ink-3); border-bottom: 1px solid var(--line); }
+#matches-list .mrow:not(:has(.mrow-meta)) .mrow-res { grid-row: 1 / 3; align-self: center; margin: 0; }
+@media (max-width: 640px) { body[data-page] #players-matches #matches-table { display: none; } }
+
+@media (max-width: 640px) { #players-table tr:has(.partial-tag) { padding-bottom: 8px; } }

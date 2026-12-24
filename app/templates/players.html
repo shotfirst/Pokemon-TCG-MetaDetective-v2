@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{# Standings and Matches in one page. matches.html extends this and opens on Matches. #}
+{% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/page-people.css') }}?v={{ static_v }}" />{% endblock %}
+{% block content %}
+<div class="people" id="people" data-view="{{ people_view or '' }}">
+<section class="hero">
+  <h1 class="page-title" id="people-title">{{ 'Matches' if people_view == 'matches' else 'Players' }}</h1>
+  <p class="page-sub" id="people-sub">{{ 'Every recorded match, filterable by deck, player, round, and result.' if people_view == 'matches' else 'Search, filter, and compare players across tournaments.' }}</p>
+</section>
+
+<section class="card people-card">
+  <div class="people-bar">
+    <div class="seg-toggle" id="players-mode" role="tablist" aria-label="Players view">
+      <button class="seg-btn" type="button" data-mode="standings" role="tab" aria-selected="false">Standings</button>
+      <button class="seg-btn" type="button" data-mode="matches" role="tab" aria-selected="false">Matches</button>
+    </div>
+    <input type="search" id="{{ search_id or 'players-search' }}" class="input people-search" placeholder="Player name" aria-label="Player name" />
+  </div>
+  <div class="people-filters">
+    <select id="filter-archetype" class="select" aria-label="Deck"><option value="">All decks</option></select>
+    <select id="filter-tournament" class="select" aria-label="Tournament"><option value="">All tournaments</option></select>
+    <select id="filter-country" class="select standings-only" aria-label="Country"><option value="">All countries</option></select>
+    <div class="people-sort standings-only">
+      <select id="players-sort" class="select" aria-label="Sort by">
+        <option value="final_standing">By place</option>
+        <option value="name">By player</option>
+        <option value="deck_archetype">By deck</option>
+        <option value="tournament_name">By event</option>
+        <option value="country">By country</option>
+        <option value="division">By division</option>
+      </select>
+      <button type="button" class="btn btn-ghost" id="players-sort-dir" aria-label="Reverse the order">↑</button>
+    </div>
+    <select id="filter-round" class="select matches-only" aria-label="Round"><option value="">All rounds</option></select>
+    <select id="filter-result" class="select matches-only" aria-label="Result">
+      <option value="">All results</option>
+      <option value="win">Player 1 won</option>
+      <option value="loss">Player 2 won</option>
+      <option value="tie">Tie</option>
+    </select>
+  </div>
+  <p class="people-hint" id="tournament-hint" hidden>Tournament is set by scope.</p>
+  <div class="people-notice" id="matches-notice" role="status" hidden></div>
+  <p class="people-count" id="people-count" aria-live="polite"></p>
+  <div id="people-state"></div>
+
+  <div class="table-wrap" id="players-standings" hidden>
+    <table class="data-table sortable players-table" id="players-table">
+      <thead>
+        <tr>
+          <th data-sort="final_standing" data-numeric>Place</th>
+          <th>Record</th>
+          <th data-sort="division">Division</th>
+          <th data-sort="name">Player</th>
+          <th data-sort="country">Country</th>
+          <th data-sort="deck_archetype">Deck</th>
+          <th data-sort="tournament_name">Tournament</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </div>
+  <div id="players-matches" hidden>
+    <div class="table-wrap" id="matches-tablewrap">
+      <table class="data-table" id="matches-table">
+        <thead>
+          <tr>
+            <th>Round</th><th>Player 1</th><th>Deck 1</th><th class="mt-res">Result</th>
+            <th>Player 2</th><th>Deck 2</th><th class="mt-div">Division</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <div id="matches-list"></div>
+  </div>
+  <button class="btn btn-ghost btn-block" id="players-more" type="button" hidden>Show 50 more</button>
+</section>
+<button type="button" class="btn people-top" id="people-top" hidden aria-label="Back to the filters">↑ Top</button>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>window.addEventListener('load', () => MetaScope.players.init());</script>
+{% endblock %}

@@ -1,0 +1,167 @@
+{% extends "base.html" %}
+{% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/page-settings.css') }}?v={{ static_v }}" />{% endblock %}
+{% block content %}
+<section class="hero">
+  <h1 class="page-title">Settings</h1>
+  <p class="page-sub">What the numbers are built from, and how fresh they are.</p>
+</section>
+
+<section class="card">
+  <div class="card-head between">
+    <h2>Data Summary</h2>
+    <div class="row gap" style="align-items:center">
+      <span class="muted" id="refresh-last-updated"></span>
+    </div>
+  </div>
+  <div class="grid-4 stat-grid" id="data-summary"></div>
+</section>
+
+<section class="card" id="data-health-card">
+  <div class="card-head between">
+    <div>
+      <h2>Events</h2>
+      <p class="muted">Which events are in the numbers, and how many decklists each has published.</p>
+    </div>
+    <button id="settings-unlock-btn" class="btn btn-ghost" type="button">🔒 Unlock tools</button>
+  </div>
+  <div id="data-health"></div>
+</section>
+
+<details class="operator-tools" id="operator-tools">
+  <summary><span class="operator-title">Operator tools</span> <span class="muted">Add, refresh, back up and export</span></summary>
+
+<section class="card" id="refresh-card">
+  <div class="card-head between">
+    <div>
+      <h2>Refresh data</h2>
+      <p class="muted">Fetch any event that is pending or failed.</p>
+    </div>
+    <button id="refresh-all" class="btn btn-primary" type="button">
+      <span class="btn-spinner" aria-hidden="true"></span>
+      Refresh All Now
+    </button>
+  </div>
+</section>
+
+<section class="card" id="settings-edit-card">
+  <div class="card-head between">
+    <div>
+      <h2>Tournament URLs</h2>
+      <p class="muted">View is open to everyone. Editing requires the admin password.</p>
+    </div>
+  </div>
+  <div class="settings-locked-banner" id="settings-locked-banner">
+    🔒 Settings are <strong>view-only</strong>. Click <em>Unlock tools</em> and enter the admin password to add or remove tournaments.
+  </div>
+  <div class="add-row row gap" id="settings-add-row">
+    <input id="new-url" class="input grow" type="url"
+           placeholder="https://limitlesstcg.com/tournaments/..." disabled />
+    <button id="add-tournament" class="btn btn-secondary" type="button" disabled>Add &amp; Scrape</button>
+  </div>
+  <div id="discovery-status-line" class="muted" style="font-size:0.875em;padding:0.25rem 0 0.5rem">Loading tournament discovery status…</div>
+  <div class="row gap" style="padding-bottom:0.5rem">
+    <button id="discovery-check-btn" class="btn btn-ghost" type="button" disabled>Check Limitless Labs Now</button>
+  </div>
+  <div id="scrape-progress-banner" style="display:none" class="scrape-progress-banner">
+    <div class="scrape-progress-header">
+      <span class="scrape-progress-spinner" aria-hidden="true"></span>
+      <span id="scrape-progress-label">Scraping tournament…</span>
+      <span id="scrape-progress-count" class="scrape-progress-count"></span>
+    </div>
+    <div class="scrape-progress-track">
+      <div id="scrape-progress-fill" class="scrape-progress-fill"></div>
+    </div>
+    <p class="scrape-progress-hint">The tournament will appear in the dashboard automatically when the scrape completes.</p>
+  </div>
+
+  <div class="table-wrap">
+    <table class="data-table" id="tournaments-table">
+      <thead>
+        <tr>
+          <th>URL</th>
+          <th>Name</th>
+          <th>Date</th>
+          <th>Scope</th>
+          <th>Last scraped</th>
+          <th>Status</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody><tr><td colspan="7" class="muted">Loading…</td></tr></tbody>
+    </table>
+  </div>
+</section>
+
+<section class="card" id="card-image-cache-card">
+  <div class="card-head between">
+    <div>
+      <h2>Card Image Cache</h2>
+      <p class="muted">Resolved card image URLs are cached locally to reduce API calls. Clear the cache to force a full re-fetch on next load.</p>
+    </div>
+    <button id="clear-image-cache-btn" class="btn btn-danger" type="button" disabled>Clear Image Cache</button>
+  </div>
+  <div class="grid-4 stat-grid" id="cache-stats-grid">
+    <div class="stat-card"><div class="stat-label">Cached Entries</div><div class="stat-value" id="cache-stat-count">—</div></div>
+    <div class="stat-card"><div class="stat-label">Oldest Entry</div><div class="stat-value stat-value--sm" id="cache-stat-oldest">—</div></div>
+    <div class="stat-card"><div class="stat-label">Newest Entry</div><div class="stat-value stat-value--sm" id="cache-stat-newest">—</div></div>
+  </div>
+</section>
+
+<section class="card" id="set-code-gap-card" style="display:none">
+  <div class="card-head between">
+    <div>
+      <h2>⚠️ Unmapped Set Codes</h2>
+      <p class="muted">These set codes are in your data but are not mapped in the card image lookup table.
+        Card images may silently fail for decks using these sets.
+        Add the missing codes to <code>app/set_codes.py</code> to fix them.</p>
+    </div>
+    <button id="refresh-set-codes" class="btn btn-ghost" type="button">Recheck</button>
+  </div>
+  <div id="set-code-gap-body"></div>
+</section>
+
+<section class="card" id="backup-card">
+  <div class="card-head between">
+    <div>
+      <h2>Database Backup</h2>
+      <p class="muted">Daily automated backup to cloud storage. Keeps the 14 most recent dated dumps.</p>
+    </div>
+    <button id="backup-now-btn" class="btn btn-secondary" type="button" disabled>Backup Now</button>
+  </div>
+  <div id="backup-status-line" class="muted" style="font-size:0.875em;padding:0.25rem 0 0.5rem">Loading backup status…</div>
+</section>
+
+<section class="card" id="export-card">
+  <div class="card-head between">
+    <div>
+      <h2>Data Exports</h2>
+      <p class="muted">Download corpus snapshots for reuse by a sister app. Both exports include a generated-date stamp and stream directly — no server-side file creation.</p>
+    </div>
+  </div>
+  <div class="row gap" style="flex-wrap:wrap">
+    <div class="stat-card" style="flex:1;min-width:240px">
+      <div class="stat-label">card-images.json</div>
+      <p class="muted" style="font-size:0.82em;margin:0.35rem 0 0.75rem">Set-code mapping table + every cached card-to-image-URL resolution (card name, set, number, resolved URL). Seeds a sister app image cache without re-resolving.</p>
+      <button id="export-card-images-btn" class="btn btn-secondary" type="button" disabled>Download</button>
+    </div>
+    <div class="stat-card" style="flex:1;min-width:240px">
+      <div class="stat-label">corpus-lite.json</div>
+      <p class="muted" style="font-size:0.82em;margin:0.35rem 0 0.75rem">Tournaments, per-tournament standings (name, division, archetype, record), and archetype card-frequency consensus. Excludes raw round-by-round match logs.</p>
+      <button id="export-corpus-btn" class="btn btn-secondary" type="button" disabled>Download</button>
+    </div>
+  </div>
+</section>
+
+<section class="card">
+  <div class="card-head">
+    <h2>Scrape Log</h2>
+    <button id="refresh-log" class="btn btn-ghost" type="button">Reload</button>
+  </div>
+  <pre id="log-viewer" class="log-viewer">Loading…</pre>
+</section>
+</details>
+{% endblock %}
+
+{% block scripts %}
+<script>window.addEventListener('load', () => MetaScope.settings.init());</script>
+{% endblock %}

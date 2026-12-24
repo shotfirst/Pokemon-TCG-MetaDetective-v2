@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Not found · MetaDetective{% endblock %}
+{% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/page-settings.css') }}?v={{ static_v }}" />{% endblock %}
+{% block content %}
+<section class="card center-card">
+  {% if deck_query %}
+  <h1>No deck called “{{ deck_query }}”</h1>
+  {% if closest %}
+  <p class="muted">Did you mean one of these?</p>
+  <div class="error-actions closest-decks">
+    {% for d in closest %}<a class="btn btn-ghost" href="/decks/{{ d.archetype | urlencode }}">{{ d.label }}</a>{% endfor %}
+  </div>
+  {% endif %}
+  {% else %}
+  <h1>404: page not found</h1>
+  <p class="muted">That page doesn't exist. <a href="/">Back to dashboard</a>.</p>
+  <p class="muted">The link may be old or mistyped. Look for a deck by name, or start from the dashboard.</p>
+  {% endif %}
+  <form class="find-deck" action="/decks" method="get" role="search">
+    <label for="find-deck">Find a deck</label>
+    <div class="find-deck-row">
+      <input class="input" type="search" id="find-deck" name="q" placeholder="Deck name" autocomplete="off" required />
+      <button class="btn btn-primary" type="submit">Find</button>
+    </div>
+  </form>
+  <div class="error-actions">
+    <a class="btn btn-ghost" href="/decks">All decks</a>
+    <a class="btn btn-ghost" href="/">Dashboard</a>
+  </div>
+</section>
+{% endblock %}

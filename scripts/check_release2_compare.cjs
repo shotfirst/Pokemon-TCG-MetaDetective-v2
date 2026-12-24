@@ -1,0 +1,60 @@
+/* Release 2 package E: Compare on mobile and desktop. */
+const { chromium } = require('playwright');
+const base = process.argv[2] || 'http://127.0.0.1:5001';
+let failures = 0;
+const check = (n, ok, v) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (v !== undefined ? ' [' + v + ']' : '')); if (!ok) failures++; };
+(async () => {
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, args: ['--no-sandbox'] });
+  const m = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+  await m.goto(base + '/compare', { waitUntil: 'networkidle' });
+  await m.waitForSelector('.cmp-row');
+  const i = await m.evaluate(() => {
+    const main = document.querySelector('main.page').getBoundingClientRect().top + scrollY;
+    const row = document.querySelector('.cmp-row').getBoundingClientRect();
+    const vis = e => e && e.offsetParent !== null;
+    return {
+      top: row.top + scrollY - main,
+      cols: getComputedStyle(document.querySelector('.cmp-row')).gridTemplateColumns,
+      pair: !!document.getElementById('compare-pair'),
+      pairH: document.querySelector('#compare-pair .seg-btn').getBoundingClientRect().height,
+      pills: [...document.querySelectorAll('.div-toggle-pill')].some(vis),
+      help: (() => { const d = document.querySelector('details.compare-help'); const t = document.querySelector('.compare-m').getBoundingClientRect().bottom; return { open: d.open, below: d.getBoundingClientRect().top >= t - 1 }; })(),
+      sw: document.documentElement.scrollWidth,
+    };
+  });
+  // v4: phone rows are name, three-mark track and the three numbers, the chosen two in bold.
+  check('mobile first row top <= 370', i.top <= 370, Math.round(i.top));
+  const shape = await m.$eval('.cmp-row', r => ({ marks: r.querySelectorAll('.cmp-track .mk').length,
+    nums: r.querySelectorAll('.cmp-num').length, gap: r.querySelector('.cmp-gap').textContent,
+    cut: r.querySelector('.cmp-deck').scrollWidth > r.querySelector('.cmp-deck').clientWidth + 1 }));
+  check('row has three marks, three numbers, a gap in pts, full name', shape.marks === 3 && shape.nums === 3 && /pts|Even/.test(shape.gap) && !shape.cut, JSON.stringify(shape));
+  check('#compare-pair present, 44 px', i.pair && Math.round(i.pairH) === 44, i.pairH);
+  check('pills hidden', !i.pills);
+  check('explanation in closed details below table', !i.help.open && i.help.below, JSON.stringify(i.help));
+  check('no horizontal scroll', i.sw <= 390, i.sw);
+  await m.click('.cmp-row');
+  const dh = await m.$eval('.cmp-detail:not([hidden])', e => ({ rows: e.querySelectorAll('tbody tr').length, link: !!e.querySelector('a.cmp-open') }));
+  check('expanded row: three divisions and Open deck', dh.rows === 3 && dh.link, JSON.stringify(dh));
+  await m.click('#compare-pair [data-pair="seniors-juniors"]');
+  const hdr = await m.$eval('#cmp-h-a', e => e.textContent);
+  check('pair switch updates header', hdr === 'Seniors', hdr);
+  // API
+  const rows = await (await fetch(base + '/api/compare-divisions?top_n=25')).json();
+  const bad = rows.data.rows.slice(0, 5).filter(r => Math.abs(r.spread_pts - (r.divisions.masters.usage_share - r.divisions.juniors.usage_share)) > 0.1);
+  check('spread_pts equals masters minus juniors (5 decks)', bad.length === 0 && rows.data.rows.every(r => 'spread_pts' in r));
+  // desktop
+  const d = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
+  await d.goto(base + '/compare', { waitUntil: 'networkidle' });
+  await d.waitForSelector('#compare-tbody tr td.diff-cell');
+  const diffs = await d.$$eval('#compare-tbody td.diff-cell', e => e.slice(0, 25).map(x => x.textContent.trim()));
+  const okSym = diffs.every(t => /^(▲ \+|▼ -|▶ )/.test(t));
+  check('desktop Difference column symbols', okSym, diffs.slice(0, 4).join(' | '));
+  const sub = await d.$eval('.hero .page-sub', e => ({ t: e.textContent.trim().length, one: e.getBoundingClientRect().height < 30 }));
+  check('desktop page-sub one line <= 90 chars', sub.t <= 90 && sub.one, JSON.stringify(sub));
+  await d.click('th[data-sort="spread_pts"]');
+  const vals = await d.$$eval('#compare-tbody td.diff-cell', e => e.map(x => parseFloat(x.textContent.replace(/[^\d.+-]/g, ''))));
+  const mono = vals.every((v, k) => k === 0 || v >= vals[k - 1]) || vals.every((v, k) => k === 0 || v <= vals[k - 1]);
+  check('sort by Difference orders rows', mono && vals.length > 5, vals.slice(0, 3).join(','));
+  await browser.close();
+  process.exit(failures ? 1 : 0);
+})();

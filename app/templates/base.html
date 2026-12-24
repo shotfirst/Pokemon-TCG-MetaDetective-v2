@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{% block title %}{% set pt = {'decks':'Decks','compare':'Compare divisions','players':'Players','matches':'Matches','quiz':'Deck Quiz','settings':'Settings'} %}{{ (pt[request.path.strip('/').split('/')[0]] ~ ' · MetaDetective') if request.path.strip('/').split('/')[0] in pt else 'MetaDetective, Pokémon TCG meta dashboard' }}{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="preconnect" href="https://images.pokemontcg.io" crossorigin>
+  <link rel="preconnect" href="https://images.scrydex.com" crossorigin>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 44'%3E%3Ccircle cx='22' cy='26' r='13' fill='%23fff' stroke='%23111827' stroke-width='1.6'/%3E%3Cpath d='M9 26a13 13 0 0 1 26 0Z' fill='%23EF4444' stroke='%23111827' stroke-width='1.6'/%3E%3Cline x1='9' y1='26' x2='35' y2='26' stroke='%23111827' stroke-width='1.6'/%3E%3Ccircle cx='22' cy='26' r='3.4' fill='%23fff' stroke='%23111827' stroke-width='1.6'/%3E%3Ccircle cx='22' cy='26' r='1.4' fill='%23111827'/%3E%3Cellipse cx='22' cy='13.5' rx='11' ry='3.2' fill='%233B82F6' stroke='%23111827' stroke-width='1.4'/%3E%3Cpath d='M13 13.5Q13 7 22 7Q31 7 31 13.5Z' fill='%233B82F6' stroke='%23111827' stroke-width='1.4'/%3E%3Ccircle cx='22' cy='8.6' r='1.1' fill='%23FBBF24' stroke='%23111827' stroke-width='0.9'/%3E%3Ccircle cx='36' cy='32' r='6.2' fill='%23DBEAFE' stroke='%23111827' stroke-width='1.6'/%3E%3Cline x1='40.7' y1='36.6' x2='46' y2='42' stroke='%23111827' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}?v={{ static_v }}" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/ui.css') }}?v={{ static_v }}" />
+  {% block styles %}{% endblock %}
+</head>
+<body data-page="{{ page or '' }}"{% if scope_off or page in ('settings', 'changelog', '') or not page %} data-scope="off"{% endif %}>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="topbar">
+    <div class="brand">
+      <a href="/" class="brand-link" aria-label="MetaDetective home">
+        <span class="brand-mark" aria-hidden="true">
+          {# mobile-topbar-title sits here structurally but is styled for mobile only #}
+          {# Pokeball + deerstalker hat + tilted magnifying glass — "the detective". #}
+          <svg viewBox="0 0 48 44" width="40" height="36" role="img" aria-label="MetaDetective logo" class="brand-svg">
+            <defs>
+              <linearGradient id="hatGrad" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#3B82F6"/>
+                <stop offset="100%" stop-color="#1E3A8A"/>
+              </linearGradient>
+              <linearGradient id="lensGrad" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#DBEAFE" stop-opacity="0.9"/>
+                <stop offset="100%" stop-color="#93C5FD" stop-opacity="0.55"/>
+              </linearGradient>
+            </defs>
+            {# Pokeball body #}
+            <g class="brand-pokeball">
+              <circle cx="22" cy="26" r="13" fill="#FFFFFF" stroke="#111827" stroke-width="1.6"/>
+              <path d="M9 26 a13 13 0 0 1 26 0 Z" fill="#EF4444" stroke="#111827" stroke-width="1.6"/>
+              <line x1="9" y1="26" x2="35" y2="26" stroke="#111827" stroke-width="1.6"/>
+              <circle cx="22" cy="26" r="3.4" fill="#FFFFFF" stroke="#111827" stroke-width="1.6"/>
+              <circle cx="22" cy="26" r="1.4" fill="#111827"/>
+            </g>
+            {# Deerstalker hat — crown + brim + earflaps + button #}
+            <g class="brand-hat">
+              <ellipse cx="22" cy="13.5" rx="11" ry="3.2" fill="url(#hatGrad)" stroke="#111827" stroke-width="1.4"/>
+              <path d="M13 13.5 Q13 7 22 7 Q31 7 31 13.5 Z" fill="url(#hatGrad)" stroke="#111827" stroke-width="1.4" stroke-linejoin="round"/>
+              <ellipse cx="11.5" cy="14.5" rx="2.6" ry="1.5" fill="url(#hatGrad)" stroke="#111827" stroke-width="1.2"/>
+              <ellipse cx="32.5" cy="14.5" rx="2.6" ry="1.5" fill="url(#hatGrad)" stroke="#111827" stroke-width="1.2"/>
+              <circle cx="22" cy="8.6" r="1.1" fill="#FBBF24" stroke="#111827" stroke-width="0.9"/>
+            </g>
+            {# Tilted magnifying glass overlay — always visible, pops on hover #}
+            <g class="brand-glass">
+              <circle cx="36" cy="32" r="6.2" fill="url(#lensGrad)" stroke="#111827" stroke-width="1.6"/>
+              <circle cx="36" cy="32" r="6.2" fill="none" stroke="#FBBF24" stroke-width="0.6" opacity="0.85"/>
+              <line x1="40.7" y1="36.6" x2="46" y2="42" stroke="#111827" stroke-width="2.2" stroke-linecap="round"/>
+            </g>
+          </svg>
+        </span>
+        <span class="brand-name">MetaDetective</span>
+      </a>
+    </div>
+    <!-- Mobile: show active tournament name instead of full nav -->
+    <span class="mobile-topbar-title" id="mobile-topbar-title" aria-live="polite"></span>
+    <nav class="topnav" aria-label="Main">
+      <a href="/" class="navlink {% if page == 'dashboard' %}active{% endif %}">Dashboard</a>
+      <a href="/decks" class="navlink {% if page == 'decks' %}active{% endif %}">Decks</a>
+      <a href="/players" class="navlink {% if page == 'players' %}active{% endif %}">Players</a>
+      <a href="/matches" class="navlink {% if page == 'matches' %}active{% endif %}">Matches</a>
+      <a href="/compare" class="navlink {% if page == 'compare' %}active{% endif %}">Compare</a>
+      <a href="/quiz" class="navlink navlink-fun {% if page == 'quiz' %}active{% endif %}">
+        <span class="navlink-fun-emoji" aria-hidden="true">🎯</span> Deck Quiz
+      </a>
+    </nav>
+    <a href="/settings" class="topbar-gear" aria-label="Settings">
+      <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-2.8 1.17V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-2.81-1.16l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0-1.17-2.8H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.25 7.1l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9A1.65 1.65 0 0 0 10 3.09V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 2.8 1.17l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+    </a>
+    <div class="topbar-actions">
+      <a href="/settings" class="iconbtn settings-link {% if page == 'settings' %}active{% endif %}"
+         title="Settings" aria-label="Settings">⚙</a>
+    </div>
+  </header>
+
+  {% if page not in ('quiz', 'quiz_result') %}
+  <div class="filters-bar" id="filters-bar">
+    <div class="tournament-multi" id="tournament-multi" hidden>
+      <button type="button" class="tm-trigger" id="tm-trigger" aria-haspopup="listbox" aria-expanded="false">
+        <span class="tm-icon" aria-hidden="true">🏆</span>
+        <span class="tm-label" id="tm-label">All tournaments</span>
+        <span class="tm-caret" aria-hidden="true">▾</span>
+      </button>
+      <div class="tm-popover" id="tm-popover" hidden role="listbox" aria-label="Tournaments">
+        <div class="tm-options" id="tm-options"></div>
+      </div>
+    </div>
+    <div class="division-bar" id="division-bar">
+      <div class="division-tabs" role="group" aria-label="Division">
+        <button class="div-tab" data-division="all">All <span class="div-count" data-div-count="all"></span></button>
+        <button class="div-tab active" data-division="masters">Masters <span class="div-count" data-div-count="masters"></span></button>
+        <button class="div-tab" data-division="seniors">Seniors <span class="div-count" data-div-count="seniors"></span></button>
+        <button class="div-tab" data-division="juniors">Juniors <span class="div-count" data-div-count="juniors"></span></button>
+      </div>
+    </div>
+    {% if supports_day %}
+    <div class="filters-bar-end">
+      <div class="day-tabs" id="day-tabs" role="group" aria-label="Day filter">
+        <button class="div-tab active" data-day="all">All</button>
+        <button class="div-tab" data-day="1">Day 1</button>
+        <button class="div-tab" data-day="2">Day 2</button>
+      </div>
+    </div>
+    {% endif %}
+    {# Mobile only (CSS): one chip replaces the tournament, division and day controls above. #}
+    <button type="button" class="scope-chip" id="scope-chip" aria-haspopup="dialog"
+            aria-expanded="false" aria-controls="scope-sheet">
+      <span class="scope-chip-text" id="scope-chip-text">Current Meta · Masters</span>
+      <span class="scope-chip-caret" aria-hidden="true">▾</span>
+    </button>
+  </div>
+  <div class="scope-sheet-backdrop" id="scope-sheet-backdrop" hidden></div>
+  <div class="scope-sheet" id="scope-sheet" role="dialog" aria-modal="true"
+       aria-label="Choose scope" hidden>
+    <div class="scope-group">
+      <div class="scope-group-label">Tournament</div>
+      <div class="scope-options" id="scope-tournaments"></div>
+    </div>
+    <div class="scope-group">
+      <div class="scope-group-label">Division</div>
+      <div class="scope-seg" id="scope-divisions">
+        <button type="button" class="scope-btn" data-scope-division="all">All</button>
+        <button type="button" class="scope-btn" data-scope-division="masters">Masters</button>
+        <button type="button" class="scope-btn" data-scope-division="seniors">Seniors</button>
+        <button type="button" class="scope-btn" data-scope-division="juniors">Juniors</button>
+      </div>
+    </div>
+    {% if supports_day %}
+    <div class="scope-group">
+      <div class="scope-group-label">Day</div>
+      <div class="scope-seg" id="scope-days">
+        <button type="button" class="scope-btn" data-scope-day="all">All</button>
+        <button type="button" class="scope-btn" data-scope-day="1">Day 1</button>
+        <button type="button" class="scope-btn" data-scope-day="2">Day 2</button>
+      </div>
+    </div>
+    {% endif %}
+    <button type="button" class="btn btn-primary scope-apply" id="scope-apply">Apply</button>
+  </div>
+  {% endif %}
+
+  <main class="page" id="main" tabindex="-1">
+    {% block content %}{% endblock %}
+  </main>
+
+  <div class="toast-host" id="toast-host" aria-live="polite"></div>
+
+  <footer class="footer">
+    <span>MetaDetective · Local Pokémon TCG meta analytics · Data via limitlesstcg.com · <a href="/changelog" class="footer-changelog-link">Changelog</a></span>
+    <a href="/settings" class="footer-settings-link">Settings</a>
+  </footer>
+
+  <!-- Bottom navigation — mobile only, hidden via CSS on desktop -->
+  <nav class="mobile-nav" aria-label="Mobile navigation">
+    <a href="/" class="mobile-nav-item {% if page == 'dashboard' %}active{% endif %}" aria-label="Dashboard">
+      <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+      <span>Dashboard</span>
+    </a>
+    <a href="/decks" class="mobile-nav-item {% if page == 'decks' %}active{% endif %}" aria-label="Decks">
+      <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+      <span>Decks</span>
+    </a>
+    <a href="/players" class="mobile-nav-item {% if page in ('players', 'matches') %}active{% endif %}" aria-label="Players and matches">
+      <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+      <span>Players</span>
+    </a>
+    <a href="/compare" class="mobile-nav-item {% if page == 'compare' %}active{% endif %}" aria-label="Compare">
+      <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+      <span>Compare</span>
+    </a>
+    <a href="/quiz" class="mobile-nav-item {% if page == 'quiz' %}active{% endif %}" aria-label="Quiz">
+      <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+      <span>Quiz</span>
+    </a>
+  </nav>
+
+  <script src="{{ url_for('static', filename='js/main.js') }}?v={{ static_v }}"></script>
+  <script src="{{ url_for('static', filename='js/charts.js') }}?v={{ static_v }}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

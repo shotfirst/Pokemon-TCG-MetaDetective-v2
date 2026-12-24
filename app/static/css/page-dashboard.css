@@ -1,0 +1,279 @@
+/* Dashboard, top half (v4): first screen, insight cards, field list and chart,
+   highlighted decks, deck table, Clefairy card, and their popups. */
+
+.only-phone { display: none; }
+/* On Day 2 every deck reads 100% here, so the column goes. */
+.data-table.is-day2 .col-day2 { display: none; }
+
+/* ---------- Hero lines ---------- */
+.hero .measured-line { margin-bottom: 0; }
+.saved-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0 0; padding: 6px 12px; border-radius: 8px; border: 1px solid #BFDBFE; background: #EFF6FF; color: var(--ink); font-size: 12px; line-height: 18px; width: fit-content; max-width: 100%; }
+.saved-line.is-failed { border-color: #FDBA74; background: #FFF7ED; }
+.saved-line .btn { min-height: 44px; background: #fff; }
+
+/* ---------- Block states ---------- */
+.block-state:empty { display: none; }
+.card.is-state > .dash-row-3-grid,
+.card.is-state .chart-controls,
+.card.is-state > .archetype-details { display: none; }
+.card:not(.is-state) > .block-state#field-state,
+.card:not(.is-state) > .block-state#summary-state { display: none; }
+.slow-note { list-style: none; margin: 0 0 8px; padding: 0; width: 100%; color: var(--ink-2); font-size: 13px; }
+#insights-carousel > .state-card { flex: 1 1 100%; }
+.sum-preview { display: block; margin-top: 2px; font-size: 12px; font-weight: 500; line-height: 16px; color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sum-preview:empty { display: none; }
+
+/* ---------- Insight cards ---------- */
+.insights-carousel-card .card-head { padding-bottom: 8px; }
+.card-head.between > .carousel-controls { flex: 0 0 auto; margin-left: auto; display: inline-flex; gap: 8px; }
+.insights-carousel-viewport { overflow: hidden; width: 100%; position: relative; }
+.insights-carousel-track { display: flex; gap: 16px; transition: transform 240ms cubic-bezier(.2,.8,.2,1); }
+.insights-carousel-track > .insight-slide,
+.insight-slide--skeleton { flex: 0 0 calc((100% - 32px) / 3); min-width: 0; min-height: 360px; }
+.insights-carousel-track > .insight-slide { position: relative; perspective: 1000px; cursor: pointer; }
+.insight-slide--skeleton { border-radius: 12px; background: linear-gradient(90deg, #1E293B 25%, #263348 50%, #1E293B 75%); background-size: 200% 100%; animation: ui-shimmer 1.4s linear infinite; pointer-events: none; }
+/* Both faces share one cell, so the card is as tall as the fuller face and
+   no fact is ever clipped. */
+.insight-slide-inner { display: grid; grid-template-columns: minmax(0, 1fr); height: 100%; }
+.insight-face { grid-area: 1 / 1; position: relative; min-width: 0; display: flex; flex-direction: column; border-radius: 12px; overflow: hidden; background: #0F172A; color: #fff; backface-visibility: hidden; -webkit-backface-visibility: hidden; transition: transform 240ms ease, opacity 200ms ease; }
+.insight-face-back { transform: rotateY(-180deg); opacity: 0; pointer-events: none; }
+.insight-slide.is-flipped .insight-face-front { transform: rotateY(180deg); opacity: 0; pointer-events: none; }
+.insight-slide.is-flipped .insight-face-back { transform: rotateY(0); opacity: 1; pointer-events: auto; }
+
+.insight-slide-bg { position: absolute; inset: 0; background-size: cover; background-position: center 12%; background-repeat: no-repeat; opacity: 0; transition: opacity 240ms ease; }
+.insight-slide-bg.loaded { opacity: 1; }
+.insight-slide-bg.img-loading { opacity: 1; background: linear-gradient(90deg, rgba(255,255,255,0.03), rgba(255,255,255,0.09), rgba(255,255,255,0.03)); background-size: 200% 100%; animation: card-img-shimmer 2s linear infinite; }
+.insight-slide-bg[class*="fallback-"] { opacity: 1; background: #1E293B; }
+.insight-slide-bg .art-placeholder { position: absolute; inset: 0; justify-content: flex-start; align-items: flex-end; padding: 16px; }
+/* The art is the hero: clear on top, a solid scrim behind the words below. */
+.insight-slide-overlay { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(15,23,42,0) 34%, rgba(15,23,42,0.76) 49%, rgba(15,23,42,0.95) 62%, rgba(15,23,42,0.98) 100%); }
+
+.insight-slide-content { position: relative; z-index: 2; flex: 1; display: flex; flex-direction: column; gap: 8px; padding: 16px; }
+.ic-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ic-badge { display: inline-block; padding: 3px 8px; border-radius: 999px; background: rgba(15,23,42,0.82); color: #fff; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; line-height: 16px; text-transform: uppercase; }
+.ic-days { padding: 3px 8px; border-radius: 999px; background: rgba(15,23,42,0.82); font-size: 12px; line-height: 16px; color: #fff; }
+.ic-text { margin-top: auto; min-width: 0; }
+.ic-stat { font-size: 40px; line-height: 44px; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.ic-unit { font-size: 14px; line-height: 20px; color: rgba(255,255,255,0.82); }
+.ic-arch { margin-top: 8px; font-size: 16px; line-height: 20px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ic-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.ic-actions > * { flex: 1 1 80px; display: inline-flex; align-items: center; justify-content: center; min-height: 44px; margin: 0; padding: 0 12px; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; }
+.insight-open { background: var(--blue-600); color: #fff; }
+.insight-open:hover { background: var(--blue-700); color: #fff; text-decoration: none; }
+.ic-flip, .ic-unflip { border: 1px solid rgba(255,255,255,0.4); background: rgba(255,255,255,0.08); color: #fff; }
+.ic-flip:hover, .ic-unflip:hover { background: rgba(255,255,255,0.18); }
+.insight-face :focus-visible { box-shadow: 0 0 0 2px #0F172A, 0 0 0 4px #fff; }
+
+.insight-back-content { flex: 1; display: flex; flex-direction: column; gap: 8px; padding: 16px; }
+.ic-back-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; }
+.ic-arch-back { font-size: 16px; line-height: 20px; font-weight: 700; }
+.ic-facts { flex: 1; margin: 0; display: flex; flex-direction: column; }
+.ic-fact { flex: 1; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 28px; border-top: 1px solid rgba(255,255,255,0.14); white-space: nowrap; }
+.ic-fact dt { font-size: 14px; color: rgba(255,255,255,0.72); }
+.ic-fact dd { margin: 0; font-size: 20px; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+.ic-day-split, .ic-counters { font-size: 12px; color: rgba(255,255,255,0.8); }
+.insight-back-content .ic-actions { margin-top: auto; }
+
+.carousel-dots { display: flex; justify-content: center; gap: 0; padding-top: 4px; }
+.carousel-dots .dot { width: 24px; height: 24px; padding: 0; border: 0; background: transparent; cursor: pointer; }
+.carousel-dots .dot::before { content: ''; display: block; width: 8px; height: 8px; margin: 8px; border-radius: 50%; background: #D1D5DB; }
+.carousel-dots .dot.active::before { background: var(--primary); }
+
+/* ---------- Popularity card: chart, callouts, note ---------- */
+.chart-controls { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.chart-toggle { border: 1px solid var(--line); background: #fff; font-size: 13px; }
+.chart-toggle[aria-pressed="true"] { border-color: var(--blue-600); background: #EFF6FF; color: var(--blue-700); }
+.dash-row-3-grid { grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr); }
+.dash-row-3-grid .chart { min-height: 420px; }
+.chart-col { min-width: 0; }
+.chart-empty { padding: 16px; }
+.chart-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 0 0; font-size: 12px; color: var(--ink-2); }
+.chart-legend .key { width: 10px; height: 10px; margin-left: 8px; border-radius: 50%; }
+.key--low { background: #93C5FD; } .key--mid { background: #3B82F6; } .key--high { background: #1E3A8A; }
+.field-list { display: none; }
+.field-note, .field-all { grid-column: 1 / -1; }
+.field-note:empty { display: none; }
+.callout-stack { gap: 8px; }
+.callout-card { flex: 1 0 auto; border-left-width: 3px; padding: 12px 16px; }
+.callout-name { margin-bottom: 4px; }
+.callout-stats .cs-lbl { font-size: 12px; }
+.callout-sample { margin-top: 2px; font-size: 12px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.callout-tagline { margin-top: 4px; }
+.callout-none { padding: 16px; }
+.callouts-details > summary .sum-preview { display: none; }
+
+/* ---------- Deck table and popups ---------- */
+.data-table td .arch-name-cell .my-deck-tag { margin-left: 4px; }
+#archetype-table th:first-child, #archetype-table td:first-child,
+#archetype-modal-table th:first-child, #archetype-modal-table td:first-child { position: sticky; left: 0; z-index: 1; background: #fff; }
+#archetype-table th:first-child, #archetype-modal-table th:first-child { z-index: 4; background: var(--fill-2); }
+.modal-note { padding-top: 12px; }
+.modal-note:empty { display: none; }
+.chart-count { font-size: 13px; color: var(--ink-2); white-space: nowrap; }
+.chart-count:empty { display: none; }
+#meta-chart-modal .chart-fullscreen { height: auto; min-height: 520px; }
+.chart-list-head { display: flex; justify-content: space-between; gap: 12px; margin-top: 16px; padding-bottom: 4px; border-bottom: 1px solid var(--line); font-size: 12px; font-weight: 700; color: var(--ink-2); }
+.chart-list { list-style: none; margin: 0; padding: 0; columns: 260px; column-gap: 24px; }
+.chart-list li { break-inside: avoid; }
+.chart-list a { display: grid; grid-template-columns: minmax(0, 1fr) 48px 48px; gap: 8px; align-items: center; min-height: 32px; border-bottom: 1px solid var(--fill); color: var(--ink); font-size: 13px; font-variant-numeric: tabular-nums; }
+.chart-list a span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chart-list a span + span { text-align: right; color: var(--ink-2); }
+
+/* ---------- Clefairy card: nothing under 12 px ---------- */
+#anti-meta-card .amm-col-hdr, #anti-meta-card .amm-pct-sub, #anti-meta-card .amm-pct-label,
+#anti-meta-card .amm-prize-label, #anti-meta-card .amm-prize-copies, #anti-meta-card .amm-prize-note,
+#anti-meta-card .amm-subtitle { font-size: 12px; }
+#anti-meta-card .state-card { margin: 16px; }
+#anti-meta-card .amm-rec-badge { font-size: 12px; }
+#archetype-summary-card .family-pill, #archetype-modal .family-pill, #archetype-summary-card .data-table .badge, #archetype-modal .data-table .badge { font-size: 12px; }
+
+/* ---------- Desktop: keep the first screen short ---------- */
+@media (min-width: 641px) {
+  .insights-carousel-card { padding-top: 16px; padding-bottom: 12px; }
+}
+@media (min-width: 641px) and (max-width: 920px) {
+  .dash-row-3-grid { grid-template-columns: minmax(0, 1fr); }
+  .insights-carousel-track > .insight-slide,
+  .insight-slide--skeleton { flex-basis: calc((100% - 16px) / 2.3); min-height: 340px; }
+}
+
+/* ---------- Below 921px the cards scroll and snap natively ---------- */
+@media (max-width: 920px) {
+  .insights-carousel-track { overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .insights-carousel-track::-webkit-scrollbar { display: none; }
+  .insights-carousel-track > .insight-slide { scroll-snap-align: start; }
+}
+@media (max-width: 640px) {
+  #insights-prev, #insights-next, .insights-carousel-card .carousel-dots { display: none; }
+}
+
+/* ---------- Phone ---------- */
+@media (max-width: 640px) {
+  .only-wide, .card-head.between > .chart-controls.only-wide, .dash-row-3 .card-head .muted.only-wide { display: none; }
+  .only-phone { display: inline; }
+  /* Order on screen: the art cards, then the field list. Source order stays. */
+  .page { gap: 10px; }
+  .page > .hero { order: 0; padding-top: 0; }
+  .page > .insights-carousel-card { order: 1; }
+  .page > .dash-row-3 { order: 2; }
+  .page > #matchup-matrix-section { order: 3; }
+  .page > #conversion-card { order: 4; }
+  .page > #archetype-summary-card { order: 5; }
+  .page > #anti-meta-card { order: 6; }
+  .page .dash-row-3, .insights-carousel-card { padding: 12px; }
+  .page .dash-row-3 .card-head { margin-bottom: 4px; }
+
+  /* "Highlighted decks" and "All decks" share a row until it is opened. */
+  .dash-row-3-grid { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; align-items: center; }
+  .dash-row-3-grid > .field-list { grid-column: 1 / -1; }
+  .dash-row-3 .callouts-details { grid-column: 1; min-width: 0; }
+  .dash-row-3 .callouts-details[open] { grid-column: 1 / -1; }
+  .field-head .field-hint { font-weight: 400; }
+  .dash-row-3 .chart-col { display: none; }
+  .field-list { display: block; }
+  .field-head, .page .dash-row-3 .bar-row { display: grid; grid-template-columns: 28px minmax(0, 1fr) 58px 52px; column-gap: 8px; align-items: center; }
+  .field-head { padding-bottom: 4px; border-bottom: 1px solid var(--line); font-size: 12px; line-height: 16px; color: var(--ink-3); }
+  .field-head > span:nth-child(3), .field-head > span:nth-child(4) { text-align: right; white-space: nowrap; }
+  .field-head > .field-share { padding-right: 14px; }
+  .page .dash-row-3 .bar-list { display: block; }
+  .page .dash-row-3 .bar-list > li.skel-row { height: 40px; margin-top: 4px; }
+  .page .dash-row-3 .bar-row { min-height: 44px; padding: 3px 0; border-bottom: 1px solid var(--fill); color: var(--ink); font-size: 14px; text-decoration: none; }
+  .page .dash-row-3 .bar-row:active { background: var(--fill-2); }
+  .page .dash-row-3 .bar-thumb { width: 28px; height: 36px; object-position: center 20%; border-radius: 4px; }
+  .bar-main { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+  .bar-title { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .page .dash-row-3 .bar-name { min-width: 0; line-height: 18px; }
+  .page .dash-row-3 .bar-track { height: 6px; border-radius: 3px; }
+  .page .dash-row-3 .bar-fill { background: var(--primary); }
+  .page .dash-row-3 .bar-share { display: flex; justify-content: flex-end; align-items: center; gap: 2px; color: var(--ink-2); }
+  .page .dash-row-3 .bar-trend { width: 12px; flex: none; color: var(--move); font-size: 12px; text-align: center; }
+  .page .dash-row-3 .bar-trend--flat { color: #9CA3AF; }
+  .page .dash-row-3 .bar-row.is-mine { background: #FFF7ED; }
+  .field-note .unknown-note { padding: 4px 12px; font-size: 12px; line-height: 16px; }
+  .field-note { order: 4; }
+  .dash-row-3 .callouts-details { order: 5; }
+  .field-all.only-phone { order: 6; grid-column: auto; display: flex; align-items: center; justify-content: center; gap: 4px; min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px; font-size: 14px; font-weight: 600; color: var(--blue-700); white-space: nowrap; }
+  .dash-row-3 .callouts-details > summary { display: flex; flex-wrap: wrap; align-content: center; column-gap: 8px; min-height: 44px; }
+  .callouts-details > summary .sum-preview { display: block; width: 100%; }
+  .callouts-details[open] > summary { margin-bottom: 8px; }
+
+  /* Chevrons: a closed section must look like it opens. */
+  .dash-row-3 .callouts-details > summary, #archetype-summary-card .archetype-details > summary, .amm-details > summary.amm-summary { position: relative; list-style: none; cursor: pointer; padding-right: 28px; }
+  .dash-row-3 .callouts-details > summary::-webkit-details-marker, #archetype-summary-card .archetype-details > summary::-webkit-details-marker, .amm-details > summary.amm-summary::-webkit-details-marker { display: none; }
+  .dash-row-3 .callouts-details > summary::after, #archetype-summary-card .archetype-details > summary::after, .amm-details > summary.amm-summary::after { content: ''; position: absolute; right: 6px; top: 50%; width: 8px; height: 8px; margin-top: -6px; border-right: 2px solid var(--ink-3); border-bottom: 2px solid var(--ink-3); transform: rotate(45deg); }
+  .dash-row-3 .callouts-details[open] > summary::after, #archetype-summary-card .archetype-details[open] > summary::after, .amm-details[open] > summary.amm-summary::after { margin-top: -2px; transform: rotate(225deg); }
+
+  /* Insight cards: card art at card proportions, next one peeking. */
+  .insights-carousel-track > .insight-slide, .insight-slide--skeleton { flex: 0 0 calc(73.3% - 6px); min-height: 0; aspect-ratio: 3 / 4; }
+  .insights-carousel-track { gap: 8px; }
+  .insights-carousel-card .card-head { padding-bottom: 4px; margin-bottom: 4px; }
+  .insight-slide-content, .insight-back-content { padding: 12px; gap: 6px; }
+  .ic-stat { font-size: 40px; line-height: 40px; }
+  .ic-unit { font-size: 12px; line-height: 16px; }
+  .ic-arch { margin-top: 4px; font-size: 16px; line-height: 20px; }
+  .insight-slide-content .ic-actions > * { padding: 0 8px; }
+  .ic-fact dt { font-size: 12px; }
+  .ic-fact dd { font-size: 16px; }
+  .ic-arch-back { font-size: 14px; line-height: 18px; }
+
+  #archetype-summary-card { padding: 12px; }
+  #archetype-summary-card .card-head.between { flex-wrap: nowrap; align-items: center; margin-bottom: 4px; }
+  #open-archetype-modal-btn { flex: 0 0 auto; font-size: 13px; padding-left: 12px; padding-right: 12px; white-space: nowrap; }
+  #open-archetype-modal-btn .btn-arrow { display: none; }
+  #archetype-summary-card .archetype-details > summary { display: block; min-height: 44px; padding-top: 6px; padding-bottom: 6px; }
+  #open-archetype-modal-btn { min-height: 44px; }
+  #archetype-table td:first-child, #archetype-modal-table td:first-child { max-width: 156px; white-space: normal; box-shadow: 1px 0 0 var(--line); }
+  #archetype-table .arch-name-cell, #archetype-modal-table .arch-name-cell { flex-wrap: nowrap; }
+
+  .amm-details > summary.amm-summary { display: block; height: auto; min-height: 44px; padding: 8px 36px 8px 16px; }
+  #anti-meta-card .amm-pct-label { display: block; }
+  .amm-details > summary.amm-summary::after { right: 18px; }
+
+  /* Popups: close button stays on the title row. */
+  #archetype-modal .modal-head, #meta-chart-modal .modal-head { position: relative; padding-right: 60px; }
+  #archetype-modal .modal-toolbar [data-close], #meta-chart-modal .modal-toolbar [data-close] { position: absolute; top: 8px; right: 8px; width: 44px; height: 44px; }
+  #archetype-modal .seg-btn, #meta-chart-modal .seg-btn, #archetype-modal .input { min-height: 44px; }
+  #archetype-modal .longtail-btn { min-height: 44px; }
+}
+
+/* Wide tables in popups: say that there is more to the right. */
+.swipe-hint { display: none; margin: 0; padding: 8px 16px; font-size: 12px; line-height: 16px; color: var(--ink-3); }
+@media (max-width: 640px) { .swipe-hint { display: block; } }
+
+/* The folded summary is the phone's title, so the heading inside is not said twice. */
+@media (max-width: 640px) { #anti-meta-card .amm-section-head h2 { display: none; } }
+
+/* No lists in this scope: one note under the title, and nothing under it. */
+.page.has-no-lists > .card:not(#no-lists), .page.has-no-lists > section.card:not(#no-lists) { display: none; }
+.dash-row-3-grid .chart.is-empty { min-height: 0; height: auto; }
+
+/* Tablet: room for two-deck names and four-figure player counts. */
+@media (min-width: 641px) and (max-width: 1023px) {
+  #anti-meta-card .amm-hdr-spacer, #anti-meta-card .amm-row-id, #anti-meta-card .amm-combined-label-cell { width: 220px; flex: 0 0 220px; }
+  #anti-meta-card .amm-target-name { min-width: 0; white-space: normal; }
+  #anti-meta-card .amm-row-stats .amm-col-cell, #anti-meta-card .amm-col-hdr { flex: 1 1 0; min-width: 88px; }
+}
+
+/* Phone, all-decks popup: each row is two lines, so share, win rate and cut
+   show without a sideways swipe and nothing is dropped. */
+@media (max-width: 640px) {
+  #archetype-modal-table, #archetype-modal-table thead, #archetype-modal-table tbody:not([hidden]) { display: block; width: 100%; min-width: 0; }
+  #archetype-modal-table thead { position: sticky; top: 0; z-index: 4; background: var(--fill-2); }
+  #archetype-modal-table tr { display: flex; flex-wrap: wrap; align-items: center; column-gap: 6px; padding: 4px; border-bottom: 1px solid var(--line); }
+  #archetype-modal-table tr::after { content: ''; order: 4; flex-basis: 100%; }
+  #archetype-modal-table th, #archetype-modal-table td { position: static; max-width: none; height: auto; padding: 4px 0; border: 0; box-shadow: none; background: transparent; }
+  #archetype-modal-table th:first-child, #archetype-modal-table td:first-child { position: static; flex: 1 1 0; min-width: 0; max-width: none; box-shadow: none; background: transparent; text-align: left; }
+  #archetype-modal-table td[colspan] { flex-basis: 100%; }
+  #archetype-modal-table th { min-height: 44px; font-size: 12px; display: flex; align-items: center; justify-content: flex-end; white-space: normal; text-align: right; letter-spacing: 0; }
+  #archetype-modal-table th:first-child { justify-content: flex-start; }
+  #archetype-modal-table th:nth-child(3), #archetype-modal-table td:nth-child(3) { order: 1; flex: 0 0 68px; text-align: right; }
+  #archetype-modal-table th:nth-child(4), #archetype-modal-table td:nth-child(4) { order: 2; flex: 0 0 52px; text-align: right; }
+  #archetype-modal-table th:nth-child(5), #archetype-modal-table td:nth-child(5) { order: 3; flex: 0 0 56px; white-space: normal; text-align: right; }
+  #archetype-modal-table th:nth-child(2), #archetype-modal-table th:nth-child(n+6) { order: 5; flex: 1 1 0; justify-content: flex-start; text-align: left; }
+  #archetype-modal-table td:nth-child(2), #archetype-modal-table td:nth-child(n+6) { order: 5; flex: 0 0 auto; font-size: 12px; color: var(--ink-3); }
+  #archetype-modal-table td:nth-child(2)::after { content: ' players'; }
+  #archetype-modal-table td:nth-child(6)::before { content: 'avg '; }
+  #archetype-modal-table td:nth-child(7)::before { content: 'Day 2 '; }
+  #archetype-modal-table td:nth-child(8)::before { content: 'Cons. '; }
+  #archetype-modal-table td .badge { font-size: 12px; }
+}

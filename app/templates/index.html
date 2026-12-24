@@ -1,0 +1,304 @@
+{% extends "base.html" %}
+{% block styles %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/page-dashboard.css') }}?v={{ static_v }}" />
+<link rel="stylesheet" href="{{ url_for('static', filename='css/page-dashboard-2.css') }}?v={{ static_v }}" />
+{% endblock %}
+{% block content %}
+<section class="hero">
+  <h1 class="page-title">Meta Overview</h1>
+  <p class="page-sub">What people play, what beats it, and what makes Day 2, from the latest events.</p>
+  <p class="measured-line" data-measured></p>
+  <p class="saved-line" id="saved-line" role="status" hidden></p>
+</section>
+
+<!-- Row 1: Insights carousel — full width, 3 visible, up to 9 cards, loops both directions -->
+<section class="card insights-carousel-card">
+  <div class="card-head between">
+    <div>
+      <h2>Key Meta Insights</h2>
+    </div>
+    <div class="carousel-controls">
+      <button class="iconbtn" id="insights-prev" type="button" aria-label="Previous insight">‹</button>
+      <button class="iconbtn" id="insights-next" type="button" aria-label="Next insight">›</button>
+    </div>
+  </div>
+  <div class="insights-carousel-viewport">
+    <div class="insights-carousel-track" id="insights-carousel" aria-live="polite">
+      <div class="insight-slide insight-slide--skeleton"></div>
+      <div class="insight-slide insight-slide--skeleton"></div>
+      <div class="insight-slide insight-slide--skeleton"></div>
+    </div>
+  </div>
+  <div class="carousel-dots" id="insights-dots" aria-hidden="true"></div>
+</section>
+
+<!-- Usage vs Win Rate scatter (left) + 3 callout cards (right). On phones this
+     card is the field list. Source order is the phone order; on wider screens the
+     script moves it below conversion, so reading order always matches the screen. -->
+<section class="card dash-row-3">
+  <div class="card-head between">
+    <div>
+      <h2><span class="only-wide">Popularity vs. Win Rate</span><span class="only-phone">What you will face</span></h2>
+      <p class="muted only-wide">Share of players (log scale) against win rate. Right of the 2% line is popular. A bigger dot means more players.</p>
+    </div>
+    <div class="chart-controls only-wide">
+      <button class="btn btn-ghost chart-toggle" id="scatter-color-btn" type="button" aria-pressed="false">Colour by consistency</button>
+      <button class="btn btn-ghost chart-toggle" id="scatter-all-btn" type="button" aria-pressed="false">Show all</button>
+      <button class="btn btn-secondary" id="open-meta-chart-btn" type="button">
+        Full chart
+        <span class="btn-arrow" aria-hidden="true">→</span>
+      </button>
+    </div>
+  </div>
+  <div id="field-state" class="block-state"></div>
+  <div class="dash-row-3-grid">
+    <div class="chart-col">
+      <div id="meta-scatter" class="chart" role="img" aria-label="Scatter chart of share of players against win rate. The deck table below lists the same numbers."></div>
+      <p class="chart-legend" id="scatter-legend" hidden>Consistency score: <span class="key key--low"></span>under 45 <span class="key key--mid"></span>45 to 70 <span class="key key--high"></span>over 70</p>
+    </div>
+    <div class="field-list">
+      <div class="field-head" aria-hidden="true"><span></span><span>Deck <span class="field-hint">(arrows: share, last 3)</span></span><span class="field-share">Share</span><span>Win rate</span></div>
+      <ul class="bar-list" id="scatter-bar-list" aria-label="Top decks by share and win rate"></ul>
+    </div>
+    <details class="callouts-details" id="callouts-details">
+      <summary class="callouts-summary">Highlighted decks<span class="sum-preview" id="callouts-preview"></span></summary>
+      <aside class="callout-stack" id="callout-stack" aria-label="Highlighted decks">
+        <div class="muted callout-none">Loading callouts…</div>
+      </aside>
+    </details>
+    <div id="field-note" class="field-note"></div>
+    <a class="field-all only-phone" href="/decks">All decks <span aria-hidden="true">›</span></a>
+  </div>
+</section>
+
+<!-- Row 3: Head-to-Head Matchup Matrix — full width (desktop) / ranked list (mobile) -->
+<section class="card" id="matchup-matrix-section">
+  <div class="card-head mx-head">
+    <div>
+      <h2>Head-to-Head Matchup Matrix</h2>
+      <p class="muted">Row deck's win rate against the column deck, most played decks only. Cells need 5 games; dashed cells have under 100. Pick a cell for matches, or a deck name to focus its row.</p>
+    </div>
+    <div class="mx-legend" role="img" aria-label="Colour key, from row deck loses to row deck wins: orange under 40, 40 to 45, 45 to 47, grey even, blue 53 to 55, 55 to 60, over 60 percent">
+      <span class="mx-legend-end">Loses</span>
+      <span class="mx-sw mx-l3">&lt;40</span><span class="mx-sw mx-l2">40 to 45</span><span class="mx-sw mx-l1">45 to 47</span><span class="mx-sw mx-e">Even</span><span class="mx-sw mx-w1">53 to 55</span><span class="mx-sw mx-w2">55 to 60</span><span class="mx-sw mx-w3">60+</span>
+      <span class="mx-legend-end">Wins</span>
+    </div>
+  </div>
+  <div id="mobile-matchup-list" class="mobile-matchup-list" aria-label="Matchups by deck"></div>
+  <!-- Desktop: full matrix grid -->
+  <div id="matchup-matrix" class="matrix-wrap"></div>
+</section>
+
+<!-- Row 2b: Day 1 → Day 2 Conversion Rate module -->
+<section class="card" id="conversion-card">
+  <div class="card-head between">
+    <div>
+      <h2>Day 1 → Day 2 Conversion</h2>
+      <p class="muted">Share of each deck's Day 1 players who reached Day 2, and how its win rate moved.</p>
+    </div>
+    <button class="btn btn-secondary" id="open-conversion-modal-btn" type="button">
+      Full table
+      <span class="btn-arrow" aria-hidden="true">→</span>
+    </button>
+  </div>
+  <div id="conversion-grid" class="conversion-grid">
+    <div class="muted" style="padding:14px">Loading conversion data…</div>
+  </div>
+</section>
+
+
+<!-- Row 5: Archetype summary — top-10 preview + view-all button (hidden on mobile) -->
+<section class="card" id="archetype-summary-card">
+  <div class="card-head between">
+    <div>
+      <h2>Archetype Summary</h2>
+      <p class="muted">Top 10 by usage. Open the full table to search, split families into versions, and see every deck.</p>
+    </div>
+    <button class="btn btn-secondary" id="open-archetype-modal-btn" type="button">
+      View all archetypes
+      <span class="btn-arrow" aria-hidden="true">→</span>
+    </button>
+  </div>
+  <details class="archetype-details" id="archetype-details">
+  <summary class="archetype-summary">Top 10 archetypes<span class="sum-preview" id="top10-preview"></span></summary>
+  <div class="table-wrap">
+    <table class="data-table sortable" id="archetype-table">
+      <thead>
+        <tr>
+          <th data-sort="archetype">Archetype</th>
+          <th data-sort="player_count" data-numeric>Players</th>
+          <th data-sort="usage_share" data-numeric>Usage %</th>
+          <th data-sort="win_rate" data-numeric>Win Rate</th>
+          <th data-sort="cut_index" data-numeric class="col-cut">Cut</th>
+          <th data-sort="avg_placing" data-numeric>Avg Placing</th>
+          <th data-sort="day2_conversion" data-numeric class="col-day2">Day 2 %</th>
+          <th data-sort="consistency_score" data-numeric
+              title="Consistency Score (0–100): how reliably this deck performs across players. Higher = more reproducible win rate, lower = highly player-dependent. Computed from variance of per-player win rates, weighted by sample size.">Consistency</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td colspan="8" class="muted">Loading…</td></tr>
+      </tbody>
+    </table>
+  </div>
+</details>
+  <div id="summary-state" class="block-state"></div>
+</section>
+
+<!-- Row 2: Anti-Meta-Meta — Lillie's Clefairy ex module -->
+<section class="card amm-card" id="anti-meta-card">
+  <details class="amm-details" id="amm-details">
+    <summary class="amm-summary">The Anti-Meta-Meta: should you run Lillie's Clefairy ex?<span class="sum-preview" id="amm-preview"></span></summary>
+  <div class="amm-section-head">
+    <h2>The Anti-Meta-Meta</h2>
+    <p class="muted">Should you run it at this tournament? Target coverage by division, plus prize-out odds.</p>
+  </div>
+  <div class="amm-layout">
+    <!-- Left: full-bleed card art hero with gradient overlay + text -->
+    <div class="amm-hero">
+      <div class="amm-card-bg" style="background-image:url('https://images.pokemontcg.io/sv9/56_hires.png')"></div>
+      <div class="amm-hero-overlay"></div>
+      <div class="amm-hero-content">
+        <h2 class="amm-title">Lillie's Clefairy ex</h2>
+        <p class="amm-subtitle">Psychic-type · Dragon &amp; Fighting weakness</p>
+      </div>
+    </div>
+    <!-- Right: stats columns -->
+    <div class="amm-stats" id="amm-stats">
+      <div class="amm-loading">
+        <div class="amm-skel amm-skel--w80"></div>
+        <div class="amm-skel amm-skel--w60"></div>
+        <div class="amm-skel amm-skel--w70"></div>
+      </div>
+    </div>
+  </div>
+  </details>
+</section>
+
+<!-- Existing matchup-detail modal (unchanged) -->
+<div id="matchup-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="mm-title">
+  <div class="modal-backdrop" data-close></div>
+  <div class="modal-panel">
+    <header class="modal-head">
+      <h3 id="mm-title">Matchup detail</h3>
+      <button class="iconbtn" data-close aria-label="Close">×</button>
+    </header>
+    <div id="modal-body" class="modal-body"></div>
+  </div>
+</div>
+
+<!-- Conversion full-screen modal -->
+<div id="conversion-modal" class="modal modal-fullscreen hidden" role="dialog" aria-modal="true" aria-labelledby="conv-title">
+  <div class="modal-backdrop" data-close></div>
+  <div class="modal-panel modal-panel-fs">
+    <header class="modal-head">
+      <h3 id="conv-title">Day 1 → Day 2 Conversion, top decks by entries</h3>
+      <div class="modal-toolbar">
+        <input type="text" id="conversion-modal-search" class="input" placeholder="Search deck…" aria-label="Search deck" />
+        <div class="seg-toggle" id="conv-modal-seg" role="tablist" aria-label="Group by">
+          <button type="button" class="seg-btn is-active" data-mode="family">Families</button>
+          <button type="button" class="seg-btn" data-mode="variant">Versions</button>
+        </div>
+        <button class="iconbtn" data-close aria-label="Close">×</button>
+      </div>
+    </header>
+    <div class="modal-body modal-body-fs">
+      <p class="swipe-hint">Swipe the table sideways for more columns.</p>
+      <div class="table-wrap">
+        <table class="data-table sortable" id="conversion-modal-table">
+          <thead>
+            <tr>
+              <th data-sort="archetype">Deck</th>
+              <th data-sort="players_d1" data-numeric>Day&nbsp;1 Players</th>
+              <th data-sort="day2s" data-numeric>Day&nbsp;2</th>
+              <th data-sort="conv_pct" data-numeric>Conv.&nbsp;%</th>
+              <th data-sort="d1_wr" data-numeric>Day&nbsp;1 WR</th>
+              <th data-sort="d2_wr" data-numeric>Day&nbsp;2 WR</th>
+              <th data-sort="delta_wr" data-numeric>WR change</th>
+            </tr>
+          </thead>
+          <tbody><tr><td colspan="7" class="muted">Loading…</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Full-screen chart modal -->
+<div id="meta-chart-modal" class="modal modal-fullscreen hidden" role="dialog" aria-modal="true" aria-labelledby="mc-title">
+  <div class="modal-backdrop" data-close></div>
+  <div class="modal-panel modal-panel-fs">
+    <header class="modal-head">
+      <h3 id="mc-title">Popularity vs. Win Rate: full chart</h3>
+      <div class="modal-toolbar">
+        <div class="seg-toggle" role="group" aria-label="Variant grouping">
+          <button type="button" data-mode="family" class="seg-btn is-active">Families</button>
+          <button type="button" data-mode="variant" class="seg-btn">Versions</button>
+        </div>
+        <input type="search" id="meta-chart-search" class="input" placeholder="Highlight archetype…" aria-label="Highlight a deck" />
+        <span class="chart-count" id="meta-chart-count" role="status"></span>
+        <button class="btn btn-ghost chart-toggle" id="chart-color-btn" type="button" aria-pressed="false">Colour by consistency</button>
+        <button class="btn btn-ghost chart-toggle" id="chart-all-btn" type="button" aria-pressed="false">Show all</button>
+        <button class="iconbtn" data-close aria-label="Close">×</button>
+      </div>
+    </header>
+    <div class="modal-body modal-body-fs">
+      <div id="meta-chart-fullscreen" class="chart chart-fullscreen"></div>
+      <p class="chart-legend" id="chart-legend" hidden>Consistency score: <span class="key key--low"></span>under 45 <span class="key key--mid"></span>45 to 70 <span class="key key--high"></span>over 70</p>
+      <div class="chart-list-head" aria-hidden="true"><span>Decks on the chart</span><span>Share, win rate</span></div>
+      <ul class="chart-list" id="meta-chart-list"></ul>
+    </div>
+  </div>
+</div>
+
+<!-- Full-screen archetype-summary modal -->
+<div id="archetype-modal" class="modal modal-fullscreen hidden" role="dialog" aria-modal="true" aria-labelledby="am-title">
+  <div class="modal-backdrop" data-close></div>
+  <div class="modal-panel modal-panel-fs">
+    <header class="modal-head">
+      <h3 id="am-title">Archetype Summary: all archetypes</h3>
+      <div class="modal-toolbar">
+        <div class="seg-toggle" role="group" aria-label="Variant grouping">
+          <button type="button" data-mode="family" class="seg-btn is-active">Families</button>
+          <button type="button" data-mode="variant" class="seg-btn">Versions</button>
+        </div>
+        <input type="search" id="archetype-modal-search" class="input" placeholder="Search archetype…" aria-label="Search decks" />
+        <button class="iconbtn" data-close aria-label="Close">×</button>
+      </div>
+    </header>
+    <div class="modal-body modal-body-fs">
+      <div id="archetype-modal-state" class="block-state"></div>
+      <div class="table-wrap">
+        <table class="data-table sortable" id="archetype-modal-table">
+          <thead>
+            <tr>
+              <th data-sort="archetype">Archetype</th>
+              <th data-sort="player_count" data-numeric>Players</th>
+              <th data-sort="usage_share" data-numeric>Usage %</th>
+              <th data-sort="win_rate" data-numeric>Win Rate</th>
+              <th data-sort="cut_index" data-numeric>Cut</th>
+              <th data-sort="avg_placing" data-numeric>Avg Placing</th>
+              <th data-sort="day2_conversion" data-numeric class="col-day2">Day 2 %</th>
+              <th data-sort="consistency_score" data-numeric
+              title="Consistency Score (0–100): how reliably this deck performs across players. Higher = more reproducible win rate, lower = highly player-dependent. Computed from variance of per-player win rates, weighted by sample size.">Consistency</th>
+            </tr>
+          </thead>
+          <tbody><tr><td colspan="8" class="muted">Loading…</td></tr></tbody>
+          <tbody id="archetype-modal-tail-tbody" hidden></tbody>
+        </table>
+        <div id="archetype-modal-longtail" class="longtail-disclosure" hidden>
+          <button type="button" class="longtail-btn" id="archetype-modal-longtail-btn">Show long tail</button>
+        </div>
+      </div>
+      <div id="archetype-modal-unknown" class="modal-note"></div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js" charset="utf-8" async></script>
+<script>
+  document.addEventListener('DOMContentLoaded', () => MetaScope.dashboard.init());
+</script>
+{% endblock %}
