@@ -15,7 +15,7 @@
 
   <!-- Centre: title + vitals -->
   <div class="dvh-center">
-    <a class="back-link dvh-back" href="/decks">← All decks</a>
+    <a class="back-link dvh-back" href="/decks?chip=all">← All decks</a>
     <h1 class="dvh-archetype" id="deck-title">{{ display_name or archetype }}</h1>
     <p class="muted disambig" id="deck-alias" hidden></p>
     <p class="dvh-sub" id="deck-summary"><span class="skeleton dvh-skel"></span></p>
@@ -23,12 +23,12 @@
   </div>
   <button class="pin-btn" id="deck-pin" type="button" aria-pressed="false">
     <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M7 3h6l-1 6 3 3H5l3-3-1-6zM10 12v5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg>
-    <span class="pin-text">Pin as<br />my deck</span>
+    <span class="pin-text">Pin<span class="pin-long"> as my</span> deck</span>
   </button>
 
   <!-- Right: prev / next navigator -->
   <div class="dvh-right">
-    <a class="deck-nav-card dvh-alldecks" href="/decks"><span class="dnc-all">All decks</span><span class="dnc-pos" id="deck-position"></span></a>
+    <a class="deck-nav-card dvh-alldecks" href="/decks?chip=all"><span class="dnc-all">All decks</span><span class="dnc-pos" id="deck-position"></span></a>
     <button class="deck-nav-card deck-nav-card--prev" id="deck-prev-btn" type="button" aria-label="Previous deck" disabled>
       <span class="dnc-arrow">‹</span>
       <div class="dnc-body">
@@ -106,6 +106,7 @@
   <div id="consensus-list">{{ sk.rows(14, 'sk-core') }}</div>
   <div class="btn-row build-actions">
     <button class="btn btn-ghost" id="copy-consensus-btn" type="button" disabled>Copy list</button>
+    <button class="btn btn-ghost" id="share-build-btn" type="button" disabled>Share</button>
     <button class="btn btn-ghost" id="download-consensus-btn" type="button" hidden disabled>Save image</button>
     <button class="btn btn-ghost" id="core-gallery" type="button" disabled>Card view</button>
   </div>
@@ -114,6 +115,10 @@
 <section class="card" id="featured-lists">
   <div class="card-head">
     <h2 class="section-title"><span class="eyebrow">Real Day 2 lists</span><span class="headline" hidden></span></h2>
+    <div class="seg-toggle lists-view" id="lists-view" role="group" aria-label="Show the lists as" hidden>
+      <button class="seg-btn is-active" type="button" data-mode="tiles" aria-pressed="true">Tiles</button>
+      <button class="seg-btn" type="button" data-mode="side" aria-pressed="false">Side by side</button>
+    </div>
   </div>
   <div id="featured-body">{{ sk.rows(4, 'sk-lists') }}</div>
   <button class="btn btn-ghost btn-block" id="players-browse" type="button" disabled>Browse all lists</button>
@@ -164,26 +169,28 @@
 <div class="sheet" id="verdict-sheet" role="dialog" aria-modal="true" aria-labelledby="verdict-sheet-title" hidden>
   <div class="sheet-head"><span class="sheet-title" id="verdict-sheet-title" tabindex="-1">What these numbers mean</span><button class="sheet-close" type="button" aria-label="Close">&times;</button></div>
   <div class="sheet-body">
+    <div id="verdict-story" hidden></div>
+    <details class="explain-more" hidden><summary class="explain-rest" id="explain-rest">What the other numbers mean</summary></details>
     <section class="explain" id="explain-field">
-      <h3>vs the field (weighted)</h3>
+      <h3>Vs the field (weighted)</h3>
       <p>Your win rate against each deck, weighted by how often you will meet that deck. A fairer number than the raw win rate by division, which counts every game the same.</p>
       <p id="explain-coverage" hidden></p>
     </section>
     <section class="explain" id="explain-tier">
-      <h3>tier, by share and results</h3>
+      <h3>Tier, by share and results</h3>
       <p>Tier 1: 5% or more of the field, winning, and cutting at least in line with its share; or 2% or more and cutting 1.5 times its share. Tier 2: a real presence and close to even. Tier 3: rare. We need 30 players before we call it.</p>
     </section>
     <section class="explain" id="explain-trend">
-      <h3>field share, last 3 events</h3>
+      <h3>Field share, last 3 events</h3>
       <p>How much of the field played this deck at the last 3 events with published lists. It is a share of players, not a win rate. The arrow compares it with the earlier events of the period. It points up or down only when the gap is 1 point or more and larger than chance explains.</p>
       <p id="explain-trend-now" hidden></p>
     </section>
     <section class="explain" id="explain-day2">
-      <h3>make Day 2</h3>
+      <h3>Make Day 2</h3>
       <p>Of everyone who brought this deck, the share who played on into Day 2.</p>
     </section>
     <section class="explain" id="explain-sample">
-      <h3>the sample</h3>
+      <h3>The sample</h3>
       <p class="measured-line" data-measured></p>
       <p>The top 32 cut is the best 32 places of each division at an event. Tiers and cut numbers count who got there.</p>
     </section>
@@ -211,7 +218,7 @@
     </div><button class="sheet-close" type="button" aria-label="Close">&times;</button></div>
   <div class="sheet-body">
     <div class="matchup-tools">
-    <input type="search" id="matchup-search" class="input sheet-search" placeholder="Find a deck" aria-label="Find a deck" />
+    <input type="search" id="matchup-search" class="input sheet-search" placeholder="Filter decks" aria-label="Filter decks" />
     <select id="matchup-sort-one" aria-label="Sort matchups">
       <option value="faced">Most faced</option>
       <option value="rate">By rate</option>
@@ -270,11 +277,23 @@
 
 <div class="sheet" id="round-sheet" role="dialog" aria-modal="true" aria-labelledby="round-sheet-title" hidden>
   <div class="sheet-head"><span class="sheet-title" id="round-sheet-title" tabindex="-1">Round by round</span><button class="sheet-close" type="button" aria-label="Close">&times;</button></div>
+  <div class="round-tabs">
+    <div class="seg-toggle" id="round-tabs" role="group" aria-label="View">
+      <button type="button" class="seg-btn is-active" data-tab="day" aria-pressed="true">Whole day</button>
+      <button type="button" class="seg-btn" data-tab="rounds" aria-pressed="false">By round</button>
+    </div>
+  </div>
   <div class="sheet-body">
-    <p class="round-summary" id="round-summary"></p>
-    <p class="muted round-note" id="round-note" hidden>Day 2 field is built from players who reached Day 2, since rounds are not tagged by day.</p>
-    <div id="round-rows"><div class="muted decklist-state">Loading&hellip;</div></div>
-    <p class="muted round-est" id="round-est" hidden></p>
+    <div id="round-whole">
+      <p class="round-summary" id="round-summary"></p>
+      <p class="muted round-note" id="round-note" hidden>Day 2 field is built from players who reached Day 2, since rounds are not tagged by day.</p>
+      <div id="round-rows"><div class="muted decklist-state">Loading&hellip;</div></div>
+      <p class="muted round-est" id="round-est" hidden></p>
+    </div>
+    <div id="round-by" hidden>
+      <div id="by-round-head"></div>
+      <div id="by-round-rows"></div>
+    </div>
   </div>
   <div class="sheet-footer round-footer">
     <div class="seg-toggle" id="round-field" role="group" aria-label="Field">
@@ -313,7 +332,7 @@
     <button class="sheet-close" type="button" aria-label="Close">&times;</button>
   </div>
   <div class="sheet-links" id="list-sheet-links"></div>
-  <div class="sheet-body"><div id="individual-list"></div></div>
+  <div class="sheet-body"><div id="list-same"></div><div id="individual-list"></div></div>
   <div class="sheet-footer">
     <div class="decklist-head-controls" id="baseline-list-actions" hidden>
       <button class="btn btn-sm btn-ghost" id="copy-core-sheet" type="button">Copy list</button>

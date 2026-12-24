@@ -352,12 +352,18 @@
 
   const mxNames = list => (list.length < 2 ? list.join('') : list.slice(0, -1).join(', ') + ' and ' + list[list.length - 1]);
 
+  // The pinned deck as the board names it: the family, when a version is pinned.
+  const mxPinned = () => {
+    const my = MetaScope.ui.myDeck, st = (MetaScope.dashboard && MetaScope.dashboard.state) || {};
+    return my.nameIn(st.stats) || (my.get() || {}).archetype;
+  };
+
   // One sentence over the board: the pinned deck, else the most played one, and
   // the opponents that cost it the most. The server picks and orders them
   // (matchup_calls), the same way as for the deck page's own headline.
   function mxHeadline(arches) {
     const ui = MetaScope.ui;
-    const a = arches.find(x => ui.myDeck.is(x.name)) || arches[0];
+    const a = arches.find(x => x.name === mxPinned()) || arches[0];
     if (!a || a.opp_share == null || !a.calls) return '';
     const share = a.opp_share >= 1 ? Math.round(a.opp_share) : a.opp_share.toFixed(1);
     const lost = a.calls.losses || [];
@@ -463,7 +469,7 @@
     const cells = solid.map(r => solid.map(c => data.matrix[r.i][c.i]));
     const n = arches.length;
     const label = a => a.display_name || a.name;
-    const pinned = a => ui.myDeck.is(a.name);
+    const pin = mxPinned(), pinned = a => a.name === pin;
     const state = (window.MetaScope && MetaScope.dashboard && MetaScope.dashboard.state) || {};
     const most = Math.max(...arches.map(a => a.opp_share || 0));
     let focused = -1;

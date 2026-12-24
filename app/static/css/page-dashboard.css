@@ -9,6 +9,13 @@
 .hero .measured-line { margin-bottom: 0; }
 .saved-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0 0; padding: 6px 12px; border-radius: 8px; border: 1px solid #BFDBFE; background: #EFF6FF; color: var(--ink); font-size: 12px; line-height: 18px; width: fit-content; max-width: 100%; }
 .saved-line.is-failed { border-color: #FDBA74; background: #FFF7ED; }
+/* While newer numbers are on the way it takes the place of the measured line, so nothing moves. */
+.hero:has(> .saved-line:not([hidden], .is-failed)) > .measured-line { display: none; }
+.hero > .saved-line:not(.is-failed) { display: block; margin: 4px 0 0; padding: 0; border: 0; border-radius: 0; background: none; font-size: 13px; color: var(--ink-2); }
+.hero > .saved-line[hidden] { display: none; }
+@media (max-width: 640px) { .page > .hero > .saved-line:not(.is-failed) { margin: 0; font-size: 12px; line-height: 18px; } }
+@media (min-width: 1100px) { .page > .hero > .saved-line:not(.is-failed) { grid-column: 3; margin: 0; } }
+@media (min-width: 1100px) and (max-width: 1279px) { .page > .hero > .saved-line:not(.is-failed) { grid-column: 2; grid-row: 1 / span 2; align-self: end; } }
 .saved-line .btn { min-height: 44px; background: #fff; }
 /* Wide screens: the title, what the page is and what was measured on one line. */
 @media (min-width: 1100px) {
@@ -91,7 +98,7 @@
 
 .insight-slide-content { position: relative; z-index: 2; flex: 1; display: flex; flex-direction: column; gap: 8px; padding: 16px; }
 .ic-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.ic-badge { display: inline-block; padding: 3px 8px; border-radius: 999px; background: rgba(15,23,42,0.82); color: #fff; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; line-height: 16px; text-transform: uppercase; }
+.ic-badge { display: inline-block; padding: 3px 8px; border-radius: 999px; background: rgba(15,23,42,0.82); color: #fff; font-size: 12px; font-weight: 700; letter-spacing: 0.06em; line-height: 16px; text-transform: uppercase; }
 .ic-days { padding: 3px 8px; border-radius: 999px; background: rgba(15,23,42,0.82); font-size: 12px; line-height: 16px; color: #fff; }
 .ic-text { margin-top: auto; min-width: 0; }
 .ic-stat { font-size: 40px; line-height: 44px; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
@@ -254,7 +261,7 @@
   .page .field-list .bar-trend { width: 12px; flex: none; color: var(--move); font-size: 12px; text-align: center; }
   .page .field-list .bar-trend--flat { color: #9CA3AF; }
   .page .field-list .bar-wr.is-few { display: flex; flex-direction: column; align-items: flex-end; line-height: 16px; color: var(--ink-3); font-weight: 500; }
-  .bar-wr.is-few small { font-size: 11px; line-height: 12px; }
+  .bar-wr.is-few small { font-size: 12px; line-height: 12px; }
   .page .field-list .bar-row.is-mine { background: #FFF7ED; }
   .bar-empty { padding: 12px 0; font-size: 14px; color: var(--ink-3); }
   .field-move { margin: 0; padding-top: 4px; font-size: 12px; line-height: 20px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
@@ -316,7 +323,7 @@
   .only-phone { display: inline; }
   /* Order on screen: the art cards, then the field list. Source order stays. */
   .page { gap: 8px; }
-  .page > .hero { order: 0; margin: 0; padding: 0; }
+  .page > .hero { order: 0; }
   .page > .insights-carousel-card { order: 1; }
   .page > .dash-row-3 { order: 2; }
   .page > #matchup-matrix-section { order: 3; }
@@ -397,16 +404,16 @@
   #archetype-modal .input, #meta-chart-modal .seg-btn { min-height: 44px; }
   #archetype-modal .longtail-btn { min-height: 44px; }
 
-  /* All decks head, 132 px: title and close, Families and Versions, then search
+  /* Both table popups, All decks and Day 2 conversion: title and close, Families and Versions, then search
      and sort on one row. */
-  #archetype-modal .m-head { display: grid; grid-template-columns: minmax(0, 1fr) 44px; align-items: center; gap: 0; padding: 8px 8px 4px 16px; }
-  #archetype-modal .m-head .sheet-titles { grid-area: 1 / 1; }
-  #archetype-modal .m-head > [data-close] { grid-area: 1 / 2; margin: -2px 0; height: 40px; min-height: 40px; line-height: 40px; }
-  #archetype-modal .m-head > .modal-toolbar { grid-area: 2 / 1 / 3 / 3; display: grid; grid-template-columns: minmax(0, 1fr) 148px; gap: 4px 8px; padding: 0 8px 0 0; }
-  #archetype-modal .seg-toggle { grid-column: 1 / -1; justify-self: start; box-sizing: border-box; height: 32px; padding: 2px; }
-  #archetype-modal .seg-btn { position: relative; min-height: 0; height: 26px; padding: 0 16px; }
-  #archetype-modal .seg-btn::after { content: ''; position: absolute; inset: -9px 0; }
-  #archetype-modal .modal-toolbar .input { width: 100%; min-width: 0; height: 44px; }
+  :is(#archetype-modal, #conversion-modal) .m-head { display: grid; grid-template-columns: minmax(0, 1fr) 44px; align-items: center; gap: 0; padding: 12px 8px 8px 16px; }
+  :is(#archetype-modal, #conversion-modal) .m-head .sheet-titles { grid-area: 1 / 1; }
+  :is(#archetype-modal, #conversion-modal) .m-head > [data-close] { grid-area: 1 / 2; margin: -2px 0; height: 40px; min-height: 40px; line-height: 40px; }
+  :is(#archetype-modal, #conversion-modal) .m-head > .modal-toolbar { grid-area: 2 / 1 / 3 / 3; display: grid; grid-template-columns: minmax(0, 1fr) 148px; gap: 8px; padding: 8px 8px 0 0; }
+  :is(#archetype-modal, #conversion-modal) .seg-toggle { grid-column: 1 / -1; justify-self: start; box-sizing: border-box; height: 32px; padding: 2px; }
+  :is(#archetype-modal, #conversion-modal) .seg-btn { position: relative; min-height: 0; height: 26px; padding: 0 16px; }
+  :is(#archetype-modal, #conversion-modal) .seg-btn::after { content: ''; position: absolute; inset: -9px 0; }
+  :is(#archetype-modal, #conversion-modal) .modal-toolbar .input { width: 100%; min-width: 0; height: 44px; }
   #archetype-modal .am-sort span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 }
 
@@ -499,5 +506,83 @@
 @media (max-width: 640px) {
   #archetype-modal-table th { text-transform: none; white-space: nowrap; }
   #archetype-modal-table th:not(.sort-asc):not(.sort-desc)::after { content: none; }
-  #archetype-modal-table .band-chip { font-size: 11px; padding: 0 5px; }
+  #archetype-modal-table .band-chip { font-size: 12px; padding: 0 5px; }
+}
+
+/* ---------- My deck: the first card ---------- */
+.mine-pin { position: relative; flex: 0 0 auto; max-width: 100%; margin-top: 2px; padding: 4px 8px; border-radius: 8px; background: rgba(15,23,42,0.82); color: #fff; font-size: 12px; font-weight: 600; line-height: 16px; }
+.mine-pin::after { content: ''; position: absolute; inset: -12px 0; }
+.mine-pin:hover { color: #fff; }
+.mine-card .insight-face-front .insight-slide-content { display: flex; flex-direction: column; gap: 6px; padding: 12px; }
+/* The other cards place words and buttons in a grid: this one is a plain column. */
+.mine-card .insight-face-front :is(.ic-text, .ic-actions) { align-self: stretch; }
+.mine-card .ic-text { margin-top: auto; }
+.mine-card .ic-stat { font-size: 40px; line-height: 40px; white-space: nowrap; }
+.mine-card .ic-unit { font-size: 12px; line-height: 16px; }
+.mine-card .ic-arch { margin-top: 2px; font-size: 16px; line-height: 20px; white-space: nowrap; display: block; }
+.mine-thin { margin: 0 0 4px; font-size: 14px; line-height: 20px; color: rgba(255,255,255,0.82); }
+.mine-barbox { height: 10px; flex: none; }
+.mine-card .insight-face .ic-actions { flex-direction: row; flex-wrap: nowrap; gap: 8px; }
+.mine-card .insight-face .ic-actions > * { position: relative; flex: 1 1 auto; width: auto; height: 36px; min-height: 36px; padding: 0 8px; font-size: 13px; white-space: nowrap; }
+.mine-card .insight-face .ic-actions > *::after { content: ''; position: absolute; inset: -4px 0; }
+.mine-card .insight-face .ic-actions > .mine-deck { flex-grow: 0; border: 1px solid rgba(255,255,255,0.4); background: rgba(255,255,255,0.08); }
+.mine-card .insight-face .ic-actions > .mine-deck:hover { background: rgba(255,255,255,0.18); }
+.mine-i { position: absolute; top: 10px; right: 10px; z-index: 1; width: 28px; height: 28px; padding: 0; border-radius: 50%; border: 1px solid rgba(255,255,255,0.5); background: rgba(15,23,42,0.82); font: italic 700 14px/1 Georgia, serif; cursor: pointer; }
+.mine-i::after { content: ''; position: absolute; inset: -8px; }
+.mine-i[hidden] { display: none; }
+.mine-card.no-back { cursor: default; }
+.mine-card .insight-back-content { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; }
+.mine-card .ic-back-head { display: flex; flex-direction: row; flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: 8px; }
+.mine-card .ic-arch-back { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mine-card .ic-unflip { position: relative; flex: none; height: 28px; padding: 0 12px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; }
+.mine-card .ic-unflip::after { content: ''; position: absolute; inset: -8px 0; }
+.mine-lists { flex: 1; display: flex; flex-direction: column; }
+.mine-list-head { display: flex; align-items: center; gap: 6px; margin: 4px 0 0; font-size: 12px; font-weight: 700; line-height: 16px; }
+.mine-list-head::before { content: ''; width: 8px; height: 8px; border-radius: 2px; }
+.mine-list-head.is-watch::before { background: var(--unfav); }
+.mine-list-head.is-good::before { background: var(--fav); }
+.mine-list { list-style: none; margin: 0; padding: 0; }
+.mine-list li { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; line-height: 17px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.mine-list span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.mine-list em { flex: none; font-style: normal; color: rgba(255,255,255,0.72); }
+@media (max-width: 640px) {
+  .mine-card .mine-list-head { margin-top: 12px; }
+  .mine-card .mine-list li { line-height: 22px; font-size: 13px; }
+  /* A little wider than the rest: two buttons side by side, the next card still peeks. */
+  .page .insights-carousel-track > .insight-slide.mine-card { flex-basis: calc(83% - 6px); }
+}
+@media (min-width: 1100px) {
+  /* Five in the row. The picture stands at the right, the words at the left. */
+  .insights-carousel-track:has(> .mine-card ~ :nth-child(5)) > .insight-slide { flex-basis: max(248px, calc((100% - 64px) / 5)); }
+  .page .mine-card .mine-art { left: 42%; background-position: center 22%; }
+  .page .mine-card .insight-slide-overlay { background: linear-gradient(90deg, #0F172A 42%, rgba(15,23,42,0.55) 68%, rgba(15,23,42,0.1) 100%), linear-gradient(180deg, rgba(15,23,42,0) 58%, rgba(15,23,42,0.96) 76%); }
+  .mine-card .insight-face-front .insight-slide-content { gap: 4px; padding: 10px 12px 12px; }
+  .mine-card .ic-arch { font-size: 14px; line-height: 18px; }
+  .mine-card .insight-face .ic-actions { margin-top: 2px; }
+  .mine-card .insight-face .ic-actions > * { height: 32px; min-height: 32px; }
+  .mine-card .insight-face .ic-actions > *::after { inset: -6px 0; }
+  .mine-card .insight-back-content { padding: 6px 12px; gap: 0; }
+  .mine-card .mine-list-head { margin-top: 2px; }
+}
+
+/* ---------- My win rate on the field rows ---------- */
+.mine-chip { box-sizing: border-box; display: flex; align-items: center; justify-content: center; width: 40px; height: 24px; border-radius: 6px; background: var(--mx-fill); color: var(--mx-ink); font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.mine-chip.is-thin { border: 1.5px dashed var(--even); background: #fff; color: var(--ink); }
+.mine-chip.is-thin:is(.mx-w1, .mx-w2, .mx-w3) { border-color: var(--fav); }
+.mine-chip.is-thin:is(.mx-l1, .mx-l2, .mx-l3) { border-color: var(--unfav); }
+.mine-chip.is-none { color: var(--ink-3); font-weight: 500; }
+.mine-chip.is-wait { background: var(--fill); }
+.mine-chip.mine-me { background: none; color: var(--ink-2); font-size: 12px; white-space: nowrap; }
+.mine-key { display: none; }
+@media (max-width: 1099px) {
+  .mine-key { display: block; margin: 6px 0 0; font-size: 12px; line-height: 16px; color: var(--ink-3); }
+  .field-list.has-you .field-head, .page .field-list.has-you .bar-row { grid-template-columns: 28px minmax(0, 1fr) 56px 40px 48px; }
+  .field-list.has-you .field-head > span:nth-child(5) { text-align: right; white-space: nowrap; }
+  .field-list.has-you .field-head > span.field-you { text-align: center; }
+  /* The new column takes room from the head: "Deck" starts at the picture. */
+  .field-list.has-you .field-head > span:first-child { display: none; }
+  .field-list.has-you .field-head > span:nth-child(2) { grid-column: span 2; }
+  .field-list.has-you .hint-long { display: none; }
+  /* The tag stands in the empty cell, so the name keeps its room. */
+  .field-list.has-you .bar-title .my-deck-tag { display: none; }
 }

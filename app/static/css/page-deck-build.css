@@ -109,3 +109,13 @@ body #build-section .flex-row.bd-row:has(.bd-btn:active) { background-color: tra
   .bd-cells { grid-template-columns: repeat(3, minmax(0,1fr)); }
   .bd-cell { height: 40px; }
 }
+/* Two columns on a narrow screen: the card name comes first, the bar gives way. */
+@media (min-width: 1024px) and (max-width: 1365px) { .bd-mini { flex-basis: 56px; } }
+@media (min-width: 1024px) and (max-width: 1199px) {
+  #build-section .flex-row.bd-row { height: 44px; min-height: 44px; }
+  .bd-open { flex-direction: column; align-items: stretch; gap: 0; }
+  .bd-name { flex: 0 0 auto; }
+  .bd-share { gap: 8px; height: 16px; }
+  #build-section .bd-share .adopt { min-width: 72px; text-align: left; }
+  .bd-mini { flex-basis: 64px; height: 4px; }
+}

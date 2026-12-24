@@ -151,9 +151,9 @@ async function open(browser, viewport, mutate) {
   await page.keyboard.press('Escape');
 
   // 46 round sheet + matrix list
-  await page.click('#round-by-round'); await page.waitForSelector('#round-rows .signal-row');
+  await page.click('#round-by-round'); await page.waitForSelector('#round-rows .signal-row'); await page.waitForTimeout(600); // the sheet has arrived
   const rd = await page.evaluate(() => [...document.querySelectorAll('#round-rows .signal-row')].slice(0, 6).map(r => ({ meta: r.querySelector('.signal-meta').textContent, h: r.getBoundingClientRect().height, badge: !!r.querySelector('.badge.thin') })));
-  check(46, 'round rows two-line, faces first, "games" spelled out, no thin badge', rd.length > 0 && rd.every(r => /^(under )?[\d.]+ rounds( \u00b7 [\d,]+ games( \u00b7 thin)?)?$/.test(r.meta)) && rd.every(r => r.h === 48 && !r.badge), JSON.stringify(rd.slice(0, 2)));
+  check(46, 'round rows two-line, faces first, "games" spelled out, no thin badge', rd.length > 0 && rd.every(r => /^(under )?[\d.]+ rounds( \u00b7 [\d,]+ games( \u00b7 thin)?)?$/.test(r.meta)) && rd.every(r => r.h === 48 && !r.badge), JSON.stringify(rd));
   await ctx.close(); await browser.close();
 
   // 43 and 44 via the other scripts

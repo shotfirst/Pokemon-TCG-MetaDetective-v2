@@ -20,6 +20,12 @@ function check(name, ok, detail) {
   page.on('pageerror', e => errors.push(String(e)));
 
   await page.goto(base + '/players?division=masters', { waitUntil: 'domcontentloaded' });
+  // Nothing chosen: one row per event. "All finishes" opens the table.
+  await page.waitForSelector('#winners-list .win-row', { timeout: 60000 });
+  const events = await page.evaluate(async () => (await (await fetch('/api/winners?division=masters')).json()).data.length);
+  const winRows = await page.locator('#winners-list .win-row').count();
+  check('players: opens on one winners row per event', winRows === events && await page.locator('#players-standings').isHidden(), winRows + '/' + events);
+  await page.click('#winners-all');
   await page.waitForSelector('#players-table tbody tr[data-id]', { timeout: 60000 });
   await page.waitForTimeout(800);
   const rows = await page.locator('#players-table tbody tr[data-id]').count();
@@ -38,6 +44,18 @@ function check(name, ok, detail) {
   } else {
     console.log('NOTE: fewer than 51 players in dev, #players-more hidden');
   }
+  // A star: 44 px, kept on this device.
+  const star = page.locator('#players-table tbody tr[data-id] .follow-star').first();
+  const box = await star.boundingBox();
+  check('players: the star is a 44 px target', box.width >= 44 && box.height >= 44, box.width + 'x' + box.height);
+  await star.click();
+  await page.waitForTimeout(600);
+  const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('mdFollow:v1') || '[]').length);
+  check('players: a star is kept and listed', kept === 1 && await page.locator('#follow-list .follow-row').count() === 1, kept);
+  await page.locator('#follow-list .follow-star').first().click();
+  await page.waitForTimeout(400);
+  check('players: unfollow empties the list', await page.locator('#players-follow').isHidden());
+
   const searchPh = await page.getAttribute('#players-search', 'placeholder');
   check('players: search placeholder', searchPh === 'Player name', searchPh);
   const mode = await page.locator('#players-mode .seg-btn').allInnerTexts();
@@ -73,7 +91,8 @@ function check(name, ok, detail) {
   await page.goto(base + '/compare?archetype=Dragapult', { waitUntil: 'domcontentloaded' });
   // The deck's own row opens and the whole list stays (loop 1, package G).
   await page.waitForFunction(() => document.querySelectorAll('#compare-tbody tr').length > 3, null, { timeout: 30000 });
-  await page.waitForTimeout(500);
+  await page.waitForFunction(() => document.querySelector('.compare-m [aria-expanded="true"], #compare-tbody [aria-expanded="true"]'), null, { timeout: 15000 }).catch(() => {});
+  await page.waitForTimeout(300);
   check('compare?archetype= applies', await page.evaluate(() => (document.getElementById('compare-search').value === '') &&
     [...document.querySelectorAll('[aria-expanded="true"]')].some(b => /Dragapult/.test((b.closest('tr, li, .cmp-row') || b).textContent))));
 

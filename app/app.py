@@ -20,6 +20,7 @@ from flask import Flask, jsonify, redirect, render_template, request, abort, url
 from flask_compress import Compress as _Compress
 
 from . import analytics, backup as _backup, card_image, config, db, pressure_recovery, quiz, scraper, scheduler, set_codes
+from . import page_answers
 
 
 pressure_recovery.limit_heap_arenas()
@@ -658,7 +659,10 @@ def api_deck_detail(archetype: str):
         "lists": deck_signals.headline_lists(featured, day2),
     }
     rounds = analytics.division_rounds(div, tids)
-    return api_response({
+    # Roster spans every division; the page filters by division chip. It is most
+    # of this answer, so ?roster=0 leaves it to /roster.
+    roster = analytics.players_for_archetype(archetype, division=None, tournament_ids=tids)
+    out = {
         "headlines": headlines,
         "display_name": ((summary or {}).get("display_name")
                          or analytics.deck_display_name(archetype)),
@@ -696,9 +700,119 @@ def api_deck_detail(archetype: str):
         "consensus": consensus["baseline"],
         "consensus_summary": consensus["summary"],
         "consensus_variations": consensus["variations"],
-        # Roster spans every division; the page filters by division chip.
-        "players": analytics.players_for_archetype(archetype, division=None, tournament_ids=tids),
-    })
+        "players": roster,
+    }
+    if request.args.get("roster") == "0":
+        # The light form: the list's size in place of the list, and without the
+        # two blocks that are held twice (`matchups` is in signals.all,
+        # `consensus_variations` is core.flex).
+        for key in ("players", "matchups", "consensus_variations"):
+            del out[key]
+        out["roster_count"] = len(roster)
+    return api_response(out)
+
+
+@app.route("/api/decks/<path:archetype>/roster")
+@shared_answer
+def api_deck_roster(archetype: str):
+    """The `players` of the deck answer, on their own."""
+    return api_response(analytics.players_for_archetype(
+        archetype, division=None, tournament_ids=_tournament_ids()))
+
+
+@app.route("/api/decks/<path:archetype>/history")
+@shared_answer
+def api_deck_history(archetype: str):
+    return api_response(page_answers.deck_history(archetype, _division(), _tournament_ids()))
+
+
+@app.route("/api/decks/<path:archetype>/by-round")
+@shared_answer
+def api_deck_by_round(archetype: str):
+    event = (request.args.get("event") or "").strip()
+    tids = _tournament_ids()
+    if event.isdigit():  # one named event, whatever the page's filter says
+        tids = [int(event)] if int(event) in db.scraped_tournament_ids() else [-1]
+    return api_response(page_answers.deck_by_round(archetype, _division(), tids))
+
+
+@app.route("/api/decks/<path:archetype>/core")
+@shared_answer
+def api_deck_core_list(archetype: str):
+    """`consensus` and `consensus_summary` of the deck answer, on their own."""
+    profile = analytics.consensus_profile(
+        archetype, division=_division(), tournament_ids=_tournament_ids())
+    return api_response({"consensus": profile["baseline"],
+                         "consensus_summary": profile["summary"]})
+
+
+@app.route("/api/winners")
+@shared_answer
+def api_winners():
+    return api_response(page_answers.winners(_division(), _tournament_ids()))
+
+
+@app.route("/api/players/<int:player_id>/events")
+@shared_answer
+def api_player_events(player_id: int):
+    found = page_answers.player_events(player_id, _tournament_ids())
+    if found is None:
+        return api_response(error="Player not found", status=404)
+    return api_response(found)
+
+
+def _players_grouped():
+    """/api/players?group=1: the same filters as the list, one entry per name."""
+    div = _division()
+    tids = _tournament_ids()
+    scope_sql, args = db.tournament_scope_sql(tids, "t.id")
+    sql, args = f" AND {scope_sql} ", list(args)
+    if div and div != "all":
+        sql += " AND p.division = ? "
+        args.append(div)
+    archetype = request.args.get("archetype")
+    if archetype:
+        names = analytics._archetypes_for_label(archetype)
+        sql += f" AND p.deck_archetype IN ({','.join('?' * len(names))}) "
+        args.extend(names)
+    tournament = request.args.get("tournament")
+    if tournament:
+        sql += " AND t.id = ? "
+        args.append(int(tournament))
+    if request.args.get("name"):
+        match_sql, match_args = db.name_match_sql("p.name", request.args["name"])
+        sql += f" AND ({match_sql}) "
+        args.extend(match_args)
+    country = (request.args.get("country") or "").strip().upper()
+    if country:
+        sql += " AND p.country = ? "
+        args.append(country)
+    groups = page_answers.grouped_players(sql, args)
+    rows = [row for group in groups for row in group["rows"]]
+    hints = analytics.player_headline_cards([row["id"] for row in rows])
+    urls = card_image.resolve_hints_parallel(
+        [hints.get(row["id"]) for row in rows], cache_only=True)
+    for row, url in zip(rows, urls):
+        row["card_hint"] = hints.get(row["id"])
+        row["card_image_url"] = url
+    return api_response(groups)
+
+
+def _matches_by_version():
+    """/api/matches?by_version=1: one matchup per version of the asked deck."""
+    archetype = request.args.get("archetype")
+    opponent = request.args.get("opponent")
+    if not archetype or not opponent:
+        return api_response(error="by_version needs archetype and opponent", status=400)
+    tournament = (request.args.get("tournament") or "").strip()
+    round_q = (request.args.get("round") or "").strip()
+    return api_response(page_answers.matchup_by_version(
+        archetype, opponent, _division(), _tournament_ids(),
+        tournament=int(tournament) if tournament.isdigit() else None,
+        round_number=int(round_q) if round_q.isdigit() else None,
+        skip=tuple(sorted(int(x) for x in (request.args.get("skip") or "").split(",")
+                          if x.strip().isdigit()))[:20],
+        opponent_exact=request.args.get("opponent_exact") == "1"))
 
 
 @app.route("/api/decks/<path:archetype>/round")
@@ -762,6 +876,8 @@ def api_deck_viz(archetype: str):
 @app.route("/api/players")
 @shared_answer
 def api_players():
+    if request.args.get("group") == "1":
+        return _players_grouped()
     div = _division()
     archetype = request.args.get("archetype")
     tournament = request.args.get("tournament")
@@ -957,6 +1073,8 @@ def api_matches():
     `player` and `q` match word by word, in any order, without accents,
     apostrophes or hyphens; `q` takes a player's name or a deck's.
     """
+    if request.args.get("by_version") == "1":
+        return _matches_by_version()
     div = _division()
     archetype = request.args.get("archetype")
     opponent = request.args.get("opponent")

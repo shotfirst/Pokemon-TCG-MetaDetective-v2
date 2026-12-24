@@ -13,7 +13,6 @@
   {% endif %}
   {% else %}
   <h1>404: page not found</h1>
-  <p class="muted">That page doesn't exist. <a href="/">Back to dashboard</a>.</p>
   <p class="muted">The link may be old or mistyped. Look for a deck by name, or start from the dashboard.</p>
   {% endif %}
   <form class="find-deck" action="/decks" method="get" role="search">
@@ -23,9 +22,6 @@
       <button class="btn btn-primary" type="submit">Find</button>
     </div>
   </form>
-  <div class="error-actions">
-    <a class="btn btn-ghost" href="/decks">All decks</a>
-    <a class="btn btn-ghost" href="/">Dashboard</a>
-  </div>
+  <p class="error-links"><a href="/decks?chip=all">All decks</a><a href="/">Dashboard</a></p>
 </section>
 {% endblock %}

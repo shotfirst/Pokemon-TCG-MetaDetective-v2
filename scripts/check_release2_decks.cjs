@@ -18,7 +18,7 @@ const check = (n, ok, v) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (v !== 
       return /(auto|scroll)/.test(cs.overflowY + cs.overflowX) && (e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth + 1);
     }).map(e => e.className || e.tagName);
     const cols = getComputedStyle(row).gridTemplateColumns;
-    const chips = Array.from(document.querySelectorAll('#decks-chips .chip')).map(c => c.getBoundingClientRect().height);
+    const chips = Array.from(document.querySelectorAll('#decks-chips .chip:not([hidden])')).map(c => c.getBoundingClientRect().height);
     const cells = row.querySelectorAll('td');
     return { topFromContent: r.top + window.scrollY - main, h: r.height, scrolls, cols, chips,
       docW: document.documentElement.scrollWidth,
@@ -45,9 +45,17 @@ const check = (n, ok, v) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (v !== 
   check('Hide closes the long tail', (await m.$$eval('tr.deck-row[data-archetype]', e => e.length)) === info.rows);
   // expand
   await m.click('tr.deck-row .row-expand');
-  const d = await m.evaluate(() => { const o = document.querySelector('tr.deck-row-detail:not([hidden])'); return o ? o.getBoundingClientRect().height : null; });
+  const open = await m.evaluate(() => {
+    const o = document.querySelector('tr.deck-row-detail:not([hidden])');
+    if (!o) return null;
+    const t = o.querySelector('.deck-pick--detail');
+    const tick = t ? t.getBoundingClientRect().height : 0;
+    return { tick, rest: o.getBoundingClientRect().height - (t ? tick + parseFloat(getComputedStyle(t).marginTop) : 0) };
+  });
   // v4: the detail also holds Into field and Versions.
-  check('detail row 96 to 112 px', d !== null && d >= 95.5 && d <= 112, d);
+  // Loop 3 package Q: below them, the tick that picks a deck for side by side.
+  check('detail row 96 to 112 px above the tick', open !== null && open.rest >= 95.5 && open.rest <= 112, open && open.rest);
+  check('the tick is a 44 px target', open !== null && open.tick >= 44, open && open.tick);
   await m.click('tr.deck-row:nth-of-type(3) .row-expand').catch(() => {});
   const openCount = await m.$$eval('.row-expand[aria-expanded="true"]', e => e.length);
   check('one detail open at a time', openCount === 1, openCount);

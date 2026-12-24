@@ -2,13 +2,12 @@
 {% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/page-settings.css') }}?v={{ static_v }}" />{% endblock %}
 {% block content %}
 <section class="card center-card">
-  <h1>500 — Server Error</h1>
+  <h1>500: server error</h1>
   <p class="muted">Something went wrong. Check the scrape log in <a href="/settings">Settings</a>.</p>
   <p class="muted">Try again in a moment, or go to another page.</p>
   <div class="error-actions">
     <button type="button" class="btn btn-primary" onclick="location.reload()">Try again</button>
-    <a class="btn btn-ghost" href="/decks">Decks</a>
-    <a class="btn btn-ghost" href="/">Dashboard</a>
   </div>
+  <p class="error-links"><a href="/decks?chip=all">All decks</a><a href="/">Dashboard</a></p>
 </section>
 {% endblock %}

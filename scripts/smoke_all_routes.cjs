@@ -94,7 +94,7 @@ const rowsOf = sel => async page => {
       await page.waitForSelector('#list-sheet.is-open #individual-list .card-row', { timeout: 15000 });
       return 'copy ok, picker ok';
     });
-    await visit(browser, size, '/players', '/players', rowsOf('#players-table tbody tr[data-id]'));
+    await visit(browser, size, '/players', '/players', rowsOf('#winners-list .win-row'));
     await visit(browser, size, '/players/' + info.p, '/players/' + info.p, async page => {
       await page.waitForSelector('#player-stat-grid *', { timeout: 60000 });
       await page.waitForSelector('#rounds-table tbody tr', { timeout: 60000 });

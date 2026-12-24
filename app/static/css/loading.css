@@ -47,6 +47,8 @@ tr.sk-arch > td { height: 60px; }
 #build-section > .card-head, #version-section > .card-head { min-height: 42px; }
 /* Players and matches */
 .sk-people { --sk-h: 3000px; gap: 12px; }
+.sk-winners { --sk-h: 768px; gap: 1px; }
+@media (min-width: 900px) { .sk-winners { --sk-h: 672px; } }
 #matches-notice > span.btn { visibility: hidden; min-height: 44px; }
 /* One player */
 .sk-line { width: 200px; height: 12px; margin: 4px 0; } .sk-stat { width: 60%; height: 40px; }
@@ -81,7 +83,8 @@ tr.sk-cmp > td { height: 56px; }
 }
 /* Settings */
 .sk-health { --sk-h: 1055px; }
-@media (min-width: 641px) { .sk-health { --sk-h: 515px; } }
+@media (min-width: 641px) { .sk-health { --sk-h: 995px; } }
+@media (min-width: 900px) { .sk-health { --sk-h: 528px; } }
 
 /* Wide screens: the strip carries the deck pictures, the round rows are shorter. */
 @media (min-width: 1024px) { .sk-strip { --sk-h: 136px; } .sk-strip--one { --sk-h: 108px; } }

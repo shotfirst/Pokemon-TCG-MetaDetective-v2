@@ -15,6 +15,7 @@
     <h1>We couldn't load that result</h1>
     <p class="muted">The link may be invalid or expired. Try the quiz again.</p>
     <a class="quiz-cta" href="/quiz"><span>Take the quiz</span><span class="quiz-cta-arrow">→</span></a>
+    <p class="qr-error-links"><a href="/decks?chip=all">All decks</a><a href="/">Dashboard</a></p>
   </div>
 
   <!-- Result content (rendered by JS) -->
@@ -37,7 +38,7 @@
 
     <!-- Answers panel -->
     <section class="qr-answers card">
-      <details open>
+      <details>
         <summary class="qr-answers-summary">Your quiz answers</summary>
         <div class="qr-answers-grid" id="qr-answers-grid"></div>
       </details>
@@ -45,9 +46,6 @@
 
     <!-- Action footer -->
     <div class="qr-actions">
-      <button class="quiz-cta quiz-cta-secondary" id="qr-share-btn" type="button">
-        <span>📋 Copy share link</span>
-      </button>
       <a class="quiz-cta quiz-cta-secondary" href="/quiz" id="qr-retake-btn">
         <span>🔄 Try again</span>
       </a>
@@ -70,6 +68,19 @@
       <button class="quiz-cta quiz-cta-secondary" id="qr-modal-copy" type="button">📋 Copy PTCG Live text</button>
       <button class="quiz-cta quiz-cta-secondary" id="qr-modal-download" type="button">⬇ Download .txt</button>
     </div>
+  </div>
+</div>
+
+<!-- Shown only when the browser will not copy -->
+<div class="sheet-backdrop" id="sheet-backdrop" hidden></div>
+<div class="sheet" id="qr-copy-sheet" role="dialog" aria-modal="true" aria-labelledby="qr-copy-title" data-scope="none" hidden>
+  <div class="sheet-head">
+    <h2 class="sheet-title" id="qr-copy-title" tabindex="-1">Copy</h2>
+    <button type="button" class="sheet-close" aria-label="Close">&times;</button>
+  </div>
+  <div class="sheet-body">
+    <p class="muted">Your browser did not copy it. The text is selected, so copy it from here.</p>
+    <textarea id="qr-copy-text" class="input qr-copy-text" readonly aria-labelledby="qr-copy-title"></textarea>
   </div>
 </div>
 

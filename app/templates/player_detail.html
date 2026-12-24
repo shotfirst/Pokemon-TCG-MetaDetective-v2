@@ -9,6 +9,7 @@
 <div class="player-head">
 <section class="hero">
   <a class="back-link" href="/players">← All players</a>
+  <div class="player-follow-slot" id="player-follow-slot"></div>
   <div class="player-hero-identity">
     <div class="player-cover-frame" id="player-cover-frame"{% if not known.name %} hidden{% endif %}>
       <img class="player-cover-card img-loading" id="player-cover-img" alt="" />
@@ -25,6 +26,7 @@
 </section>
 <section class="grid-3 stat-grid" id="player-stat-grid">{% for _ in range(3) %}<div class="stat-card"><span class="skeleton sk-stat"></span></div>{% endfor %}</section>
 </div>
+<nav class="player-beside" id="player-beside" aria-label="The places either side in this event"></nav>
 <div id="player-state"></div>
 
 <section class="card" id="run-card" aria-label="Results round by round">
@@ -66,7 +68,15 @@
       <button class="btn btn-sm btn-ghost" id="download-gallery-btn" type="button">Save image</button>
     </div>
   </div>
+  <div id="player-same"></div>
   <div id="player-decklist">{{ sk.rows(12, 'sk-list') if known.cards else '&nbsp;'|safe }}</div>
+</section>
+
+<section class="card" id="also-card" aria-labelledby="also-h" hidden>
+  <h2 id="also-h">Same name, other events</h2>
+  <p class="also-note">Same name and country. It may not be the same person.</p>
+  <ul class="also-list" id="also-list"></ul>
+  <button type="button" class="btn btn-ghost btn-block" id="also-more" hidden></button>
 </section>
 </div>
 </div>

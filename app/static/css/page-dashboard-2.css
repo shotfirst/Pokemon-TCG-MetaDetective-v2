@@ -94,7 +94,7 @@
 @media (max-width: 1099px) {
   #matchup-matrix .matrix-grid { grid-template-columns: 132px repeat(var(--mx-n), minmax(44px, 1fr)); }
   #matchup-matrix .matrix-col-text { writing-mode: vertical-rl; transform: rotate(180deg); height: 92px; max-height: 92px; white-space: nowrap; overflow-wrap: normal; text-overflow: ellipsis; text-align: left; }
-  .mx-col-share { font-size: 11px; letter-spacing: -0.02em; }
+  .mx-col-share { font-size: 12px; letter-spacing: -0.02em; }
   .mx-rowbtn { padding: 2px 4px; gap: 6px; }
   .mx-row-thumb { display: none; }
 }
@@ -161,7 +161,7 @@
   .mx-stat--wr { justify-content: flex-end; padding-right: 6px; }
   .mx-stat--wr b { font-size: 14px; font-weight: 700; }
   .mx-stat--wr.is-few b { color: var(--ink-3); }
-  .mx-stat--wr small { position: absolute; right: 6px; bottom: 0; font-size: 11px; line-height: 12px; color: var(--ink-3); }
+  .mx-stat--wr small { position: absolute; right: 6px; bottom: 0; font-size: 12px; line-height: 12px; color: var(--ink-3); }
 
   #matchup-matrix .mx-board .matrix-cell { min-height: 36px; margin: 2px 1px; scroll-margin-top: 160px; }
   #matchup-matrix .mx-board .matrix-cell .wr { line-height: 16px; }
@@ -306,7 +306,7 @@
 }
 .cv-modal-note { margin: 0; padding: 8px 16px; font-size: 12px; line-height: 16px; color: var(--ink-3); }
 #conversion-modal-sort, .cv-sub, .cv-pair { display: none; }
-.cv-few { font-size: 11px; color: var(--ink-3); }
+.cv-few { font-size: 12px; color: var(--ink-3); }
 #conversion-modal .modal-body-fs { padding: 0 0 12px; }
 #conversion-modal .table-wrap { overflow: visible; }
 #conversion-modal th:first-child, #conversion-modal td:first-child { position: sticky; left: 0; background: #fff; box-shadow: 1px 0 0 var(--line); }
@@ -316,11 +316,9 @@
 .cv-link { color: var(--ink); font-weight: 600; }
 .cv-delta { color: var(--move); font-weight: 600; white-space: nowrap; }
 @media (max-width: 640px) {
-  #conversion-modal .seg-btn { min-height: 44px; }
   #conversion-modal .input, #conversion-modal-sort { min-height: 44px; font-size: 16px; }
-  #conversion-modal .modal-toolbar { flex-wrap: wrap; gap: 8px; }
-  #conversion-modal .modal-toolbar .input { flex: 1 1 0; width: 0; min-width: 0; }
-  #conversion-modal-sort { display: block; flex: 1 1 100%; }
+  #conversion-modal .seg-toggle { grid-row: 1; }
+  #conversion-modal-sort { display: block; }
   /* Deck, Day 2 and win rate, the smaller number under each. */
   #conversion-modal th:nth-child(2), #conversion-modal td:nth-child(2),
   #conversion-modal th:nth-child(3), #conversion-modal td:nth-child(3),

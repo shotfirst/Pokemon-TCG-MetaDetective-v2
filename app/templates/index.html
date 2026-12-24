@@ -74,7 +74,7 @@
       </aside>
     </details>
     <div id="field-note" class="field-note"><span class="skel-row sk-note" aria-hidden="true"></span></div>
-    <a class="field-all only-phone" href="/decks">All decks <span aria-hidden="true">›</span></a>
+    <a class="field-all only-phone" href="/decks?chip=all">All decks <span aria-hidden="true">›</span></a>
   </div>
 </section>
 
@@ -202,7 +202,7 @@
         own.className = 'card';
         own.setAttribute('role', 'region');
         own.setAttribute('aria-label', 'What you will face');
-        own.innerHTML = '<div class="card-head"><h2>What you will face</h2><a class="field-card-all" href="/decks">All decks <span aria-hidden="true">\u203a</span></a></div>';
+        own.innerHTML = '<div class="card-head"><h2>What you will face</h2><a class="field-card-all" href="/decks?chip=all">All decks <span aria-hidden="true">\u203a</span></a></div>';
         own.classList.toggle('is-state', card.classList.contains('is-state'));
         matrix.before(own);
         own.appendChild(list);
@@ -235,7 +235,7 @@
     <header class="modal-head">
       <h3 id="conv-title">Day 1 → Day 2 conversion by deck</h3>
       <div class="modal-toolbar">
-        <input type="text" id="conversion-modal-search" class="input" placeholder="Search deck…" aria-label="Search deck" />
+        <input type="text" id="conversion-modal-search" class="input" placeholder="Filter decks" aria-label="Filter decks" />
         <div class="seg-toggle" id="conv-modal-seg" role="tablist" aria-label="Group by">
           <button type="button" class="seg-btn is-active" data-mode="family">Families</button>
           <button type="button" class="seg-btn" data-mode="variant">Versions</button>
@@ -312,7 +312,7 @@
           <button type="button" data-mode="family" class="seg-btn is-active">Families</button>
           <button type="button" data-mode="variant" class="seg-btn">Versions</button>
         </div>
-        <input type="search" id="archetype-modal-search" class="input" placeholder="Search decks…" aria-label="Search decks" />
+        <input type="search" id="archetype-modal-search" class="input" placeholder="Filter decks" aria-label="Filter decks" />
         <label class="am-sort"><span>Sort by</span><select id="archetype-modal-sort" class="select">
           <option value="player_count:desc">Players</option>
           <option value="usage_share:desc">Share</option>

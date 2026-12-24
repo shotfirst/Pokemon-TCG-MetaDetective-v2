@@ -2,6 +2,7 @@
 {% block title %}Changelog · MetaDetective{% endblock %}
 {% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/page-settings.css') }}?v={{ static_v }}" />{% endblock %}
 {% block content %}
+<a class="back-link cl-back" href="/" onclick="if (document.referrer.indexOf(location.origin + '/') === 0 &amp;&amp; history.length > 1) { history.back(); return false; }">&larr; Back</a>
 <section class="hero">
   <h1 class="page-title">Changelog</h1>
   <p class="page-sub">Version history, new features, and improvements to MetaDetective.</p>
@@ -17,9 +18,9 @@
       </div>
       <h2 class="cl-title">See your nine rounds, trust every number, and use all of it on a phone</h2>
       <ul class="cl-lead">
-        <li>Each deck page shows the rounds you will likely face, and which ones you win.</li>
-        <li>Players with no published list no longer count as a deck, so shares, ranks and trends changed.</li>
-        <li>Pin your deck once and its matchups lead the dashboard and the Decks page.</li>
+        <li>Each <a href="/decks">deck page</a> shows the rounds you will likely face, and which ones you win.</li>
+        <li>Players with no published list no longer count as a deck, so <a href="/decks?chip=all">shares, ranks and trends</a> changed.</li>
+        <li>Pin your deck once and its matchups lead the <a href="/">dashboard</a> and the Decks page.</li>
       </ul>
       <details class="cl-tech">
         <summary>Technical notes</summary>
@@ -53,9 +54,9 @@
       </div>
       <h2 class="cl-title">Release 2: Masters by default, signal cards, round by round, version choices</h2>
       <ul class="cl-lead">
-        <li>Masters shows first, and you can pick Last 6 weeks.</li>
-        <li>Deck pages can project your wins over a 9 round Day 1.</li>
-        <li>See which card splits of a deck win more.</li>
+        <li>Masters shows first, and you can pick <a href="/?t=last6w">Last 6 weeks</a>.</li>
+        <li><a href="/decks">Deck pages</a> can project your wins over a 9 round Day 1.</li>
+        <li>See which <a href="/decks">card splits of a deck</a> win more.</li>
       </ul>
       <details class="cl-tech">
         <summary>Technical notes</summary>
@@ -81,8 +82,8 @@
       </div>
       <h2 class="cl-title">Memory fix for dashboard outages after a restart</h2>
       <ul class="cl-lead">
-        <li>Fixes dashboard panels that failed to load after a restart.</li>
-        <li>A deck page can still be slow the first time after a restart.</li>
+        <li>Fixes <a href="/">dashboard panels</a> that failed to load after a restart.</li>
+        <li>A <a href="/decks">deck page</a> can still be slow the first time after a restart.</li>
       </ul>
       <details class="cl-tech">
         <summary>Technical notes</summary>
@@ -108,8 +109,8 @@
       </div>
       <h2 class="cl-title">Shorter deck pages, a players page that loads in pieces, and a five-item mobile bar</h2>
       <ul class="cl-lead">
-        <li>Deck pages open with the win rate, then your bad and good matchups.</li>
-        <li>The Players page has name search and a Standings or Matches switch.</li>
+        <li><a href="/decks">Deck pages</a> open with the win rate, then your bad and good matchups.</li>
+        <li>The <a href="/players">Players page</a> has name search and a Standings or Matches switch.</li>
       </ul>
       <details class="cl-tech">
         <summary>Technical notes</summary>
@@ -135,8 +136,8 @@
       </div>
       <h2 class="cl-title">Day 1 vs Day 2 analytics, conversion module, and counter tabs</h2>
       <ul class="cl-lead">
-        <li>See how each deck converts from Day 1 to Day 2.</li>
-        <li>Filter the dashboard to Day 1 or Day 2.</li>
+        <li>See how each deck <a href="/">converts from Day 1 to Day 2</a>.</li>
+        <li>Filter the <a href="/">dashboard</a> to Day 1 or Day 2.</li>
       </ul>
       <details class="cl-tech">
         <summary>Technical notes</summary>
@@ -164,8 +165,8 @@
       </div>
       <h2 class="cl-title">Deck detail hero, gallery view, and per-player filtering</h2>
       <ul class="cl-lead">
-        <li>See decklists as card art and export them to PTCG Live.</li>
-        <li>Filter players by country.</li>
+        <li>See <a href="/decks">decklists as card art</a> and export them to PTCG Live.</li>
+        <li><a href="/players">Filter players</a> by country.</li>
       </ul>
       <details class="cl-tech">
         <summary>Technical notes</summary>
@@ -190,8 +191,8 @@
       </div>
       <h2 class="cl-title">MetaDetective rebrand, quiz, and multi-tournament support</h2>
       <ul class="cl-lead">
-        <li>Take the deck quiz and share your result.</li>
-        <li>Pick several tournaments, and compare Masters, Seniors and Juniors.</li>
+        <li>Take the <a href="/quiz">deck quiz</a> and share your result.</li>
+        <li>Pick several tournaments, and <a href="/compare">compare Masters, Seniors and Juniors</a>.</li>
       </ul>
       <details class="cl-tech">
         <summary>Technical notes</summary>
@@ -217,7 +218,7 @@
       </div>
       <h2 class="cl-title">Initial release: scraper, matchup matrix, and deck anatomy</h2>
       <ul class="cl-lead">
-        <li>Matchup grid, deck usage against win rate, deck pages and player standings.</li>
+        <li><a href="/">Matchup grid, deck usage against win rate</a>, <a href="/decks">deck pages</a> and <a href="/players">player standings</a>.</li>
       </ul>
       <details class="cl-tech">
         <summary>Technical notes</summary>

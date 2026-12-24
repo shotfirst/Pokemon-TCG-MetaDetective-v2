@@ -32,6 +32,14 @@
     <p class="cmp-gap-note" id="compare-gap-note">Share of players, in points. Hatched: could be chance.</p>
   </div>
 
+  {# My deck in three divisions: only with a pin. #}
+  <details class="cmp-mine3" id="compare-mine3" hidden>
+    <summary></summary>
+    <div class="m3-body"></div>
+  </details>
+  <script>/* Before the first frame, so nothing moves. */
+  try { (function (pin) { if (!pin) return; var box = document.getElementById('compare-mine3'); box.hidden = false; box.querySelector('summary').textContent = pin.name + ' in three divisions'; })(JSON.parse(localStorage.getItem('mdMyDeck'))); } catch (e) { /* no pin */ }</script>
+
   <div class="card-head">
     <div>
       <h2>Deck share by division</h2>
@@ -47,7 +55,7 @@
         <button type="button" class="div-toggle-pill" data-div="seniors">Seniors</button>
         <button type="button" class="div-toggle-pill" data-div="juniors">Juniors</button>
       </div>
-      <input type="search" id="compare-search" class="input" placeholder="Find a deck" aria-label="Find a deck" />
+      <input type="search" id="compare-search" class="input" placeholder="Filter decks" aria-label="Filter decks" />
       <button type="button" class="btn btn-ghost cmp-view" id="compare-view" aria-haspopup="dialog">Most played, top 25</button>
       <label class="muted cmp-top">Show top
         <select id="compare-top-n" class="select">

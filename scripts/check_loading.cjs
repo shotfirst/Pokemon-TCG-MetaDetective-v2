@@ -90,7 +90,7 @@ const STATE = () => {
 
   // A 503 that names a time is waited out, unseen.
   let busy = 2;
-  page = await open('/players', 390, r => (/\/api\/players\?/.test(r.request().url()) && busy-- > 0
+  page = await open('/players', 390, r => (/\/api\/winners\?/.test(r.request().url()) && busy-- > 0
     ? r.fulfill({ status: 503, headers: { 'Retry-After': '1' }, contentType: 'application/json', body: '{"error":"busy"}' }) : r.fallback()));
   await settle(page); s = await page.evaluate(STATE);
   check('busy is not broken', !s.cards.length && !s.shapes && busy < 0, { s, busy });

@@ -257,3 +257,28 @@ body[data-page="compare"] .compare-pair .seg-btn { flex: 1 1 0; min-width: 0; mi
 .cmp-sortlist .cmp-sortopt { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 44px; padding: 0 8px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; box-shadow: none; font-size: 14px; font-weight: 400; text-align: left; }
 .cmp-sortlist .cmp-sortopt[aria-pressed="true"] { font-weight: 700; color: var(--blue-700); }
 .cmp-sortlist .cmp-sortopt[aria-pressed="true"]::after { content: ""; width: 6px; height: 12px; margin-right: 4px; border-right: 2px solid var(--blue-600); border-bottom: 2px solid var(--blue-600); transform: translateY(-2px) rotate(45deg); }
+
+/* ---------- My deck in three divisions ---------- */
+.cmp-mine3 { margin: 0 0 16px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.cmp-mine3 > summary { position: relative; display: flex; align-items: center; min-height: 44px; padding: 0 28px 0 8px; border-radius: 8px; list-style: none; cursor: pointer; font-size: 14px; font-weight: 600; color: var(--ink); }
+.cmp-mine3 > summary::-webkit-details-marker { display: none; }
+.cmp-mine3 > summary::after { content: ''; position: absolute; right: 8px; top: 50%; width: 8px; height: 8px; margin-top: -6px; border-right: 2px solid var(--ink-3); border-bottom: 2px solid var(--ink-3); transform: rotate(45deg); }
+.cmp-mine3[open] > summary::after { margin-top: -2px; transform: rotate(225deg); }
+.m3-body { max-width: 656px; padding: 4px 8px 0; }
+/* Three rows and the key, at their loaded height. */
+.m3-wait { padding-bottom: 36px; }
+.m3-wait .skel-row { display: block; margin-bottom: 12px; }
+.m3-list { list-style: none; margin: 0; padding: 0; }
+.m3-row { display: grid; grid-template-columns: 76px 72px minmax(0, 1fr); gap: 4px 8px; align-content: start; margin-bottom: 12px; font-size: 14px; line-height: 20px; font-variant-numeric: tabular-nums; }
+.m3-div { display: flex; align-items: center; gap: 6px; font-weight: 600; white-space: nowrap; }
+.m3-wins { white-space: nowrap; }
+.m3-wins b { font-size: 16px; }
+.m3-rounds { grid-column: 3; justify-self: end; font-size: 12px; color: var(--ink-2); white-space: nowrap; }
+.m3-range { grid-column: 1 / -1; font-size: 12px; line-height: 16px; color: var(--ink-2); }
+.m3-bar { grid-column: 1 / -1; height: 20px; }
+.m3-thin { grid-column: 2 / -1; font-size: 12px; color: var(--ink-2); }
+.m3-key { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 4px 0 12px; font-size: 12px; line-height: 16px; color: var(--ink-2); }
+.m3-key span { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.m3-key i { width: 10px; height: 10px; border-radius: 2px; }
+.m3-key .m3-of { margin-left: auto; }
+.m3-body .state-card { margin-bottom: 12px; }

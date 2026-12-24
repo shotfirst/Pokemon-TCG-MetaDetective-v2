@@ -37,7 +37,7 @@
       <h2>Refresh data</h2>
       <p class="muted">Fetch any event that is pending or failed.</p>
     </div>
-    <button id="refresh-all" class="btn btn-primary" type="button">
+    <button id="refresh-all" class="btn btn-primary" type="button" disabled>
       <span class="btn-spinner" aria-hidden="true"></span>
       Refresh All Now
     </button>
@@ -59,7 +59,7 @@
            placeholder="https://limitlesstcg.com/tournaments/..." disabled />
     <button id="add-tournament" class="btn btn-secondary" type="button" disabled>Add &amp; Scrape</button>
   </div>
-  <div id="discovery-status-line" class="muted" style="font-size:0.875em;padding:0.25rem 0 0.5rem">Loading tournament discovery status…</div>
+  <div id="discovery-status-line" class="muted" style="font-size:12px;padding:0.25rem 0 0.5rem">Loading tournament discovery status…</div>
   <div class="row gap" style="padding-bottom:0.5rem">
     <button id="discovery-check-btn" class="btn btn-ghost" type="button" disabled>Check Limitless Labs Now</button>
   </div>
@@ -129,7 +129,7 @@
     </div>
     <button id="backup-now-btn" class="btn btn-secondary" type="button" disabled>Backup Now</button>
   </div>
-  <div id="backup-status-line" class="muted" style="font-size:0.875em;padding:0.25rem 0 0.5rem">Loading backup status…</div>
+  <div id="backup-status-line" class="muted" style="font-size:12px;padding:0.25rem 0 0.5rem">Loading backup status…</div>
 </section>
 
 <section class="card" id="export-card">
@@ -142,12 +142,12 @@
   <div class="row gap" style="flex-wrap:wrap">
     <div class="stat-card" style="flex:1;min-width:240px">
       <div class="stat-label">card-images.json</div>
-      <p class="muted" style="font-size:0.82em;margin:0.35rem 0 0.75rem">Set-code mapping table + every cached card-to-image-URL resolution (card name, set, number, resolved URL). Seeds a sister app image cache without re-resolving.</p>
+      <p class="muted" style="font-size:12px;margin:0.35rem 0 0.75rem">Set-code mapping table + every cached card-to-image-URL resolution (card name, set, number, resolved URL). Seeds a sister app image cache without re-resolving.</p>
       <button id="export-card-images-btn" class="btn btn-secondary" type="button" disabled>Download</button>
     </div>
     <div class="stat-card" style="flex:1;min-width:240px">
       <div class="stat-label">corpus-lite.json</div>
-      <p class="muted" style="font-size:0.82em;margin:0.35rem 0 0.75rem">Tournaments, per-tournament standings (name, division, archetype, record), and archetype card-frequency consensus. Excludes raw round-by-round match logs.</p>
+      <p class="muted" style="font-size:12px;margin:0.35rem 0 0.75rem">Tournaments, per-tournament standings (name, division, archetype, record), and archetype card-frequency consensus. Excludes raw round-by-round match logs.</p>
       <button id="export-corpus-btn" class="btn btn-secondary" type="button" disabled>Download</button>
     </div>
   </div>
@@ -161,6 +161,25 @@
   <pre id="log-viewer" class="log-viewer">Loading…</pre>
 </section>
 </details>
+
+<div class="sheet-backdrop" id="sheet-backdrop" hidden></div>
+<div class="sheet" id="unlock-sheet" role="dialog" aria-modal="true" aria-labelledby="unlock-title" data-scope="none" hidden>
+  <div class="sheet-head">
+    <h2 class="sheet-title" id="unlock-title" tabindex="-1">Unlock the tools</h2>
+    <button type="button" class="sheet-close" aria-label="Close">&times;</button>
+  </div>
+  <form id="unlock-form" class="unlock-form" method="post" novalidate>
+    <div class="sheet-body">
+      <label for="unlock-password">Admin password</label>
+      <input id="unlock-password" class="input" type="password" autocomplete="current-password" aria-describedby="unlock-error" />
+      <p class="unlock-error" id="unlock-error" role="alert"></p>
+    </div>
+    <div class="sheet-footer">
+      <button type="button" class="btn btn-ghost" id="unlock-cancel">Cancel</button>
+      <button type="submit" class="btn btn-primary">Unlock</button>
+    </div>
+  </form>
+</div>
 {% endblock %}
 
 {% block scripts %}

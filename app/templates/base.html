@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}?v={{ static_v }}" />
   <link rel="stylesheet" href="{{ url_for('static', filename='css/ui.css') }}?v={{ static_v }}" />
   <link rel="stylesheet" href="{{ url_for('static', filename='css/motion.css') }}?v={{ static_v }}" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/finder.css') }}?v={{ static_v }}" />
   {# The page cross-fade. The browser asks for this rule before outside style sheets are read, so it stands here. #}
   <style>@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }</style>
   <script>['pageswap', 'pagereveal'].forEach(function (t) { addEventListener(t, function (e) { var v = e.viewTransition; if (v) [v.ready, v.finished, v.updateCallbackDone].forEach(function (p) { if (p) p.catch(function () {}); }); }); });</script>
@@ -77,10 +78,16 @@
         <span class="navlink-fun-emoji" aria-hidden="true">🎯</span> Deck Quiz
       </a>
     </nav>
+    <button type="button" class="topbar-find" data-finder-open aria-label="Find a deck or player" aria-haspopup="dialog">
+      <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.8-3.8"/></svg>
+    </button>
     <a href="/settings" class="topbar-gear" aria-label="Settings">
       <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-2.8 1.17V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-2.81-1.16l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0-1.17-2.8H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.25 7.1l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9A1.65 1.65 0 0 0 10 3.09V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 2.8 1.17l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
     </a>
     <div class="topbar-actions">
+      <button type="button" class="finder-field" data-finder-open aria-label="Find a deck or player" aria-haspopup="dialog" aria-keyshortcuts="/">
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.8-3.8"/></svg><span class="ff-long" aria-hidden="true">Find a deck or player</span><kbd aria-hidden="true">/</kbd>
+      </button>
       <a href="/settings" class="iconbtn settings-link {% if page == 'settings' %}active{% endif %}"
          title="Settings" aria-label="Settings">⚙</a>
     </div>

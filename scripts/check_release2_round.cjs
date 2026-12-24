@@ -34,7 +34,7 @@ const check = (n, ok, v) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (v !== 
     check(label + ' summary text', /^Expected [\d.]+ wins of 9 in an average Masters event\. Most runs land (between \d+ and \d+|on \d+)\.$/.test(i.summary), i.summary);
     check(label + ' rows 1 to 13 incl. mirror and else', i.rows >= 2 && i.rows <= 12 && i.mirror && /^Everyone else · [\d.]+% of the field$/.test(i.else), i.rows);
     check(label + ' event select has average + events', i.opts >= 2 && /^Average event \(\d+ players\)$/.test(i.optTxt), i.optTxt);
-    if (label === 'desktop') check('desktop side panel 420 wide', Math.round(i.w) === 420, i.w);
+    if (label === 'desktop') check('desktop side panel 720 wide', Math.round(i.w) === 720, i.w);
     await p.click('#round-field [data-field="2"]');
     await p.waitForFunction(() => /of 6/.test(document.getElementById('round-summary').textContent));
     const note = await p.$eval('#round-note', e => !e.hidden);

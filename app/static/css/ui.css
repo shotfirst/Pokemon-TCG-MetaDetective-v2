@@ -120,15 +120,20 @@ a.mrow-side { justify-content: center; min-height: 44px; margin: -4px 0; color: 
 .mrow-res { justify-self: center; font-size: 12px; font-weight: 700; padding: 3px 8px; border-radius: 999px; background: #DBEAFE; color: var(--blue-700); white-space: nowrap; }
 .mrow-res--lost { background: #FFEDD5; color: #9A3412; }
 .mrow-res--tie { background: var(--fill); color: var(--ink-2); }
-.mrow-res--none { background: #fff; border: 1px dashed #9CA3AF; color: var(--ink-2); font-weight: 600; font-size: 11px; padding: 2px 5px; }
+.mrow-res--none { background: #fff; border: 1px dashed #9CA3AF; color: var(--ink-2); font-weight: 600; font-size: 12px; padding: 2px 5px; }
 .mrow-meta { grid-column: 1 / -1; font-size: 12px; line-height: 16px; color: var(--ink-3); text-align: center; }
 
 /* ---------- Matchup sheet ---------- */
 .pair-sheet .sheet-title { display: flex; align-items: center; gap: 8px; }
 .pair-side { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.pair-side > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+.pair-side > span:last-child { min-width: 0; } /* names break between words only */
 .pair-vs { flex: 0 0 auto; font-weight: 400; color: var(--ink-3); }
 .pair-sheet .pair-art { width: 40px; height: 56px; flex: 0 0 40px; margin: 0; border-radius: 4px; }
+/* With the arrow back beside it the title is short of room on a phone. */
+@media (max-width: 640px) {
+  .pair-sheet:has(.sheet-back:not([hidden])) .pair-art { width: 28px; height: 40px; flex-basis: 28px; }
+  .pair-sheet:has(.sheet-back:not([hidden])) .pair-side { gap: 6px; font-size: 16px; line-height: 20px; }
+}
 @media (max-height: 500px) { .pair-sheet .pair-art { width: 20px; height: 28px; flex-basis: 20px; border-radius: 2px; } }
 .pair-rate { display: flex; align-items: baseline; gap: 10px; }
 .pair-rate strong { font-size: 32px; line-height: 40px; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
@@ -147,7 +152,7 @@ a.mrow-side { justify-content: center; min-height: 44px; margin: -4px 0; color: 
 /* ---------- My deck pin ---------- */
 .pin-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.35); background: rgba(255,255,255,0.08); color: #fff; font-size: 13px; font-weight: 600; cursor: pointer; }
 .pin-btn[aria-pressed="true"] { background: #fff; color: var(--ink); border-color: #fff; }
-.my-deck-tag { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 999px; background: #FFEDD5; color: #9A3412; }
+.my-deck-tag { display: inline-block; font-size: 12px; font-weight: 700; padding: 1px 6px; border-radius: 999px; background: #FFEDD5; color: #9A3412; }
 
 .visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .trend-up, .trend-down { color: var(--move); }
@@ -192,5 +197,20 @@ a { color: var(--blue-600); }
 /* Words for screen readers only. */
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
+/* ---------- My deck: the rounds bar, in the proportions of the deck page ---------- */
+.mine-bar { display: flex; gap: 2px; width: 100%; height: 100%; border-radius: 3px; overflow: hidden; }
+.mine-seg { display: block; min-width: 2px; }
+.mine-seg--unfavorable { background: var(--unfav); }
+.mine-seg--even { background: #9CA3AF; }
+.mine-seg--favorable { background: var(--fav); }
+.mine-seg--guess { background: repeating-linear-gradient(135deg, #9CA3AF 0 2.5px, transparent 2.5px 5px); }
+
 /* ---------- Nothing to read is under 12 px (capitals in small chips may be 11) ---------- */
 .div-tab .div-count, .family-pill.sm, .deck-name .family-pill, #decks-table .badge, .band-chip, .badge.success, .badge.warn, .stat-card .muted, code { font-size: 12px; }
+
+/* ---------- One page head on phones: the same size, the same place on every tab ---------- */
+@media (max-width: 640px) {
+  .hero { margin: 0; padding: 0 4px; }
+  .hero h1 { margin: 0; font-size: 28px; line-height: 36px; }
+  .hero .measured-line, .hero .page-sub { margin: 0; font-size: 12px; line-height: 16px; }
+}
