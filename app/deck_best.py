@@ -25,12 +25,13 @@ PRESENCE_AT = 90   # under this % of the rest, a card all the best run is still 
 SIZES = (3, 5, 8)
 
 
+CUTS = (8, 16, 32, 64, 128)
+
+
 def _cut_for(players: int) -> int:
-    """The top cut that is spoken of at an event of this size."""
-    for floor, cut in ((1000, 128), (400, 64), (150, 32), (60, 16)):
-        if players >= floor:
-            return cut
-    return 8
+    """The top cut that is spoken of in a division of this size: the largest one
+    that holds at most a quarter of its players, so making it still says something."""
+    return max([c for c in CUTS if c * 4 <= players], default=CUTS[0])
 
 
 def _key(row) -> str:
@@ -162,7 +163,7 @@ def best_lists(archetype: str, division: Optional[str] = None,
         counts, printed = _lists(cur, [p["id"] for p in people])
 
         with_list = [p for p in people if counts[p["id"]]]
-        cut = cut if cut in (8, 16, 32, 64, 128) else _cut_for(field_players)
+        cut = cut if cut in CUTS else _cut_for(field_players)
         sig_of = {p["id"]: tuple(sorted(counts[p["id"]].items())) for p in with_list}
         best = with_list[:size]
         if mode == "alike":

@@ -206,7 +206,7 @@
     const brk = plotW < 460 ? ':<br>' : ': ';
     const corners = [
       corner(0.008, 0.99, 'left', 'top', 'Sleeper' + brk + 'rarely played, winning'),
-      corner(0.992, 0.99, 'right', 'top', 'Meta Staple' + brk + 'popular, winning'),
+      corner(0.992, 0.99, 'right', 'top', 'Sweet Spot' + brk + 'popular, winning'),
       corner(0.008, 0.01, 'left', 'bottom', 'Fringe' + brk + 'rarely played, losing'),
       corner(0.992, 0.01, 'right', 'bottom', 'Overplayed' + brk + 'popular, losing'),
     ];
@@ -378,7 +378,7 @@
     const share = a.opp_share >= 1 ? Math.round(a.opp_share) : a.opp_share.toFixed(1);
     const lost = a.calls.losses || [];
     const head = (a.display_name || a.name) + ' is ' + share + '% of the field';
-    return lost.length ? head + '. It loses most to ' + mxNames(lost.map(l => l.display_name || l.name)) + '.'
+    return lost.length ? head + '. Costs it most: ' + mxNames(lost.map(l => l.display_name || l.name)) + '.'
       : head + ' and has no clear losing matchup here.';
   }
 
@@ -701,7 +701,7 @@
 
     // What the deck beats and loses to, biggest effect on its results first:
     // the server's pick, so the headline, this line and the deck page agree.
-    const ends = i => [['Beats', (arches[i].calls || {}).wins || []], ['Loses most to', (arches[i].calls || {}).losses || []]];
+    const ends = i => [['Beats', (arches[i].calls || {}).wins || []], ['Costs it most:', (arches[i].calls || {}).losses || []]];
     const openCall = (i, o, btn) => {
       const j = arches.findIndex(x => x.name === o.name);
       if (j >= 0) openPair(i, j, btn); else MetaScope.dashboard._openCallSheet(arches[i], o, btn);

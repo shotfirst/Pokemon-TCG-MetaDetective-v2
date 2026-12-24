@@ -37,6 +37,17 @@ const STATE = () => {
     await page.close();
   }
 
+  // The dashboard's head holds its place whatever answer comes first, with a pinned deck too.
+  const ORDERS = [['signal-cards', 200, 'field-summary', 1500], ['field-summary', 200, 'signal-cards', 1500], ['division-counts', 1400, 'signal-cards', 1400]];
+  for (const pin of [false, true]) for (const [a, ms, b, late] of ORDERS) {
+    const page = await open('/', 1440, async r => { const u = r.request().url(); await new Promise(d => setTimeout(d, u.includes(a) ? ms : u.includes(b) ? late : 700)); await r.fallback().catch(() => {}); });
+    if (pin) { await page.evaluate(() => localStorage.setItem('mdMyDeck', JSON.stringify({ archetype: 'Dragapult', name: 'Dragapult' }))); await page.reload({ waitUntil: 'commit' }); }
+    await page.waitForTimeout(1000); await settle(page); await page.waitForTimeout(800);
+    const cls = await page.evaluate(() => window.__cls);
+    check('/ 1440 ' + a + ' ' + ms + ', ' + b + ' ' + late + (pin ? ', pinned' : '') + ': shift under 0.03', cls < 0.03, cls);
+    await page.close();
+  }
+
   // One failed call: one card that names it, no alarm, heals alone.
   let down = true;
   const boom = r => r.fulfill({ status: 500, contentType: 'application/json', body: '{"data":null,"error":"boom"}' });
@@ -58,6 +69,30 @@ const STATE = () => {
   down = false; await page.click('#load-card [data-retry]'); await settle(page); await page.waitForTimeout(500);
   s = await page.evaluate(STATE);
   check('one press brings all back', !s.cards.length && !s.shapes, s);
+  await page.close();
+
+  // Everything fails, the event list too. "Try again" brings the event list, which loads the
+  // page a second time and drops the calls of the first: a block far down the page is not
+  // asked for again, so its dropped call must not leave "Still loading" on.
+  for (let run = 1; run <= 2; run++) {
+    down = true;
+    page = await open('/', 1440, async r => {
+      if (down) return boom(r);
+      const u = r.request().url(), ms = /anti-meta/.test(u) ? 2500 : /tournaments-list/.test(u) ? 800 : 0;
+      if (ms) await new Promise(d => setTimeout(d, ms));
+      await r.fallback().catch(() => {});
+    });
+    await page.waitForFunction(() => document.getElementById('load-card'), null, { timeout: 20000 });
+    down = false; await page.click('#load-card [data-retry]');
+    await page.waitForTimeout(12000);
+    s = await page.evaluate(STATE);
+    const left = await page.evaluate(() => [...MetaScope.loads._open.keys()]);
+    check('all fail, Try again: nothing is left loading, run ' + run, !left.length && !s.foot && !s.cards.length, { left, s });
+    await page.close();
+  }
+  // The rule behind it, for every block: a dropped call is settled when the view changes.
+  page = await open('/decks', 1440); await settle(page);
+  check('a dropped block is settled', await page.evaluate(() => { const l = MetaScope.loads; l.start('x'); l._open.get('x').slow = true; l._paintBar(); const on = !!document.querySelector('#md-status.is-on'); l.forget('x'); return on && !l._open.has('x') && !document.querySelector('#md-status.is-on'); }));
   await page.close();
 
   // Another scope that fails leaves nothing of the old one; offline says so.

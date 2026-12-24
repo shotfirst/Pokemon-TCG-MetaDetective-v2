@@ -188,6 +188,7 @@ a { color: var(--act); }
 .seg-btn:disabled, .div-tab:disabled { color: var(--ink-off); background: transparent; cursor: not-allowed; }
 .seg--sm { height: var(--h-sm); } .seg--fill { display: flex; width: 100%; } .seg--fill > * { flex: 1 1 0; min-width: 0; padding: 0 var(--s-1); }
 .div-tab .div-count, .div-tab.active .div-count { opacity: 1; color: var(--ink-3); font-weight: var(--w-text); }
+@media (min-width: 641px) { .div-tab .div-count:empty { display: inline-block; width: 3.25rem; } .div-tab .div-count:is([data-div-count="seniors"], [data-div-count="juniors"]):empty { width: 2.75rem; } } /* the count's place, so the bar does not widen when it lands */
 
 /* Tabs: a page or a sheet with parts. Square tabs, a straight 2 px piece with square ends. */
 .ds-tabs { display: flex; gap: var(--s-5); border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }

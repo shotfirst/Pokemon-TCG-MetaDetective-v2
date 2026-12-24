@@ -130,7 +130,7 @@ img.m-seen, img.m-seen.loaded { opacity: 1 !important; transition: none !importa
    scope and the pages, and hides as the page scrolls down. */
 @media (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
   .topbar { display: flex; align-items: center; height: 48px; min-height: 48px; padding: 0 8px 0 max(12px, env(safe-area-inset-left)); gap: 0; box-sizing: border-box; }
-  .topbar .brand-name, .topbar .mobile-topbar-title, .topbar .topnav a[href="/matches"], .topbar .navlink-fun-icon, .topbar .topbar-actions, .mobile-nav { display: none; }
+  .topbar .brand-name, .topbar .mobile-topbar-title, .topbar .topnav a:is([href="/matches"], [href="/top"]), .topbar .navlink-fun-icon, .topbar .topbar-actions, .mobile-nav { display: none; }
   .topbar .brand-svg { width: 32px; height: 29px; }
   .topbar .topnav { display: flex; flex: 0 0 auto; width: auto; margin: 0 0 0 auto; padding: 0; gap: 0; overflow: visible; }
   .topbar .topnav .navlink { display: inline-flex; align-items: center; min-height: 44px; padding: 0 9px; font-size: var(--fs-2); white-space: nowrap; }
@@ -161,3 +161,5 @@ body[data-page=quiz] .brand-name { animation: brand-rainbow-shift 12s linear inf
   body *:active { scale: none !important; }
   .is-first .brand-name, body[data-page=quiz] .brand-name { animation: none !important; }
 }
+/* Small tablets: seven words do not fit the bar. Top cut stands beside Standings and Matches there, as on a phone. */
+@media (min-width: 641px) and (max-width: 767px) { .topbar .topnav a[href="/top"] { display: none; } }

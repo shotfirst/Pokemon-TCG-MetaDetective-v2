@@ -365,9 +365,9 @@ def collect_answer_summary(answers: list[int]) -> list[dict]:
     return out
 
 
-# ---------- 6. PTCG Live decklist export ----------
+# ---------- 6. TCG Live decklist export ----------
 def to_ptcg_live_text(cards: list[dict]) -> str:
-    """Format a decklist as PTCG Live import text.
+    """Format a decklist as TCG Live import text.
 
     The scraped data does not include set codes / numbers, so we output
     quantity + name grouped by type. Most community deck-builder tools

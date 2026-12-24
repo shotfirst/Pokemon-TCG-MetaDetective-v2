@@ -25,7 +25,7 @@
       <button type="button" class="chip is-active" data-chip="all" aria-pressed="true">All <span class="chip-n"></span></button>
       <button type="button" class="chip" data-chip="rising" aria-pressed="false">Rising <span class="chip-n"></span></button>
       <button type="button" class="chip" data-chip="falling" aria-pressed="false">Falling <span class="chip-n"></span></button>
-      <button type="button" class="chip" data-chip="under2" aria-pressed="false">Under 2% share <span class="chip-n"></span></button>
+      <button type="button" class="chip" data-chip="under2" aria-pressed="false"><span>Under 2%<span class="chip-long"> share</span></span> <span class="chip-n"></span></button>
       <button type="button" class="chip chip--mine" data-chip="good" aria-pressed="false" hidden>Good for me <span class="chip-n"></span></button>
       <button type="button" class="chip chip--mine" data-chip="bad" aria-pressed="false" hidden>Bad for me <span class="chip-n"></span></button>
       <script>/* Before the first frame, so nothing moves. */
@@ -60,13 +60,14 @@
       </tbody>
       <tbody id="decks-tail-tbody" hidden></tbody>
     </table>
-    <div id="decks-longtail" class="longtail-disclosure" hidden>
-      <button type="button" class="btn ds-more longtail-btn" id="decks-longtail-btn">Show long tail</button>
+    <div id="decks-longtail" class="ds-actions longtail-disclosure" role="group" aria-label="Long tail" hidden>
+      <button type="button" class="btn longtail-btn" id="decks-longtail-btn">Show 25 more</button>
+      <button type="button" class="btn longtail-btn" id="decks-longtail-all">Show all</button>
       <button type="button" class="btn longtail-btn longtail-hide" id="decks-longtail-hide" hidden>Hide</button>
     </div>
   </div>
-  <p class="decks-key">Cut grade: S 1.50x or more, A 1.15x, B 0.80x, C 0.40x, D below. A grey count means too few top 32 spots to grade.</p>
-  <details id="decks-map" class="ds-acc decks-map" hidden>
+  <p class="decks-key">Cut grade: S 1.50x or more, A 1.15x, B 0.80x, C 0.40x, D below. A grey count is under 15 top 32 places, too few to grade.</p>
+  <details id="decks-map" class="ds-acc decks-map" data-whole hidden>
     <summary><span>Map: share against win rate</span></summary>
     <div class="ds-acc-body">
       <div id="decks-map-chart" class="chart" role="img" aria-label="Scatter chart of share of players against win rate. The deck list holds the same numbers."></div>

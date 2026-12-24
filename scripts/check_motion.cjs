@@ -105,6 +105,16 @@ const watch = (p, sel, start, ms) => p.evaluate(async ([sel, start, ms]) => {
   await w.keyboard.press('Shift+Tab'); r = await state(); check('side panel: and back to the cell', r.on === 'try-cell5', r.on);
   await w.goBack(); await w.waitForTimeout(500); r = await state();
   check('side panel: one Back closes it, focus on the last cell', !r.open && r.on === 'try-cell5', r);
+  // A press on nothing closes it too; a press on text or a control does not.
+  await w.evaluate(() => { const b = document.createElement('div'); b.id = 'try-air'; b.innerHTML = '<p style="margin:0;height:20px;width:600px">Words to read</p><div style="height:60px;width:600px"></div>'; document.querySelector('main').prepend(b); });
+  await w.locator('.try-cell').nth(1).click(); await w.waitForTimeout(400);
+  await w.locator('#try-air p').click({ position: { x: 20, y: 10 } }); await w.waitForTimeout(300); r = await state();
+  check('side panel: a press on text leaves it open', r.open, r);
+  await w.locator('.try-cell').nth(2).click(); await w.waitForTimeout(300); r = await state();
+  check('side panel: another cell swaps it', r.open && r.on === 'try-cell3', r);
+  const y0 = await w.evaluate(() => scrollY);
+  await w.locator('#try-air div').click({ position: { x: 300, y: 30 } }); await w.waitForTimeout(500); r = await state();
+  check('side panel: a press on an empty part closes it', !r.open && r.on === 'try-cell3' && y0 === await w.evaluate(() => scrollY), r);
   check('search by words', await w.evaluate(() => { const u = MetaScope.ui; return u.matchesWords("N's Zoroark", 'ns zoro') && u.matchesWords('Ana Garc\u00eda', 'garcia') && u.matchesWords('x', '') && !u.matchesWords('Dragapult', 'blaziken'); }));
   check('no script errors', !errors.length, errors);
   await browser.close();

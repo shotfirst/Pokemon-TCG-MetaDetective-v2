@@ -41,6 +41,7 @@ const context = {
   document: {
     getElementById: el,
     querySelectorAll: () => [],
+    querySelector: () => null,
     createElement(tag) {
       const element = new Element('', tag);
       if (tag === 'canvas') {
@@ -62,7 +63,7 @@ const context = {
   initDivisionTabs: async () => {},
   // The motion layer, standing still: every call just makes its change.
   motion: {swap: (host, render) => render(), bars: (el, change) => change(), size: (el, change) => change(),
-    fold(box, open) { if (box) box.hidden = !open; }, number(el, text) { if (el) el.textContent = text; }, still: () => true, stay() {}, tint() {}, say() {}},
+    fold(box, open) { if (box) box.hidden = !open; }, number(el, text) { if (el) el.textContent = text; }, still: () => true, stay() {}, tint() {}, land() {}, say() {}},
   foldsShareRow() {}, // layout only: two folds of one row
   initSegToggle: (selector, mode, callback) => { toggles[selector] = callback; },
   makeSortable() {}, getDivision: () => 'masters', fadeInImages() {},

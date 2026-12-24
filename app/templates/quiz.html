@@ -3,7 +3,8 @@
 {% block content %}
 <section class="quiz-stage" id="quiz-stage" aria-live="polite">
   <!-- Intro card (shown first) -->
-  <div class="card quiz-screen quiz-intro" id="quiz-intro">
+  <div class="ds-grid quiz-screen" id="quiz-intro">
+  <div class="card ds-c7 quiz-intro">
     <div class="quiz-mark" aria-hidden="true"><svg viewBox="0 0 48 44" width="72" height="66"><use href="#brand-logo" width="48" height="44"/></svg></div>
     <h1 class="quiz-title">What's your deck personality?</h1>
     <p class="quiz-lede">
@@ -20,9 +21,20 @@
     </button>
     <div id="quiz-load-error"></div>
   </div>
+  {# Wide screens only: a phone keeps the card and its button in one screen. #}
+  <section class="card ds-c5 quiz-aside" aria-labelledby="quiz-types-h">
+    <div class="card-head"><h2 id="quiz-types-h">Which of these {{ personalities | length }} are you?</h2></div>
+    <ul class="ds-list ds-fill--even quiz-types">
+      {% for t in personalities %}
+      <li><div class="ds-row"><span class="quiz-type-mark" style="--p-color:{{ t.color }}" aria-hidden="true">{{ t.emoji }}</span><span class="ds-row-main"><span class="ds-row-name">{{ t.name }}</span><span class="ds-row-note">{{ t.tagline }}</span></span></div></li>
+      {% endfor %}
+    </ul>
+  </section>
+  </div>
 
   <!-- Question card (rendered dynamically) -->
-  <div class="card quiz-screen quiz-question hidden" id="quiz-question" hidden>
+  <div class="ds-grid quiz-screen hidden" id="quiz-question" hidden>
+  <div class="card ds-c8 quiz-question">
     <div class="quiz-progress">
       <div class="quiz-progress-text">
         <span>Question <span class="quiz-step-num" id="quiz-step-num">1</span> <span class="quiz-step-of">of <span id="quiz-step-total">10</span></span></span>
@@ -39,6 +51,11 @@
       <button class="btn quiz-back-btn" id="quiz-back-btn" type="button">Back</button>
       <button class="btn quiz-cta" id="quiz-next-btn" type="button" disabled>Next</button>
     </div>
+  </div>
+  <section class="card ds-c4 quiz-aside" aria-labelledby="quiz-log-h">
+    <div class="card-head"><h2 id="quiz-log-h">Your answers</h2></div>
+    <ol class="ds-list ds-fill--even quiz-log" id="quiz-log"></ol>
+  </section>
   </div>
 
   <!-- Loading screen while we compute the result -->

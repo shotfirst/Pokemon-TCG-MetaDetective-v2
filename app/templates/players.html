@@ -11,12 +11,13 @@
 <header class="hero ds-pagehead people-head">
   <div>
     <h1 class="page-title ds-h1" id="people-title">{{ 'Matches' if matches_first else 'Players' }}</h1>
-    <p class="page-sub" id="people-sub">{{ 'Every match, by deck, player or round.' if matches_first else 'Search, filter, and compare players across tournaments.' }}</p>
+    <p class="page-sub" id="people-sub">{{ 'Every match, by deck, player or round.' if matches_first else 'Winners and standings of every event.' }}</p>
   </div>
   <div class="people-bar">
     <div class="seg-toggle" id="players-mode" role="tablist" aria-label="Players view">
       <button class="seg-btn{% if not matches_first %} is-active{% endif %}" type="button" data-mode="standings" role="tab" aria-selected="{{ 'false' if matches_first else 'true' }}">Standings</button>
       <button class="seg-btn{% if matches_first %} is-active{% endif %}" type="button" data-mode="matches" role="tab" aria-selected="{{ 'true' if matches_first else 'false' }}">Matches</button>
+      <a class="seg-btn" id="people-topcut" href="/top" role="tab" aria-selected="false">Top cut</a>
     </div>
     <div class="ds-search people-search-box">
       <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></svg>
@@ -59,6 +60,7 @@
   <div class="people-total matches-only{% if one_deck %} is-waiting{% endif %}" id="matches-total"{% if not one_deck %} hidden{% endif %}></div>
   {% set no_deck = matches_first and not request.args.get('archetype') and not request.args.get('q') %}
   <div class="matches-pick matches-only{% if no_deck %} is-waiting{% endif %}" id="matches-pick"{% if not no_deck %} hidden{% endif %}></div>
+  {% if no_deck %}<script>try { if (localStorage.getItem('mdMyDeck')) document.getElementById('matches-pick').classList.add('is-mine'); } catch (e) {}</script>{% endif %}
   <div class="people-notice ds-note" id="matches-notice" role="status"{% if note %}><span class="ln-text" aria-hidden="true"><span class="skeleton sk-line"></span></span><span class="ln-acts" aria-hidden="true"><span class="btn">&nbsp;</span></span>{% else %} hidden>{% endif %}</div>
   {# Kept at the height they will have, so nothing below them moves. #}
   {% set bare = bare_view and not matches_first %}

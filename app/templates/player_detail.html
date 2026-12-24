@@ -34,12 +34,13 @@
 </div>
 <div id="player-state"></div>
 
-{# Three shapes on a wide screen, set again by playerDetail.load():
-   a long day (run across, then rounds 7 and list 5), a short day (run, rounds and core 7, list 5 beside all three),
+{# The shapes of a wide screen, set again by playerDetail.load():
+   a long day (run across, then rounds 7 and list 5; under 15 rounds the core line stands below them), a short day (run, rounds and core 7, list 5 beside all three),
    no list (run 7 and the reason 5, then the rounds across). #}
-<div class="player-columns ds-grid{% if not known.cards %} is-bare{% elif (known.rounds or 0) < 12 %} is-short{% endif %}" id="player-columns">
+<div class="player-columns ds-grid{% if not known.cards %} is-bare{% elif (known.rounds or 0) < 12 %} is-short{% elif known.rounds < 15 %} is-mid{% endif %}" id="player-columns">
 <section class="card" id="run-card" aria-label="Results round by round">
   <div id="run-strip">{{ sk.rows(1, 'sk-strip' if (known.rounds or 0) > 9 else 'sk-strip sk-strip--one') }}</div>
+  <p class="run-key">Blue win, orange loss, grey tie</p>
 </section>
 <section class="card ds-c7" id="rounds-card">
   <div class="card-head">
@@ -53,12 +54,14 @@
           <th>Table</th>
           <th>Opponent</th>
           <th>Opponent Deck</th>
+          <th class="r-usual">Usual win rate</th>
           <th>Result</th>
         </tr>
       </thead>
-      <tbody>{{ sk.table_rows(known.rounds or 1, 5, 'no-hover sk-round') }}</tbody>
+      <tbody>{{ sk.table_rows(known.rounds or 1, 6, 'no-hover sk-round') }}</tbody>
     </table>
   </div>
+  <p class="rounds-key" id="rounds-key">&nbsp;</p>
 </section>
 
 {# Holds the core line and "Same 60" on a short day; empty and away otherwise. #}

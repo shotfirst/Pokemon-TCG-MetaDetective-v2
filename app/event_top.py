@@ -11,8 +11,8 @@ from collections import Counter
 from typing import Optional
 
 from . import analytics, chance, db
+from .deck_best import CUTS, _cut_for
 
-CUTS = (8, 32, 64, 128)
 REST_MIN = 20   # other lists of the deck needed before a share is printed as a percent
 THIN = 20       # games under which a matchup rate is not printed
 
@@ -41,17 +41,16 @@ def _record(w, l, t):
     return f"{w}-{l}-{t}" if t else f"{w}-{l}"
 
 
-def answer(tournament: Optional[int], division: Optional[str], cut: int = 128,
+def answer(tournament: Optional[int], division: Optional[str], cut: Optional[int] = None,
            deck: Optional[str] = None, n: int = 5) -> dict:
-    cut = cut if cut in CUTS else 128
     n = max(2, min(8, int(n or 5)))
     division = division or "masters"
     evs = events(division)
     if tournament is None:
         tournament = next((e["id"] for e in evs if e["lists"]), evs[0]["id"] if evs else None)
     event = next((e for e in evs if e["id"] == tournament), None)
-    out = {"events": evs, "event": event, "division": division, "cut": cut, "n": n,
-           "decks": [], "best": None}
+    out = {"events": evs, "event": event, "division": division, "cut": cut or CUTS[-1], "n": n,
+           "decks": [], "best": None, "cuts": list(CUTS)}
     if not event:
         return out
 
@@ -65,6 +64,10 @@ def answer(tournament: Optional[int], division: Optional[str], cut: int = 128,
     for p in players:
         p["family"] = analytics._family_of(p["arch"])
     field = len(players)
+    # A cut wider than the division is no cut; without a choice, the one its size speaks of.
+    if field:
+        out["cuts"] = [c for c in CUTS if c <= field] or [CUTS[0]]
+    cut = out["cut"] = cut if cut in out["cuts"] else _cut_for(field) if field else CUTS[-1]
     placed = [p for p in players if p["place"]]
     in_cut = [p for p in placed if p["place"] <= cut]
     out["field"] = field
@@ -86,4 +89,16 @@ def answer(tournament: Optional[int], division: Optional[str], cut: int = 128,
             "best": min(p["place"] for p in in_cut if p["family"] == name),
         })
     out["decks"].sort(key=lambda d: (-d["in_cut"], d["best"]))
+    # The deck somebody asked for has its row too, also when it missed the cut or
+    # is one version of a family above: the page shows its lists beside this list.
+    if deck and all(d["archetype"] != deck for d in out["decks"]):
+        own = [p for p in players if deck in (p["arch"], p["family"])]
+        if own:
+            share = len(own) / field
+            hits = sum(1 for p in own if p["place"] and p["place"] <= cut)
+            out["picked"] = {
+                "archetype": deck, "name": analytics.deck_display_label(deck),
+                "in_cut": hits, "players": len(own), "share": round(share * 100, 1),
+                "by_share": round(len(in_cut) * share, 1), "more": False,
+                "best": min((p["place"] for p in own if p["place"]), default=None)}
     return out

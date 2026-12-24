@@ -45,7 +45,7 @@ async function measure(browser, viewport, mobile, deck) {
   check(`${label}: <=8 rows per group`, closed.struggles <= 8 && closed.wins <= 8, closed.struggles + '/' + closed.wins);
   check(`${label}: no inner scroll areas`, closed.scrollers === 0, closed.scrollers);
   console.log(`[${label}] scrollHeight=${height} firstSignalRowBottom=${firstRow} scrollWidth=${scrollWidth} loadMs=${loadMs}`);
-  check(`${label}: page height`, height <= (mobile ? 3600 : 3000) /* 3,000 since Best lists stands on 12 columns, all cards in view */, height);
+  check(`${label}: page height`, height <= (mobile ? 3660 /* 61 of it let the page end clear the tab bar */ : 3000) /* 3,000 since Best lists stands on 12 columns, all cards in view */, height);
   if (mobile) {
     // The head answers first (ds/SYSTEM.md): the rate, the divisions and the three actions stand above the tab bar.
     const acts = await page.evaluate(() => Math.round(document.getElementById('deck-actions').getBoundingClientRect().bottom + window.scrollY));

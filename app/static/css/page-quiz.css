@@ -1,11 +1,16 @@
 /* Quiz and quiz result: layout, and the quiz's own two colours (tokens --quiz-*). Parts are the system's. */
-/* ---------- The quiz: 6 of 12 columns, in the middle of the window ----------
-   Six and not eight: a question and four short answers fill 660 px, 888 px would be air. */
+/* ---------- The quiz: the page frame like everywhere, two columns that end together ----------
+   Start: the card and the seven types, 7 and 5. A question and your answers so far, 8 and 4.
+   Under 1024 the card stands alone, so a phone keeps its button in the first screen. */
 body[data-page="quiz"] .page { overflow-x: clip; }   /* the slide-in must not widen a phone */
-.quiz-stage { display: grid; align-items: center; min-height: calc(100vh - 220px); }
-.quiz-screen { width: 100%; max-width: calc((100% - 11 * var(--gut)) / 2 + 5 * var(--gut)); margin: 0 auto; }
-.quiz-screen.card { padding: var(--s-6); }
-@media (max-width: 1023px) { .quiz-screen { max-width: none; } }
+.quiz-stage { display: grid; align-items: start; }
+.quiz-screen { width: 100%; } .quiz-screen.card, .quiz-screen > .card:not(.quiz-aside) { padding: var(--s-6); }
+@media (min-width: 1024px) { .quiz-screen > .card { min-height: 33rem; } .quiz-intro > .quiz-bullets { flex: 1 1 auto; } .quiz-question > .quiz-step { flex: 1 1 auto; display: flex; flex-direction: column; } .quiz-step > .quiz-options { flex: 1 1 auto; } }
+@media (max-width: 1023px) { .quiz-screen > .quiz-aside { display: none; } .quiz-stage { align-items: center; min-height: calc(100vh - 220px); } }
+.quiz-aside > .ds-list { margin-inline: calc(-1 * var(--s-2)); }
+.quiz-type-mark { flex: 0 0 40px; display: flex; align-items: center; justify-content: center; height: 40px; border-radius: var(--r-ctl); background: color-mix(in srgb, var(--p-color) 16%, var(--g-0)); font-size: var(--fs-4); line-height: 1; }
+.quiz-log > li > .quiz-log-row { height: 100%; } .quiz-log-row { min-height: var(--row-sm); } .quiz-log { grid-auto-rows: minmax(var(--row-sm), 1fr); }
+.quiz-log-n { flex: 0 0 1.25rem; font-weight: var(--w-head); font-variant-numeric: tabular-nums; color: var(--ink-3); }
 .quiz-intro { background: linear-gradient(135deg, var(--purple-50), var(--orange-50)); text-align: center; animation: m-pop var(--t-move) var(--e-out); } /* ds-ok: the quiz keeps its colours */
 .quiz-mark { display: flex; justify-content: center; margin-bottom: var(--s-3); } .quiz-mark svg { animation: quiz-bob 1.2s var(--e-move) 2; } .quiz-mark.is-busy svg { animation-iteration-count: infinite; }
 @keyframes quiz-bob { 50% { transform: translateY(-6px); } }
@@ -63,7 +68,8 @@ body[data-page="quiz"] .page { overflow-x: clip; }   /* the slide-in must not wi
 .quiz-result .card-head { align-items: baseline; }
 
 .qr-hero-card { gap: var(--s-4); min-width: 0; }
-.qr-hero-headline { display: flex; align-items: center; justify-content: space-between; gap: var(--s-4); } .qr-hero-title { min-width: 0; } .qr-hero-name { overflow-wrap: anywhere; }
+/* The match stands beside the name while the name's longest word fits; else it drops under it. */
+.qr-hero-headline { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-2) var(--s-4); } .qr-hero-title { flex: 1 1 min-content; min-width: 0; } .qr-hero-name { overflow-wrap: break-word; }
 .qr-hero-fit { flex: 0 0 auto; display: flex; align-items: baseline; gap: var(--s-1); padding: var(--s-2) var(--s-3); border-radius: var(--r-ctl); background: var(--quiz-tint); color: var(--quiz-ink); } /* ds-ok: the quiz colours */
 .qr-hero-fit-num { font-size: var(--fs-5); line-height: var(--lh-5); font-weight: var(--w-num); letter-spacing: -.02em; font-variant-numeric: tabular-nums; } .qr-hero-fit-label { font-size: var(--fs-2); font-weight: var(--w-strong); }
 /* Five cards of the list, the strongest in the middle: the picture takes the height the words leave. */
@@ -79,9 +85,10 @@ body[data-page="quiz"] .page { overflow-x: clip; }   /* the slide-in must not wi
 .qr-divisions-body, .qr-alts-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gut); }
 .qr-div-row { gap: var(--s-3); } .qr-div-name { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); }
 .qr-div-stats, .qr-alt-stats { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--s-1) var(--s-3); font-size: var(--fs-1); line-height: var(--lh-2); color: var(--ink-2); } :is(.qr-div-stats, .qr-alt-stats) strong { font-size: var(--fs-2); font-weight: var(--w-head); font-variant-numeric: tabular-nums; } :is(.qr-div-stats, .qr-alt-stats) > :not([class]) strong { color: var(--ink); }
+.qr-div-bar-fill { transform-origin: left; animation: qr-grow var(--t-move) var(--e-out); } @keyframes qr-grow { from { transform: scaleX(0); } }
 .ds-track > .qr-div-masters { background: var(--div-masters-accent); } .ds-track > .qr-div-seniors { background: var(--div-seniors-accent); } .ds-track > .qr-div-juniors { background: var(--div-juniors-accent); }
 .qr-section-title { margin: 0; } .qr-alt-card { justify-content: flex-start; gap: var(--s-2); padding: var(--s-4); }
-.qr-alt-top { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s-2); } .qr-alt-top > .badge { margin-top: 2px; } .qr-alt-name { min-width: 0; overflow-wrap: anywhere; }
+.qr-alt-top { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--s-2); } .qr-alt-top > .badge { margin-top: 2px; } .qr-alt-name { flex: 1 1 min-content; min-width: 0; overflow-wrap: break-word; }
 .qr-alt-blurb { flex: 1 1 auto; margin: 0; font-size: var(--fs-2); line-height: var(--lh-2); color: var(--ink-2); }
 .qr-alt-actions { margin-top: var(--s-1); }
 /* Side column: who you are at its own height, under it the answers and the way back in; both columns end together. */
@@ -107,14 +114,26 @@ body[data-page="quiz"] .page { overflow-x: clip; }   /* the slide-in must not wi
 @media (max-width: 1023px) { .qr-side { display: contents; } .qr-side > .card { grid-column: 1 / -1; margin: 0; } .qr-side > .qr-answers { order: 9; } }
 @media (max-width: 1023px) { .qr-divisions-body, .qr-alts-grid { grid-template-columns: 1fr; gap: var(--s-2); } }
 @media (max-width: 640px) {
-  .quiz-stage { min-height: calc(100vh - 200px); align-items: start; } .quiz-screen.card { padding: var(--s-4); }
+  .quiz-stage { min-height: calc(100vh - 200px); align-items: start; } .quiz-screen.card, .quiz-screen > .card:not(.quiz-aside) { padding: var(--s-4); }
   .quiz-title { font-size: var(--fs-5); line-height: var(--lh-5); } .quiz-bullets, .quiz-options, .qr-answers-grid { grid-template-columns: 1fr; }
   .quiz-prompt { font-size: var(--fs-4); line-height: var(--lh-4); } .quiz-options { margin: var(--s-4) 0; } .quiz-option { min-height: 3.5rem; padding: var(--s-2) var(--s-3); } .quiz-progress { margin-bottom: var(--s-4); }
   .qr-alt-card { padding: var(--s-3); }
   .qr-style { margin: var(--s-2) 0 0; } .qr-style-body { padding-left: 0; padding-right: 0; } .qr-style > summary > .ds-quiet { flex: 1 1 auto; text-align: right; }
-  .qr-hero-mid { grid-template-columns: 1fr; gap: var(--s-3); } .qr-fan { min-height: 132px; } .qr-fan img { width: 76px; height: 106px; margin: -54px 0 0 -38px; transform: translate(calc(var(--k) * 46px), calc(var(--k) * var(--k) * 4px)) rotate(calc(var(--k) * 7deg)); }
+  /* Name, picture, numbers, then the buttons in the first screen; the reasons follow. */
+  .qr-hero-mid { display: contents; } .qr-why { order: 1; align-self: stretch; } .qr-fan { flex: 0 0 auto; }
+  .qr-fan { min-height: 132px; } .qr-fan img { width: 76px; height: 106px; margin: -54px 0 0 -38px; transform: translate(calc(var(--k) * 46px), calc(var(--k) * var(--k) * 4px)) rotate(calc(var(--k) * 7deg)); }
   .qr-hero-card { gap: var(--s-3); } .qr-hero-actions > .qr-list-link { flex: 1 0 100%; } .qr-hero-actions > .quiz-cta { flex: 1 0 100%; }
   .quiz-result .card-head { flex-direction: column; gap: 0; margin-bottom: var(--s-3); } .qr-divisions .card-head h2 { text-wrap: balance; }
 }
+@media (max-width: 389px) { .qr-hero-card { gap: var(--s-2); } .qr-fan { min-height: 112px; } } /* the main button still clears the tab bar */
 @media (prefers-reduced-motion: reduce) { .quiz-sparkle span, .quiz-loading-spinner span { animation: none; } .quiz-step.quiz-anim-in, .quiz-step.quiz-anim-back { animation: m-fade 100ms linear !important; } }
-@media (min-width: 1024px) { .qr-answers .ds-acc > summary::after { transform: rotate(-90deg); } } /* here it opens a panel, not a fold */
+@media (min-width: 1024px) {
+  .quiz-result:not(.has-answers) .qr-answers .ds-acc > summary::after { transform: rotate(-90deg); } /* here it opens a panel, not a fold */
+  /* The ten answers stand open in a card of their own under the other decks, five in a line. */
+  .has-answers .qr-side { display: contents; } .has-answers .qr-side > .qr-personality { grid-column: span 4; }
+  .has-answers .qr-side > .qr-answers { order: 9; grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) auto; padding-block: var(--s-3) var(--s-4); }
+  .has-answers .qr-answers > .ds-acc { grid-area: 1 / 1 / 2 / 3; } .has-answers .qr-answers > .qr-actions { grid-area: 1 / 2; align-self: start; margin-top: var(--s-1); z-index: var(--z-cell); }
+  .has-answers .qr-answers .ds-acc > summary { margin-right: 7rem; } .has-answers .qr-answers .ds-acc-body { padding-block: var(--s-1) 0; }
+  .has-answers .qr-answers-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--s-3) var(--s-4); }
+  .has-answers .qr-answer-chip { justify-content: flex-start; gap: 0; padding: 0; background: none; } .has-answers .qr-answer-a { align-items: flex-start; }
+}

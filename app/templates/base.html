@@ -37,7 +37,7 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='css/loading.css') }}?v={{ static_v }}" />
   {% endset %}{{ one_css(sheets) }}
 </head>
-<body data-page="{{ page or '' }}"{% if scope_off or page in ('settings', 'changelog', '') or not page %} data-scope="off"{% endif %}>
+<body data-page="{{ page or '' }}"{% if scope_off or page in ('settings', 'changelog', '') or not page %} data-scope="off"{% endif %}{% if offline_on %} data-offline="1"{% endif %}>
   <a class="skip-link" href="#main">Skip to content</a>
   <header class="topbar">
     <div class="brand">
@@ -89,6 +89,7 @@
       <a href="/" class="navlink {% if page == 'dashboard' %}active{% endif %}">Dashboard</a>
       <a href="/decks" class="navlink {% if page == 'decks' %}active{% endif %}">Decks</a>
       <a href="/players" class="navlink {% if page == 'players' %}active{% endif %}">Players</a>
+      <a href="/top" class="navlink {% if page == 'top' %}active{% endif %}">Top cut</a>
       <a href="/matches" class="navlink {% if page == 'matches' %}active{% endif %}">Matches</a>
       <a href="/compare" class="navlink {% if page == 'compare' %}active{% endif %}">Compare</a>
       <a href="/quiz" class="navlink navlink-fun {% if page == 'quiz' %}active{% endif %}">
@@ -201,7 +202,7 @@
       <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
       <span>Decks</span>
     </a>
-    <a href="/players" class="mobile-nav-item {% if page in ('players', 'matches') %}active{% endif %}" aria-label="Players and matches">
+    <a href="/players" class="mobile-nav-item {% if page in ('players', 'matches', 'top') %}active{% endif %}" aria-label="Players, matches and top cut">
       <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
       <span>Players</span>
     </a>

@@ -33,7 +33,7 @@
     <header class="card qr-personality">
       <div id="qr-personality"></div>
     </header>
-    <!-- Answers panel: beside the deck on a wide screen, last on a phone -->
+    <!-- Your answers: the last card, open on a wide screen where the page stays short -->
     <section class="card qr-answers">
       <details class="ds-acc">
         <summary class="qr-answers-summary">Your quiz answers</summary>
@@ -67,7 +67,7 @@
       <div class="muted">Loading…</div>
     </div>
     <div class="qr-modal-foot">
-      <button class="btn btn-primary" id="qr-modal-copy" type="button">Copy PTCG Live text</button>
+      <button class="btn btn-primary" id="qr-modal-copy" type="button">Copy list <span class="btn-sub">for TCG Live</span></button>
       <button class="btn" id="qr-modal-download" type="button">Download .txt</button>
     </div>
   </div>
@@ -75,7 +75,7 @@
 
 <!-- Shown only when the browser will not copy -->
 <div class="sheet-backdrop" id="sheet-backdrop" hidden></div>
-<!-- Wide screens: the ten answers open at the side, so the card beside the fold keeps its height -->
+<!-- Wide screens, when the open answers would make the page too long: they open at the side -->
 <div class="sheet" id="qr-answers-sheet" role="dialog" aria-modal="true" aria-labelledby="qr-answers-title" data-scope="none" hidden>
   <div class="sheet-head">
     <h2 class="sheet-title" id="qr-answers-title" tabindex="-1">Your quiz answers</h2>

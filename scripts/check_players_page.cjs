@@ -30,7 +30,7 @@ function check(name, ok, detail) {
   await page.waitForTimeout(800);
   const rows = await page.locator('#players-table tbody tr[data-id]').count();
   const height = await page.evaluate(() => document.documentElement.scrollHeight);
-  check('players: 50 rows on first paint', rows === 50, rows);
+  check('players: 40 rows on first paint', rows === 40, rows);
   check('players: scrollHeight <= 4000 at 390', height <= 4000, height);
   const badLinks = await page.evaluate(() => [...document.querySelectorAll('#players-table tbody tr[data-id]')]
     .filter(tr => { const a = tr.querySelector('a.player-link'); return !a || !a.getAttribute('href').startsWith('/players/'); }).length);
@@ -40,7 +40,7 @@ function check(name, ok, detail) {
     await page.click('#players-more');
     await page.waitForTimeout(300);
     const after = await page.locator('#players-table tbody tr[data-id]').count();
-    check('players: #players-more adds exactly 50 rows', after === 100, after);
+    check('players: #players-more adds exactly 40 rows', after === 80, after);
   } else {
     console.log('NOTE: fewer than 51 players in dev, #players-more hidden');
   }
@@ -59,7 +59,7 @@ function check(name, ok, detail) {
   const searchPh = await page.getAttribute('#players-search', 'placeholder');
   check('players: search placeholder', searchPh === 'Player name', searchPh);
   const mode = await page.locator('#players-mode .seg-btn').allInnerTexts();
-  check('players: Standings / Matches toggle', mode.join('|') === 'Standings|Matches', mode.join('|'));
+  check('players: Standings, Matches, Top cut', mode.join('|') === 'Standings|Matches|Top cut', mode.join('|'));
   await page.click('#players-mode [data-mode="matches"]');
   // v4: phones get the shared match row (a list), desktop keeps the table.
   const MROWS = '#matches-list .mrow, #matches-table tbody tr:not(.match-group)';
@@ -106,6 +106,16 @@ function check(name, ok, detail) {
   await page.waitForSelector('a.insight-open', { timeout: 60000 });
   const open = await page.evaluate(() => [...document.querySelectorAll('a.insight-open')].map(a => a.getAttribute('href')));
   check('dashboard: a.insight-open links to decks', open.length > 0 && open.every(h => h.startsWith('/decks/')), open.length);
+
+  // A record belongs to one deck or one person; for more, the names to pick from and all their matches.
+  const names = await page.evaluate(async () => (await (await fetch('/api/players?group=1&division=masters&name=a')).json()).data.map(g => g.name));
+  const first = names[0].split(' ')[0], single = names.find(n => names.filter(x => x.toLowerCase().includes(n.toLowerCase())).length === 1);
+  await page.goto(base + '/matches?division=masters&q=' + encodeURIComponent(first), { waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('#matches-total .ma-names', { timeout: 60000 });
+  check('matches: several people, no record, names to pick', await page.locator('#matches-total .ma-rate').count() === 0 && await page.locator('.ma-names .btn').count() > 1 && await page.locator(MROWS).count() > 0, first);
+  await page.goto(base + '/matches?division=masters&q=' + encodeURIComponent(single), { waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('#matches-total', { state: 'visible', timeout: 60000 });
+  check('matches: one person has a record', (await page.evaluate(async q => (await (await fetch('/api/players?group=1&division=masters&name=' + encodeURIComponent(q))).json()).data.length, single)) === 1 ? await page.locator('#matches-total .ma-rate').count() === 1 : await page.locator('#matches-total .ma-names').count() === 1, single);
 
   check('no page errors', errors.length === 0, errors.join(' | '));
   await browser.close();

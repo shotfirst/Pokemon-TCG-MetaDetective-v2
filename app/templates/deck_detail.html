@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}{{ display_name or archetype }} · MetaDetective{% endblock %}
+{% block title %}{{ 'Players without a list' if archetype == 'Unknown' else display_name or archetype }} · MetaDetective{% endblock %}
 {% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/page-deck.css') }}?v={{ static_v }}" /><link rel="stylesheet" href="{{ url_for('static', filename='css/page-deck-build.css') }}?v={{ static_v }}" /><link rel="stylesheet" href="{{ url_for('static', filename='css/page-matchups.css') }}?v={{ static_v }}" /><link rel="stylesheet" href="{{ url_for('static', filename='css/page-deck-cards.css') }}?v={{ static_v }}" /><link rel="stylesheet" href="{{ url_for('static', filename='css/page-deck-best.css') }}?v={{ static_v }}" />{% endblock %}
 {% block content %}
 {% import '_skeleton.html' as sk %}
@@ -10,11 +10,12 @@
   <div class="dvh-left"><img class="ds-art ds-art--lg dvh-card-img" id="dvh-card-img" width="245" height="342" fetchpriority="high" alt="" aria-hidden="true" /></div>
   <div class="ds-ent-text dvh-center">
     <a class="back-link dvh-back" href="/decks?chip=all"><svg class="dvh-back-chev" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4L6 8l4 4"/></svg>All decks<span class="dvh-back-pos" id="deck-position"></span></a>
-    <h1 class="ds-h1 dvh-archetype" id="deck-title">{{ display_name or archetype }}</h1>
+    <h1 class="ds-h1 dvh-archetype" id="deck-title">{{ 'Players without a list' if archetype == 'Unknown' else display_name or archetype }}</h1>
     <p class="disambig" id="deck-alias" hidden></p>
     <p class="dvh-sub" id="deck-summary"><span class="skeleton dvh-skel"></span></p>
     <p class="dvh-sample" id="deck-sample">&nbsp;</p>
     <p class="record-line" id="record-line">&nbsp;</p>
+    <p class="deck-beats" id="deck-beats">&nbsp;</p>
   </div>
   <div class="ds-ent-nav dvh-right">
     <button class="ds-tile deck-nav-card deck-nav-card--prev" id="deck-prev-btn" type="button" aria-label="Previous deck" disabled>
@@ -83,6 +84,12 @@
   <div class="rounds" id="rounds-strip"><div class="rounds-head"><h3>Your rounds</h3></div><span class="skel-row rounds-skel"></span></div>
   <div id="signals-body">{{ sk.rows(12, 'sk-signals') }}</div>
 </section>
+<script>/* Before the first frame: on a phone the rates by division stand under the matchups. */
+(function () {
+  var block = document.getElementById('record-block'), say = document.getElementById('deck-say'), under = document.getElementById('matchup-signals');
+  var phone = window.matchMedia('(max-width: 640px)'), place = function () { (phone.matches ? under : say).appendChild(block); };
+  place(); if (phone.addEventListener) phone.addEventListener('change', place);
+})();</script>
 
 <section class="card ds-c5" id="build-section">
   <div class="card-head">
@@ -156,7 +163,7 @@
 <section class="card ds-c6" id="deck-details">
   <details id="deck-details-details">
     <summary>The full numbers</summary>
-    <p class="muted card-sub">Where players finished and what the deck is made of.</p>
+    <p class="muted card-sub">Where players finished and what the deck is made of. The cut is the top 32 of each division.</p>
     <div class="stat-grid" id="deck-stat-grid"></div>
     <div class="deck-viz-grid">
       <div class="viz-tile" id="viz-standings-tile">
@@ -317,7 +324,7 @@
       <button type="button" class="seg-btn is-active" data-field="1">Day 1 field</button>
       <button type="button" class="seg-btn" data-field="2">Day 2 field</button>
     </div>
-    <select id="round-event-size" class="select" aria-label="Event size"><option value="avg">Average event</option></select>
+    <select id="round-event-size" class="select" aria-label="Event size"><option value="avg">Average</option></select>
   </div>
 </div>
 
@@ -362,7 +369,7 @@
         <button class="seg-btn" data-mode="gallery">Gallery</button>
       </div>
       <button class="btn btn-sm btn-ghost" id="individual-card-view" type="button">Card view</button>
-      <button class="btn btn-sm btn-ghost" id="copy-individual-btn" type="button" hidden disabled>Copy</button>
+      <button class="btn btn-sm btn-ghost" id="copy-individual-btn" type="button" hidden disabled>Copy list</button>
       <button class="btn btn-sm btn-ghost" id="download-individual-btn" type="button" hidden disabled>Save image</button>
     </div>
   </div>

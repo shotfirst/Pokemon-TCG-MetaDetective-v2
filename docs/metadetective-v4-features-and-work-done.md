@@ -11,14 +11,16 @@
 | Copy best list, Best 5 lists, Edit | Top of each deck page | Which 60 should I play? |
 | Best placed or Most alike | Best lists, deck page | What did the winners run, and what do lists agree on? |
 | Cards that differ, and real rounds | Best lists | Where do they differ, and who did that player beat? |
-| Top 8, 32, 64 or 128 | Top 128 page, linked from Players | Which decks made the cut? |
-| Start your list | Deck page | What goes in my own 60? |
-| Pin deck | Deck page | How does my deck stand on Dashboard, Decks, Players, Matches and Compare? |
+| Top 8, 16, 32, 64 or 128 | Top cut page, linked from Players and each deck page | Which decks made the cut? A smaller division opens on a smaller cut |
+| Start your list | Deck page | What goes in my own 60? Tiles, count and copied text are the same cards. At 60, + asks which card to take out |
+| Pin deck | Deck page, or one tap in Find a deck | How does my deck stand on Dashboard, Decks, Players, Matches and Compare? |
 | Deck names and pictures | Across the site | Takes me to that deck. A name with a win rate opens the matchup |
 | Your 9 rounds | Your matchups, deck page | Who will I meet, and how many wins is usual? |
 | Latest winners | Top of Players | Who won, and with what? |
 | Answer first | Compare and Matches | What is the difference? What is this deck's record? |
-| Find a deck or player | Top bar, or press / | Where is it? |
+| Beats and loses to | Top card of a deck page on a phone | Which matchups are good and bad? |
+| Usual win rate per round | Player page | Was that round expected or an upset? |
+| Find a deck or player | Top bar, or press / | Where is it, and what beats it? |
 | Two decks side by side | Tick two on Decks | Which one is better? |
 | Lists side by side | Deck page, Lists from other events and divisions | How do Day 2 lists differ? |
 
@@ -54,6 +56,7 @@
 
 | Measure | Before | After |
 |---|---|---|
+| First numbers on a simulated slow phone | 3.8 to 4.3 s | 2.1 to 2.7 s on five pages |
 | First call for a popular deck after a restart | 0.4 to 1.8 s | Under 0.1 s |
 | Dragapult deck data | 930 KB | 137 KB |
 | Script sent to a phone | 233 KB | 155 KB |

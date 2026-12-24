@@ -1,14 +1,14 @@
-/* Settings, changelog, 404 and 500: tool pages, 8 of 12 columns, centred.
+/* Settings and changelog: the whole page frame, 5 and 7. 404 and 500: 8 of 12 columns, centred.
    Layout only; cards, rows, tiles, notes and buttons come from system.css. */
 
-.tool-col { display: flex; flex-direction: column; gap: var(--gut); width: 100%; min-width: 0; margin-inline: auto; }
+.tool-page, .tool-col { display: flex; flex-direction: column; gap: var(--gut); width: 100%; min-width: 0; margin-inline: auto; }
 @media (min-width: 1024px) { .tool-col { width: calc((100% - 11 * var(--gut)) * 2 / 3 + 7 * var(--gut)); } }
-.tool-col > * { margin: 0; }
-.tool-col .ds-pagehead > .btn { flex: 0 0 auto; }
-.tool-col .hero { padding: 0; min-width: 0; }
+.tool-page > *, .tool-col > * { margin: 0; }
+:is(.tool-page, .tool-col) .ds-pagehead > .btn { flex: 0 0 auto; }
+:is(.tool-page, .tool-col) .hero { padding: 0; min-width: 0; }
 @media (max-width: 640px) {
-  .tool-col .ds-pagehead { flex-direction: row; flex-wrap: wrap; align-items: center; }
-  .tool-col .ds-pagehead > .hero { flex: 1 1 160px; }
+  :is(.tool-page, .tool-col) .ds-pagehead { flex-direction: row; flex-wrap: wrap; align-items: center; }
+  :is(.tool-page, .tool-col) .ds-pagehead > .hero { flex: 1 1 160px; }
 }
 
 /* ---------- Data health ---------- */
@@ -20,13 +20,29 @@
 .health-rest { font-size: var(--fs-2); line-height: var(--lh-2); color: var(--ink-2); }
 #data-summary .sk-stat { margin: 0; }
 #data-health-card .card-head p { margin: var(--s-1) 0 0; }
-/* The verdict and the four counts share the card, half each. */
+/* From 900 px the verdict and the four counts share the card, half each. */
 @media (min-width: 900px) {
   #data-summary-card { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--gut); align-content: start; }
   #data-summary-card > .card-head { grid-column: 1 / -1; }
   #data-summary-card > .health-verdict { margin: 0; align-self: center; }
-  #data-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+#data-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+/* The verdict 5 and the counts 7, then the events in two columns, newest first down each. */
+@media (min-width: 1280px) {
+  #data-summary-card { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
+  #data-summary { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (min-width: 1280px) {
+  .health-list > .is-coltop::before { content: none; }
+  .health-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(var(--rows), auto); grid-auto-flow: column; column-gap: calc(var(--gut) * 2 - var(--s-2) * 2); }
+}
+/* The log beside the set codes, as high as they are; alone it takes the line. */
+#scrape-log-card:has(+ [style*="none"]) { grid-column: 1 / -1; }
+@media (min-width: 1024px) { #scrape-log-card .log-viewer { flex: 1 1 0; min-height: 10rem; max-height: none; } }
+#set-code-gap-card .card-head p { margin: var(--s-1) 0 0; max-width: 75ch; }
+@media (min-width: 641px) { #set-code-gap-card .card-head { flex-wrap: nowrap; } #set-code-gap-card .card-head > .btn { flex: 0 0 auto; } }
+#scrape-log-card .log-viewer { background: var(--fill-2); color: var(--ink-2); }
+@media (max-width: 1023px) { #scrape-log-card .log-viewer { max-height: 10rem; } }
 /* Name 5, bar and count 6: the bar takes what the words leave, so no row has a gap in its middle. */
 .health-list { margin-inline: calc(-1 * var(--s-2)); }
 .health-row { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr) 6.5rem; gap: var(--s-1) var(--gut); align-items: center; }
@@ -36,8 +52,9 @@
 .health-bar { flex: 1 1 0; min-width: 0; }
 .health-num { flex: 0 0 12.5rem; }
 .health-state { display: flex; justify-content: flex-end; }
-.health-archived { margin: var(--s-3) 0 0; font-size: var(--fs-1); }
-@media (min-width: 641px) and (max-width: 1279px) {
+.health-archived { margin-top: var(--s-3); } .health-archived > summary { color: var(--ink-2); } .health-archived > .ds-list { margin: 0 calc(-1 * var(--s-2)); padding-bottom: 0; }
+.health-lists { flex: 0 0 auto; font-size: var(--fs-1); line-height: var(--lh-1); color: var(--ink-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+@media (min-width: 641px) {
   /* A narrow column: the bar stands under its count, the name keeps one line. */
   .health-row { grid-template-columns: minmax(0, 1fr) minmax(12.5rem, .9fr) 6rem; column-gap: var(--s-3); }
   .health-count { flex-direction: column-reverse; align-items: stretch; gap: var(--s-1); } .health-bar, .health-num { flex: 0 0 auto; }
@@ -46,15 +63,16 @@
   /* The name has the line for itself; the dates and the state share the next one. */
   .health-row { grid-template-columns: minmax(0, 1fr) auto; min-height: var(--row-lg); padding-block: var(--s-2); }
   .health-row > .ds-row-main { display: contents; }
+  .health-row .ds-row-note { min-width: 0; } .health-date, .health-checked { white-space: normal; }
   .health-name { grid-column: 1 / -1; } .health-state { grid-column: 2; grid-row: 2; }
   .health-count { grid-column: 1 / -1; grid-row: 3; } .health-num { text-align: right; }
 }
 @media (max-width: 640px) {
-  #data-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .health-verdict { min-height: 112px; } .health-say { text-wrap: wrap; } /* the first line runs across, no strip of air beside three short ones */
 }
 
 /* ---------- Operator tools ---------- */
+.operator-locked .ds-note { flex-wrap: wrap; } .operator-locked .ds-quiet { margin: var(--s-3) 0 0; }
 .operator-tools > summary.card { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s-3); min-height: var(--row-lg); padding-block: var(--s-3); list-style: none; cursor: pointer; transition: box-shadow var(--t-fast) var(--e-out); }
 .operator-tools > summary::-webkit-details-marker { display: none; }
 .operator-tools > summary:hover { box-shadow: var(--el-2); }
@@ -63,7 +81,7 @@
 .operator-note { font-size: var(--fs-2); line-height: var(--lh-2); color: var(--ink-3); }
 .operator-tools[open] > summary { margin-bottom: var(--gut); }
 .operator-tools .card { margin: 0 0 var(--gut); }
-.operator-tools .card:last-child { margin-bottom: 0; }
+.operator-tools .card:last-child, .operator-open > .card { margin-bottom: 0; } .operator-open { margin-bottom: var(--gut); }
 .operator-tools .card-head p { margin: var(--s-1) 0 0; }
 .operator-tools .btn:disabled:active { transform: none; }
 .operator-tools .add-row { margin-block: var(--s-3); }
@@ -92,9 +110,13 @@
   #tournaments-table td:last-child { padding-top: var(--s-2); }
 }
 
-/* ---------- Changelog: version and date in 2 of 8 columns, the text in 6 ---------- */
-.changelog-feed.card { display: block; width: 100%; max-width: none; margin: 0; padding-block: 0; }
-.changelog-feed > .changelog-entry { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 6fr); gap: var(--s-4); padding: var(--s-5) 0; margin: 0; }
+/* ---------- Changelog: the text in 7 columns, lines of 60 to 75 characters; every version beside it ---------- */
+.changelog-feed.card { display: block; max-width: none; padding-block: 0; }
+.changelog-feed > .changelog-entry { display: grid; grid-template-columns: 8.5rem minmax(0, 1fr); gap: var(--s-4); padding: var(--s-5) 0; margin: 0; scroll-margin-top: 64px; }
+.changelog-nav { align-self: start; } .changelog-nav .ds-list { margin-inline: calc(-1 * var(--s-2)); }
+.cl-nav-v { flex: 0 0 3rem; font-weight: var(--w-head); font-variant-numeric: tabular-nums; } .cl-nav-d { flex: 0 0 auto; font-size: var(--fs-1); color: var(--ink-3); white-space: nowrap; }
+@media (min-width: 1024px) { .changelog-nav { position: sticky; top: calc(56px + var(--gut)); } }
+@media (max-width: 1023px) { .changelog-grid > .changelog-nav { display: none; } }
 .changelog-feed > .changelog-entry + .changelog-entry { border-top: 1px solid var(--line); }
 .changelog-entry > .cl-body { display: contents; }
 .changelog-entry > .cl-version-pill { grid-column: 1; grid-row: 1; justify-self: start; align-self: start; min-width: 56px; background: var(--fill); color: var(--ink); }
@@ -110,10 +132,9 @@
 .cl-tech > summary:hover { background: var(--hover); }
 .cl-tech > summary:active { background: var(--press); }
 .cl-tech .cl-list { overflow-wrap: anywhere; }
-.tool-col .back-link { display: inline-flex; align-self: flex-start; align-items: center; min-height: var(--h-sm); margin-block: calc(-1 * var(--s-3)) calc(-1 * var(--s-4)); }
-@media (max-width: 640px) { .tool-col .back-link { margin-block: -4px -8px; } }
-@media (max-width: 1279px) { .changelog-feed > .changelog-entry { grid-template-columns: 128px minmax(0, 1fr); } }
-@media (max-width: 640px) {
+:is(.tool-page, .tool-col) .back-link { display: inline-flex; align-self: flex-start; align-items: center; min-height: var(--h-sm); margin-block: calc(-1 * var(--s-3)) calc(-1 * var(--s-4)); }
+@media (max-width: 640px) { :is(.tool-page, .tool-col) .back-link { margin-block: -4px -8px; } }
+@media (max-width: 640px), (min-width: 1024px) and (max-width: 1279px) {
   .changelog-feed > .changelog-entry { grid-template-columns: auto minmax(0, 1fr); gap: var(--s-2) var(--s-3); padding: var(--s-4) 0; }
   .changelog-entry > .cl-version-pill { align-self: center; }
   .changelog-entry .cl-meta { grid-column: 2; grid-row: 1; margin: 0; flex-direction: row; flex-wrap: wrap; align-items: center; }
@@ -175,3 +196,4 @@
   #tournaments-table tr:not(:has(td:nth-child(7))), #tournaments-table tr:not(:has(td:nth-child(7))) td { display: block; }
 }
 @media (max-width: 640px) { .operator-tools .card-head > .btn { width: 100%; } }
+#set-code-gap-card code { overflow-wrap: anywhere; }

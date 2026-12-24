@@ -32,13 +32,20 @@
 .finder-h span { font-weight: 400; color: var(--ink-3); }
 .finder-row { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 4px 8px; margin: 0 -8px; border-radius: var(--r-ctl); color: var(--ink); text-decoration: none; }
 .finder-row:hover { text-decoration: none; }
+button.finder-row { box-sizing: border-box; width: calc(100% + 16px); border: 0; background: none; font: inherit; text-align: left; cursor: pointer; }
+/* A deck and its pin: the row opens the deck, only the pin pins. */
+.finder-item { display: flex; align-items: center; gap: 4px; margin: 0 -8px; }
+.finder-item > .finder-row { flex: 1 1 auto; min-width: 0; margin: 0; }
+.finder-pin { color: var(--ink-3); }
 .finder-row.is-active { background: var(--sel-bg); box-shadow: var(--ring-sel); }
 .finder-row:active { background: var(--press); }
 .finder-row .arch-thumb { flex: 0 0 28px; width: 28px; height: 40px; margin: 0; border-radius: var(--r-art); object-fit: cover; }
 .finder-flag { flex: 0 0 28px; font-size: var(--fs-4); line-height: var(--lh-4); text-align: center; }
-.finder-text { display: flex; flex-direction: column; min-width: 0; }
+.finder-text { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; }
 .finder-name { font-size: var(--fs-2); font-weight: 600; line-height: var(--lh-2); overflow-wrap: anywhere; }
 .finder-line { font-size: var(--fs-1); line-height: var(--lh-1); color: var(--ink-3); font-variant-numeric: tabular-nums; }
+/* What costs the deck most, or your deck's rate: one line, its place kept while it loads. */
+.finder-cost { min-height: var(--lh-1); overflow: hidden; color: var(--ink-2); text-overflow: ellipsis; white-space: nowrap; }
 .finder-none { margin: 0; padding: 8px 0; font-size: var(--fs-2); color: var(--ink-3); }
 .finder-all { margin-top: var(--s-2); }
 

@@ -2310,14 +2310,14 @@ def _matchup_matrix_uncached(division, min_matches, top_n, merge_families,
     from .deck_signals import exact_rate, matchup_calls
     shares = {s["archetype"]: s.get("usage_share") or 0 for s in stats}
     shown = {s["archetype"]: s.get("display_name") for s in stats}
-    tallies: dict = {a: {} for a in top}
+    tallies: dict = {a: {} for a in shares}
     for arch1, arch2, outcome, _n, n in pair_rows:
         a1, a2 = _label(arch1), _label(arch2)
         if not n or outcome not in slots or a1 == a2:
             continue
         mine, theirs = slots[outcome]
         for a, b, field in ((a1, a2, mine), (a2, a1, theirs)):
-            if a in tallies and b in shares:
+            if a in shares and b in shares:
                 m = tallies[a].setdefault(b, {"wins": 0, "losses": 0, "ties": 0})
                 m[field] += n
 
@@ -2328,6 +2328,12 @@ def _matchup_matrix_uncached(division, min_matches, top_n, merge_families,
                 for b, m in tallies[deck].items()]
         return {side: [{**r, "rate": round(r["rate"], 1)} for r in got]
                 for side, got in matchup_calls(rows).items()}
+
+    # The one matchup that costs each deck most, for every deck and not only the
+    # grid's: the finder says it (/api/matchup-costs). None: no clear one.
+    calls = {a: _calls(a) for a in shares}
+    costs = {a: ({k: c["losses"][0][k] for k in ("name", "display_name", "rate", "games")}
+                 if c["losses"] else None) for a, c in calls.items()}
 
     matrix = []
     for a1 in top:
@@ -2361,7 +2367,7 @@ def _matchup_matrix_uncached(division, min_matches, top_n, merge_families,
             "card_category": hints[a][1],
             "opp_share": _by_name[a].get("usage_share") if _list_on else None,
             "win_rate": _by_name[a].get("win_rate") if _list_on else None,
-            "calls": _calls(a),
+            "calls": calls[a],
         }
         for a in top
     ]
@@ -2370,6 +2376,7 @@ def _matchup_matrix_uncached(division, min_matches, top_n, merge_families,
     return {
         "archetypes": archetype_entries,
         "matrix": matrix,
+        "costs": costs,
         "rounds": {str(d): n for d, n in division_rounds(division, tournament_ids).items()},
         "field_rates": _deck_field_rates(
             (row[:4] for row in pair_rows),

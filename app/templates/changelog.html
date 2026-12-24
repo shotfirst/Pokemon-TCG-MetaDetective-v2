@@ -2,7 +2,7 @@
 {% block title %}Changelog · MetaDetective{% endblock %}
 {% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/page-settings.css') }}?v={{ static_v }}" />{% endblock %}
 {% block content %}
-<div class="tool-col">
+<div class="tool-page">
 <a class="back-link" href="/" onclick="if (document.referrer.indexOf(location.origin + '/') === 0 &amp;&amp; history.length > 1) { history.back(); return false; }">&larr; Back</a>
 <div class="ds-pagehead">
 <section class="hero">
@@ -11,8 +11,9 @@
 </section>
 </div>
 
-<div class="changelog-feed card">
-  <article class="changelog-entry">
+<div class="ds-grid changelog-grid">
+<div class="changelog-feed card ds-c7">
+  <article class="changelog-entry" id="v4-0-0">
     <div class="cl-version-pill">v4.0.0</div>
     <div class="cl-body">
       <div class="cl-meta">
@@ -22,19 +23,20 @@
       <h2 class="cl-title">Copy a winning list, see who made the cut, and plan your nine rounds</h2>
       <ul class="cl-lead">
         <li><strong>Copy a list for TCG Live.</strong> On any <a href="/decks">deck page</a>, press Copy best list. It names whose list you get. Best 5 lists and Edit sit beside it.</li>
-        <li><strong>See who made the top 128.</strong> <a href="/top">Top 128</a> shows which decks took those places at an event. Pick top 8, 32, 64 or 128.</li>
+        <li><strong>See who made the cut.</strong> <a href="/top">Top cut</a> shows which decks took the top places at an event. Pick top 8, 16, 32, 64 or 128. Smaller divisions open on a smaller cut.</li>
         <li><strong>Compare the best lists.</strong> On a <a href="/decks">deck page</a>, Best lists shows Best placed or Most alike, the cards that differ, and the rounds of the list you pick.</li>
       </ul>
       <details class="cl-tech">
         <summary>More in this release</summary>
       <ul class="cl-list">
-        <li><strong>Build your 60.</strong> Start your list, on each <a href="/decks">deck page</a>, begins with the shared cards. Fill the open slots, then copy or share.</li>
-        <li><strong>Pin your deck once.</strong> Press Pin deck on its page. It is then marked on the <a href="/">Dashboard</a>, Decks, Players, <a href="/matches">Matches</a> and <a href="/compare">Compare</a>.</li>
+        <li><strong>Build your 60.</strong> Start your list, on each <a href="/decks">deck page</a>, begins with the shared cards. Fill the open slots, then copy or share. At 60 cards, press + and pick the card to take out.</li>
+        <li><strong>Pin your deck in one tap.</strong> Use the pin in Find a deck, or on the deck's page. It is then marked on the <a href="/">Dashboard</a>, Decks, Players, <a href="/matches">Matches</a> and <a href="/compare">Compare</a>.</li>
         <li><strong>Open a deck from its name.</strong> Deck names and pictures lead to the deck. On the <a href="/">matchup board</a>, press a number to see that matchup.</li>
         <li><strong>Plan your nine rounds.</strong> Your matchups, on each <a href="/decks">deck page</a>, shows about how many wins to expect and the usual range.</li>
         <li><strong>Find the latest winners.</strong> They lead the <a href="/players">Players page</a>, event by event.</li>
         <li><strong>Read the answer first.</strong> <a href="/compare">Compare</a> opens with the biggest difference between two divisions. <a href="/matches">Matches</a> shows a deck's record above its matches.</li>
-        <li><strong>Search from any page.</strong> Find a deck or player sits in the top bar. Press / on a keyboard.</li>
+        <li><strong>Search from any page.</strong> Find a deck or player sits in the top bar. Each deck shows the matchup that costs it most. Press / on a keyboard.</li>
+        <li><strong>See when a round was an upset.</strong> A player's page shows how often that deck usually wins each matchup, and marks the rounds that went the other way.</li>
         <li><strong>Put two side by side.</strong> Tick two decks on <a href="/decks">Decks</a>. On a deck page, open Lists from other events and divisions to set lists side by side.</li>
         <li><strong>Trust the numbers more.</strong> Lists with two prints of a card are being repaired over several hours. On <a href="/decks">deck pages</a>, trend arrows, card effects and version winners need stronger proof. Off meta picks do too.</li>
         <li><strong>One design, steadier pages.</strong> Cards, buttons and tables now match on every page. A popular <a href="/decks">deck page</a> loads much faster after a restart.</li>
@@ -44,7 +46,7 @@
     </div>
   </article>
 
-  <article class="changelog-entry">
+  <article class="changelog-entry" id="v3-2-0">
     <div class="cl-version-pill">v3.2.0</div>
     <div class="cl-body">
       <div class="cl-meta">
@@ -72,7 +74,7 @@
     </div>
   </article>
 
-  <article class="changelog-entry">
+  <article class="changelog-entry" id="v3-1-1">
     <div class="cl-version-pill">v3.1.1</div>
     <div class="cl-body">
       <div class="cl-meta">
@@ -99,7 +101,7 @@
     </div>
   </article>
 
-  <article class="changelog-entry">
+  <article class="changelog-entry" id="v3-1">
     <div class="cl-version-pill">v3.1</div>
     <div class="cl-body">
       <div class="cl-meta">
@@ -126,7 +128,7 @@
     </div>
   </article>
 
-  <article class="changelog-entry">
+  <article class="changelog-entry" id="v3-0">
     <div class="cl-version-pill">v3.0</div>
     <div class="cl-body">
       <div class="cl-meta">
@@ -155,7 +157,7 @@
     </div>
   </article>
 
-  <article class="changelog-entry">
+  <article class="changelog-entry" id="v2-5">
     <div class="cl-version-pill">v2.5</div>
     <div class="cl-body">
       <div class="cl-meta">
@@ -164,7 +166,7 @@
       </div>
       <h2 class="cl-title">Deck detail hero, gallery view, and per-player filtering</h2>
       <ul class="cl-lead">
-        <li>See <a href="/decks">decklists as card art</a> and export them to PTCG Live.</li>
+        <li>See <a href="/decks">decklists as card art</a> and export them to TCG Live.</li>
         <li><a href="/players">Filter players</a> by country.</li>
       </ul>
       <details class="cl-tech">
@@ -174,14 +176,14 @@
         <li><strong>Gallery view</strong> — switch between list and gallery (card-art grid) on consensus and individual decklists.</li>
         <li><strong>Prev / Next deck navigation</strong> — navigate through decks ranked by meta share without going back to the decks list.</li>
         <li><strong>Per-player decklist selector</strong> — pick any player from the dropdown to see their exact submitted decklist.</li>
-        <li><strong>PTCG Live export</strong> — copy or export any decklist in PTCG Live import format.</li>
+        <li><strong>TCG Live export</strong> — copy or export any decklist in TCG Live import format.</li>
         <li><strong>Country filter</strong> — filter the players table by country using the new country dropdown, with flags.</li>
       </ul>
       </details>
     </div>
   </article>
 
-  <article class="changelog-entry">
+  <article class="changelog-entry" id="v2-0">
     <div class="cl-version-pill">v2.0</div>
     <div class="cl-body">
       <div class="cl-meta">
@@ -208,7 +210,7 @@
     </div>
   </article>
 
-  <article class="changelog-entry">
+  <article class="changelog-entry" id="v1-0">
     <div class="cl-version-pill">v1.0</div>
     <div class="cl-body">
       <div class="cl-meta">
@@ -234,6 +236,20 @@
     </div>
   </article>
 
+</div>
+<nav class="card ds-c5 changelog-nav" aria-labelledby="cl-nav-h">
+  <div class="card-head"><h2 id="cl-nav-h">All versions</h2></div>
+  <ol class="ds-list">
+    <li><a class="ds-row" href="#v4-0-0"><span class="cl-nav-v">v4.0.0</span><span class="ds-row-main">Copy a winning list, top cut, nine rounds</span><span class="cl-nav-d">Dec 2026</span></a></li>
+    <li><a class="ds-row" href="#v3-2-0"><span class="cl-nav-v">v3.2.0</span><span class="ds-row-main">Masters first, version choices</span><span class="cl-nav-d">Nov 2026</span></a></li>
+    <li><a class="ds-row" href="#v3-1-1"><span class="cl-nav-v">v3.1.1</span><span class="ds-row-main">Fix for panels that failed to load</span><span class="cl-nav-d">Oct 2026</span></a></li>
+    <li><a class="ds-row" href="#v3-1"><span class="cl-nav-v">v3.1</span><span class="ds-row-main">Shorter deck pages, quicker Players</span><span class="cl-nav-d">Oct 2026</span></a></li>
+    <li><a class="ds-row" href="#v3-0"><span class="cl-nav-v">v3.0</span><span class="ds-row-main">Day 1 against Day 2</span><span class="cl-nav-d">May 2026</span></a></li>
+    <li><a class="ds-row" href="#v2-5"><span class="cl-nav-v">v2.5</span><span class="ds-row-main">Lists as card art, players by country</span><span class="cl-nav-d">Apr 2026</span></a></li>
+    <li><a class="ds-row" href="#v2-0"><span class="cl-nav-v">v2.0</span><span class="ds-row-main">Deck quiz, several events, Compare</span><span class="cl-nav-d">Mar 2026</span></a></li>
+    <li><a class="ds-row" href="#v1-0"><span class="cl-nav-v">v1.0</span><span class="ds-row-main">The first release</span><span class="cl-nav-d">Feb 2026</span></a></li>
+  </ol>
+</nav>
 </div>
 </div>
 {% endblock %}

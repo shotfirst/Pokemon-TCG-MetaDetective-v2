@@ -101,6 +101,12 @@
 #featured-lists .lists-view .seg-btn::after { content: ''; position: absolute; inset: -10px 0; }
 #featured-lists .lists-view .seg-btn.is-active { box-shadow: 0 0 0 1px var(--g-400); }
 #featured-lists .section-title .eyebrow { padding-right: 160px; }
+@media (max-width: 640px) {
+  /* The switch takes its own line under the title. */
+  #featured-lists > .card-head { flex-direction: column; align-items: stretch; gap: var(--s-2); }
+  #featured-lists .lists-view { position: static; } #featured-lists .lists-view .seg-btn { flex: 1 1 0; }
+  #featured-lists .section-title .eyebrow { padding-right: 0; }
+}
 
 /* ---------- Side by side: one row a card, one column a list ---------- */
 #featured-body { container-type: inline-size; }

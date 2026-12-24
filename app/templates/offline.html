@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{# What the service worker (static/js/sw.js) shows for a page it has no copy of.
+   It stands at the address the person asked for, so loading again opens that page. #}
+{% block title %}You're offline · MetaDetective{% endblock %}
+{% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/page-settings.css') }}?v={{ static_v }}" />{% endblock %}
+{% block content %}
+<div class="tool-col error-page">
+<section class="ds-pagehead">
+  <div class="hero">
+    <h1 class="page-title">You're offline</h1>
+    <p class="page-sub" id="off-sub">Pages you opened before still work. This one opens by itself when the connection is back.</p>
+  </div>
+  <button type="button" class="btn btn-primary" id="off-again">Try again</button>
+</section>
+<section class="card" aria-labelledby="off-h">
+  <h2 class="ds-h3" id="off-h">Saved on this device</h2>
+  <ul class="ds-list places" id="off-list"></ul>
+</section>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>window.addEventListener('load', async () => {
+  const { loads, utils } = MetaScope, list = document.getElementById('off-list');
+  const go = () => { if (location.pathname === '/offline') location.replace('/'); else location.reload(); };
+  document.getElementById('off-again').addEventListener('click', go);
+  loads.whenBack(go);
+  let rows = [];
+  try {
+    const box = await caches.open('md-saved');
+    for (const req of await box.keys()) {
+      const res = await box.match(req), title = res && res.headers.get('X-MD-Title');
+      if (title == null) continue;
+      const path = new URL(req.url).pathname;
+      rows.push({ path, at: Number(res.headers.get('X-MD-Saved')), name: path === '/' ? 'Dashboard' : decodeURIComponent(title).replace(/ · MetaDetective$/, '') });
+    }
+  } catch (e) { /* no store: the line below says it */ }
+  rows = rows.filter(r => Date.now() - r.at < 7 * 864e5).sort((a, b) => b.at - a.at);
+  if (!rows.length) {
+    document.getElementById('off-sub').textContent = 'This page opens by itself when the connection is back.';
+    list.outerHTML = '<p class="muted">Nothing yet. Pages you open with a connection are kept here for 7 days.</p>';
+    return;
+  }
+  const chev = '<svg class="chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg>';
+  list.innerHTML = rows.map(r => '<li><a class="ds-row" href="' + utils.escapeHtml(r.path) + '"><span class="ds-row-main"><span class="ds-row-name">' +
+    utils.escapeHtml(r.name) + '</span><span class="ds-row-note">Saved ' + utils.escapeHtml(loads.when(r.at)) + '</span></span>' + chev + '</a></li>').join('');
+});</script>
+{% endblock %}

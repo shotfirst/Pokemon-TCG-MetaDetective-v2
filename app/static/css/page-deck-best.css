@@ -59,8 +59,8 @@
 .best-table .sbs-head > .best-rest { justify-content: flex-end; padding-bottom: 6px; font-weight: var(--w-strong); color: var(--ink-2); }
 .best-table .sbs-head > .sbs-name { font-size: var(--fs-1); line-height: var(--lh-1); }
 .best-rest small { font-size: var(--fs-1); font-weight: var(--w-text); }
-.best-card { display: flex; flex-direction: column; justify-content: center; min-width: 0; padding: var(--s-1) var(--s-1) var(--s-1) 0; font-size: var(--fs-1); line-height: var(--lh-1); color: var(--ink); }
-.best-card > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.best-card { display: flex; flex-direction: column; justify-content: center; min-width: 0; padding: var(--s-1) var(--s-1) var(--s-1) 0; font-size: min(var(--fs-1), 4vw); line-height: var(--lh-1); color: var(--ink); } /* ds-ok: large text: a card name fits its column */
+.best-card > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; hyphens: auto; }
 .best-flag, .best-recline { font-style: normal; font-size: var(--fs-1); line-height: var(--lh-1); color: var(--ink-3); }
 .best-flag { color: var(--fav-text); font-weight: var(--w-strong); }
 .best-table .sbs-c { font-size: var(--fs-2); font-weight: var(--w-head); color: var(--ink); cursor: pointer; }

@@ -99,15 +99,15 @@
         const data = await MS.utils.api(url, { signal, timeoutMs: 45000 });
         if (gen !== this._gen) return;
         loads.done('best');
-        this.data = data;
+        this.data = data; this.failed = false;
         this._events();
         this.render();
         MS.ui.land([this.body]);
       } catch (e) {
         if (gen !== this._gen) return;
         MS.ui.stale([this.body], false);
-        this.data = null; this.body.innerHTML = '';
-        loads.fail('best', e, { what: 'the best lists for ' + DIV[s.division], hosts: ['#best-body'], retry: () => this.load(true) });
+        this.data = null; this.failed = true; this.body.innerHTML = '';
+        loads.fail('best', e, { what: 'the best lists for ' + DIV[s.division], hosts: ['#best-body'], retry: () => this.load(true).then(() => this._actionsFill()) });
       }
     },
     // /top hands over the answer it already holds.
@@ -158,7 +158,7 @@
       if (f.players < 10) end = 'Too few players to say more.';
       else if (f.more) end = 'By chance ' + this._odds(f.chance) + '.';
       else if (f.fewer) end = 'Fewer than its share.';
-      else end = 'About its share.';
+      else end = Math.abs(Number(f.in_cut) - Number(f.expected)) < 1 ? 'About its share.' : 'Could be chance.';
       return '<p class="best-field"><b>' + num(f.players) + '</b> of ' + num(f.field) + ' ' + DIV[d.division] + ' played it (' + f.share + '%). <b>' + f.in_cut +
         '</b> made the top ' + f.cut + ', its share gives ' + f.expected + '. ' + end + '</p>';
     },
@@ -255,13 +255,13 @@
       card.hidden = !html;
       MS.motion.swap(card, () => { card.innerHTML = html; }, '.best-round', 'data-key');
     },
-    _run() {
+    _run(sheet) {
       const d = this.data, p = d.columns[this.state.pick].players[0], out = [];
       d.matchups.forEach(m => (m.cells[p] || []).forEach(x => out.push({ n: x[0], res: x[1], m })));
       if (!out.length) return '';
       out.sort((a, b) => a.n - b.n);
       const res = { w: ['win', 'Won'], l: ['loss', 'Lost'], t: ['tie', 'Tie'] };
-      return '<div class="best-runhead"><h3 class="ds-label" id="best-runhead">' + out.length + ' rounds of ' + this._place(this._picked()) + '</h3><span class="ds-quiet">' + esc(this.name) + ' win rate here</span></div>' +
+      return '<div class="best-runhead"><h3 class="ds-label"' + (sheet ? '' : ' id="best-runhead"') + '>' + out.length + ' rounds' + (sheet ? ', ' + this._picked().record.join('-') : ' of ' + this._place(this._picked())) + '</h3><span class="ds-quiet">' + esc(this.name) + ' win rate here</span></div>' +
         '<ol class="ds-list best-runlist">' + out.map(x => '<li class="best-round" data-key="r' + x.n + '"><span class="best-rn">' + x.n + '</span><span class="best-opp">' +
           (x.m.opponent === 'Unknown' ? 'No list published' : MS.deck.link(x.m.opponent, x.m.name || x.m.opponent, 'best-opplink', { t: (d.event || {}).id, division: d.division })) + '</span>' +
           (x.m.deck_rate == null ? '<span></span>' : '<span class="ds-track has-tick best-odds" aria-hidden="true"><i class="' + (x.m.deck_games < 30 ? 'is-quiet' : { favorable: '', unfavorable: 'is-unfav', even: 'is-even' }[MS.ui.bucket(x.m.deck_rate)]) + '" style="width:' + x.m.deck_rate + '%"></i><u style="left:50%"></u></span>') +
@@ -370,13 +370,24 @@
       const d = this.data, s = this.state, c = d.columns[s.pick], l = d.lists[c.players[0]], who = this._place(l);
       const canShare = d.columns.length > 1 && d.shared < 60;
       return '<div class="best-pickhead"><p class="best-picked"><b>' + who + ' ' + esc(l.name) + '</b> <span>' + l.record.join('-') + '</span></p><span class="ds-quiet">Picked list</span></div>' +
-        '<div class="best-actions"><button class="btn btn-primary best-copy" type="button" data-copy>Copy ' + who + ' <span class="btn-sub">for TCG Live</span></button>' +
-        (canShare ? '<button class="btn best-from" type="button" data-start="shared">Start from <span class="btn-sub">the ' + d.shared + ' shared</span></button>' : '') +
+        '<div class="best-actions"><button class="btn btn-primary best-copy" type="button" data-copy>Copy list <span class="btn-sub">' + who + ' for TCG Live</span></button>' +
+        (canShare ? '<button class="btn best-from" type="button" data-start="shared">Start from <span class="btn-sub">the ' + d.shared + (d.columns.length === 2 ? ' both' : ' all ' + word(d.columns.length)) + ' share</span></button>' : '') +
         '<button class="btn" type="button" data-start="pick">Edit ' + who + '</button>' +
         '<button class="btn" type="button" data-cardview aria-haspopup="dialog">Card view</button>' +
-        '<a class="btn" href="/players/' + l.player_id + '">Rounds</a></div>' +
+        // Where the rounds do not stand beside the list they open over it, and lead on to the player.
+        (this._roundsAway() ? '<button class="btn" type="button" data-rounds aria-haspopup="dialog">Rounds</button>' : '<a class="btn" href="/players/' + l.player_id + '">Rounds</a>') + '</div>' +
         '<div class="best-copied" id="best-copied"' + (s.copied ? '' : ' hidden') + '><p>Copied. In TCG Live: Decks, Import.</p><pre>' + esc(s.copied) + '</pre></div>' +
         (this.page === 'deck' && room() >= SPLIT ? '<div class="best-runbox">' + this._run() + '</div>' : '');
+    },
+
+    _roundsAway() { return (this.page === 'deck' ? room() < SPLIT : MS.ui.isPhone()) && this.data.matchups.length > 0; },
+    _roundsView(opener) {
+      const el = this._sheet('best-rounds-sheet', 'best-rounds-title', '<div class="best-runbox" id="best-rounds-body"></div>', '<a class="btn" id="best-rounds-player"></a>');
+      const l = this._picked(), to = el.querySelector('#best-rounds-player');
+      el.querySelector('#best-rounds-title').textContent = 'Rounds of ' + this._place(l) + ' ' + l.name + ', ' + this._city();
+      el.querySelector('#best-rounds-body').innerHTML = this._run(true) || '<p class="ds-quiet">No rounds on file for this list.</p>';
+      to.href = '/players/' + l.player_id; to.textContent = 'Open ' + l.name;
+      MS.sheet.open('best-rounds-sheet', opener);
     },
 
     // ----- the action row under the deck header: one tap to a 60 -----
@@ -402,11 +413,11 @@
       const label = copy.querySelector('.da-label'), whose = copy.querySelector('.da-whose');
       // The best placed list of the event in the address, else of the newest event
       // with lists: the block's own answer when it shows just that, else one more small question.
-      let d = this.data;
+      let d = this.data, lost = !d && this.failed;
       const want = d && (d.events.find(e => e.lists && e.id === this.asked) || d.events.find(e => e.lists));
       if (d && !(s.mode === 'placed' && d.event && want && want.id === d.event.id)) {
         try { d = await MS.utils.api('/api/decks/' + encodeURIComponent(this.deck) + '/best?division=' + s.division + '&size=3' + (want ? '&t=' + want.id : ''), { signal: MS.batch('bestTop'), timeoutMs: 45000 }); }
-        catch (e) { d = null; }
+        catch (e) { if (e && e.name === 'AbortError') return; d = null; lost = true; }
       }
       const l = d && d.lists && d.lists[0];
       this.top = l ? { list: l, city: (d.event.city || d.event.name) } : null;
@@ -417,10 +428,14 @@
         whose.innerHTML = '<span>' + esc(this._place(l) + ' ' + l.name) + '</span><span>, ' + esc(this.top.city) + '</span>';
         copy.title = 'Copy the 60 of ' + this._place(l) + ' ' + l.name + ', ' + this.top.city + ', ' + DIV[d.division] + ', ' + l.record.join('-') + ', for TCG Live';
         copy.setAttribute('aria-label', copy.title);
+      } else if (lost) {
+        // The call failed: that says nothing about the lists.
+        label.textContent = 'Copy best list'; whose.textContent = 'did not load';
+        copy.disabled = true; copy.title = ''; copy.removeAttribute('aria-label');
       } else {
         // No list in this division: the core list stands in, and says so.
-        label.textContent = 'Copy core list';
-        whose.textContent = 'no ' + DIV[s.division] + ' list yet';
+        label.textContent = 'Copy list';
+        whose.textContent = 'the core, no ' + DIV[s.division] + ' list yet';
         copy.title = 'No ' + DIV[s.division] + ' list of this deck yet. This copies the core of every list in scope.';
         copy.setAttribute('aria-label', copy.title);
       }
@@ -430,7 +445,7 @@
       const copy = t.closest('#da-copy'), edit = t.closest('#da-edit'), go = t.closest('#da-best');
       if (go) { e.preventDefault(); this.box.scrollIntoView({ block: 'start' }); motion.tint(this.box); const h = document.getElementById('best-headline'); h.tabIndex = -1; h.focus({ preventScroll: true }); return; }
       if (copy) {
-        if (!top) { const core = document.getElementById('copy-consensus-btn'); if (core && !core.disabled) { core.click(); motion.say(copy, 'Copied core list'); } else motion.refuse(copy); return; }
+        if (!top) { const core = document.getElementById('copy-consensus-btn'); if (core && !core.disabled) { core.click(); motion.say(copy, 'Copied the core'); } else motion.refuse(copy); return; }
         try { await navigator.clipboard.writeText(this.text(top.list.cards)); motion.say(copy, 'Copied 60'); }
         catch (err) { motion.refuse(copy); MS.utils.toast('Copy is blocked here. Open Best lists and select the text.'); }
         return;
@@ -463,23 +478,28 @@
     },
     // The picked list as cards, in a sheet. The gallery is the deck page's own.
     _cardView(opener) {
-      let el = document.getElementById('best-card-sheet');
+      const el = this._sheet('best-card-sheet', 'best-card-title', '<div class="deck-gallery" id="best-card-body"></div>', '');
+      const l = this._picked();
+      el.querySelector('#best-card-title').textContent = this._place(l) + ' ' + l.name + ', ' + this._city();
+      MS.deckDetail._renderDeckGallery(el.querySelector('#best-card-body'), this._rows(l.cards));
+      MS.sheet.open('best-card-sheet', opener);
+    },
+    // One sheet of the system, made the first time it is asked for.
+    _sheet(id, title, body, foot) {
+      let el = document.getElementById(id);
       if (!el) {
         if (!document.getElementById('sheet-backdrop')) {
           const bd = document.createElement('div');
           bd.id = 'sheet-backdrop'; bd.className = 'sheet-backdrop'; bd.hidden = true; document.body.appendChild(bd);
         }
         el = document.createElement('div');
-        el.id = 'best-card-sheet'; el.className = 'sheet sheet--tall'; el.hidden = true; el.dataset.scope = 'none';
-        el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'best-card-title');
-        el.innerHTML = '<div class="sheet-head"><span class="sheet-title" id="best-card-title" tabindex="-1"></span><button class="sheet-close" type="button" aria-label="Close">&times;</button></div>' +
-          '<div class="sheet-body"><div class="deck-gallery" id="best-card-body"></div></div>';
+        el.id = id; el.className = 'sheet sheet--tall'; el.hidden = true; el.dataset.scope = 'none';
+        el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', title);
+        el.innerHTML = '<div class="sheet-head"><span class="sheet-title" id="' + title + '" tabindex="-1"></span><button class="sheet-close" type="button" aria-label="Close">&times;</button></div>' +
+          '<div class="sheet-body">' + body + '</div>' + (foot ? '<div class="sheet-footer">' + foot + '</div>' : '');
         document.body.appendChild(el);
       }
-      const l = this._picked();
-      el.querySelector('#best-card-title').textContent = this._place(l) + ' ' + l.name + ', ' + this._city();
-      MS.deckDetail._renderDeckGallery(el.querySelector('#best-card-body'), this._rows(l.cards));
-      MS.sheet.open('best-card-sheet', opener);
+      return el;
     },
     // From /top the list travels to the deck page in this visit's storage and
     // lands in your 60 by its name, never as "a list from a link".
@@ -531,10 +551,12 @@
         if (MS.ui.isPhone() && !document.getElementById('best-key')) { motion.size(this.body, () => this.render()); return; }
         motion.fold(document.getElementById('best-shared'), s.shared); return;
       }
-      if (t.closest('[data-all]')) { s.all = !s.all; motion.swap('#best-table', () => { document.getElementById('best-table').innerHTML = this._cards(); this._pictures(); this._watch(); }, '.best-row', 'data-key'); return; }
+      if (t.closest('[data-all]')) { s.all = !s.all; motion.size(document.getElementById('best-table'), () => { document.getElementById('best-table').innerHTML = this._cards(); this._pictures(); this._watch(); }); return; }
       if (t.closest('[data-all-rounds]')) { s.allRounds = !s.allRounds; motion.size(this.body, () => this.render()); return; }
       const cv = t.closest('[data-cardview]');
       if (cv) { this._cardView(cv); return; }
+      const rv = t.closest('[data-rounds]');
+      if (rv) { this._roundsView(rv); return; }
       const copy = t.closest('[data-copy]');
       if (copy) {
         const text = this.text(this._picked().cards);

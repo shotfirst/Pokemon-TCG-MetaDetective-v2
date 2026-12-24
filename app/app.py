@@ -22,7 +22,7 @@ from markupsafe import Markup
 from flask_compress import Compress as _Compress
 
 from . import analytics, backup as _backup, card_image, config, db, pressure_recovery, quiz, scraper, scheduler, set_codes
-from . import deck_best, deck_snapshots, event_top, js_parts, page_answers, static_squeeze
+from . import deck_best, deck_snapshots, event_top, js_parts, offline, page_answers, static_squeeze
 
 
 pressure_recovery.limit_heap_arenas()
@@ -72,7 +72,7 @@ def inject_static_version():
             return None
         endpoint = request.endpoint if request else None
         return js_parts.for_page(Path(app.static_folder) / "js", _STATIC_VERSION, endpoint)
-    return {"static_v": _STATIC_VERSION, "main_js": main_js, "one_css": _one_css}
+    return {"static_v": _STATIC_VERSION, "main_js": main_js, "one_css": _one_css, "offline_on": offline.on()}
 
 
 _SHEET = re.compile(r'<link rel="stylesheet" href="/static/css/([\w-]+)\.css\?v=(\w+)" />')
@@ -301,7 +301,7 @@ def players_index():
 @app.route("/top")
 def event_top_page():
     """The best lists of one deck at one event (prototype)."""
-    return render_template("event_top.html", page="players", supports_day=False)
+    return render_template("event_top.html", page="top", supports_day=False)
 
 
 @app.route("/players/<int:player_id>")
@@ -358,13 +358,29 @@ def changelog_index():
 
 @app.route("/quiz")
 def quiz_index():
-    return render_template("quiz.html", page="quiz")
+    return render_template("quiz.html", page="quiz", personalities=quiz.PERSONALITY_TYPES)
 
 
 @app.route("/quiz/result")
 def quiz_result_page():
     token = (request.args.get("a") or "").strip()
     return render_template("quiz_result.html", page="quiz", token=token)
+
+
+# ---------- a copy for weak networks (app/offline.py) ----------
+@app.route("/sw.js")
+def service_worker():
+    response = app.response_class(offline.worker(app.static_folder, _STATIC_VERSION),
+                                  content_type="text/javascript; charset=utf-8")
+    response.headers["Cache-Control"] = "no-cache"
+    response.headers["Service-Worker-Allowed"] = "/"
+    return response
+
+
+@app.route("/offline")
+def offline_page():
+    """What the worker shows for a page it has no copy of."""
+    return render_template("offline.html", page="offline", scope_off=True, supports_day=False)
 
 
 # ---------- API: quiz ----------
@@ -445,7 +461,7 @@ def api_quiz_result(token: str):
 
 @app.route("/api/decks/<path:archetype>/export")
 def api_deck_export(archetype: str):
-    """Return PTCG Live decklist text. Uses the highest-finish player's list."""
+    """Return TCG Live decklist text. Uses the highest-finish player's list."""
     players = analytics.players_for_archetype(
         archetype, division=_division(), tournament_ids=_tournament_ids(),
     )
@@ -520,9 +536,26 @@ def api_meta():
 @shared_answer
 def api_matrix():
     div = _division()
-    return api_response(analytics.matchup_matrix(
+    found = analytics.matchup_matrix(
         division=div, merge_families=_merge_families(),
-        tournament_ids=_tournament_ids(), day=_day()))
+        tournament_ids=_tournament_ids(), day=_day())
+    return api_response({k: v for k, v in found.items() if k != "costs"})
+
+
+@app.route("/api/matchup-costs")
+@shared_answer
+def api_matchup_costs():
+    """{deck: the matchup that costs it most, or null}, for every deck on every day.
+
+    It is part of the board's answer, so it costs nothing once the board is held."""
+    found = analytics.matchup_matrix(
+        division=_division(), merge_families=_merge_families(), tournament_ids=_tournament_ids())
+    costs = found.get("costs")
+    if costs is None:   # a board saved before it held them: the decks it shows
+        costs = {a["name"]: ({k: a["calls"]["losses"][0][k] for k in ("name", "display_name", "rate", "games")}
+                             if (a.get("calls") or {}).get("losses") else None)
+                 for a in found.get("archetypes", []) if "calls" in a}
+    return api_response(costs)
 
 
 @app.route("/api/insights")
@@ -742,6 +775,8 @@ def _deck_detail(archetype: str):
             "win_rate": row.get("win_rate") if row else None,
             "usage_share": row.get("usage_share") if row else None,
             "games": int(row.get("games") or 0) if row else 0,
+            "players": int(row.get("player_count") or 0) if row else 0,
+            **{k: int(row.get(k) or 0) if row else 0 for k in ("wins", "losses", "ties")},
         })
     headlines = {
         # Families, like the round bar and the rows the page opens with.
@@ -840,6 +875,18 @@ def api_deck_core_list(archetype: str):
                          "consensus_summary": profile["summary"]})
 
 
+@app.route("/api/decks/<path:archetype>/usual")
+@shared_answer
+def api_deck_usual(archetype: str):
+    """Win rate and games against each named deck, for the rounds of one player.
+    The same counts as the matchups of the deck page."""
+    if analytics._is_unknown(archetype):
+        return api_response({"usual": {}})
+    rows = analytics.deck_matchups(archetype, division=_division(), tournament_ids=_tournament_ids())
+    return api_response({"usual": {r["opponent"]: [r["win_rate"], r["games"]] for r in rows
+                                   if r["opponent"] != archetype and not analytics._is_unknown(r["opponent"])}})
+
+
 @app.route("/api/event-top")
 @shared_answer
 def api_event_top():
@@ -847,7 +894,7 @@ def api_event_top():
         raw = (request.args.get(name) or "").strip()
         return int(raw) if raw.isdigit() else default
     deck = (request.args.get("deck") or "").strip()
-    out = event_top.answer(num("t"), _division() or "masters", num("cut", 128), None, num("n", 5))
+    out = event_top.answer(num("t"), _division() or "masters", num("cut"), deck, num("n", 5))
     if deck and out.get("event") and out.get("has_lists"):
         # The same answer as the deck page: one table, two ways in.
         out["best"] = deck_best.best_lists(deck, out["division"], out["event"]["id"],
@@ -1110,6 +1157,10 @@ def api_player_detail(player_id: int):
         player = dict(row)
         # Results still coming in: the place is a place so far, not a finish.
         player["partial"] = player["tournament_id"] in analytics.partial_event_ids([player["tournament_id"]])
+        # "23rd" says little without the players it is out of: same event, same division.
+        cur.execute("SELECT COUNT(*) AS n FROM players WHERE tournament_id = ? AND division = ?",
+                    (player["tournament_id"], player["division"]))
+        player["field_size"] = cur.fetchone()["n"]
 
         cur.execute(
             """
@@ -1856,7 +1907,7 @@ def _rss_mb() -> float | None:
 _ANALYTICS_RSS_LIMIT_MB = pressure_recovery.RSS_LIMIT_MB
 _ANALYTICS_PATHS = frozenset({
     "/api/meta", "/api/matchup-matrix", "/api/insights",
-    "/api/conversion", "/api/anti-meta",
+    "/api/conversion", "/api/anti-meta", "/api/matchup-costs",
 })
 
 
@@ -1875,6 +1926,8 @@ def _dashboard_cache_key() -> str:
         return analytics._ck("archetype_stats", div, 1, _merge_families(), tids, None)
     if path == "/api/matchup-matrix":
         return analytics._ck("matchup_matrix", div, 5, 12, _merge_families(), tids, _day())
+    if path == "/api/matchup-costs":
+        return analytics._ck("matchup_matrix", div, 5, 12, _merge_families(), tids, None)
     return analytics._ck("insights", div, _merge_families(), tids, _day())
 
 

@@ -40,6 +40,8 @@
 /* The answer: one dark tile, three quiet ones, the three divisions. */
 .ds-lead .verdict-val, .ds-verdict .ds-val { white-space: nowrap; }
 .verdict-tile.is-few:not(.ds-lead) .ds-val, .ds-val.is-none { color: var(--ink-3); } .ds-lead.is-few .ds-val { color: var(--g-300); }
+/* Under the floor of a ranking: the record in the rate's place, smaller, so 119-104-32 fits. */
+.ds-lead.is-few .ds-val { font-size: var(--fs-5); line-height: var(--lh-5); } .ds-lead.is-few.is-long .ds-val { font-size: var(--fs-4); line-height: var(--lh-4); }
 .record-block { display: flex; flex-direction: column; gap: var(--s-2); }
 .record-top { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); }
 .record-top .btn-link { position: relative; min-height: 0; height: auto; font-size: var(--fs-1); line-height: var(--lh-1); }
@@ -55,8 +57,26 @@
 .div-cell-text { display: flex; flex-direction: column; gap: var(--s-1); }
 .division-cell .ds-val { font-size: var(--fs-3); line-height: var(--lh-3); }
 .division-cell .ds-track { margin-bottom: 2px; }
+/* A record is longer than a rate: smaller, and beside the chip only the number of players. */
+.division-cell .ds-val.is-record { color: var(--ink-3); white-space: nowrap; font-size: var(--fs-2); } .division-cell .ds-val.is-record.is-long { font-size: var(--fs-1); }
+@media (min-width: 1240px), (min-width: 641px) and (max-width: 1023px) {
+  .division-cell .ds-val.is-record.is-record { grid-area: 2 / 1 / 3 / 3; text-align: left; font-size: var(--fs-3); } .division-cell .is-record + .ds-lab { grid-area: 1 / 2; text-align: right; }
+}
 .ds-track > .div-cell-bar--masters { background: var(--div-masters-accent); } .ds-track > .div-cell-bar--seniors { background: var(--div-seniors-accent); } .ds-track > .div-cell-bar--juniors { background: var(--div-juniors-accent); }
 .div-cell-skel { width: 100%; max-width: 64px; margin: 7px 0; }
+
+/* Phone: who it beats and who beats it, one sentence in the head; every name opens the pair. The rates by division stand under the matchups. */
+.deck-beats { display: none; }
+@media (max-width: 640px) {
+  .ds-ent-text > .deck-beats { display: block; grid-column: 1 / -1; margin: calc(var(--s-2) * -1) 0 calc(var(--s-3) * -1); min-height: 5.25rem; align-content: center; font-size: var(--fs-2); line-height: 2.625rem; color: var(--ink); }
+  .is-unknown .deck-beats { display: none; }
+  .beats-go { position: relative; display: inline; padding: 0; line-height: inherit; vertical-align: baseline; /* 42 px to the finger, the height of its line: 44 would pass the page's height cap */ border: 0; background: none; font: inherit; font-weight: var(--w-strong); color: inherit; text-align: left; cursor: pointer; }
+  .beats-go b { white-space: nowrap; font-variant-numeric: tabular-nums; } .beats-go .is-fav { color: var(--fav-text); } .beats-go .is-unfav { color: var(--unfav-text); }
+  .beats-go:focus-visible { outline: 2px solid var(--focus-c); outline-offset: 2px; border-radius: var(--r-cell); }
+  /* The head has just said it, with the rates: not twice in one screen. */
+  .deck-top:has(.beats-go) ~ .deck-columns #matchup-signals .headline { display: none; }
+  #matchup-signals > .record-block { margin-top: var(--s-3); padding-top: var(--s-3); border-top: 1px solid var(--line); }
+}
 
 /* What you can do. */
 .deck-actions .btn { white-space: nowrap; }
@@ -94,7 +114,7 @@
 
 @media (max-width: 374px) {
   .ds-verdict { grid-template-columns: 8.75rem minmax(0, 1fr); } .ds-verdict > .ds-lead { padding: var(--s-2); }
-  .ds-ent-text .record-line { letter-spacing: -0.02em; }
+  .ds-ent-text .record-line { letter-spacing: -0.02em; } .ds-ent-text > .deck-beats { min-height: 5rem; line-height: 2.5rem; }
 }
 
 /* ---------- The page ---------- */
@@ -115,6 +135,7 @@
   #matchup-signals .section-title { display: contents; } #matchup-signals .headline, #matchup-signals .headline-sub { grid-column: 1 / -1; }
 }
 .is-unknown :is(.deck-columns, #deck-say) { display: none; } .is-unknown .deck-top { row-gap: 0; } .is-unknown .deck-top :is(.dvh-left, .record-line, .dvh-sample, .ds-actions) { display: none; }
+@media (max-width: 640px) { .deck-page .ds-lead .ds-val, #deck-title { overflow-wrap: break-word; } .deck-nav-card { flex-basis: 44px !important; width: 44px !important; } .signal-row { grid-template-columns: minmax(0, 1fr) auto 24px; } #matchup-signals .eyebrow { min-width: 0; } #matchup-signals .grain-toggle .seg-btn { padding-inline: min(var(--s-3), 2.4vw); } }
 @media (max-width: 1023px) { #matchup-signals { order: 1; } #build-section { order: 2; } #version-section { order: 3; } #day2-delta { order: 5; } #deck-details { order: 6; } }
 
 /* ---------- States: loading, failed, not a deck ---------- */
@@ -168,7 +189,7 @@
 /* Phones: one 44 px button over the whole strip; the slices are only the picture. */
 .rounds-track { position: relative; }
 .rounds-all { display: none; }
-@media (max-width: 640px), (max-width: 900px) and (pointer: coarse), (max-height: 500px) and (pointer: coarse) {
+@media (max-width: 767px), (max-height: 500px) and (pointer: coarse) {
   .rounds-all { display: block; position: absolute; z-index: 3; inset: -8px -8px; margin: 0; padding: 0; border: 0; border-radius: var(--r-ctl); background: transparent; cursor: pointer; }
   .rounds-all:focus-visible { box-shadow: 0 0 0 2px var(--blue-600); }
   .rounds-track .rseg { pointer-events: none; }
@@ -195,6 +216,7 @@
 #signals-body .signal-row:last-child { border-bottom: 0; }
 #signals-body .signal-empty { margin: 0; min-height: var(--row-h); display: flex; align-items: center; }
 .signals-actions { margin-top: var(--s-3); }
+@media (max-width: 640px) { #signals-body .signal-group-label { flex-wrap: wrap; line-height: var(--lh-1); } #signals-body .signal-hint { white-space: nowrap; } }
 @media (max-width: 640px) { #signals-body .signal-row { min-height: var(--h-lg); padding-block: var(--s-1); } #signals-body .signal-group-label { margin-top: var(--s-2); } .signals-actions { margin-top: var(--s-2); } }
 @media (max-width: 374px) {
   .signal-row { grid-template-columns: minmax(0,1fr) auto 24px; }
@@ -239,7 +261,7 @@ button.version-row { cursor: pointer; }
 .version-name { min-width: 0; }
 .version-share { white-space: nowrap; }
 .vchip { flex: 0 0 auto; padding: 0 6px; border-radius: var(--r-cell); font-size: var(--fs-1); line-height: var(--lh-2); background: var(--fill); color: var(--ink-2); white-space: nowrap; }
-.vline { display: grid; grid-template-columns: 90px minmax(0, 1fr) 90px; column-gap: var(--s-2); align-items: center; font-size: var(--fs-1); line-height: var(--lh-1); font-weight: var(--w-text); color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.vline { display: grid; grid-template-columns: minmax(90px, max-content) minmax(0, 1fr) minmax(90px, max-content); column-gap: var(--s-2); align-items: center; font-size: var(--fs-1); line-height: var(--lh-1); font-weight: var(--w-text); color: var(--ink-2); font-variant-numeric: tabular-nums; }
 /* relative: keeps the hidden "with it" labels inside their row. Left loose,
    the browser anchors its scroll on one and "Show more" moves the page. */
 .vend { position: relative; display: flex; flex-direction: column; min-width: 0; white-space: nowrap; }
@@ -263,7 +285,7 @@ button.version-row { cursor: pointer; }
 .vdot.is-best { border-color: var(--blue-600); }
 .vdot--with.is-best { background: var(--blue-600); }
 @media (max-width: 640px) { .version-grid { margin-top: var(--s-1); } .version-grid { gap: var(--s-1); } .version-row { min-height: var(--h-lg); padding: var(--s-1) var(--s-2); } .version-main { row-gap: 2px; } }
-@media (max-width: 374px) { .vline { grid-template-columns: 84px minmax(0, 1fr) 84px; column-gap: var(--s-1); } }
+@media (max-width: 374px) { .vline { grid-template-columns: minmax(84px, max-content) minmax(0, 1fr) minmax(84px, max-content); column-gap: var(--s-1); } }
 
 /* ---------- Card rows with a count in front (Day 2 changes) ---------- */
 .flex-row { grid-template-columns: 28px minmax(0,1fr) auto auto; grid-template-rows: 18px 6px; row-gap: 3px; align-content: center; padding: 0 4px 0 0; }
@@ -299,6 +321,7 @@ a.signal-row.signal-row { text-decoration: none; }
 .stat-tile-label { font-size: var(--fs-1); text-transform: none; letter-spacing: 0; color: var(--ink-2); }
 .stat-tile { padding: 8px; } .stat-tile-val span { white-space: nowrap; }
 @media (max-width: 640px) { .stat-grid { grid-template-columns: 1fr 1fr; } .stat-tile:last-child { grid-column: 1 / -1; } }
+.stat-grid.is-four { grid-template-columns: 1fr 1fr; } .stat-grid.is-four > .stat-tile:last-child { grid-column: auto; }
 #deck-details .viz-toggle .seg-btn { font-size: var(--fs-2); padding: 4px 14px; }
 @media (min-width: 721px) { .viz-tile-head { min-height: 52px; } }
 #deck-details details[open] { padding-bottom: 10px; }

@@ -1,6 +1,7 @@
 """The best lists of one deck at one event (app/deck_best.py), checked against
 plain counts of the rows: shape, order, the same 60, few lists, no lists, Most alike."""
 import unittest
+from urllib.parse import quote
 from collections import Counter
 
 from . import analytics, deck_best
@@ -185,6 +186,28 @@ class BestLists(Season):
         self.assertEqual([l["player_id"] for l in top["best"]["lists"]],
                          [l["player_id"] for l in own["lists"]])
         self.assertTrue(top["decks"])
+
+    def test_the_cut_fits_the_division(self):
+        want = {2698: 128, 793: 128, 512: 128, 511: 64, 260: 64, 179: 32, 100: 16, 40: 8, 12: 8}
+        self.assertEqual({n: deck_best._cut_for(n) for n in want}, want)
+        for division in ("masters", "seniors", "juniors"):
+            top = self.get(f"/api/event-top?division={division}")
+            self.assertEqual(top["cut"], deck_best._cut_for(top["field"]))
+            self.assertTrue(all(c <= top["field"] for c in top["cuts"]))
+            for cut in top["cuts"]:   # a chosen one wins, also over a quarter
+                self.assertEqual(self.get(f"/api/event-top?division={division}&cut={cut}")["cut"], cut)
+
+    def test_top_page_has_a_row_for_the_picked_deck(self):
+        wide = self.get("/api/event-top?division=masters&cut=128")
+        cut = self.get("/api/event-top?division=masters&cut=8")
+        inside = {d["archetype"] for d in cut["decks"]}
+        self.assertNotIn("picked", cut)
+        for name in [d["archetype"] for d in wide["decks"] if d["archetype"] not in inside][:3]:
+            row = self.get(f"/api/event-top?division=masters&cut=8&deck={quote(name)}")["picked"]
+            self.assertEqual((row["archetype"], row["in_cut"], row["more"]), (name, 0, False))
+            self.assertGreater(row["players"], 0)
+        held = next(d for d in cut["decks"] if d["archetype"] != "Unknown")["archetype"]
+        self.assertNotIn("picked", self.get(f"/api/event-top?division=masters&cut=8&deck={quote(held)}"))
 
     def test_lists_in_for_the_whole_division(self):
         d = self.best(division="masters")

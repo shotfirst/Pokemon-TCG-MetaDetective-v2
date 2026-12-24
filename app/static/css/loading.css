@@ -42,9 +42,9 @@ tr.sk-arch > td { height: 60px; }
 /* Players and matches */
 .sk-people { --sk-h: 3000px; gap: 12px; }
 .sk-winners { --sk-h: 904px; gap: 1px; }
-@media (max-width: 640px) { .sk-winners { --sk-h: 1826px; } }
+@media (max-width: 640px) { .sk-winners { --sk-h: 2210px; } }
 @media (min-width: 900px) { .sk-winners { --sk-h: 872px; } }
-.people[data-mode="matches"] .sk-people { --sk-h: 1470px; } /* twenty rows, as the page opens */
+.people[data-mode="matches"] .sk-people { --sk-h: 1630px; } /* twenty rows, as the page opens */
 @media (min-width: 641px) { .people[data-mode="matches"] .sk-people { --sk-h: 1400px; } }
 @media (min-width: 1024px) { .people[data-mode="matches"] .sk-people { --sk-h: 900px; } }
 #matches-notice > span.btn { visibility: hidden; min-height: 44px; }
@@ -82,6 +82,7 @@ tr.sk-cmp > td { height: 3.5rem; }
 /* Settings */
 .sk-health { --sk-h: 972px; }
 @media (min-width: 641px) { .sk-health { --sk-h: 576px; } }
+@media (min-width: 1280px) { .sk-health { --sk-h: 288px; } }
 
 /* Wide screens: the strip carries the deck pictures, the round rows are shorter. */
 @media (min-width: 1024px) { .sk-strip { --sk-h: 140px; } .sk-list { --sk-h: 596px; } .sk-core { --sk-h: 816px; } .sk-version { --sk-h: 116px; } }

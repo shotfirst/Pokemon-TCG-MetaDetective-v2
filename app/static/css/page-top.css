@@ -14,6 +14,10 @@ body:has(#et) #filters-bar { display: none; } /* this page names its own event a
 }
 @media (max-width: 640px) { .et-hero { align-items: stretch; margin-bottom: var(--s-3); } .et-pick > * { grid-column: 1 / -1; display: flex; } .et-pick .seg-btn { flex: 1 1 0; padding: 0 var(--s-1); } }
 
+.et-mode { display: none; }
+@media (min-width: 641px) and (max-width: 767px) { .et-mode { grid-column: 1 / -1; } }
+@media (max-width: 767px), (orientation: landscape) and (max-height: 500px) and (pointer: coarse) { .et-mode { display: flex; } }
+
 /* Both headlines keep two lines from the first frame, so the rows under them never move. */
 .et-two:not([hidden]) { display: block; min-height: calc(2 * var(--lh-3)); } .et-wait { display: block; width: 72%; height: 1.25rem; margin-top: 2px; }
 @media (min-width: 1024px) { .et-two:not([hidden]) { min-height: calc(2 * var(--lh-4)); } }
@@ -46,9 +50,9 @@ body:has(#et) #filters-bar { display: none; } /* this page names its own event a
 .et-deck[disabled] { cursor: default; color: var(--ink-3); background: none; }
 .et-art { grid-row: 1 / span 3; align-self: center; overflow: hidden; }
 /* On a phone the number and the bars lead, the pictures only name. */
-@media (max-width: 640px) { .et-deck { grid-template-columns: 20px minmax(0, 1fr) auto; } .et-art { width: 20px; } }
+@media (max-width: 640px) { .et-deck { grid-template-columns: 20px minmax(min-content, 1fr) auto; } .et-deck-gives, .et-more { white-space: normal; } .et-art { width: 20px; } }
 .et-art .arch-thumb { display: block; width: 100%; height: 100%; margin: 0; border-radius: 0; }
-.et-deck-name { min-width: 0; font-weight: var(--w-strong); overflow-wrap: anywhere; }
+.et-deck-name { min-width: 0; font-weight: var(--w-strong); overflow-wrap: break-word; }
 .et-deck.is-selected .et-deck-name { font-weight: var(--w-head); color: var(--sel-ink); }
 .et-deck-n { white-space: nowrap; text-align: right; font-size: var(--fs-1); color: var(--ink-3); font-variant-numeric: tabular-nums; }
 .et-deck-n b { font-size: var(--fs-3); line-height: var(--lh-2); color: var(--ink); }
@@ -83,7 +87,7 @@ body:has(#et) #filters-bar { display: none; } /* this page names its own event a
   .et-main:not(:has(> .card:not([hidden]))) { display: none; } .et-grid.is-opening .et-main { display: flex; }
   /* Opening on a deck: the list is folded and the table has its place. */
   .et-grid.is-opening #best-lists { display: block; }
-  .et-grid.is-opening :is(#et-deck-list, #et-decks-head) { display: none; }
+  .et-grid.is-opening #et-deck-list { display: none; }
   .et-grid.is-opening #et-picked { display: flex; }
 }
 @media (min-width: 1280px) { .sk-et-decks { --sk-h: 706px; } }

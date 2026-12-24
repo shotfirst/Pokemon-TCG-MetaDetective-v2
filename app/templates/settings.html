@@ -2,7 +2,7 @@
 {% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/page-settings.css') }}?v={{ static_v }}" />{% endblock %}
 {% block content %}
 {% import '_skeleton.html' as sk %}
-<div class="tool-col">
+<div class="tool-page">
 <div class="ds-pagehead">
   <section class="hero">
     <h1 class="page-title">Settings</h1>
@@ -11,11 +11,13 @@
   <button id="settings-unlock-btn" class="btn btn-ghost" type="button">Unlock tools</button>
 </div>
 
-<section class="card" id="data-summary-card">
+{# The answer across, then the events in two columns. #}
+<div class="ds-grid settings-grid">
+<section class="card ds-c12" id="data-summary-card">
   <div class="card-head between">
     <h2>Data Summary</h2>
     <div class="row gap" style="align-items:center">
-      <span class="muted" id="refresh-last-updated">Last updated: checking the server</span>
+      <span class="muted" id="refresh-last-updated">Checking the last update</span>
     </div>
   </div>
   {# The answer first: are the lists in? The counts follow. #}
@@ -23,18 +25,54 @@
   <div class="ds-stats" id="data-summary">{% for _ in range(4) %}<div class="ds-stat"><span class="skeleton sk-stat"></span></div>{% endfor %}</div>
 </section>
 
-<section class="card" id="data-health-card">
+<section class="card ds-c12" id="data-health-card">
   <div class="card-head between">
     <div>
       <h2>Events</h2>
-      <p class="muted">Which events are in the numbers, and how many decklists each has published.</p>
+      <p class="muted">Which events are in the numbers, and how many decklists each has published in all divisions.</p>
     </div>
   </div>
   <div id="data-health">{{ sk.rows(12, 'sk-health') }}</div>
 </section>
+</div>
 
 <details class="operator-tools" id="operator-tools">
-  <summary class="card"><span class="operator-title">Operator tools</span> <span class="operator-note">Add, refresh, back up and export</span></summary>
+  <summary class="card"><span class="operator-title">Operator tools</span> <span class="operator-note">Log, set codes, refresh, back up and export</span></summary>
+
+{# To look at, no password needed. #}
+<div class="ds-grid operator-open">
+<section class="card ds-c5" id="scrape-log-card">
+  <div class="card-head between">
+    <h2>Scrape Log</h2>
+    <button id="refresh-log" class="btn btn-ghost" type="button">Reload</button>
+  </div>
+  <pre id="log-viewer" class="log-viewer">Loading…</pre>
+</section>
+
+<section class="card ds-c7" id="set-code-gap-card" style="display:none">
+  <div class="card-head between">
+    <div>
+      <h2>Unmapped Set Codes</h2>
+      <p class="muted">These set codes are in your data but are not mapped in the card image lookup table.
+        Card images may silently fail for decks using these sets.
+        Add the missing codes to <code>app/set_codes.py</code> to fix them.</p>
+    </div>
+    <button id="refresh-set-codes" class="btn btn-ghost" type="button">Recheck</button>
+  </div>
+  <div id="set-code-gap-body"></div>
+</section>
+</div>
+
+{# Locked: why, the way in, and the name of every tool that waits behind it. #}
+<div class="card operator-locked" id="operator-locked">
+  <div class="ds-note is-info" id="settings-locked-banner">
+    <span>These tools are <strong>locked</strong>. They need the admin password.</span>
+    <button id="operator-unlock-btn" class="btn btn-ghost" type="button">Unlock tools</button>
+  </div>
+  <p class="ds-quiet" id="operator-names">Inside: Refresh data, Tournament URLs, Card Image Cache, Database Backup, Data Exports.</p>
+</div>
+
+<div id="operator-unlocked" hidden>
 
 <section class="card" id="refresh-card">
   <div class="card-head between">
@@ -53,11 +91,8 @@
   <div class="card-head between">
     <div>
       <h2>Tournament URLs</h2>
-      <p class="muted">View is open to everyone. Editing requires the admin password.</p>
+      <p class="muted">Every event, archived ones too. Add, repair or remove one.</p>
     </div>
-  </div>
-  <div class="ds-note is-info" id="settings-locked-banner">
-    <span>Settings are <strong>view-only</strong>. Click <em>Unlock tools</em> and enter the admin password to add or remove tournaments.</span>
   </div>
   <div class="ds-bar add-row" id="settings-add-row">
     <input id="new-url" class="input ds-grow" type="url"
@@ -113,19 +148,6 @@
   </div>
 </section>
 
-<section class="card" id="set-code-gap-card" style="display:none">
-  <div class="card-head between">
-    <div>
-      <h2>Unmapped Set Codes</h2>
-      <p class="muted">These set codes are in your data but are not mapped in the card image lookup table.
-        Card images may silently fail for decks using these sets.
-        Add the missing codes to <code>app/set_codes.py</code> to fix them.</p>
-    </div>
-    <button id="refresh-set-codes" class="btn btn-ghost" type="button">Recheck</button>
-  </div>
-  <div id="set-code-gap-body"></div>
-</section>
-
 <section class="card" id="backup-card">
   <div class="card-head between">
     <div>
@@ -157,14 +179,7 @@
     </div>
   </div>
 </section>
-
-<section class="card">
-  <div class="card-head">
-    <h2>Scrape Log</h2>
-    <button id="refresh-log" class="btn btn-ghost" type="button">Reload</button>
-  </div>
-  <pre id="log-viewer" class="log-viewer">Loading…</pre>
-</section>
+</div>
 </details>
 </div>
 

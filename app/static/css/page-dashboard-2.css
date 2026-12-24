@@ -256,6 +256,8 @@
 .cv-wr-delta { font-weight: 600; color: var(--move); }
 .cv-more { display: none; }
 .cv-foot .cv-narrow { display: none; }
+.cv-top { margin: var(--s-2) 0 0; font-size: var(--fs-2); line-height: var(--lh-2); } .cv-top a { display: inline-block; font-weight: var(--w-strong); }
+@media (max-width: 640px) { .cv-top { margin: 0; text-align: center; } .cv-top a { padding: 12px var(--s-3); } }
 .cv-note { margin: 10px 0 0; font-size: var(--fs-1); line-height: 1.125rem; color: var(--ink-3); }
 .cv-key--above { color: var(--fav-text); } .cv-key--below { color: var(--unfav-text); }
 
@@ -280,7 +282,7 @@
   .cv-axis { align-items: end; }
   .cv-row { row-gap: 0; padding: 3px 0; min-height: 44px; }
   .cv-art { width: 24px; height: 33px; }
-  .cv-name { align-self: center; line-height: 1.125rem; }
+  .cv-name { align-self: center; line-height: 1.125rem; white-space: normal; }
   .cv-pct { font-size: var(--fs-2); }
   .cv-avg { top: -3px; bottom: -3px; }
   /* Second line: who ran it on the left, the win rate change on the right. */
@@ -380,7 +382,11 @@
   body:has(#pair-sheet.is-beside.is-open) .page > :is(.hero, .card, section) { animation: beside-room var(--t-move) var(--e-out); }
   #pair-sheet.is-beside :is(.pair-side, .pair-side > span:last-child) { min-width: min-content; overflow-wrap: normal; word-break: normal; }
   body:has(#pair-sheet.is-beside.is-open) #matchup-matrix .matrix-grid.mx-board { grid-template-columns: 136px 56px 60px repeat(var(--mx-n), minmax(52px, 1fr)); }
-  body:has(#pair-sheet.is-beside.is-open) :is(.mx-board .mx-share, .mx-legend, .mx-board .mx-row-thumb) { display: none; }
+  body:has(#pair-sheet.is-beside.is-open) :is(.mx-board .mx-share, .mx-board .mx-row-thumb) { display: none; }
+  /* The board's corner is too narrow for the colour key now: it stands over the grid, as at 1024. */
+  body:has(#pair-sheet.is-beside.is-open) #matchup-matrix-section .mx-legend { position: static; display: flex; width: auto; }
+  body:has(#pair-sheet.is-beside.is-open) #matchup-matrix-section .mx-legend .mx-sw { height: 16px; min-width: 52px; }
+  body:has(#pair-sheet.is-beside.is-open) #matchup-matrix-section .mx-legend-end { padding: 0 6px; }
   body:has(#pair-sheet.is-beside.is-open) .mx-stat--share { justify-content: flex-end; padding: 0 8px 0 0; }
   body:has(#pair-sheet.is-beside.is-open) .mx-stat-head--share { justify-content: flex-end; }
   body:has(#pair-sheet.is-beside.is-open) .mx-colname { font-weight: 500; }

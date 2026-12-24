@@ -34,7 +34,7 @@
 .no-list { color: var(--ink-3) !important; font-weight: 500 !important; }
 .ev-short { display: none; }
 .players-table:not(.all-divisions) .c-div { color: var(--ink-3); }
-.empty-row td .btn { margin-left: var(--s-2); }
+.empty-acts { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-top: var(--s-2); } .empty-acts:not(:has(.btn)) { display: none; } .empty-acts > span { display: contents; }
 #players-table .player-link { display: inline-block; max-width: 100%; padding: 6px 0; line-height: var(--lh-2); vertical-align: middle; overflow: hidden; text-overflow: ellipsis; color: var(--ink); font-weight: 600; }
 #players-table .place-num { color: var(--ink); }
 #players-table .c-place { width: 72px; }
@@ -85,7 +85,7 @@ a.win-p:hover { background: var(--hover); text-decoration: none; }
 .follow-star[aria-pressed="true"], .player-follow[aria-pressed="true"] { color: var(--act); }
 .follow-star[aria-pressed="true"] svg, .player-follow[aria-pressed="true"] svg { fill: currentColor; }
 @media (hover: hover) { .follow-star:hover { background: var(--hover); color: var(--act); } a.follow-main:hover, .also-row:hover { background: var(--hover); text-decoration: none; } }
-a.is-followed.mrow-player::before, #matches-table a.is-followed::before, #rounds-table a.is-followed::before, .win-p.is-followed .win-name::before { content: '\2605\00a0'; content: '\2605\00a0' / 'followed '; color: var(--act); }
+a.is-followed.mrow-player::before, a.mrow-side.is-followed .mrow-player::before, #matches-table a.is-followed::before, #rounds-table a.is-followed::before, .win-p.is-followed .win-name::before { content: '\2605\00a0'; content: '\2605\00a0' / 'followed '; color: var(--act); }
 
 /* ---------- Count line, the way back, one row per what ---------- */
 .people-count { margin: 0 0 var(--s-2); min-height: var(--lh-1); font-size: var(--fs-1); line-height: var(--lh-1); color: var(--ink-3); font-variant-numeric: tabular-nums; }
@@ -182,20 +182,25 @@ a.is-followed.mrow-player::before, #matches-table a.is-followed::before, #rounds
    Long day: the run across, rounds beside the list. Short day: run, rounds and core beside the list.
    No list: the run beside the reason, rounds across. A round's cell is about 70 px wide in the first two. */
 @media (min-width: 1280px) {
-  .player-columns > #rounds-card, .is-short > :is(#run-card, #core-card), .is-bare > #run-card { grid-column: 1 / span 7; }
+  .player-columns > #rounds-card, .is-short > :is(#run-card, #core-card), .is-mid > #core-card, .is-bare > #run-card { grid-column: 1 / span 7; }
   .player-columns > #decklist-card { grid-column: 8 / span 5; }
   .is-short { grid-template-rows: auto 1fr auto; }
-  .is-short > #core-card { display: flex; flex-direction: column; gap: var(--s-1); }
-  .is-short > #core-card:not(:has(.pl-core, .same60)) { display: none; }
+  .is-mid { grid-template-rows: auto 1fr auto; } .is-mid > #decklist-card { grid-row: 2 / span 2; }
+  :is(.is-short, .is-mid) > #core-card { display: flex; flex-direction: column; gap: var(--s-1); }
+  :is(.is-short, .is-mid) > #core-card:not(:has(.pl-core, .same60)) { display: none; }
   .is-short > #decklist-card { grid-row: 1 / span 3; } .is-short > #decklist-card .gallery-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); } /* six and not eight: the pictures fill the column */
   .is-bare > #rounds-card { grid-column: 1 / -1; grid-row: 2; }
   .is-bare > #decklist-card { grid-row: 1; }
   #core-card .same60 { border: 0; } #core-card .pl-core { min-height: 0; margin: 0; } #core-card .pl-core-n { margin-bottom: var(--s-1); font-size: var(--fs-4); line-height: var(--lh-4); }
   .player-columns:not(.is-bare) #rounds-card .table-wrap { flex: 1 1 auto; display: flex; flex-direction: column; }
-  .player-columns:not(.is-bare) #rounds-table { flex: 1 1 auto; height: 100%; }
+  .player-columns:not(.is-bare) #rounds-table { flex: 1 1 auto; height: 100%; } #rounds-table tbody tr { height: var(--h-lg); }
   .player-columns:not(.is-bare) #player-decklist.is-list .card-set-badge { display: block; margin: 0; line-height: var(--lh-1); }
-  #player-decklist.is-list.is-first-long .deck-section:first-child { grid-row: span 2; }
-  #player-decklist.is-list.is-first-long .deck-section:nth-child(2) { grid-row: auto; }
+  /* Two columns that end together; what is left over goes into the rows of both. */
+  .player-columns:not(.is-bare) #player-decklist.is-list { flex: 1 1 auto; display: flex; flex-direction: column; align-items: stretch; }
+  #player-decklist.is-list .pl-cards.is-two { flex: 1 1 auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--gut); }
+  #player-decklist .pl-col { display: flex; flex-direction: column; min-width: 0; }
+  #player-decklist .pl-col > .deck-section { display: flex; flex-direction: column; flex: var(--n) 0 auto; }
+  #player-decklist .pl-col .card-row { flex: 1 0 auto; min-height: var(--h-lg); padding-block: 0; }
 }
 
 /* ---------- Same name, other events ---------- */
@@ -213,7 +218,7 @@ a.is-followed.mrow-player::before, #matches-table a.is-followed::before, #rounds
   #also-card:not(:has(li:nth-child(3))) .also-note { margin: 0; } #also-card:not(:has(li:nth-child(3))) .also-list li { border: 0; }
   #also-card:not(:has(li:nth-child(3))) .also-list li + li { padding-left: var(--gut); border-left: 1px solid var(--line); }
 }
-.also-row { display: grid; grid-template-columns: 3.5rem minmax(0, 1fr) auto; grid-template-areas: "place event rec" "place deck rec"; align-items: center; column-gap: var(--s-2); min-height: var(--row-h); padding: var(--s-1) 0; border-radius: var(--r-ctl); color: inherit; text-decoration: none; font-variant-numeric: tabular-nums; }
+.also-row { display: grid; grid-template-columns: minmax(3.5rem, max-content) minmax(0, 1fr) auto; grid-template-areas: "place event rec" "place deck rec"; align-items: center; column-gap: var(--s-2); min-height: var(--row-h); padding: var(--s-1) 0; border-radius: var(--r-ctl); color: inherit; text-decoration: none; font-variant-numeric: tabular-nums; }
 .also-place { grid-area: place; font-weight: 700; }
 .also-place small { display: block; font-size: var(--fs-1); font-weight: 500; color: var(--ink-3); }
 .also-event { grid-area: event; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -360,6 +365,8 @@ a.is-followed.mrow-player::before, #matches-table a.is-followed::before, #rounds
   #rounds-table .r-deck > * { padding: 2px 0 12px; line-height: var(--lh-1); }
   #rounds-table .r-deck { grid-area: deck; font-size: var(--fs-1); line-height: var(--lh-1); }
   #rounds-table tr.m-tint > td { animation: none; }
+  #rounds-table td.r-usual { display: none !important; } #rounds-table .r-deck { padding: 2px 0 12px !important; } #rounds-table .r-deck > .u-in:not([hidden]) { display: inline; padding: 0; white-space: nowrap; color: var(--ink-2); } /* ds-ok: beats the block rule above */
+  #rounds-table .u-upset { min-height: var(--lh-1); line-height: var(--lh-1); } #rounds-table .r-deck > a.archetype-link { display: inline; padding: 2px 0 12px; max-width: none; margin-right: var(--s-2); white-space: normal; } /* long names take a second line, they are not cut */
   #rounds-table .r-res { grid-area: res; text-align: right; }
   #rounds-table tr:not(.empty-row) > .r-res { align-self: end; padding-bottom: 2px; }
   #rounds-table tr:not(.empty-row) > .r-table { align-self: start; padding-top: 2px; }
@@ -406,8 +413,29 @@ a.is-followed.mrow-player::before, #matches-table a.is-followed::before, #rounds
 @media (max-width: 1023px) { .player-head > .ds-ent-say { grid-row: 2; } .player-head { row-gap: var(--gut); } }
 @media (min-width: 641px) { .decklist-head-controls { min-height: var(--h-md); margin-top: calc((var(--lh-4) - var(--h-md)) / 2); } } /* as .card-head: its title on the line of the card beside it */
 .run-record { margin-bottom: var(--s-2); }
+.pl-of { font-size: var(--fs-3); line-height: var(--lh-3); font-weight: 500; letter-spacing: 0; color: var(--g-300); white-space: nowrap; }
+.pm-date { white-space: nowrap; } #player-stat-grid .ds-lead .ds-val { white-space: normal; } .pl-of { display: inline-block; }
+.run-key { margin: var(--s-2) 0 0; font-size: var(--fs-1); line-height: var(--lh-1); color: var(--ink-3); }
+.rounds-key { margin: var(--s-3) 0 0; font-size: var(--fs-1); line-height: var(--lh-1); color: var(--ink-3); } .no-usual .rounds-key, .no-usual .r-usual { display: none; }
+.u-in { display: none; } #rounds-table .r-usual { white-space: nowrap; font-variant-numeric: tabular-nums; } #rounds-table .r-usual .muted { font-size: var(--fs-1); }
+@media (min-width: 641px) { #rounds-table .u-rate { display: inline-block; min-width: 2.25rem; } }
 #player-decklist.is-list > .pl-core { grid-column: 1 / -1; }
 @media (min-width: 641px) { .player-page .back-link { margin-block: calc(-1 * var(--s-3)) calc(-1 * var(--s-4)); } }
 @media (max-width: 640px) { #players-table .player-link { white-space: normal; overflow-wrap: break-word; padding: 4px 0; line-height: var(--lh-2); } }
 
 @media (min-width: 641px) and (max-width: 1023px) { .player-page .player-head > .ds-ent-id { min-height: 182px; } } /* the links land later: their line is kept */
+
+/* ---------- Phones: a player and a deck in one row are two targets, 36 px or more, none over the other ---------- */
+@media (max-width: 640px) {
+  .win-top .win-who { justify-content: flex-start; } .win-top .win-art { align-self: center; }
+  .win-top li .win-name, .win-top .deck-jump { display: flex; align-items: center; min-height: 36px; box-sizing: border-box; }
+  .win-top li .win-name { align-items: flex-end; padding-bottom: 2px; } .win-top .deck-jump { align-items: flex-start; padding-top: 2px; }
+  .win-top li:nth-child(n + 2) .win-art { align-self: flex-start; margin-top: 16px; }
+  #players-table tr[data-id]:not(.person-row, .person-child) { grid-template-columns: 34px minmax(0, 1fr) auto auto var(--h-lg); }
+  #players-table tr[data-id]:not(.person-row) :is(.player-link, .archetype-link) { display: flex; align-items: center; min-height: 36px; box-sizing: border-box; padding: 0; }
+  #players-table tr[data-id]:not(.person-row) .archetype-link { display: block; line-height: 2.25rem; }
+  #rounds-table tbody tr:not(.empty-row) { padding: 0; }
+  #rounds-table .r-opp > * { padding: 12px 0 4px; }
+  #rounds-table .r-deck { position: relative; padding: 4px 0 16px !important; } /* ds-ok: beats the rule above, which has one too */
+  #rounds-table .r-deck > a.archetype-link::after { content: ''; position: absolute; inset: 0; }
+}

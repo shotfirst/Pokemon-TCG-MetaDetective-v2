@@ -40,6 +40,7 @@ PAGES: dict[str | None, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "quiz_index": (("quiz",), ()),
     "quiz_result_page": (("quiz",), ()),
     "changelog_index": ((), ()),
+    "offline_page": ((), ()),
     None: ((), ()),                            # no such page
 }
 WIDE_ONLY = {"home"}                           # the later parts only from 641 px

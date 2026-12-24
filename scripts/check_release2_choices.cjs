@@ -31,7 +31,7 @@ const check = (n, ok, v) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (v !== 
   check('chips 20 px', i.chip === 20, i.chip);
   check('Pick your version <= 310 px', i.block <= 310, i.block);
   check('Pick your version card follows Start your list', i.order === 'build-section,version-section', i.order);
-  check('deck page <= 3600 px', i.page <= 3600, i.page);
+  check('deck page <= 3660 px', i.page <= 3660, i.page);
   await p.click('.version-row');
   await p.waitForFunction(() => !document.getElementById('player-sheet').hidden);
   const t = await p.$eval('#player-sheet-title', e => e.textContent);

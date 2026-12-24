@@ -103,7 +103,7 @@
     if (!d || d.tagName !== 'DETAILS' || e.defaultPrevented || still()) return;
     if (e.target.closest('a, button, input, select') && s.contains(e.target.closest('a, button, input, select'))) return;
     e.preventDefault();
-    const r = d.getBoundingClientRect(), room = roomOf(r), h = r.height;
+    const r = d.getBoundingClientRect(), room = d.hasAttribute('data-whole') ? 1e5 : roomOf(r), h = r.height; // data-whole: grows by its full height, also at the foot of the window
     const opening = !d.open || d.classList.contains('is-closing');
     settle(d);
     const free = hold(() => { d.open = true; d.classList.toggle('is-closing', !opening); });

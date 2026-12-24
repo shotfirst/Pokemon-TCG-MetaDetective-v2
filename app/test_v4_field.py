@@ -525,6 +525,15 @@ class PayloadNameTests(SyntheticDatabase):
             self.assertEqual({a["name"]: a["display_name"] for a in matrix["archetypes"]}["Basic"],
                              "Basic Box")
             self.assertEqual(matrix["rounds"]["1"], analytics.division_rounds("juniors")[1])
+            # The finder's line is the board's own first loss, for every deck and not only the grid's.
+            self.assertNotIn("costs", matrix)
+            board = data("/api/matchup-matrix?division=masters&merge=family")["archetypes"]
+            costs = data("/api/matchup-costs?division=masters&merge=family")
+            self.assertEqual(set(costs), {r["archetype"] for r in data("/api/decks?division=masters&merge=family")
+                                          if not r["is_unknown"]})
+            for a in board:
+                first = (a["calls"]["losses"] or [None])[0]
+                self.assertEqual((costs[a["name"]] or {}).get("rate"), first and first["rate"])
             conv = {r["archetype"]: r["display_name"] for r in data("/api/conversion?division=masters")}
             self.assertEqual(conv["Basic"], "Basic Box")
             rows = data("/api/decks/Dragapult/round?division=masters&field=1")["rows"]

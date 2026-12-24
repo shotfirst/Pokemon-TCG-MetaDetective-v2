@@ -19,7 +19,7 @@
 <section class="insights-carousel-card">
   <div class="ic-head">
     <h2 class="ds-h2">Key Meta Insights</h2>
-    <a class="pin-invite only-wide" href="/decks?chip=all">Pin a deck to see your nine rounds here</a>
+    <a class="pin-invite only-wide" href="/decks?chip=all" data-finder-pick aria-haspopup="dialog">Pin a deck to see your nine rounds here</a>
     <div class="ic-pos">
       <span class="ic-count" id="insights-count"></span>
       <div class="carousel-dots" id="insights-dots"></div>
@@ -35,6 +35,8 @@
       <div class="insight-slide insight-slide--skeleton"></div>
       <div class="insight-slide insight-slide--skeleton"></div>
     </div>
+    <script>/* Before the first frame: a pinned deck adds its own, taller card. */
+    try { if (localStorage.getItem('mdMyDeck')) document.getElementById('insights-carousel').classList.add('is-pinned'); } catch (e) { /* private mode */ }</script>
   </div>
 </section>
 
@@ -47,17 +49,18 @@
     <div class="card-head">
       <div>
         <h2>What you will face</h2>
-        <a class="pin-invite only-phone" href="/decks?chip=all">Pin a deck to see your nine rounds here</a>
+        <a class="pin-invite only-phone" href="/decks?chip=all" data-finder-pick aria-haspopup="dialog">Pin a deck to see your nine rounds here</a>
         <script>try { if (localStorage.getItem('mdMyDeck')) document.querySelectorAll('.pin-invite').forEach(e => { e.hidden = true; }); } catch (e) {}</script>
       </div>
       <a class="btn btn-sm field-all" href="/decks?chip=all">All decks</a>
     </div>
     <div class="field-list">
       <div class="field-heads" aria-hidden="true">
-        {% for n in (1, 2) %}<div class="field-head{% if n == 2 %} field-head--2{% endif %}"><span></span><span>Deck <span class="field-hint">(arrows: <span class="hint-long">share, </span>last 3)</span></span><span class="field-share">Share</span><span>Win rate</span></div>{% endfor %}
+        {% for n in (1, 2) %}<div class="field-head{% if n == 2 %} field-head--2{% endif %}"><span></span><span>Deck</span><span class="field-share">Share</span><span>Win rate</span></div>{% endfor %}
       </div>
       <ul class="bar-list" id="scatter-bar-list" aria-label="Top decks by share and win rate">{% for _ in range(8) %}<li class="skel-row" aria-hidden="true"></li>{% endfor %}</ul>
       <p class="field-move" id="field-move"></p>
+      <p class="field-hint">Arrows: share in the last 3 events.</p>
     </div>
   </div>
   <div class="card ds-c8 chart-card">
@@ -100,7 +103,7 @@
   <div class="card-head mx-head">
     <div>
       <h2><span class="mx-wide">Head-to-head matchup matrix</span><span class="mx-phone">Matchups by deck</span></h2>
-      <p class="muted mx-phone">Open a deck to see who it beats.</p>
+      <p class="muted mx-phone">The matchups that count most, by how often you meet them.</p>
       <p class="muted mx-wide">Row deck's win rate against the column deck, most played decks only. Colour starts at 20 games; dashed cells have under 100. Pick a cell for matches, or a deck name to focus its row.</p>
       <p class="mx-headline" id="mx-headline">&nbsp;</p>
     </div>
@@ -127,6 +130,7 @@
   <div id="conversion-grid" class="conversion-grid">
     {{ sk.rows(5, 'sk-conv') }}
   </div>
+  <p class="cv-top"><a id="cv-top" href="/top">Who made the top cut</a></p>
 </section>
 
 
@@ -166,7 +170,7 @@
 <!-- Row 2: Anti-Meta-Meta — Lillie's Clefairy ex module -->
 <section class="card ds-c6 fold-card" id="anti-meta-card">
   <details class="amm-details" id="amm-details">
-    <summary class="amm-summary fold-line"><span class="amm-line-art" aria-hidden="true"></span><span class="fold-text"><strong>Lillie's Clefairy ex</strong><span id="amm-preview"></span></span></summary>
+    <summary class="amm-summary fold-line"><span class="amm-line-art" aria-hidden="true"></span><span class="fold-text"><strong>Tech card check: Lillie's Clefairy ex</strong><span id="amm-preview">Should you play it? Open to see.</span></span></summary>
   <div class="amm-section-head">
     <h2>The Anti-Meta-Meta</h2>
     <p class="muted">Should you run it at this tournament? Target coverage by division, plus prize-out odds.</p>

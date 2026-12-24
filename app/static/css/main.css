@@ -1240,7 +1240,7 @@ a:hover { text-decoration: underline; }
   .brand { justify-self: unset; }
   /* Shrink the SVG logo on mobile for a compact bar */
   .brand-svg { width: 28px !important; height: 26px !important; }
-  .brand-name { display: block; font-size: var(--fs-3); }
+  .brand-name { display: block; font-size: min(var(--fs-3), 5vw); } /* ds-ok: large text: the name stays clear of the search */
   .topnav { display: none; }
   .topbar-actions { display: none; }
   .mobile-topbar-title { display: none; }
@@ -1308,7 +1308,7 @@ a:hover { text-decoration: underline; }
   /* ----- Footer: show Settings link ----- */
   .footer {
     text-align: center;
-    padding: 8px 16px calc(14px + env(safe-area-inset-bottom));
+    padding: 8px 16px calc(14px + 61px + env(safe-area-inset-bottom)); /* 61: the tab bar stands over the last strip of the page */
   }
   .footer-settings-link { display: inline; }
 
@@ -2013,7 +2013,7 @@ select.select.sr-only-select { /* ds-ok: not seen; above .select, or it is as wi
 .band-B { color: var(--blue-700); background: var(--blue-100); }
 .band-C { color: var(--amber-800); background: var(--amber-100); }
 .band-D { color: var(--red-800); background: var(--red-100); }
-.band-thin { color: var(--ink-3); background: var(--fill); }
+.band-thin { color: var(--ink-2); background: var(--fill); }
 .trend-up { color: var(--fav-text); } .trend-down { color: var(--unfav-text); } .trend-flat { color: var(--even); }
 #decks-table .usage-trend { font-size: var(--fs-1); margin-left: 2px; }
 @media (max-width: 640px) {

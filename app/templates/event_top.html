@@ -10,6 +10,12 @@
     <h1 class="page-title" id="et-title">Who made the top cut</h1>
     <p class="page-sub" id="et-sub">One event, deck by deck. Tap a deck for its best lists.</p>
   </div>
+  {# Phones: the same three segments as Players, in the same place. Wider, the top bar has them. #}
+  <nav class="seg-toggle seg--fill et-mode" aria-label="Players view">
+    <a class="seg-btn" href="/players">Standings</a>
+    <a class="seg-btn" href="/matches">Matches</a>
+    <a class="seg-btn is-active" href="/top" aria-current="page">Top cut</a>
+  </nav>
   <div class="ds-bar et-pick" role="group" aria-label="Event, division and cut">
     <select id="et-event" class="select et-event" aria-label="Event"></select>
     <div class="seg-toggle et-div" id="et-division" role="group" aria-label="Division">
@@ -19,6 +25,7 @@
     </div>
     <div class="seg-toggle et-cut" id="et-cut" role="group" aria-label="Cut">
       <button class="seg-btn" type="button" data-cut="8">Top 8</button>
+      <button class="seg-btn" type="button" data-cut="16">16</button>
       <button class="seg-btn" type="button" data-cut="32">32</button>
       <button class="seg-btn" type="button" data-cut="64">64</button>
       <button class="seg-btn" type="button" data-cut="128">128</button>

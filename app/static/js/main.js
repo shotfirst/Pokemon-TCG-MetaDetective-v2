@@ -130,6 +130,7 @@
   function _apiCacheGet(key) {
     const entry = _apiCache.get(key);
     if (!entry) return undefined;
+    if (MetaScope.views && MetaScope.views.back) return entry.data; // the way back shows what was there
     if (Date.now() - entry.ts > _API_CACHE_TTL) { _apiCache.delete(key); return undefined; }
     return entry.data;
   }
@@ -261,8 +262,9 @@
       const ctrl = new AbortController();
       ask = { ctrl, waiting: 0 };
       ask.answer = _request(path, opts, headers, ctrl.signal).then(data => {
-        if (isCacheable && data !== undefined && !ctrl.signal.aborted) _apiCacheSet(path, data);
-        if (isShared && data != null && !ctrl.signal.aborted) _visitSet(path, data);
+        const old = loads.isKept(path); // a saved copy: asked for again as soon as the network is back
+        if (isCacheable && data !== undefined && !old && !ctrl.signal.aborted) _apiCacheSet(path, data);
+        if (isShared && data != null && !old && !ctrl.signal.aborted) _visitSet(path, data);
         return data;
       }).finally(() => { if (_asking.get(path) === ask) _asking.delete(path); });
       ask.answer.catch(() => {}); // every caller hears of it through its own await
@@ -310,7 +312,7 @@
         const res = await (first ? first.answer : fetch(path, fetchOpts));
         let body = null;
         try { body = await res.json(); } catch (e) { if (one.signal.aborted) throw e; }
-        if (res.ok) return body && body.data;
+        if (res.ok) { if (!opts.method) loads.heard(path, res); return body && body.data; }
         lastErr = new Error((body && body.error) || ('HTTP ' + res.status));
         lastErr.httpStatus = res.status;
         if (res.status < 500) throw lastErr;
@@ -550,19 +552,21 @@
       this._paintBar();
       this._plan();
     },
-    // A new view: failures of the old one no longer matter.
-    forget(key) { if (this._failed.delete(key)) this._paintCards(); this._paintBar(); },
+    // A new view: failures of the old one no longer matter, and nobody waits for its
+    // calls. A dropped call never answers, so it is settled here: the new view may not
+    // ask for this block again (it is far down the page, or was kept).
+    forget(key) { this._clear(key); if (this._failed.delete(key)) this._paintCards(); this._paintBar(); },
     has(key) { return this._failed.has(key); },
 
     _auto() {
-      return Array.from(this._failed.values()).filter(r => !r.busy && !r.final && r.tries < (r.slow ? 3 : this.WAITS.length));
+      return Array.from(this._failed.values()).filter(r => !r.busy && !r.final && (r.forever || r.tries < (r.slow ? 3 : this.WAITS.length)));
     },
     _plan() {
       clearTimeout(this._timer);
       this._timer = null;
       const next = this._auto();
       if (!next.length || navigator.onLine === false) return;
-      const wait = Math.min.apply(null, next.map(r => this.WAITS[r.tries]));
+      const wait = Math.min.apply(null, next.map(r => this.WAITS[Math.min(r.tries, this.WAITS.length - 1)]));
       this._timer = setTimeout(() => {
         if (document.hidden) { this._sleeping = true; return; } // goes on when the tab is seen
         this._probe().then(up => { if (up) this.retry(true); else { next.forEach(r => { r.tries += 1; }); this._paintCards(); this._plan(); } });
@@ -645,8 +649,11 @@
       let bar = document.getElementById('md-status');
       const cards = Array.from(this._failed.values()).some(r => !r.keep);
       const slow = Array.from(this._open.values()).some(r => r.slow);
-      const text = cards ? '' : navigator.onLine === false ? 'You are offline. The numbers on screen are the last ones loaded.'
-        : slow ? 'Still loading. The first look at a scope can take 30 seconds.' : '';
+      const said = this._saidOfCopies();
+      const off = said ? said.off : navigator.onLine === false;
+      const text = said ? said.text : cards || document.body.dataset.page === 'offline' ? ''
+        : off ? 'You are offline. The numbers on screen are the last ones loaded.'
+          : slow ? 'Still loading. The first look at a scope can take 30 seconds.' : '';
       if (!bar && !text) return;
       if (!bar) {
         bar = document.createElement('div');
@@ -655,10 +662,131 @@
         document.body.appendChild(bar);
       }
       bar.classList.toggle('is-on', !!text);
-      if (text && bar.textContent !== text) { bar.innerHTML = (navigator.onLine === false ? _icon('warn') : '<span class="ds-spin" aria-hidden="true"></span>') + '<span>' + escapeHtml(text) + '</span>'; }
-      if (text) bar.classList.toggle('is-off', navigator.onLine === false);
+      if (text && bar.textContent !== text) { bar.innerHTML = (off ? _icon('warn') : '<span class="ds-spin" aria-hidden="true"></span>') + '<span>' + escapeHtml(text) + '</span>'; }
+      if (text) bar.classList.toggle('is-off', off);
+    },
+
+    // ---- Saved copies: what the worker (sw.js) gave because the network failed
+    // or took over 8 seconds. One line says when they were saved. When the network
+    // is back the page asks again for what it shows, so no old number stays.
+    _copies: new Map(),   // address -> { at, lost, late }
+    _asked: null,         // the paths asked since the network came back
+    view: null,           // loads the numbers of this page again (initDivisionTabs)
+    isKept(path) { return this._copies.has(path); },
+    savedAt() { return this._copies.size ? Math.min.apply(null, Array.from(this._copies.values()).map(c => c.at)) : 0; },
+    when(at) {
+      const d = new Date(at), time = d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+      return d.toDateString() === new Date().toDateString() ? time : d.getDate() + ' ' + d.toLocaleDateString('en-US', { month: 'short' }) + ', ' + time;
+    },
+    // Every good answer comes by here: from the network, or a copy.
+    heard(path, res) {
+      const at = Number(res.headers && res.headers.get('X-MD-Saved')) || 0, name = path.split('?')[0];
+      if (this._asked) this._asked.add(name);
+      if (at && name !== '/api/archetype-images') this._copy(path, at, res.headers.get('X-MD-Why') === 'lost'); // pictures have no time
+      else if (this._copies.delete(path)) this._paintBar();
+    },
+    _copy(path, at, lost) {
+      this._copies.set(path, { at, lost, late: false });
+      if (lost) this.whenBack(() => this._again());
+      else {
+        clearTimeout(this._slowEnd);
+        this._slowEnd = setTimeout(() => { if (this._copies.size && !this.has('network')) this._again(); }, 60000);
+      }
+      this._paintBar();
+    },
+    // The worker tells how a slow call ended: its answer is in, or it was lost.
+    _ended(path, md) {
+      const c = this._copies.get(path);
+      if (!c) return;
+      if (md === 'lost') { this._copy(path, c.at, true); return; }
+      c.late = true;
+      if (Array.from(this._copies.values()).every(x => x.late)) this._again();
+    },
+    // Runs once the site can be reached. It never stops looking.
+    whenBack(run) {
+      if (this.has('network')) return;
+      const look = async () => {
+        if (await this._probe()) { this._wasLost = true; this.done('network'); run(); } else wait();
+      };
+      const wait = () => this.fail('network', { isNetwork: true }, { keep: true, forever: true, retry: look });
+      wait();
+    },
+    // Families or Versions pressed without a connection: `run` opens it later. It
+    // looks first, so a connection that only blinks changes nothing.
+    opensLater(key, mode, err, run) {
+      this.fail(key, err, { keep: true, forever: true, say: 'No connection. ' + (mode === 'family' ? 'Families' : 'Versions') + ' opens when it is back.',
+        retry: async () => {
+          const up = await this._probe();
+          if (!this.has(key)) return;   // another press since
+          if (up) run(); else this.opensLater(key, mode, err, run);
+        } });
+    },
+    async _again() {
+      // Somebody reads in a popup: its page changes when they close it.
+      this._held = document.body.classList.contains('layer-open');
+      this._paintBar();
+      if (this._held) { clearTimeout(this._heldTimer); this._heldTimer = setTimeout(() => this._again(), 1000); return; }
+      if (!this._copies.size) return;
+      const names = new Set(Array.from(this._copies.keys()).filter(p => p[0] === '/').map(p => p.split('?')[0]));
+      this._copies.clear();
+      this._paintBar();
+      clearApiCache();
+      if (!names.size) return;
+      const asked = this._asked = new Set();
+      if (this.view) { populateDivisionCounts(); refreshMeasuredLines(); this.view(); }
+      for (let i = 0; i < 90; i++) {
+        await _sleep(500);
+        if (this._asked !== asked || this._copies.size) return;   // lost again: that round ends it
+        if (!_asking.size && i > 1) break;
+      }
+      this._asked = null;
+      // Something on screen that this page does not ask for twice: load the page.
+      if (Array.from(names).some(n => !asked.has(n))) this._reload();
+    },
+    _reload() {
+      const el = document.activeElement;
+      if (document.body.classList.contains('layer-open') || (el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) { setTimeout(() => this._reload(), 2000); return; }
+      try {
+        if (Date.now() - Number(sessionStorage.getItem('mdAgain') || 0) < 60000) return;
+        sessionStorage.setItem('mdAgain', String(Date.now()));
+      } catch (e) { return; }
+      window.location.reload();
+    },
+    // The words for the line. A press that has to wait (`say`) comes first.
+    _saidOfCopies() {
+      const say = Array.from(this._failed.values()).map(r => r.say).filter(Boolean)[0];
+      const at = this.savedAt(), saved = at ? 'Saved ' + this.when(at) + '.' : '';
+      if (say) return { off: true, text: say + (saved ? ' ' + saved : '') };
+      if (!at) return null;
+      if (this._held) return { off: false, text: 'Back online. ' + saved + ' New numbers load when you close this.' };
+      const lost = Array.from(this._copies.values()).some(c => c.lost);
+      return { off: lost, text: (lost ? 'No connection. ' : 'Still loading. ') + saved };
     },
   };
+  document.addEventListener('md:scope', () => {
+    // Copies of the scope before are off the screen; the page itself may still be one.
+    Array.from(loads._copies.keys()).forEach(k => { if (k[0] === '/') loads._copies.delete(k); });
+    loads._paintBar();
+  });
+  if (navigator.serviceWorker) {
+    navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.md) loads._ended(e.data.path, e.data.md); });
+    const note = document.querySelector('meta[name="md-saved"]');
+    if (note) { const [at, why] = note.content.split(' '); setTimeout(() => loads._copy(':page', Number(at), why === 'lost'), 0); } // once this file has run
+    // The worker comes in when the page has its numbers and has been still for a moment.
+    if (document.body.dataset.offline) window.addEventListener('load', () => {
+      const first = !navigator.serviceWorker.controller;
+      const bring = () => {
+        if (loads._open.size || _asking.size) { setTimeout(bring, 1000); return; }
+        (window.requestIdleCallback || (f => setTimeout(f, 200)))(() => {
+          navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).then(() => navigator.serviceWorker.ready).then(reg => {
+            if (first && reg.active) reg.active.postMessage({ md: 'seed', page: location.pathname + location.search,
+              seen: performance.getEntriesByType('resource').map(r => r.name).filter(n => n.startsWith(location.origin + '/')) });
+          }).catch(() => { /* private mode, or no connection: the next page tries */ });
+        });
+      };
+      setTimeout(bring, 1500);
+    });
+  }
   window.addEventListener('online', () => {
     loads._failed.forEach(r => { r.tries = 0; });
     loads._paintBar();
@@ -935,6 +1063,7 @@
   // Put the current scope back into the address bar (after a popup closes, or
   // on load), so a copied link always opens the same view.
   MetaScope.syncScopeUrl = function () {
+    if (MetaScope.views.address()) return; // the page writes its own
     try {
       const url = new URL(window.location.href);
       const d = _loadDivision();
@@ -1017,7 +1146,9 @@
   }
   MetaScope.refreshMeasuredLines = refreshMeasuredLines;
 
-  async function initDivisionTabs(onChange) {
+  // `again`: loads the same view once more, when a change of scope does more than that.
+  async function initDivisionTabs(onChange, again) {
+    if (again || onChange) MetaScope.loads.view = again || (() => onChange(getDivision()));
     const current = getDivision();
     // Seed sessionStorage with the resolved division (covers the case where
     // only localStorage had the value and the user never clicks a tab before
@@ -1074,6 +1205,19 @@
     }
   }
 
+  // No event list (it is never saved for offline): the address and what the last
+  // list said still name the scope, so saved numbers never stand under a wrong name.
+  const _LAST6W_KEY = 'mdLast6wIds';
+  function _scopeWithoutList() {
+    const st = MetaScope.state, url = _getTournamentFromUrl();
+    if (st.events) return;
+    if (typeof url === 'number' || url === null) { st.tournamentIds.clear(); st.last6w = false; if (url) st.tournamentIds.add(url); }
+    if (url !== 'last6w' && !(st.last6w && url === undefined)) return;
+    let ids = [];
+    try { ids = JSON.parse(localStorage.getItem(_LAST6W_KEY)) || []; } catch (e) { /* private mode */ }
+    if (ids.length) { st.tournamentIds.clear(); st.last6w = true; st.last6wIds = ids; }
+  }
+
   // ---------- Tournament single-select ----------
   // Always visible once at least one tournament has been scraped.
   // "All Tournaments" is the default (empty selection = combine all).
@@ -1086,7 +1230,8 @@
     let list = [];
     try { list = await api('/api/settings/tournaments-list', { timeoutMs: 12000 }); }
     catch (e) {
-      // The page goes on with Current Meta; the picker comes when it can.
+      _scopeWithoutList();
+      // The page goes on without the list; the picker comes when it can.
       MetaScope.loads.fail('events', e, { keep: true, retry: () => initTournamentMulti(onChange).then(() => {
         if (MetaScope.loads.has('events')) return;
         populateDivisionCounts(); refreshMeasuredLines(); if (onChange) onChange();
@@ -1110,6 +1255,7 @@
     const currentMeta = list.filter(t => t.is_meta_current);
     MetaScope.state.currentMetaCount = currentMeta.length;
     MetaScope.state.last6wIds = _resolveLast6wIds(list);
+    try { localStorage.setItem(_LAST6W_KEY, JSON.stringify(MetaScope.state.last6wIds)); } catch (e) { /* private mode */ }
     Array.from(MetaScope.state.tournamentIds).forEach(id => {
       if (!validIds.has(id)) MetaScope.state.tournamentIds.delete(id);
     });
@@ -1581,16 +1727,25 @@
     },
     // Whole numbers by hand: the same text as toLocaleString, without its long first call.
     num(v) { const n = Number(v || 0); return Number.isSafeInteger(n) ? String(n).replace(/\B(?=(\d{3})+$)/g, ',') : n.toLocaleString('en-US'); },
+    // A deck without a finished game has no win rate: a dash, never 0.0%.
+    noGames(r) { const g = r && (r.games != null ? r.games : r.total_games); return !r || r.win_rate == null || (g != null && Number(g) === 0); },
+    winRate(r, digits) { return this.noGames(r) ? '\u2014' : Number(r.win_rate).toFixed(digits == null ? 1 : digits) + '%'; },
     pct(v, d) { return Number(v || 0).toFixed(d == null ? 1 : d) + '%'; },
 
+    // Where the players without a list played: one answer, whoever asks. An event that waits
+    // on a few lists is named on its own page, never as a place where most of them are.
+    unlistedWhere(count) {
+      const ev = (MetaScope.state.unpublished || []).filter(e => e.city || e.name).slice(0, 2);
+      // The events named hold fewer players than the line counts: the rest are single lists elsewhere.
+      const held = ev.reduce((n, e) => n + Number(e.players == null ? NaN : e.players), 0);
+      return ev.length ? ' (' + (held < count ? 'mostly ' : '') + escapeHtml(ev.map(e => e.city || e.name).join(', ')) + ')' : '';
+    },
     // One line for unpublished lists. Same wording and link on every page.
     unknownNote(row, opts) {
       opts = opts || {};
       if (!row || !row.player_count) return '';
-      const ev = (MetaScope.state.unpublished || []).map(e => e.city || e.name).filter(Boolean);
-      const why = ev.length ? ' (' + escapeHtml(ev.slice(0, 2).join(', ')) + ')' : '';
       return '<a class="unknown-note' + (opts.cls ? ' ' + opts.cls : '') + '" href="/decks/Unknown">' +
-        '<span class="unknown-note-text"><strong>' + this.num(row.player_count) + ' players</strong> without a published list yet' + why + '</span>' +
+        '<span class="unknown-note-text"><strong>' + this.num(row.player_count) + ' players</strong> without a published list yet' + this.unlistedWhere(row.player_count) + '</span>' +
         '<span class="unknown-note-go">Not ranked \u203a</span></a>';
     },
     // What an event holds in a division: players, and how far its lists are.
@@ -1599,7 +1754,7 @@
       const st = MetaScope.state, d = division || getDivision(), recent = (st.last6wIds || []).includes(t.id);
       const by = t.players_by_division || {}, n = d === 'all' ? t.players : t.players_by_division ? by[d] || 0 : null;
       const lists = t.lists === 'none' ? 'no lists yet' : t.lists === 'some' ? this.num(t.lists_in) + ' card lists' + (d === 'all' ? '' : ' in all divisions') : t.lists === 'in' ? 'lists in' : '';
-      const text = !t.players || n == null ? '' : !n ? 'no players in this division' : this.num(n) + ' players' + (lists ? ', ' + lists : '');
+      const text = !t.players || n == null ? '' : !n ? 'no players in this division' : this.num(n) + (d !== 'all' && t.lists === 'some' ? ' ' + divisionName(d) : '') + ' players' + (lists ? ', ' + lists : '');
       return { text, recent, cls: (t.lists === 'none' ? ' has-no-lists' : '') + (recent ? ' is-recent' : '') };
     },
     // Phones, upright or on their side, and small tablets under a finger: one chip
@@ -1895,6 +2050,11 @@
         if (opts.plainDecks && id) {
           return '<a class="' + cls + '" href="/players/' + id + '"><span class="mrow-player">' + player + '</span><span class="mrow-deck">' + mine(deck) + label + '</span></a>';
         }
+        // Phones on Matches: the player above, the deck with its picture below, two targets that do not meet.
+        if (opts.art && !this.isUnknown(deck)) {
+          return '<span class="' + cls + '">' + (id ? '<a class="mrow-player" href="/players/' + id + '">' + player + '</a>' : '<span class="mrow-player">' + player + '</span>') +
+            '<a class="mrow-deck" href="/decks/' + encodeURIComponent(deck) + '">' + opts.art(deck) + '<span>' + mine(deck) + label + '</span></a></span>';
+        }
         return '<span class="' + cls + '">' +
           (id ? '<a class="mrow-player" href="/players/' + id + '">' + player + '</a>' : '<span class="mrow-player">' + player + '</span>') +
           '<span class="mrow-deck">' + mine(deck) + (this.isUnknown(deck) || opts.plainDecks ? label : '<a href="/decks/' + encodeURIComponent(deck) + '">' + label + '</a>') + '</span></span>';
@@ -1980,18 +2140,33 @@
       const act = el.querySelector('#pair-actions');
       // On a deck's own page its button would lead nowhere.
       const here = location.pathname === '/decks/' + encodeURIComponent(o.deck);
-      act.innerHTML = (o.cards ? '<button type="button" class="btn btn-primary" data-pair-cards>' + (o.mirror ? 'Cards that win the mirror' : 'Cards that change it') + '</button>' : '') +
+      const cardsBtn = '<button type="button" class="btn btn-primary" data-pair-cards>' + (o.mirror ? 'Cards that win the mirror' : 'Cards that change it') + '</button>';
+      act.innerHTML = (!o.cards ? '' : o.cardsAsk ? '<span class="skel-row pair-cards" aria-hidden="true"></span>' : cardsBtn) +
         (o.mirror ? '' : '<a class="btn btn-ghost" href="/decks/' + encodeURIComponent(o.opponent) + '">Open ' + escapeHtml(b) + '</a>') +
         (here ? '' : '<a class="btn btn-ghost" href="/decks/' + encodeURIComponent(o.deck) + '">Open ' + escapeHtml(a) + '</a>');
       if (!here) act.insertAdjacentHTML('beforeend', MetaScope.deck.actions(o.deck));
       act.hidden = !act.innerHTML;
-      const cb = act.querySelector('[data-pair-cards]');
-      if (cb) cb.addEventListener('click', () => o.cards());
+      act.onclick = e => { if (e.target.closest('[data-pair-cards]')) o.cards(); };
+      if (o.cards && o.cardsAsk) this._cards(act, cardsBtn);
       el.querySelector('#pair-matches').innerHTML = '<li>' + ui.skeleton(4, 52) + '</li>';
       el.querySelector('#pair-more').innerHTML = '';
       MetaScope.sheet.open('pair-sheet', opener, null, o.beside);
       this._load(true);
       this._versions();
+    },
+    // The button stands only when cards wait behind it; without one a grey line says so.
+    async _cards(act, button) {
+      const o = this._o, gen = this._gen;
+      let r = null;
+      try { r = await o.cardsAsk(); } catch (e) { /* the button asks again */ }
+      const at = act.querySelector('.pair-cards');
+      if (gen !== this._gen || !at) return;
+      if (!r || (r.rows || []).length) { at.outerHTML = button; motion.land(act.querySelector('[data-pair-cards]')); return; }
+      motion.size(act, () => {
+        at.outerHTML = '<p class="pair-line pair-line--quiet pair-nocards">' + escapeHtml(r.computed === false
+          ? 'Card effects are not worked out for these events yet.' : r.message || 'No single card clearly changes this matchup.') + '</p>';
+      });
+      motion.land(act.querySelector('.pair-nocards'));
     },
     // Which version of this deck decides the matchup. Said only when two versions
     // have 100 games each against this opponent and their gap passes the two
@@ -2098,6 +2273,87 @@
     MetaScope.ui.layer.pop(level);
     if (MetaScope.syncScopeUrl) MetaScope.syncScopeUrl();
   });
+
+  // ---- Views of one page. A tap that shows other things is one step: Back brings
+  // the view before it, at its place on the page, out of what is kept. Typing, a
+  // sort, a fold, "show more" and the scope change the step the page stands on.
+  // page: { show(more) draws the view of the address and answers when it stands,
+  //         more() what the address does not hold, address() for an address of its own }
+  const _VIEWS_KEY = 'mdViews';
+  MetaScope.views = {
+    back: false, _page: null, _id: '', _kept: {}, _run: 0, _goal: null,
+    // Answers what is kept of this step: after a reload, or on the way back from another page.
+    start(page) {
+      this._page = page;
+      try { this._kept = JSON.parse(sessionStorage.getItem(_VIEWS_KEY)) || {}; } catch (e) { /* private mode */ }
+      this._id = (history.state || {}).mdView || '';
+      try {
+        history.scrollRestoration = 'manual';
+        if (!this._id) history.replaceState(Object.assign({}, history.state, { mdView: this._id = this._new() }), '');
+      } catch (e) { /* ignore */ }
+      window.addEventListener('popstate', () => this._pop());
+      window.addEventListener('pagehide', () => {
+        this._note();
+        const last = Object.entries(this._kept).slice(-40);
+        try { sessionStorage.setItem(_VIEWS_KEY, JSON.stringify(Object.fromEntries(last))); } catch (e) { /* full */ }
+      });
+      // A person who moves is never pulled back to the kept place.
+      ['wheel', 'touchstart', 'pointerdown', 'keydown'].forEach(t => window.addEventListener(t, () => { this._goal = null; }, { passive: true, capture: true }));
+      const kept = this._kept[this._id] || null;
+      if (kept) this._goal = kept.y;
+      return kept;
+    },
+    _new() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); },
+    _note() {
+      const id = this._id;
+      if (!id) return;
+      const y = this._goal != null ? this._goal : Math.round(window.scrollY);
+      delete this._kept[id]; // the newest stands last
+      this._kept[id] = { y, more: this._page.more ? this._page.more() : null };
+    },
+    // Call before anything of the view changes, with the change.
+    step(change) {
+      if (!this._page) { change(); return; }
+      // A popup that just closed is still on its way out of the history.
+      if (_layerIgnorePop) {
+        const then = _layerIgnorePop;
+        _layerIgnorePop = () => { if (typeof then === 'function') then(); else MetaScope.syncScopeUrl(); this.step(change); };
+        return;
+      }
+      this._note();
+      this._run += 1; this.back = false; this._goal = null;
+      this._id = this._new();
+      try { history.pushState({ mdView: this._id }, ''); } catch (e) { /* ignore */ }
+      change();
+    },
+    async _pop() {
+      const id = (history.state || {}).mdView;
+      if (!id || id === this._id) return; // only a popup came or went
+      this._note();
+      this._id = id;
+      const kept = this._kept[id] || { y: 0 }, run = ++this._run;
+      this.back = true; this._goal = kept.y;
+      // The scope is not part of a view: it stays as the person last set it.
+      if (!this._page.address) MetaScope.syncScopeUrl();
+      try { await this._page.show(kept.more || null); } catch (e) { /* the page says it itself */ }
+      if (run !== this._run) return;
+      this.back = false;
+      this.land();
+    },
+    address() { return !!(this._page && this._page.address && (this._page.address(), true)); },
+    // Hold the place while the last blocks open to their height.
+    land(y = this._goal) {
+      if (y == null) return;
+      const run = this._run, until = performance.now() + 500;
+      this._goal = y;
+      const go = () => {
+        if (run !== this._run || this._goal == null) return;
+        window.scrollTo({ top: y, behavior: 'instant' });
+        if (performance.now() < until) requestAnimationFrame(go); else this._goal = null;
+      };
+      go();
+    },
+  };
   document.addEventListener('keydown', e => {
     const top = _layers[_layers.length - 1];
     // Escape is Back: it undoes the last thing that opened, one step at a time.
@@ -2205,16 +2461,18 @@
   }
 
   // ---------- Last-updated timestamp (Settings page) ----------
+  // One way to write a time on this page, "23 Dec 2026", in the reader's own day.
+  function _stampDate(iso) {
+    const s = String(iso || ''), d = new Date(/Z$|[+-]\d\d:?\d\d$/.test(s) ? s : s + 'Z');
+    return !s || isNaN(d) ? null : d;
+  }
+  function _stampDay(iso) {
+    const d = _stampDate(iso);
+    return d ? d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+  }
   function _formatLastUpdated(iso) {
-    if (!iso) return 'Last updated: never';
-    try {
-      const d = new Date(iso.endsWith('Z') || /[+-]\d\d:?\d\d$/.test(iso) ? iso : iso + 'Z');
-      if (isNaN(d.getTime())) return 'Last updated: never';
-      return 'Last updated: ' + d.toLocaleString(undefined, {
-        month: 'short', day: 'numeric', year: 'numeric',
-        hour: 'numeric', minute: '2-digit'
-      });
-    } catch (e) { return 'Last updated: never'; }
+    const d = _stampDate(iso);
+    return 'Last updated ' + (d ? _stampDay(iso) + ', ' + d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : 'never');
   }
   async function _loadLastUpdated() {
     const el = document.getElementById('refresh-last-updated');
@@ -2222,7 +2480,7 @@
     try {
       const h = await api('/api/health');
       el.textContent = _formatLastUpdated(h && h.last_scraped_at);
-    } catch (e) { el.textContent = 'Last updated: did not load'; }
+    } catch (e) { el.textContent = 'The last update did not load'; }
   }
 
   function escapeHtml(s) {
@@ -2568,7 +2826,7 @@
       '<td><div class="arch-name-cell">' + thumbHtml + '<span title="' + escapeHtml(name) + '">' + link + ' ' + mine + variantBadge + categoryBadgeHtml(r.card_category || null) + '</span></div></td>' +
       '<td class="numeric">' + ui.num(r.player_count) + '</td>' +
       '<td class="numeric">' + fix(r.usage_share, 1) + '%</td>' +
-      '<td class="numeric">' + fix(r.win_rate, 1) + '%</td>' +
+      '<td class="numeric">' + ui.winRate(r) + '</td>' +
       '<td class="numeric col-cut">' + (r.cut_index != null ? Number(r.cut_index).toFixed(2) + 'x ' : '') + bandChipHtml(r.cut_band) + '</td>' +
       '<td class="numeric">' + (r.avg_placing == null ? '—' : ui.place(r.avg_placing)) + '</td>' +
       '<td class="numeric col-day2">' + (r.day2_conversion == null ? '—' : Number(r.day2_conversion).toFixed(0) + '%') + '</td>' +
@@ -2599,7 +2857,7 @@
   function initSegToggle(rootSelector, mode, onChange) {
     const root = (typeof rootSelector === 'string') ? document.querySelector(rootSelector) : rootSelector;
     if (!root) return;
-    const btns = root.querySelectorAll('.seg-btn');
+    const btns = root.querySelectorAll('.seg-btn:not(a)');   // a link in the row goes to its own page
     btns.forEach(b => b.classList.toggle('is-active', b.dataset.mode === mode));
     btns.forEach(b => {
       b.onclick = () => {
@@ -2701,6 +2959,7 @@
     all() { try { return JSON.parse(localStorage.getItem(this.KEY)) || []; } catch (e) { return []; } },
     read(scope) { return this.all().find(x => x.scope === scope) || null; },
     put(scope, block, data) {
+      if (MetaScope.loads.savedAt()) return; // a copy is not a newer answer
       const list = this.all();
       const entry = list.find(x => x.scope === scope) || { scope, blocks: {} };
       entry.blocks[block] = { at: Date.now(), data };
@@ -2719,6 +2978,8 @@
   };
 
   // The five blocks load, fail and retry on their own.
+  // The closed line of the tech card until its verdict is in: never a name alone.
+  const AMM_ASK = 'Should you play it? Open to see.';
   const DASH_BLOCKS = {
     meta:   { path: '/api/meta', merge: true, timeout: 45000, what: 'the deck numbers', saved: true,
               hosts: ['#scatter-bar-list', '#meta-scatter', '#callout-stack', '#archetype-table tbody'] },
@@ -2841,6 +3102,7 @@
         this._saveMeasured();
       }, 0));
       document.addEventListener('md:mydeck', () => {
+        document.getElementById('insights-carousel').classList.toggle('is-pinned', !!MetaScope.ui.myDeck.get()); // the row's height, see page-dashboard.css
         if (!this.state.stats.length) return;
         this.renderTable(); this.renderBarList(); this._redrawCharts();
       });
@@ -3122,7 +3384,7 @@
         this._moveGen = (this._moveGen || 0) + 1;
         set('#field-move', '');
         set('#open-archetype-modal-btn', 'All decks');
-      } else if (key === 'cards') this._clearMarks(); else if (key === 'amm') set('#amm-preview', '');
+      } else if (key === 'cards') this._clearMarks(); else if (key === 'amm') set('#amm-preview', AMM_ASK);
       DASH_BLOCKS[key].hosts.concat(key === 'meta' ? ['#field-note'] : []).forEach(back);
     },
     // Clear what the block repeats elsewhere; the card itself comes from loads.
@@ -3273,7 +3535,7 @@
       if (!el) return;
       const preview = document.getElementById('amm-preview');
       // The closed line says the advice in one sentence.
-      const line = text => { if (preview) preview.textContent = text ? text[0].toUpperCase() + text.slice(1) : ''; };
+      const line = text => { if (preview) preview.textContent = text ? text[0].toUpperCase() + text.slice(1) : AMM_ASK; };
       line('');
       if (!data || data.total_players === 0) {
         line('no player data in this scope.');
@@ -3582,11 +3844,12 @@
       const hidden = known.length - order.length;
       const at = pin ? order.findIndex(i => m.archetypes[i].name === pin) : -1;
       if (at > 0) order.unshift(order.splice(at, 1)[0]);
-      // One deck open at a time and one sort for all of them, kept while the page lives.
+      // Any number of decks open, to read two side by side, and one sort for all of them, kept while the page lives.
       const seen = this._mmView || (this._mmView = this._readMmView());
       if (!this.state.mmSort) this.state.mmSort = seen.sort || 'faced';
       // The pinned deck stands first and closed: its card above has the answer already.
-      const openName = seen.open;
+      if (!Array.isArray(seen.open)) seen.open = seen.open ? [seen.open] : [];
+      const setOpen = (name, on) => { seen.open = seen.open.filter(n => n !== name).concat(on ? name : []); };
       const rowsOfAll = () => 'Show all ' + order.length + ' decks';
       host.innerHTML = (order.length ? '' : empty()) + order.map((i, at) => {
         const a = m.archetypes[i], mine = pin === a.name;
@@ -3603,7 +3866,7 @@
         const bw = (top ? part(top, 'is-win', 'beats') : '') + (low ? part(low, 'is-loss', 'loses to') : '');
         const stat = (a.opp_share != null ? a.opp_share.toFixed(1) + '% of the field' : '') +
           (a.win_rate != null ? ' \u00b7 ' + a.win_rate.toFixed(1) + '% win rate' : '');
-        return '<details class="matrix-deck' + (at < 8 ? '' : ' matrix-deck--more') + '" data-i="' + i + '"' + (openName === a.name ? ' open' : '') + '><summary><a class="md-art" tabindex="-1" aria-hidden="true" href="' + escapeHtml(MetaScope.deck.url(a.name)) + '">' + img + '</a>' +
+        return '<details class="matrix-deck' + (at < 8 ? '' : ' matrix-deck--more') + '" data-i="' + i + '"' + (seen.open.includes(a.name) ? ' open' : '') + '><summary><a class="md-art" tabindex="-1" aria-hidden="true" href="' + escapeHtml(MetaScope.deck.url(a.name)) + '">' + img + '</a>' +
           '<span class="md-text">' + MetaScope.deck.link(a.name, a.display_name || a.name, 'md-name') +
           '<span class="md-bw">' + (bw || (rated.length ? 'No clear win or loss yet' : 'Too few games to call')) + '</span></span>' +
           (mine ? '<span class="my-deck-tag">My deck</span>' : '') + '</summary>' +
@@ -3616,25 +3879,10 @@
       const nameOf = d => this.state.matrix.archetypes[+d.dataset.i].name;
       host.querySelectorAll('details.matrix-deck').forEach(d => {
         d.addEventListener('toggle', () => {
-          if (d.open && !d.classList.contains('is-closing')) seen.open = nameOf(d);
-          else if (!d.open && seen.open === nameOf(d)) seen.open = null;
+          setOpen(nameOf(d), d.open && !d.classList.contains('is-closing'));
           this._keepMmView();
         });
       });
-      // The other deck folds; the row under the finger stays where it is.
-      const foldOthers = (d, sum) => {
-        const others = Array.from(host.querySelectorAll('details.matrix-deck[open]')).filter(x => x !== d);
-        if (!others.length) return;
-        const top = sum.getBoundingClientRect().top;
-        const hold = () => {
-          const dy = sum.getBoundingClientRect().top - top;
-          if (Math.abs(dy) >= 1) window.scrollBy({ top: dy, behavior: 'instant' });
-        };
-        others.forEach(x => motion.size(x, () => { x.open = false; }));
-        hold();
-        const follow = () => { hold(); if (others.some(x => x._size)) requestAnimationFrame(follow); };
-        requestAnimationFrame(follow);
-      };
       const paintBody = d => {
         const body = d.querySelector('.matrix-deck-body');
         const stat = body.querySelector('.md-stat');
@@ -3654,8 +3902,8 @@
         if (!d) return;
         const sum = e.target.closest('summary');
         if (sum) {
-          if (!d.open || d.classList.contains('is-closing')) { seen.open = nameOf(d); foldOthers(d, sum); }
-          else seen.open = null;
+          if (e.target.closest('a')) return; // a way to the deck, not a fold
+          setOpen(nameOf(d), !d.open || d.classList.contains('is-closing'));
           this._keepMmView();
           return;
         }
@@ -3772,7 +4020,10 @@
       if (mine && !top.includes(mine)) top.push(mine);
       const max = top.length ? top[0].usage_share : 1;
       const moving = top.some(r => r.trend && r.trend.recent_events >= 2 && r.trend.direction !== 'none');
-      document.querySelectorAll('.field-head .field-hint').forEach(hint => { hint.hidden = !moving; });
+      document.querySelectorAll('.field-list .field-hint').forEach(hint => {
+        hint.hidden = !moving;
+        if (moving) hint.textContent = 'Arrows: share in the last ' + top.find(r => r.trend && r.trend.recent_events >= 2).trend.recent_events + ' events.';
+      });
       const you = this._youRates();
       this._youFrame(you);
       const TREND = { up: ['▲', 'rising'], down: ['▼', 'falling'], flat: ['•', 'steady'] };
@@ -3789,7 +4040,7 @@
         const few = !ui.rankable(r);
         const chip = !you || you.day ? null : isMine ? { html: '<span class="mine-chip mine-me" title="My deck" aria-hidden="true">Mine</span>', say: '' } : this._youChip(you.map[r.archetype], you);
         const label = name + (isMine ? ', my deck' : '') + ', ' + r.usage_share.toFixed(1) + '% share, ' +
-          r.win_rate.toFixed(1) + '% win rate' + (few ? ', few players or games' : '') +
+          (ui.noGames(r) ? 'no games yet' : ui.winRate(r) + ' win rate') + (few ? ', few players or games' : '') +
           (t && r.trend.recent_share != null ? ', ' + t[1] + ', ' + r.trend.recent_share.toFixed(1) + '% in the last ' + r.trend.recent_events + ' events' : '') +
           (chip ? chip.say : '');
         return '<li><a class="bar-row' + (isMine ? ' is-mine' : '') + '" href="/decks/' + encodeURIComponent(r.archetype) + '" aria-label="' + escapeHtml(label) + '">' +
@@ -3803,24 +4054,24 @@
             (t ? ' title="share ' + t[1] + ' over the last ' + r.trend.recent_events + ' events"' : '') + ' aria-hidden="true">' + (t ? t[0] : '') + '</span>' +
             r.usage_share.toFixed(1) + '%</span>' +
           (chip ? chip.html : '') +
-          '<span class="bar-wr' + (few ? ' is-few' : '') + '">' + r.win_rate.toFixed(1) + '%' + (few ? '<small>few</small>' : '') + '</span></a></li>';
+          '<span class="bar-wr' + (few ? ' is-few' : '') + '">' + ui.winRate(r) + (few ? '<small>few</small>' : '') + '</span></a></li>';
       }).join('') || '<li class="bar-empty">No decks in this scope.</li>';
       fadeInImages(host);
-      this._faceLine();
+      this._faceLine(top);
     },
     // Under the eight rows: the largest rise and the largest fall in share, among
+    // those rows and in those words (the Rising card looks at every deck), for
     // the decks whose arrow the server has proved (a point and three errors).
-    _faceLine() {
+    _faceLine(shown) {
       const el = document.getElementById('field-move');
       if (!el) return;
-      const rows = MetaScope.ui.splitKnown(this.state.stats).known
-        .filter(r => r.usage_share >= 2 && r.trend && r.trend.delta != null && r.trend.recent_events >= 2);
+      const rows = shown.filter(r => r.usage_share >= 2 && r.trend && r.trend.delta != null && r.trend.recent_events >= 2);
       const most = (dir, sign) => rows.filter(r => r.trend.direction === dir)
         .sort((a, b) => sign * (b.trend.delta - a.trend.delta))[0] || null;
       const up = most('up', 1), down = most('down', -1);
       const part = (word, r, sign) => r ? ' <span>' + word + ': ' + MetaScope.deck.link(r.archetype, MetaScope.ui.deckName(r), 'field-move-deck') + ' ' +
         sign + Math.abs(r.trend.delta).toFixed(1) + '.</span>' : '';
-      el.innerHTML = up || down ? 'Last ' + rows[0].trend.recent_events + ' events.' + part('Up', up, '+') + part('Down', down, '\u2212') : '';
+      el.innerHTML = up || down ? (up ? part('Up among these', up, '+') + part('Down', down, '\u2212') : part('Down among these', down, '\u2212')).trim() : '';
     },
     renderTable() { return motion.swap('#archetype-table tbody', () => this._renderTable(), 'tr', 'data-archetype'); },
     _renderTable() {
@@ -3926,6 +4177,19 @@
       }
     },
     // -------- Conversion module --------
+    // The newest event whose lists are in, whatever the scope: one tap to who made its cut.
+    async _paintTopLink() {
+      const a = document.getElementById('cv-top'), div = getDivision() === 'all' ? 'masters' : getDivision();
+      let list = [];
+      try { list = await this._events(); } catch (e) { return; }   // the plain link stands
+      const e = list.filter(x => x.lists === 'in').sort((x, y) => String(y.date).localeCompare(String(x.date)))[0];
+      const n = e && (e.players_by_division || {})[div];
+      if (!n) return;
+      // The cut its size speaks of, as in app/deck_best.py.
+      const cut = [128, 64, 32, 16].find(c => c * 4 <= n) || 8;
+      a.href = MetaScope.deck.top(e.id, div) + '&cut=' + cut;
+      a.textContent = eventCity(e.name) + ': who made the top ' + cut;
+    },
     renderConversionGrid() { return motion.swap('#conversion-grid', () => this._renderConversionGrid(), '.cv-row'); },
     _renderConversionGrid() {
       const ui = MetaScope.ui;
@@ -3935,6 +4199,7 @@
       ui.stale(grid, false);
       const card = document.getElementById('conversion-card');
       if (card) card.hidden = false;
+      this._paintTopLink();
       if (!all.length) {
         grid.innerHTML = this._noLists() ? ui.unpublishedState('Day 2 numbers appear here once lists are published.')
           : '<p class="muted cv-empty">No Day 2 results in this scope.</p>';
@@ -3994,15 +4259,16 @@
         '<span class="cv-axis-pct">Day 2</span>' +
         '<span class="cv-axis-wr">Win rate, Day 1 \u2192 2</span></div>';
 
+      const KEY = 'Blue above average, orange below, grey within 1.5 points. Hatched: could be chance.'; // the same help on every screen
       const open = !!this.state.convShowAll;
       const half = Math.ceil(rows.length / 2);
       const col = (list, from) => '<div class="cv-col">' + axis(from === 0) + list.map((r, k) => item(r, k + from)).join('') + '</div>';
       grid.innerHTML = '<div class="cv-cols' + (open ? ' is-open' : '') + '">' +
           col(rows.slice(0, half), 0) + col(rows.slice(half), half) + '</div>' +
-        '<div class="cv-foot"><span class="cv-narrow">Blue above average, orange below, grey within 1.5 points. Hatched: could be chance.</span>' +
+        '<div class="cv-foot"><span class="cv-narrow">' + KEY + '</span>' +
         (rows.length > 5 ? '<button type="button" class="btn btn-ghost cv-more" aria-expanded="' + open + '">' +
           (open ? 'Show top 5' : 'Show all ' + rows.length) + '</button>' : '') + '</div>' +
-        '<p class="cv-note">Line: average of these ' + rows.length + ' decks, ' + avg.toFixed(1) + '%. Hatched: could be chance.</p>';
+        '<p class="cv-note">Line: average of these ' + rows.length + ' decks, ' + avg.toFixed(1) + '%. ' + KEY + '</p>';
       fadeInImages(grid);
       const more = grid.querySelector('.cv-more');
       if (more) more.addEventListener('click', () => {
@@ -4455,7 +4721,8 @@
       mine.watch(() => {
         this._mineShapes();
         if (this._cardArgs && host && host.querySelector('[data-slide-idx]')) this.renderInsightsCarousel(...this._cardArgs);
-        else if (host) { host.innerHTML = this._skel['#insights-carousel']; this._paintMine(); }
+        else if (host) { host.innerHTML = this._skel['#insights-carousel']; this._paintMine(); this._pinInvite(); }
+        motion.land(host);
         if (this.state.stats.length) { this.renderTable(); this.renderBarList(); }
         mine.ask();
       });
@@ -4570,7 +4837,7 @@
     // Without a pin one quiet line says how to get one.
     _pinInvite() {
       const has = !!MetaScope.mine.pin();
-      document.querySelectorAll('.pin-invite').forEach(e => { e.hidden = has; });
+      document.querySelectorAll('.pin-invite').forEach(e => motion.fold(e, !has));
     },
     // My win rate against each field row. null: no pin, so no column.
     _youRates() {
@@ -4740,16 +5007,16 @@
       const key = this.key();
       if (!key || (!again && this._asked === key)) return;
       this._asked = key;
-      const loads = MetaScope.loads;
+      const loads = MetaScope.loads, signal = batch('mine');
       try {
-        const detail = await this.fetch(getDivision(), batch('mine'));
+        const detail = await this.fetch(getDivision(), signal);
         if (this._asked !== key || this.key() !== key) return;
         loads.done('mine');
         this._data = { key, detail };
         this._keepArt(detail);
         this._subs.forEach(fn => fn());
       } catch (e) {
-        if (this._asked !== key) return;
+        if (this._asked !== key || signal.aborted) return; // a newer ask answers for it
         this._asked = '';
         loads.fail('mine', e, { keep: true, retry: () => this.ask(true) });
       }
@@ -4870,7 +5137,8 @@
       const helpBtn = document.getElementById('decks-help');
       if (helpBtn) helpBtn.addEventListener('click', () => MetaScope.sheet.open('decks-help-sheet', helpBtn));
       this._skel = document.querySelector('#decks-table tbody').innerHTML;
-      const restoreY = this._restoreView();
+      const kept = MetaScope.views.start({ show: () => this._comeBack() });
+      const restoreY = this._restoreView(kept);
       this._saveView(restoreY);
       this._bindChips();
       this._bindControls();
@@ -4879,9 +5147,11 @@
       this._paintSaved();
       await initDivisionTabs(() => this.load());
       const seg = document.querySelector('.seg-toggle[data-decks-mode]');
-      if (seg) initSegToggle(seg, this.state.mode, async (newMode) => {
-        this.state.mode = newMode; this._saveView(); await this.load();
-      });
+      if (seg) initSegToggle(seg, this.state.mode, newMode => MetaScope.views.step(() => {
+        this.state.mode = newMode; this._saveView();
+        this._modeStep = true;
+        this.load().then(() => { this._modeStep = false; });
+      }));
       makeSortable(document.getElementById('decks-table'), (key, dir, numeric) => {
         this.state.sortKey = key; this.state.sortDir = dir; this.state.sortNumeric = numeric;
         this._saveView(); this.renderTable();
@@ -4891,15 +5161,32 @@
       window.addEventListener('resize', () => _fitStickyTable(document.getElementById('decks-table')));
       window.addEventListener('pagehide', () => this._saveView(window.scrollY));
       await this.load();
-      if (restoreY) window.scrollTo(0, restoreY);
+      MetaScope.views.land(kept ? undefined : restoreY || null);
+    },
+    // Back or Forward: the rows are here, only the view of them changes.
+    _comeBack() {
+      const mode = this.state.mode;
+      this._readView(new URL(window.location.href).searchParams);
+      if (this.state.mode === mode) { this._saveView(); this.renderTable(); return null; }
+      document.querySelectorAll('.seg-toggle[data-decks-mode] .seg-btn').forEach(b => b.classList.toggle('is-active', b.dataset.mode === this.state.mode));
+      this._saveView();
+      return this.load();
     },
 
     // ---- view state: in the address, and remembered for the way back
-    _restoreView() {
+    _restoreView(kept) {
       let saved = {};
       try { saved = JSON.parse(sessionStorage.getItem(_DECKS_VIEW_KEY)) || {}; } catch (e) { /* ignore */ }
       let p = new URL(window.location.href).searchParams;
-      if (!_DECKS_PARAMS.some(k => p.has(k))) p = new URLSearchParams(saved.qs || '');
+      // A step of this page says it all in its address, also when it says nothing.
+      if (!kept && !_DECKS_PARAMS.some(k => p.has(k))) p = new URLSearchParams(saved.qs || '');
+      this._readView(p);
+      if (kept) return kept.y;
+      let fromDeck = false;
+      try { fromDeck = new URL(document.referrer).pathname.indexOf('/decks/') === 0; } catch (e) { /* ignore */ }
+      return fromDeck ? (saved.y || 0) : 0;
+    },
+    _readView(p) {
       const s = this.state;
       s.search = (p.get('q') || '').trim().toLowerCase();
       s.chip = ['rising', 'falling', 'under2'].concat(MetaScope.ui.myDeck.get() ? _MINE_CHIPS : []).indexOf(p.get('chip')) >= 0 ? p.get('chip') : 'all';
@@ -4911,13 +5198,9 @@
       if ((s.sortKey === 'my_rate' && !MetaScope.ui.myDeck.get()) || (s.sortKey === 'my_met' && _MINE_CHIPS.indexOf(s.chip) < 0)) { s.sortKey = chipSort[0]; s.sortDir = chipSort[1]; }
       s.mode = p.get('view') === 'variants' ? 'variant' : 'family';
       const tail = parseInt(p.get('tail'), 10) || 0;
-      s.tail = tail === 1 ? _TAIL_STEP : Math.max(0, tail); // tail=1 is an old link
+      s.tail = p.get('tail') === 'all' ? Infinity : tail === 1 ? _TAIL_STEP : Math.max(0, tail); // tail=1 is an old link
       const input = document.getElementById('decks-search');
       if (input) input.value = s.search;
-      const nav = (performance.getEntriesByType && performance.getEntriesByType('navigation')[0]) || {};
-      let fromDeck = false;
-      try { fromDeck = new URL(document.referrer).pathname.indexOf('/decks/') === 0; } catch (e) { /* ignore */ }
-      return (nav.type === 'back_forward' || fromDeck) ? (saved.y || 0) : 0;
     },
     _viewParams() {
       const s = this.state, p = new URLSearchParams(), base = this._chipSort(s.chip);
@@ -4925,7 +5208,7 @@
       if (s.chip !== 'all') p.set('chip', s.chip);
       if (s.sortKey !== base[0] || s.sortDir !== base[1]) { p.set('sort', s.sortKey); p.set('dir', s.sortDir); }
       if (s.mode === 'variant') p.set('view', 'variants');
-      if (s.tail) p.set('tail', String(s.tail));
+      if (s.tail) p.set('tail', s.tail === Infinity ? 'all' : String(s.tail));
       return p;
     },
     _saveView(y) {
@@ -4957,9 +5240,11 @@
       host.addEventListener('click', (e) => {
         const b = e.target.closest('[data-chip]');
         if (!b || b.dataset.chip === this.state.chip) return;
-        this.state.chip = b.dataset.chip;
-        const sort = this._chipSort(this.state.chip);
-        this._setSort(sort[0], sort[1]);
+        MetaScope.views.step(() => {
+          this.state.chip = b.dataset.chip;
+          const sort = this._chipSort(this.state.chip);
+          this._setSort(sort[0], sort[1]);
+        });
       });
     },
     _bindControls() {
@@ -4978,19 +5263,25 @@
         this._setSort('usage_share', same && this.state.sortDir === 'desc' ? 'asc' : 'desc');
       });
       const more = document.getElementById('decks-longtail-btn');
+      const every = document.getElementById('decks-longtail-all');
       const hide = document.getElementById('decks-longtail-hide');
-      if (more) more.addEventListener('click', () => {
-        this.state.tail += _TAIL_STEP;
+      const grow = to => {
+        this.state.tail = to;
         this._saveView();
         this.renderTable();
-        if (more.hidden && hide) hide.focus({ preventScroll: true });
-      });
+        // The pressed button may be gone: the focus goes to the next one that is there.
+        const at = [more, every, hide].find(b => b && !b.hidden);
+        if (at && !document.activeElement.offsetParent) at.focus({ preventScroll: true });
+      };
+      if (more) more.addEventListener('click', () => grow(this.state.tail + _TAIL_STEP));
+      if (every) every.addEventListener('click', () => grow(Infinity));
       if (hide) hide.addEventListener('click', () => {
         this.state.tail = 0;
         this._saveView();
         this.renderTable();
-        more.focus({ preventScroll: true });
-        more.scrollIntoView({ block: 'nearest' });
+        const first = more.hidden ? every : more;
+        first.focus({ preventScroll: true });
+        first.scrollIntoView({ block: 'nearest' });
       });
       // On a phone the head over a leading value turns that sort round. It is the
       // win rate head underneath, which would otherwise take the tap.
@@ -5027,6 +5318,7 @@
       } catch (e) { return null; }
     },
     _writeSaved(key, rows) {
+      if (MetaScope.loads.savedAt()) return; // a copy is not a newer answer
       try {
         const all = JSON.parse(localStorage.getItem(_DECKS_LAST_KEY)) || {};
         all[key] = { t: Date.now(), rows };
@@ -5094,6 +5386,7 @@
       const scope = division + '|' + Array.from(MetaScope.state.tournamentIds) + '|' + MetaScope.state.last6w;
       const failed = loads.has('decks');
       loads.forget('decks');
+      loads.forget('decks-mode'); // another press: the one that waited is over
       stateHost.innerHTML = '';
       table.hidden = false;
       const saved = this._view === view && this.state.stats.length ? null : this._paintSaved();
@@ -5135,7 +5428,7 @@
             loads.fail('decks', e, { keep: true, retry: ask });
             return;
           }
-          if (this._backToShown(scope, mode)) return;
+          if (this._backToShown(scope, mode, e)) return;
           this.state.stats = []; this.state.unknown = []; this.state.yours = null;
           this._answered = false; this._shown = null;
           ui.stale([wrap, '#decks-unknown'], false);
@@ -5153,21 +5446,29 @@
 
     // Only the mode changed and the request was lost: the pill, the address and
     // the rows go back to what is on screen, with one line that says so.
-    _backToShown(scope, mode) {
+    _backToShown(scope, mode, err) {
       const was = this._shown;
       if (!was || was.scope !== scope || was.mode === mode || !this.state.stats.length) return false;
       this.state.mode = was.mode;
       this._view = was.view;
       this._saveView();
+      if (this._modeStep) history.back(); // the press led nowhere: its step goes too
       document.querySelectorAll('.seg-toggle[data-decks-mode] .seg-btn').forEach(b =>
         b.classList.toggle('is-active', b.dataset.mode === was.mode));
-      MetaScope.loads.forget('decks');
+      MetaScope.loads.done('decks'); // settled: nothing is on its way
       MetaScope.ui.stale([document.querySelector('.decks-list-wrap'), '#decks-unknown'], false);
       const el = document.getElementById('decks-saved');
-      // Offline, the line at the foot of the window already says it: the switch
-      // only shakes its head. One message, never two.
-      if (navigator.onLine === false) motion.refuse(document.querySelector('.seg-toggle[data-decks-mode]'));
-      else if (el) {
+      // No connection: the line at the foot of the window says so, and the view
+      // that was pressed opens by itself later. One message, never two.
+      if ((err && err.isNetwork) || navigator.onLine === false) {
+        motion.refuse(document.querySelector('.seg-toggle[data-decks-mode]'));
+        MetaScope.loads.opensLater('decks-mode', mode, err || { isNetwork: true }, () => MetaScope.views.step(() => {
+          this.state.mode = mode;
+          this._saveView();
+          document.querySelectorAll('.seg-toggle[data-decks-mode] .seg-btn').forEach(b => b.classList.toggle('is-active', b.dataset.mode === mode));
+          this.load();
+        }));
+      } else if (el) {
         el.textContent = 'Could not load ' + (mode === 'family' ? 'Families' : 'Versions') + '. Still showing ' +
           (was.mode === 'family' ? 'Families' : 'Versions') + '.';
         el.hidden = false;
@@ -5278,7 +5579,9 @@
         (ctx.maxShare ? along(r.usage_share) : 0) + '%"></i></span>';
       const tick = last && ctx.maxShare ? '<b class="usage-tick" style="left:' + along(t.recent_share) + '%"></b>' : '';
       const recent = last ? ' ' + last + '<span class="ds-last"> last 3</span>' : '';
-      const sub = '<span class="ds-share">' + share + '</span>' + (single ? '' : ' <span class="ds-trend">' + trendArrowHtml(dir) + recent + '</span>');
+      // Sorted by the change, the row prints the two numbers it is the difference of.
+      const before = this.state.sortKey === 'trend_delta' && last && t.baseline_share != null ? Number(t.baseline_share).toFixed(1) + '%' : '';
+      const sub = '<span class="ds-share">' + (before ? before + ' before' : share) + '</span>' + (single ? '' : ' <span class="ds-trend">' + trendArrowHtml(dir) + recent + '</span>');
       const isMine = !!ui.myDeck.row([r]);
       const yc = isMine ? null : ctx.yours[r.archetype];
       const ycls = yc ? (yc.games < ui.THIN_GAMES ? 'even' : ui.bucket(yc.win_rate)) : '';
@@ -5294,12 +5597,12 @@
         ? '<span class="badge ' + ((r.player_count || 0) < 10 ? 'muted' : consistencyColor(r.consistency_score)) + '">' + r.consistency_score.toFixed(0) + '</span>' : '\u2014';
       const field = r.field_rate != null ? Number(r.field_rate).toFixed(1) + '%' : '\u2014';
       const fieldCov = r.field_rate != null && r.field_coverage ? Math.round(r.field_coverage) + '% of the field' : '';
-      const winRate = r.win_rate.toFixed(1) + '%', games = ui.num(r.games) + ' games';
+      const winRate = ui.winRate(r), games = ui.num(r.games) + ' games';
       // Sorted by win rate, the line under it is the likely range; games move to the title.
-      const iv = this.state.sortKey === 'win_rate' ? ui.interval(r.win_rate, r.games) : null;
+      const iv = this.state.sortKey === 'win_rate' && !ui.noGames(r) ? ui.interval(r.win_rate, r.games) : null;
       const under = iv
         ? '<span class="wr-games wr-range" title="' + games + '" aria-label="Likely range ' + iv.lo.toFixed(0) + ' to ' + iv.hi.toFixed(0) + ', ' + games + '">' + iv.lo.toFixed(0) + ' to ' + iv.hi.toFixed(0) + '</span>'
-        : '<span class="wr-games"><span class="wg-full">' + ui.num(r.games) + '</span><span class="wg-short" aria-hidden="true">' + (r.games >= 1000 ? (r.games / 1000).toFixed(1) + 'K' : ui.num(r.games)) + '</span> games</span>';
+        : '<span class="wr-games"><span class="wg-full">' + ui.num(r.games) + '</span><span class="wg-short" aria-hidden="true">' + (r.games >= 1000 ? (r.games / 1000).toFixed(r.games >= 9950 ? 0 : 1) + 'K' : ui.num(r.games)) + '</span> games</span>';
       // Phone only: the sorted value in the middle column.
       let lead = '';
       if (ctx.lead) {
@@ -5327,10 +5630,10 @@
         '<td class="numeric col-players">' + ui.num(r.player_count) + '</td>' +
         '<td class="numeric col-usage" title="' + share + ' of players' + (last ? ', ' + last + ' in the last 3 events' : '') + '"><span class="usage-main"><span class="usage-bar">' + bar + tick + '</span>' +
           '<span class="usage-arrow">' + (single || !/^(up|down)$/.test(dir) ? '' : trendArrowHtml(dir)) + '</span><span>' + share + '</span></span>' +
-          (single ? '' : '<span class="usage-trend">' + (dir === 'none' ? 'no trend yet' : (dir === 'flat' ? 'steady ' : '') + (last ? last + ' last 3' : '')) + '</span>') + '</td>' +
+          (single ? '' : '<span class="usage-trend">' + (dir === 'none' ? 'no trend yet' : (before ? before + ' before, ' : dir === 'flat' ? 'steady ' : '') + (last ? last + ' last 3' : '')) + '</span>') + '</td>' +
         '<td class="numeric wr-cell"' + (iv ? ' title="' + games + '"' : '') + '><span class="wr-main">' + winRate + '</span>' + under + lead + '</td>' +
         '<td class="numeric col-field"' + (fieldCov ? ' title="Based on matchups covering ' + fieldCov + '"' : '') + '>' + field + '</td>' +
-        '<td class="numeric cut-cell"><span class="cut-main">' + cutNum + '</span>' + bandChipHtml(r.cut_band, r.cut_slots) + '</td>' +
+        '<td class="numeric cut-cell"><span class="cut-main">' + (ui.noGames(r) ? '\u2014' : cutNum) + '</span>' + (ui.noGames(r) ? '' : bandChipHtml(r.cut_band, r.cut_slots)) + '</td>' +
         '<td class="numeric col-avg">' + avg + '</td>' +
         '<td class="numeric col-day2">' + day2 + '</td>' +
         '<td class="numeric col-cons">' + cons + '</td>' +
@@ -5390,6 +5693,7 @@
         : key === 'field_rate' && r.field_coverage != null && r.field_coverage < 60 ? null
         : key === 'my_rate' ? (yours[r.archetype] || {}).win_rate
         : key === 'my_met' ? (yours[r.archetype] || {}).expected_faces
+        : _RATE_SORTS.indexOf(key) >= 0 && MetaScope.ui.noGames(r) ? null
         : r[key];
       return rows.slice().sort((a, b) => {
         const va = val(a), vb = val(b);
@@ -5507,6 +5811,7 @@
       table.classList.toggle('phone-lead', leads);
       table.classList.toggle('sorted-win_rate', key === 'win_rate');
       table.classList.toggle('sorted-cut_index', key === 'cut_index');
+      table.classList.toggle('sorted-trend_delta', key === 'trend_delta');
       const mUsage = document.querySelector('#decks-table .m-sort');
       if (mUsage) {
         mUsage.classList.toggle('is-sorted', key === 'usage_share');
@@ -5592,11 +5897,11 @@
         tbody.innerHTML = '<tr class="no-hover"><td colspan="10" class="decks-empty"><div class="ds-empty"><strong>' +
           (q ? 'No deck matches your search.' : 'No decks meet this filter in the current scope.') +
           '</strong><button type="button" class="btn decks-clear">Show all decks</button></div></td></tr>';
-        tbody.querySelector('.decks-clear').addEventListener('click', () => {
+        tbody.querySelector('.decks-clear').addEventListener('click', () => MetaScope.views.step(() => {
           this.state.search = ''; this.state.chip = 'all';
           document.getElementById('decks-search').value = '';
           this._setSort('usage_share', 'desc');
-        });
+        }));
       } else {
         const rows = list => list.map(r => this._rowHtml(r, ctx)).join('');
         tbody.innerHTML = rows(head) + (few.length ? this._fewLine() + rows(few) : '');
@@ -5609,11 +5914,13 @@
       tailTbody.hidden = !shown;
       tailTbody.innerHTML = tail.slice(0, shown).map(r => this._rowHtml(r, ctx)).join('');
       if (tail.length) {
-        const btn = document.getElementById('decks-longtail-btn');
-        btn.textContent = shown ? 'Show ' + Math.min(_TAIL_STEP, left) + ' more (' + left + ' left)'
-          : 'Show long tail (' + tail.length + ' decks, ' + tailShare.toFixed(1) + '% of meta)';
-        btn.hidden = shown > 0 && !left;
-        btn.setAttribute('aria-expanded', String(shown > 0));
+        // Some more, or the whole long tail in one press.
+        const btn = document.getElementById('decks-longtail-btn'), every = document.getElementById('decks-longtail-all');
+        btn.innerHTML = 'Show ' + _TAIL_STEP + ' more<span class="btn-sub"> ' + left + ' left</span>';
+        every.innerHTML = 'Show all ' + tail.length + '<span class="btn-sub"> ' + tailShare.toFixed(1) + '% of meta</span>';
+        btn.hidden = left <= _TAIL_STEP;
+        every.hidden = !left;
+        [btn, every].forEach(b => b.setAttribute('aria-expanded', String(shown > 0)));
         document.getElementById('decks-longtail-hide').hidden = !shown;
         fadeInImages(tailTbody);
         this._wireRows(tailTbody);
@@ -5703,14 +6010,17 @@
       try { sessionStorage.setItem(_PICKS_KEY, JSON.stringify({ mode: s.mode, names: s.picks })); } catch (e) { /* ignore */ }
       const bar = document.getElementById('pick-bar');
       if (!bar) return;
-      const two = s.picks.length === 2 && s.picks.every(n => this.pickRow(n));
-      if (two) {
+      // From the first tick on: the bar says what the ticks are for.
+      const any = s.picks.length > 0 && s.picks.every(n => this.pickRow(n));
+      if (any) {
         const names = s.picks.map(n => this.pickName(this.pickRow(n)));
-        document.getElementById('pick-names').textContent = names[0] + ' and ' + names[1];
+        const at = document.getElementById('pick-names'), say = names[1] ? names[0] + ' and ' + names[1] : names[0] + '. Pick one more to compare';
+        if (at.textContent !== say) { at.textContent = say; if (!bar.hidden) motion.land(at); }
+        document.getElementById('pick-go').disabled = !names[1];
       }
-      document.body.classList.toggle('has-picks', two);
-      motion.fold(bar, two);
-      if (two) this._fitBar();
+      document.body.classList.toggle('has-picks', any);
+      motion.fold(bar, any);
+      if (any) this._fitBar();
     },
     // Long names get their own line; what floats above the bar clears its real height.
     _fitBar() {
@@ -5735,7 +6045,13 @@
     _initMap() {
       const box = document.getElementById('decks-map');
       if (!box) return;
-      box.addEventListener('toggle', () => this._drawMap());
+      // The drawing takes the browser's whole attention, so it waits until the fold has grown.
+      box.addEventListener('toggle', () => {
+        const host = document.getElementById('decks-map-chart');
+        if (box.open && !host.firstElementChild) host.innerHTML = MetaScope.ui.skeleton(1, 420);
+        clearTimeout(this._mapSoon);
+        this._mapSoon = setTimeout(() => this._drawMap(), motion.still() ? 0 : 280);
+      });
       document.addEventListener('md:mydeck', () => this._drawMap());
     },
     _plotly() {
@@ -5763,6 +6079,7 @@
         if (!box.open) return;
       }
       if (!window.MetaScopeCharts) return;
+      host.querySelectorAll(':scope > .skel-row, :scope > .skeleton').forEach(x => x.remove());
       this._mapStats = this.state.stats; this._mapMine = mine;
       const narrow = host.clientWidth < 560;
       MetaScopeCharts.scatter('decks-map-chart', this.state.stats, {
@@ -5782,7 +6099,7 @@
         if (at && at.customdata) this._mapPick(at.customdata);
       });
       if (host.clientWidth < 560 && window.Plotly) {
-        window.Plotly.relayout(host, { 'annotations[0].text': 'Sleeper', 'annotations[1].text': 'Meta staple',
+        window.Plotly.relayout(host, { 'annotations[0].text': 'Sleeper', 'annotations[1].text': 'Sweet Spot',
           'annotations[2].text': 'Fringe', 'annotations[3].text': 'Overplayed' });
       }
     },
@@ -5792,7 +6109,7 @@
       motion.show(box, () => {
         box.hidden = false;
         box.innerHTML = '<p class="map-pick-name">' + MetaScope.deck.link(name, this.pickName(r), 'map-pick-deck') + '<span>' +
-          Number(r.usage_share || 0).toFixed(1) + '% of players \u00b7 ' + Number(r.win_rate).toFixed(1) + '% wins</span></p>' +
+          Number(r.usage_share || 0).toFixed(1) + '% of players \u00b7 ' + MetaScope.ui.winRate(r) + ' wins</span></p>' +
           '<span class="map-pick-acts"><a class="deck-act" href="' + escapeHtml(MetaScope.deck.url(name)) + '">Open deck</a>' + MetaScope.deck.actions(name) +
           '<button type="button" class="deck-act" data-map-row>Show in the list</button></span>';
       }, true);
@@ -5937,7 +6254,7 @@
       const cell = (side, key, d) => {
         const r = side.row;
         if (key === 'share') return { text: pct(r.usage_share) };
-        if (key === 'win') { const iv = ui.interval(r.win_rate, r.games); return { text: pct(r.win_rate), iv, sub: span(iv) }; }
+        if (key === 'win') { if (ui.noGames(r)) return { text: '\u2014' }; const iv = ui.interval(r.win_rate, r.games); return { text: pct(r.win_rate), iv, sub: span(iv) }; }
         if (key === 'field') {
           const iv = this._fieldRange(side, d);
           return { text: pct(r.field_rate), iv, sub: decks === null && r.field_rate != null && !side.whole ? wait : span(iv) };
@@ -6107,7 +6424,7 @@
       this._at = a;
       el.setAttribute('aria-label', name + ', quick look');
       el.innerHTML = '<p class="dh-name">' + escapeHtml(name) + '</p>' +
-        '<p class="dh-line">' + Number(r.usage_share || 0).toFixed(1) + '% of players \u00b7 ' + Number(r.win_rate).toFixed(1) + '% wins</p>' +
+        '<p class="dh-line">' + Number(r.usage_share || 0).toFixed(1) + '% of players \u00b7 ' + ui.winRate(r) + ' wins</p>' +
         '<div class="dh-body">' + ui.skeleton(6, 20) + '</div>' +
         '<a class="btn btn-ghost dh-open" href="/decks/' + encodeURIComponent(r.archetype) + '">Open deck</a>' + MetaScope.deck.actions(r.archetype);
       motion.stay(el);
@@ -6125,7 +6442,7 @@
         '<li><span>' + escapeHtml(c.display_name || c.opponent) + '</span><b class="' + cls + '">' + c.win_rate.toFixed(0) + '%</b></li>').join('') + '</ul>'
         : '<p class="dh-none">' + none + '</p>');
       el.querySelector('.dh-body').innerHTML = rows('Beats', calls.best, 'dh-win', 'None clearly above even.') +
-        rows('Loses most to', calls.worst, 'dh-lose', 'None clearly below even.') +
+        rows('Costs it most', calls.worst, 'dh-lose', 'None clearly below even.') +
         (grain === 'variant' && ui.plainTag(r, list.state.stats) ? '<p class="dh-none">Matchups count every ' + escapeHtml(ui.deckName(r)) + ' version.</p>' : '');
       this._place(a);
     },
@@ -6162,7 +6479,9 @@
 
   // ---- Find: decks first, then players, from any page
   MetaScope.finder = {
-    DECKS: 6, PLAYERS: 8, PAUSE: 30,
+    DECKS: 6, PLAYERS: 8, PAUSE: 30, PICKS: 8,
+    _picking: false, // "Which deck do you play?": a tap on a row pins it
+    _pinSvg: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4h6l-1 6 3 3H7l3-3z"/><path d="M12 13v7"/></svg>',
     _ensure() {
       let el = document.getElementById('finder-sheet');
       if (el) return el;
@@ -6186,14 +6505,35 @@
       input.addEventListener('input', () => this._type());
       input.addEventListener('keydown', e => this._key(e));
       el.querySelector('#finder-results').addEventListener('pointermove', e => {
-        const a = e.target.closest('a[role="option"]');
+        const a = e.target.closest('[role="option"]');
         if (a) this._mark(a);
+      });
+      el.querySelector('#finder-results').addEventListener('click', e => {
+        const b = e.target.closest('button[data-pin]');
+        if (b) this._pin(b);
+      });
+      // Another pin, or its numbers: the second lines follow, the rows stay.
+      MetaScope.mine.on(() => this._costs());
+      document.addEventListener('md:mydeck', () => {
+        if (el.hidden) return;
+        el.querySelectorAll('.finder-pin').forEach(b => this._pinState(b));
+        el.querySelectorAll('.finder-cost').forEach(c => { c.textContent = ''; });
+        this._costs(true);
       });
       return el;
     },
-    open(opener) {
+    open(opener) { this._start(false, opener); },
+    // The same sheet with one question: the deck you play. A tap pins it.
+    pick(opener) { this._start(true, opener); },
+    _start(picking, opener) {
       const el = this._ensure(), input = el.querySelector('#finder-q');
       if (el.hidden) {
+        this._picking = picking;
+        el.querySelector('#finder-title').textContent = picking ? 'Which deck do you play?' : 'Find';
+        input.placeholder = picking ? 'Deck name' : 'Deck, player or event';
+        input.setAttribute('aria-label', input.placeholder);
+        el.querySelector('#finder-players').hidden = picking;
+        el.querySelector('#finder-decks').innerHTML = '';
         input.value = '';
         // A new scope asks anew; the same scope is answered from memory.
         this._lists = null;
@@ -6220,6 +6560,7 @@
       clearTimeout(this._wait);
       this._go = false;
       this._decks(q, gen);
+      if (this._picking) { this._asking = false; el.querySelector('#finder-events').hidden = true; return; }
       this._events(q, gen);
       const host = el.querySelector('#finder-players');
       if (MetaScope.ui.foldText(q).length < 2) {
@@ -6242,11 +6583,80 @@
       return '<a class="finder-row" role="option" id="finder-opt-' + (this._n = (this._n || 0) + 1) + '" aria-selected="false" href="' + escapeHtml(href) + '">' + art +
         '<span class="finder-text"><span class="finder-name">' + name + '</span><span class="finder-line">' + line + '</span></span></a>';
     },
+    // One deck. Finding: the row opens it, the pin beside it makes it mine.
+    // Picking: the row is the pin. The third line has its place before its words are in.
+    _deckRow(r, art, line, grain) {
+      const name = MetaScope.ui.deckName(r), key = escapeHtml(r.archetype), id = 'finder-opt-' + (this._n = (this._n || 0) + 1);
+      const inside = art + '<span class="finder-text"><span class="finder-name">' + escapeHtml(name) + '</span><span class="finder-line">' + line + '</span>' +
+        '<span class="finder-line finder-cost" data-deck="' + key + '" data-grain="' + grain + '"' + (MetaScope.ui.rankable(r) ? '' : ' data-few') + '></span></span>';
+      const pin = ' data-pin="' + key + '" data-name="' + escapeHtml(name) + '"';
+      if (this._picking) return '<button type="button" class="finder-row" role="option" id="' + id + '" aria-selected="false"' + pin + '>' + inside + '</button>';
+      return '<div class="finder-item"><a class="finder-row" role="option" id="' + id + '" aria-selected="false" href="/decks/' + encodeURIComponent(r.archetype) + '">' + inside + '</a>' +
+        '<button type="button" class="iconbtn iconbtn--quiet finder-pin"' + pin + '>' + this._pinSvg + '</button></div>';
+    },
+    _pinState(b) {
+      const on = MetaScope.ui.myDeck.is(b.dataset.pin);
+      b.setAttribute('aria-pressed', String(on));
+      b.setAttribute('aria-label', on ? b.dataset.name + ' is my deck. Unpin it' : 'Pin ' + b.dataset.name + ' as my deck');
+      b.title = on ? 'My deck. Tap to unpin.' : 'Pin as my deck';
+    },
+    _pin(b) {
+      const my = MetaScope.ui.myDeck, key = b.dataset.pin, name = b.dataset.name;
+      if (!this._picking) {
+        const on = my.is(key);
+        my.set(on ? null : key, name);
+        toast(on ? 'Unpinned' : name + ' is my deck now.', 'success');
+        return;
+      }
+      // Back on the page first, then the change, so it is seen.
+      MetaScope.sheet.close();
+      setTimeout(() => {
+        my.set(key, name);
+        toast(name + ' is my deck now.', 'success');
+        const card = document.querySelector('.insights-carousel-card'), go = document.querySelector('.mine-card .mine-facing');
+        if (!card) return;
+        if (go) go.focus({ preventScroll: true });
+        const top = card.getBoundingClientRect().top - 120; // under the bars that stay
+        if (top < 0) window.scrollBy({ top, behavior: motion.still() ? 'instant' : 'smooth' });
+      }, motion.still() ? 0 : 200);
+    },
+    // The line that answers "what beats it", or with a pinned deck "how do I do against it".
+    // It comes after the rows and moves nothing: its place is kept.
+    async _costs(ask) {
+      const el = document.getElementById('finder-sheet'), mine = MetaScope.mine;
+      if (!el || el.hidden) return;
+      const at = Array.from(el.querySelectorAll('.finder-cost')).filter(c => !c.textContent);
+      const say = (c, text) => { if (text && c.isConnected && !c.textContent) { c.textContent = text; motion.land(c); } };
+      if (mine.pin()) {
+        const d = mine.get();
+        if (!d) { if (ask) mine.ask(); return; }
+        at.forEach(c => {
+          const rows = ((c.dataset.grain === 'family' && d.signals_family) || d.signals || {}).all || [];
+          const r = rows.find(x => x.opponent === c.dataset.deck);
+          say(c, mine.pin().archetype === c.dataset.deck ? 'This is your deck' : r && r.mirror ? 'Your deck: mirror'
+            : !r || r.games < 20 || r.win_rate == null ? 'Your deck: too few games' : 'Your deck: ' + Number(r.win_rate).toFixed(0) + '%');
+        });
+        return;
+      }
+      ['family', 'variant'].forEach(async grain => {
+        const of = at.filter(c => c.dataset.grain === grain);
+        if (!of.length) return;
+        let all;
+        try { all = await api('/api/matchup-costs?division=' + getDivision() + '&merge=' + grain, { timeoutMs: 45000 }) || {}; }
+        catch (e) { return; } // an extra line: the rows are whole without it
+        if (mine.pin()) return;
+        of.forEach(c => {
+          const low = all[c.dataset.deck];
+          say(c, low ? 'Costs it most: ' + (low.display_name || low.name) + ' ' + Number(low.rate).toFixed(0) + '%'
+            : low === undefined ? '' : 'few' in c.dataset ? 'Too few games to name a bad matchup' : 'No clear bad matchup');
+        });
+      });
+    },
     async _decks(q, gen) {
       const host = document.getElementById('finder-decks'), ui = MetaScope.ui;
       const scope = () => getDivision() === 'all' ? 'all divisions' : getDivision().charAt(0).toUpperCase() + getDivision().slice(1);
       const head = () => this._head('decks', q ? 'Decks' : 'Most played decks', scope());
-      if (!host.querySelector('a')) host.innerHTML = head() + ui.skeleton(3, 48);
+      if (!host.querySelector('.finder-row')) host.innerHTML = head() + ui.skeleton(q ? 3 : 5, 60);
       let data;
       try { data = await this._decksData(); }
       catch (e) {
@@ -6260,6 +6670,7 @@
       const has = r => ui.matchesWords(r.archetype + ' ' + (r.display_name || ''), q);
       const versions = q ? data.versions.filter(has) : [];
       let found = data.families.slice();
+      const families = new Set(found);
       if (q) {
         found = found.filter(has);
         const named = new Set(found.map(r => r.archetype));
@@ -6267,19 +6678,20 @@
         found = found.concat(versions.filter(r => !named.has(r.archetype)));
         found.sort((a, b) => starts(a) - starts(b) || b.usage_share - a.usage_share);
       } else found.sort((a, b) => b.usage_share - a.usage_share);
-      const shown = found.slice(0, q ? this.DECKS : 5);
+      const shown = found.slice(0, this._picking ? this.PICKS : q ? this.DECKS : 5);
       host.innerHTML = head() + (shown.length ? shown.map(r => {
         const art = r.card_hint ? '<img class="arch-thumb arch-thumb-ph" width="245" height="342" alt=""' + cardImageAttrs(r.card_hint, r.card_image_url) + '>' : '<span class="arch-thumb arch-thumb-ph"></span>';
         const share = Number(r.usage_share || 0);
-        return this._option('/decks/' + encodeURIComponent(r.archetype), art, escapeHtml(ui.deckName(r)),
-          (share < 0.05 ? 'under 0.1' : share.toFixed(1)) + '% of players \u00b7 ' +
-          (ui.rankable(r) ? Number(r.win_rate).toFixed(1) + '% wins' : 'few games'));
+        return this._deckRow(r, art, (share < 0.05 ? 'under 0.1' : share.toFixed(1)) + '% of players \u00b7 ' +
+          (ui.rankable(r) ? Number(r.win_rate).toFixed(1) + '% wins' : 'few games'), families.has(r) ? 'family' : 'variant');
       }).join('') : '<p class="finder-none">No deck matches.</p>') +
-        (q && found.length > shown.length ? '<a class="btn ds-more finder-all" href="/decks?q=' + encodeURIComponent(q) +
+        (this._picking ? '<a class="btn btn-quiet finder-all" href="/decks?chip=all">Browse all decks first</a>' : q && found.length > shown.length ? '<a class="btn ds-more finder-all" href="/decks?q=' + encodeURIComponent(q) +
           (versions.length > shown.length ? '&view=variants">See all ' + versions.length + ' versions' : '">See all ' + found.length + ' decks') + '</a>' : '');
       fadeInImages(host);
+      host.querySelectorAll('.finder-pin').forEach(b => this._pinState(b));
       this._mark();
       this._enter();
+      this._costs(true);
     },
     // "top 128", "Stuttgart" or "stuttgart top 128": who made the cut there, deck by deck.
     async _events(q, gen) {
@@ -6297,8 +6709,8 @@
       if (!found.length) { none(); return; }
       const div = getDivision() === 'all' ? 'masters' : getDivision();
       host.hidden = false;
-      host.innerHTML = this._head('events', 'Top 128', div.charAt(0).toUpperCase() + div.slice(1)) + found.map(t =>
-        this._option(MetaScope.deck.top(t.id, div), '<span class="finder-flag finder-cup" aria-hidden="true">128</span>', escapeHtml(ui.shortEvent(t.name)),
+      host.innerHTML = this._head('events', 'Top cut', div.charAt(0).toUpperCase() + div.slice(1)) + found.map(t =>
+        this._option(MetaScope.deck.top(t.id, div), '<span class="finder-flag finder-cup" aria-hidden="true">Top</span>', escapeHtml(ui.shortEvent(t.name)),
           escapeHtml(dayMonth(t.date)) + ' \u00b7 every deck in the cut, its best lists')).join('');
       this._mark();
       this._enter();
@@ -6332,11 +6744,11 @@
       this._mark();
       this._enter();
     },
-    _options() { return Array.from(document.querySelectorAll('#finder-results a[role="option"]')).filter(a => !a.closest('.is-stale')); },
+    _options() { return Array.from(document.querySelectorAll('#finder-results [role="option"]')).filter(a => !a.closest('.is-stale')); },
     // The marked row is the one Enter opens: the first, until the arrows move it.
     _mark(to) {
       const all = this._options(), at = to || all[0];
-      document.querySelectorAll('#finder-results a[role="option"]').forEach(a => {
+      document.querySelectorAll('#finder-results [role="option"]').forEach(a => {
         a.classList.toggle('is-active', a === at);
         a.setAttribute('aria-selected', String(a === at));
       });
@@ -6366,15 +6778,25 @@
       const decksWaiting = !!document.querySelector('#finder-decks .skel-list');
       if (!at || decksWaiting) { if (!this._asking && !decksWaiting) this._go = false; return; }
       this._go = false;
+      if (this._picking) { at.click(); return; }
       MetaScope.ui.layer.remember();
       MetaScope.go(at.getAttribute('href'), at);
     },
   };
   MetaScope.ui.layer.reopens('finder', 'open', 'finder-sheet', () => true);
+  MetaScope.ui.layer.reopens('finder', 'pick', 'finder-sheet', () => true);
   document.addEventListener('click', e => {
     const b = e.target.closest && e.target.closest('[data-finder-open]');
     if (b) MetaScope.finder.open(b);
   });
+  // A link to the deck table without this script; here it asks which deck is yours.
+  // First in line (capture), so the page does not think it is being left.
+  document.addEventListener('click', e => {
+    const p = e.target.closest && e.target.closest('[data-finder-pick]');
+    if (!p || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    MetaScope.finder.pick(p);
+  }, true);
   // "/" or Ctrl and K, when the keys are not being typed into something.
   document.addEventListener('keydown', e => {
     const slash = e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey;
@@ -6645,9 +7067,33 @@
         if (e.clientX >= document.documentElement.clientWidth) return; // page scrollbar
         this.close();
       });
+      // Beside a live page only a press on nothing closes the panel. On a click, not a
+      // press, so that scrolling and marking text leave it alone; capture, before the page
+      // redraws what was pressed.
+      document.addEventListener('click', e => {
+        if (e.button || !this.isLive(this._open) || !this._isEmpty(e)) return;
+        const from = this._opener, y = window.scrollY;
+        this._opener = null; // the page stays where it is, also when the row is off screen
+        this.close();
+        // The step back in the history would bring the scroll of the moment it opened.
+        const hold = () => { if (Math.abs(window.scrollY - y) > 1) window.scrollTo({ top: y, behavior: 'instant' }); };
+        if (_layerIgnorePop) window.addEventListener('popstate', () => { hold(); requestAnimationFrame(() => { hold(); requestAnimationFrame(hold); }); }, { once: true });
+        if (from && from.isConnected && from.focus) from.focus({ preventScroll: true });
+      }, true);
+    },
+    // Nothing to press, pick or read under the pointer.
+    _isEmpty(e) {
+      const t = e.target, sel = window.getSelection && String(window.getSelection());
+      if (!t.closest || sel || t.closest('a, button, input, select, textarea, label, summary, img, svg, canvas, iframe, th, td, [role="button"], [role="gridcell"], [role="cell"], [role="rowheader"], [tabindex]:not([tabindex="-1"]), [onclick], .matrix-cell, .js-plotly-plot, .toast, .ds-tip, .sheet, .modal, [role="dialog"], [role="listbox"]')) return false;
+      return !Array.from(t.childNodes).some(n => {
+        if (n.nodeType !== 3 || !n.data.trim()) return false;
+        const r = document.createRange();
+        r.selectNodeContents(n);
+        return Array.from(r.getClientRects()).some(b => e.clientX >= b.left - 2 && e.clientX <= b.right + 2 && e.clientY >= b.top - 2 && e.clientY <= b.bottom + 2);
+      });
     },
     // A panel that leaves the page beside it live: no dark area, no focus trap, and
-    // a press on the page does not close it. Only where there is room for both.
+    // a press on a cell, link or text does not close it. Only where there is room for both.
     isLive(el) { return !!(el && el._live && window.matchMedia('(min-width: 1024px)').matches); },
     // `redo` repaints this sheet when Back returns to it. `live`: see isLive.
     open(id, opener, redo, live) {
@@ -6985,7 +7431,7 @@
         try {
           await navigator.clipboard.writeText(this._toPtcgLiveText(list));
           // Say how much of the 60 was copied.
-          [copy, coreCopy].forEach(b => { if (b) motion.say(b, n === 60 ? 'Copied 60' : 'Copied ' + n + ' of 60'); });
+          [copy, coreCopy, n === 60 && document.getElementById('bd-go')].forEach(b => { if (b) motion.say(b, n === 60 ? 'Copied 60' : 'Copied ' + n + ' of 60'); });
         } catch (_) { toast('Could not copy. Try selecting the text yourself.', 'error'); }
       });
       if (save) save.addEventListener('click', () => {
@@ -7080,10 +7526,10 @@
         const s = (this.state.detail || {}).summary || {};
         note.hidden = !this._isUnknown();
         if (!note.hidden) {
-          const wait = this._waitingEvents(), ev = wait.map(e => e.city).filter(Boolean);
+          const wait = this._waitingEvents();
           const day = d => { const t = new Date(String(d).slice(0, 10) + 'T00:00:00Z'); return isNaN(t) ? '' : t.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }); };
           note.innerHTML = '<section class="card ds-c5"><h2 class="ds-h2">This is not a deck.</h2><p>' + (s.player_count ? MetaScope.ui.num(s.player_count) + ' players' : 'Some players') +
-            ' have results but no published list' + (ev.length ? ' (mostly ' + escapeHtml(ev.slice(0, 2).join(' and ')) + ')' : '') +
+            ' have results but no published list' + MetaScope.ui.unlistedWhere(s.player_count || 0) +
             '. They get no tier, trend or matchups here, and they move to their real decks once lists are out.</p>' +
             '<div class="card-foot ds-actions"><a class="btn" href="/decks?chip=all">All decks</a></div></section>' +
             (wait.length ? '<section class="card ds-c7"><h2 class="ds-h2 wait-h">Events waiting on lists</h2><ul class="wait-list">' + wait.map(e => '<li><span><b>' + escapeHtml(e.city) + '</b>' +
@@ -7123,9 +7569,13 @@
       if (!el || !f || !MetaScope.ui) return;
       const n = MetaScope.ui.num;
       if (!f.events) { el.textContent = ''; return; } // the page below says why
-      el.textContent = n(f.events) + (f.events === 1 ? ' event' : ' events') + ' \u00b7 ' + n(f.total_players) + ' players' + (f.thin ? ' \u00b7 thin sample' : '') +
+      const line = cut => n(f.events) + (f.events === 1 ? ' event' : ' events') + ' \u00b7 ' + n(f.total_players) + ' players' +
+        (cut && f.cut_rule ? ' \u00b7 ' + f.cut_rule + ' cut' : '') + (f.thin ? ' \u00b7 thin sample' : '') +
         // A day picked on the dashboard does not apply here: say so.
         (getDay() !== 'all' && !document.getElementById('day-tabs') ? ' \u00b7 all days' : '');
+      el.textContent = line(true);
+      // One line only. Where a warning needs the room, the full numbers name the cut.
+      if (el.offsetHeight && el.offsetHeight > 1.5 * parseFloat(getComputedStyle(el).lineHeight)) el.textContent = line(false);
       el.classList.toggle('is-thin', !!f.thin);
       // Nothing to call: the best finish anyone had with it is the news.
       const best = this._nothingToCall() ? this._bestFinish() : '';
@@ -7150,10 +7600,10 @@
     _thinField(v) { return v.weighted !== false && v.field_coverage != null && v.field_coverage < 70; },
     openExplain(key, opener) {
       const v = (this.state.detail || {}).verdict || {}, ui = MetaScope.ui;
-      const cov = document.getElementById('explain-coverage');
+      const cov = document.getElementById('explain-coverage'), sum = (this.state.detail || {}).summary || {}, few = Number(sum.games) > 0 && !ui.rankable(sum);
       if (cov) {
-        cov.hidden = v.field_coverage == null;
-        cov.textContent = v.field_coverage == null ? '' : (this._thinField(v) ? 'Thin: covers ' : 'Covers ') + Math.round(v.field_coverage) +
+        cov.hidden = v.field_coverage == null && !few;
+        cov.textContent = few ? 'With ' + this._playersText(sum.player_count) + ' and ' + ui.num(sum.games) + (Number(sum.games) === 1 ? ' game' : ' games') + ' the tile shows the record. A rate stands there from 30 players and 100 games on. Until then it is in The full numbers, with its likely range.' : v.field_coverage == null ? '' : (this._thinField(v) ? 'Thin: covers ' : 'Covers ') + Math.round(v.field_coverage) +
           '% of the field. The rest are decks it has met too few times to count.';
       }
       const now = document.getElementById('explain-trend-now'), t = v.trend || {};
@@ -7187,7 +7637,7 @@
       }
       const hl = (this.state.detail || {}).headlines || {};
       this._setHead('matchup-signals', (this._grain() === 'variant' && 'matchups_versions' in hl ? hl.matchups_versions : hl.matchups) || this._noCall(), hl.matchups_sub);
-      this._setHead('build-section', hl.build || this._fewLists());
+      this._setHead('build-section', this._buildTitle());
       const wide = (this.state.detail || {}).choices_scope;
       this._setHead('version-section', wide ? 'Across all ' + wide.display_name + ' decks' : hl.version);
       this._setHead('featured-lists', hl.lists);
@@ -7226,15 +7676,34 @@
         const x = byDiv[cell.dataset.division] || { games: 0 };
         const txt = cell.querySelector('.div-cell-text');
         if (!txt) return;
-        const games = Number(x.games) || 0;
+        const games = Number(x.games) || 0, ui = MetaScope.ui;
+        // Under the floor of a ranking a rate reads as a verdict: the record stands there, with its players.
+        const few = x.players == null ? games < 30 : !ui.rankable(x);
         if (!games) txt.innerHTML = '<b class="ds-val is-none">\u2014</b><span class="ds-lab">no lists yet</span>';
-        else if (games < 30) txt.innerHTML = '<b class="ds-val is-none">\u2014</b><span class="ds-lab">' + games + ' games</span>';
+        else if (few) txt.innerHTML = '<b class="ds-val is-record' + (this._recordText(x).length > 7 ? ' is-long' : '') + '">' + (x.players == null ? '\u2014' : this._recordText(x)) + '</b><span class="ds-lab">' + (x.players == null ? games + ' games' : this._playersText(x.players)) + '</span>';
         else txt.innerHTML = '<b class="ds-val">' + Number(x.win_rate).toFixed(1) + '%</b>' +
           // The rate drawn on one 45 to 60 scale, with a tick at 50.
           '<span class="ds-track" aria-hidden="true" title="Win rate on a scale from 45 to 60%"><i class="div-cell-bar--' + cell.dataset.division + '" style="width:' +
           Math.max(3, Math.min(100, (Number(x.win_rate) - 45) / 15 * 100)).toFixed(1) + '%"></i><u style="left:33.33%"></u></span>' +
           '<span class="ds-lab">' + Number(x.usage_share).toFixed(1) + (this._isUnknown() ? '% of players' : '% of field') + '</span>';
       });
+    },
+    _recordText(r) { return [r.wins, r.losses, r.ties].map(n => Number(n) || 0).join('-'); },
+    _playersText(n) { return MetaScope.ui.num(n) + (Number(n) === 1 ? ' player' : ' players'); },
+    // Phone: the two sides of the matchups in the head, the same clear rows in the
+    // same order as the list under it.
+    renderBeats() {
+      const p = document.getElementById('deck-beats');
+      if (!p) return;
+      const sg = this._isUnknown() || !this._namedMatchups().length ? {} : this._signals('family');
+      const say = (word, rows) => {
+        const top = (rows || []).filter(r => r.clear).slice(0, 2);
+        return top.length ? word + ' ' + top.map(r => '<button type="button" class="beats-go" aria-haspopup="dialog" data-opp="' + escapeHtml(r.opponent) + '">' + escapeHtml(r.display_name || r.opponent) +
+          ' <b class="' + (r.bucket === 'favorable' ? 'is-fav' : 'is-unfav') + '">' + Number(r.win_rate).toFixed(0) + '%</b></button>').join(', ') + '.' : '';
+      };
+      const text = [say('Beats', sg.favorable), say('Loses to', sg.unfavorable)].filter(Boolean).join(' ');
+      p.innerHTML = text || ((this.state.detail || {}).summary ? 'No matchup is clear yet.' : '&nbsp;');
+      p.onclick = e => { const b = e.target.closest('[data-opp]'); if (b) this.openPair(b.dataset.opp, b, null, 'family'); };
     },
     _signalRow(r) {
       const arrow = r.few ? '' : r.bucket === 'favorable' ? '\u25B2 ' : r.bucket === 'unfavorable' ? '\u25BC ' : '\u25B6 ';
@@ -7257,6 +7726,7 @@
         deck: this.state.archetype, deckName: this._name(), opponent: opponent, merge: 'family',
         exact: grain === 'variant',
         cards: r && d.card_lift_available ? () => this.openCardSheet(null, opener, opponent, grain) : null,
+        cardsAsk: () => api(this._liftUrl('opponent=' + encodeURIComponent(opponent), grain)),
       }, x), opener);
     },
     // Plain taps open the matchup sheet; a modified click still follows the link.
@@ -7355,7 +7825,7 @@
       // is the only target, for a finger and for a keyboard alike.
       const all = host.querySelector('.rounds-all');
       all.onclick = () => this.openRoundSheet(all);
-      if (MetaScope.ui.isPhone()) btns.forEach(b => { b.tabIndex = -1; });
+      if (all.offsetHeight) btns.forEach(b => { b.tabIndex = -1; });
       if (this._roundsObs) this._roundsObs.disconnect();
       if (window.ResizeObserver) { this._roundsObs = new ResizeObserver(fit); this._roundsObs.observe(bar); }
       bar.onclick = e => {
@@ -7574,19 +8044,13 @@
       if (seq !== this._roundSeq) return;
       document.getElementById('round-sheet-title').textContent = 'Who you will meet \u00b7 ' + this._name();
       document.getElementById('round-summary').textContent = 'Expected ' + d.expected_wins.toFixed(1) + ' wins of ' + d.rounds +
-        ' in ' + d.event.label + '.' + (d.likely_low == null ? '' : ' Most runs land ' +
+        ' in ' + d.event.label + (d.event.id === 'avg' && d.event.players ? ' of ' + MetaScope.ui.num(d.event.players) + ' players' : '') + '.' + (d.likely_low == null ? '' : ' Most runs land ' +
           (d.likely_low === d.likely_high ? 'on ' + d.likely_low : 'between ' + d.likely_low + ' and ' + d.likely_high) + '.');
       const sel = document.getElementById('round-event-size');
       const cur = String(st.roundEvent);
-      sel.innerHTML = '<option value="avg">Average event (' + (d.event.id === 'avg' ? d.event.players : '') + ' players)</option>' +
-        (d.events || []).map(e => '<option value="' + e.id + '">' + escapeHtml(e.name) + ' (' + e.players + ' players)</option>').join('');
-      if (d.event.id === 'avg') {
-        const avgPlayers = d.event.players;
-        sel.options[0].textContent = 'Average event (' + avgPlayers + ' players)';
-        this._roundAvgPlayers = avgPlayers;
-      } else {
-        sel.options[0].textContent = 'Average event (' + (this._roundAvgPlayers || '') + ' players)';
-      }
+      // The closed select is narrow on a phone: the first word says it. How many players is in the sentence above.
+      sel.innerHTML = '<option value="avg">Average</option>' +
+        (d.events || []).map(e => '<option value="' + e.id + '">' + escapeHtml(this._shortEvent(e.name)) + ' (' + e.players + ' players)</option>').join('');
       sel.value = cur;
       const row = (r) => {
         const cls = this._roundBucket(r);
@@ -7903,6 +8367,7 @@
       this.renderRecord();
       this.renderHeadlines();
       this.renderSignals();
+      this.renderBeats();
       this.renderConsensus();
       this.renderVersion();
       this.renderPlayerSelect();
@@ -8289,13 +8754,13 @@
         ['verdict-field', 'verdict-tier', 'verdict-trend', 'verdict-day2'].forEach(id => set(id, '\u2014'));
         return;
       }
-      const fw = v.field_weighted_win_rate != null ? v.field_weighted_win_rate : v.raw_win_rate;
-      set('verdict-field', fw != null ? Number(fw).toFixed(1) + '%' : '\u2014');
-      // Under 30 games the rate is a few rounds: grey, and it says how many.
-      const games = Number(s.games) || 0, tiny = games < 30;
-      set('verdict-field-label', tiny ? games + (games === 1 ? ' game' : ' games') : v.weighted === false ? 'raw win rate' : this._thinField(v) ? 'vs the field' : 'vs the field (weighted)');
+      const fw = v.deck_games === 0 ? null : v.field_weighted_win_rate != null ? v.field_weighted_win_rate : v.raw_win_rate;
+      // Under the floor of a ranking (30 players, 100 games) the record stands here, not a rate.
+      const games = Number(s.games) || 0, tiny = !MetaScope.ui.rankable(s);
+      set('verdict-field', tiny && games ? this._recordText(s) : fw != null ? Number(fw).toFixed(1) + '%' : '\u2014');
+      set('verdict-field-label', tiny ? this._playersText(s.player_count) + ', ' + MetaScope.ui.num(games) + (games === 1 ? ' game' : ' games') : v.weighted === false ? 'raw win rate' : this._thinField(v) ? 'vs the field' : 'vs the field (weighted)');
       const ft = document.querySelector('.verdict-tile[data-explain="field"]'), thin = !tiny && this._thinField(v);
-      if (ft) ft.classList.toggle('is-few', tiny);
+      if (ft) { ft.classList.toggle('is-few', tiny); ft.classList.toggle('is-long', tiny && this._recordText(s).length > 7); }
       if (ft) {
         ft.classList.toggle('is-thin', thin);
         ft.querySelectorAll('.verdict-thin').forEach(e => e.remove());
@@ -8325,7 +8790,7 @@
         ? (s.player_count.toLocaleString('en-US') + (s.player_count === 1 ? ' player · ' : ' players · ') + (this._isUnknown() ? 'left out of every share' : s.usage_share.toFixed(1) + '% of field'))
         : 'No data for this division';
       const shown = this._name(), unknown = this._isUnknown();
-      if (MetaScope.ui) MetaScope.ui.setTitle(unknown ? 'Lists not published' : shown);
+      if (MetaScope.ui) MetaScope.ui.setTitle(unknown ? 'Players without a list' : shown);
       const alias = document.getElementById('deck-alias');
       if (alias) { alias.hidden = shown === this.state.archetype; alias.textContent = 'Also listed as ' + this.state.archetype; }
       this._renderUnknownNote();
@@ -8333,7 +8798,7 @@
       // Inject / update the category badge inside the deck title h1.
       const titleEl = document.getElementById('deck-title');
       if (titleEl) {
-        titleEl.textContent = shown;
+        titleEl.textContent = unknown ? 'Players without a list' : shown;
         titleEl.querySelectorAll('.arch-cat-badge').forEach(el => el.remove());
         if (d.card_category) {
           const CAT_KNOWN = { trainer: 'trainer', energy: 'energy', item: 'item' };
@@ -8348,11 +8813,13 @@
       const grid = document.getElementById('deck-stat-grid');
       if (!s.player_count) { if (grid) grid.innerHTML = ''; return; }
       if (grid) {
-        grid.innerHTML = [
+        const few = !unknown && Number(s.games) > 0 && !MetaScope.ui.rankable(s), iv = few && MetaScope.ui.interval(s.win_rate, s.games);
+        grid.classList.toggle('is-four', !!iv);
+        grid.innerHTML = (iv ? [[MetaScope.ui.pct(s.win_rate), 'Raw win rate, likely ' + Math.round(iv.lo) + ' to ' + Math.round(iv.hi) + '%']] : []).concat([
           [s.avg_placing != null ? MetaScope.ui.place(s.avg_placing) : '\u2014', 'Avg placing'],
           [Number(s.player_count).toLocaleString('en-US'), 'Players'],
           [[s.wins, s.losses, s.ties].map(x => Number(x || 0).toLocaleString('en-US')).map((x, i) => '<span>' + x + ' ' + 'WLT'[i] + '</span>').join(' '), 'Record'],
-        ].map(([v, l]) =>
+        ]).map(([v, l]) =>
           '<div class="stat-tile">' +
             '<div class="stat-tile-val">' + v + '</div>' +
             '<div class="stat-tile-label">' + l + '</div>' +
@@ -8539,7 +9006,7 @@
       },
     },
 
-    // Build PTCG Live import text from a normalized cards array (each entry must have .quantity).
+    // Build TCG Live import text from a normalized cards array (each entry must have .quantity).
     _toPtcgLiveText(cards) {
       const ORDER = [['Pokémon','Pokemon'],['Trainer','Trainer'],['Energy','Energy']];
       const groups = { 'Pokemon': [], 'Trainer': [], 'Energy': [], 'Other': [] };
@@ -8930,7 +9397,7 @@
     // core's count only when it is another.
     _groupHead(name, core) {
       const build = MetaScope.deckBuild;
-      const yours = Object.keys(build.core).reduce((n, k) => n + (this._coreGroup(k.slice(k.lastIndexOf('|') + 1)) === name ? build._n(k) : 0), 0);
+      const yours = Object.keys(build.list).reduce((n, k) => n + (this._coreGroup(k.slice(k.lastIndexOf('|') + 1)) === name ? build._n(k) : 0), 0);
       return name + ' \u00b7 ' + yours + (yours === core ? '' : ' (core ' + core + ')');
     },
     _coreHead(core) {
@@ -8943,21 +9410,65 @@
       host.querySelectorAll('[data-bd-group]').forEach(e => { e.textContent = this._groupHead(e.dataset.bdGroup, Number(e.dataset.bdCore)); });
       const head = host.querySelector('[data-bd-total]');
       if (head) head.textContent = this._coreHead(Number(head.dataset.bdTotal));
+      this._setHead('build-section', this._buildTitle());
+    },
+    // Cards of yours that are not in the core: they stand as tiles too, so the
+    // tiles are always the cards that get copied.
+    _addedCards() {
+      const build = MetaScope.deckBuild;
+      return Object.keys(build.list).filter(k => !build.core[k] && build._n(k)).map(k => {
+        const name = build._nameOf(k);
+        return { card_name: name, card_type: k.slice(name.length + 1), quantity: 0, set_code: build.list[k].set, card_number: build.list[k].number, added: true };
+      });
+    },
+    // A tile more or less, the others stay the elements they are.
+    paintTiles() {
+      const host = document.getElementById('consensus-list'), grid = host && host.querySelector && host.querySelector('.core-grid');
+      if (!grid) return;
+      const build = MetaScope.deckBuild, added = this._addedCards(), keys = new Set(added.map(c => build._key(c)));
+      const old = Array.from(grid.querySelectorAll('[data-bd-added]')), have = new Set(old.map(t => t.dataset.bdCell));
+      const fresh = added.filter(c => !have.has(build._key(c))), gone = old.filter(t => !keys.has(t.dataset.bdCell));
+      if (!fresh.length && !gone.length) return;
+      const headOf = c => grid.querySelector('[data-bd-group="' + this._coreGroup(c.card_type) + '"]');
+      if (fresh.some(c => !headOf(c)) || gone.some(t => t.previousElementSibling.matches('[data-bd-core="0"]'))) {
+        grid.outerHTML = this._coreGrid(this._baselineCards());
+      } else {
+        gone.forEach(t => t.remove());
+        fresh.forEach(c => {
+          let at = headOf(c);
+          while (at.nextElementSibling && at.nextElementSibling.matches('.core-row')) at = at.nextElementSibling;
+          at.insertAdjacentHTML('afterend', this._coreTile(c));
+          motion.land(at.nextElementSibling);
+        });
+      }
+      this._cardHover.attach(host);
+    },
+    _coreTile(c) {
+      const build = MetaScope.deckBuild, key = build._key(c), n = build._n(key);
+      return '<div class="core-row card-hoverable' + (n !== c.quantity ? ' is-diff' : '') + (n ? '' : ' is-none') + '" role="button" tabindex="0" data-bd-cell="' + escapeHtml(key) + '"' + (c.added ? ' data-bd-added' : '') + ' aria-label="' +
+        n + ' ' + escapeHtml(c.card_name) + (n !== c.quantity ? ', the core has ' + c.quantity : '') + ', show the card"' + this._hoverAttrs(c) + '><span class="qty">' + n + '</span><span class="name">' + escapeHtml(c.card_name) + '</span></div>';
+    },
+    // Two sums that add up to 60: what the lists agree on, and what is left to you.
+    _buildTitle() {
+      const d = this.state.detail || {}, s = d.consensus_summary || {}, build = MetaScope.deckBuild;
+      const lists = Number(s.total_lists) || 0, n = Number(s.baseline_card_count) || 0;
+      if (!lists || !n) return this._fewLists();
+      if (build._detail === d && build.total() === 60) return 'Your 60 is ready';
+      // Once the list is yours the card counts what is left of it, as the bar under it does.
+      const left = 60 - build.total(), own = build._detail === d && left > 0 && build.differs();
+      if (own) return (lists < 30 ? 'Few lists yet: ' : lists.toLocaleString('en-US') + ' lists agree on ' + n + ' cards. ') + left + (left === 1 ? ' card' : ' cards') + ' to go.';
+      if (lists < 30) return this._fewLists();
+      return lists.toLocaleString('en-US') + ' lists agree on ' + n + ' cards.' + (n < 60 ? ' ' + (60 - n) + (n === 59 ? ' is' : ' are') + ' yours.' : '');
     },
     _coreGrid(list) {
-      const build = MetaScope.deckBuild;
       const group = c => this._coreGroup(c.card_type);
       const order = ['Pok\u00e9mon', 'Trainer', 'Energy'];
       const groups = {};
-      list.forEach(c => { (groups[group(c)] = groups[group(c)] || []).push(c); });
+      list.concat(this._addedCards()).forEach(c => { (groups[group(c)] = groups[group(c)] || []).push(c); });
       return '<div class="core-grid">' + order.filter(g => groups[g]).map(g => {
-        const rows = groups[g].slice().sort((a, b) => (b.quantity - a.quantity) || String(a.card_name).localeCompare(String(b.card_name)));
+        const rows = groups[g].slice().sort((a, b) => (b.quantity - a.quantity) || String(a.card_name).localeCompare(String(b.card_name))); // yours have no core count: they come last
         const total = rows.reduce((sum, c) => sum + c.quantity, 0);
-        return '<div class="core-type-head" data-bd-group="' + g + '" data-bd-core="' + total + '">' + this._groupHead(g, total) + '</div>' + rows.map(c => {
-          const key = build._key(c), n = build._n(key);
-          return '<div class="core-row card-hoverable' + (n !== c.quantity ? ' is-diff' : '') + (n ? '' : ' is-none') + '" role="button" tabindex="0" data-bd-cell="' + escapeHtml(key) + '" aria-label="' +
-            n + ' ' + escapeHtml(c.card_name) + (n !== c.quantity ? ', the core has ' + c.quantity : '') + ', show the card"' + this._hoverAttrs(c) + '><span class="qty">' + n + '</span><span class="name">' + escapeHtml(c.card_name) + '</span></div>';
-        }).join('');
+        return '<div class="core-type-head" data-bd-group="' + g + '" data-bd-core="' + total + '">' + this._groupHead(g, total) + '</div>' + rows.map(c => this._coreTile(c)).join('');
       }).join('') + '</div>';
     },
     renderVersion() {
@@ -9124,6 +9635,10 @@
         others.map(q => '<li><i></i><span>' + word(q) + ', another count</span><b>' + pct(q.f) + '</b></li>').join('') +
         (none >= 0.5 ? '<li><i class="is-none"></i><span>Not run</span><b>' + pct(none) + '</b></li>' : '') + '</ul></div>';
     },
+    _liftUrl(what, grain) {
+      return '/api/decks/' + encodeURIComponent(this.state.archetype) + '/card-lift?' + what +
+        (grain === 'family' ? '&merge=family' : '') + '&division=' + encodeURIComponent(getDivision());
+    },
     async openCardSheet(key, opener, opponent, grain) {
       const d = this.state.detail || {};
       const name = key ? key.split('|')[0] : '';
@@ -9135,9 +9650,7 @@
       if (d.card_lift_available && (!key || this._card(name).flex)) {
         if (opener) opener.setAttribute('aria-busy', 'true');
         try {
-          r = await api('/api/decks/' + encodeURIComponent(this.state.archetype) + '/card-lift?' +
-            (key ? 'card=' + encodeURIComponent(key) : 'opponent=' + encodeURIComponent(opponent)) +
-            (grain === 'family' ? '&merge=family' : '') + '&division=' + encodeURIComponent(getDivision()));
+          r = await api(this._liftUrl(key ? 'card=' + encodeURIComponent(key) : 'opponent=' + encodeURIComponent(opponent), grain));
         } catch (e) { toast('Could not load card effects', 'error'); if (!key) return; }
         finally { if (opener) opener.removeAttribute('aria-busy'); }
       }
@@ -9246,6 +9759,7 @@
       const build = MetaScope.deckBuild;
       build.sync();
       build.paintActions();
+      this._setHead('build-section', this._buildTitle());
       const totalPlayers = Number(core.total_players) || 0;
       const coverage = core.coverage_pct != null ? Math.round(Number(core.coverage_pct)) : null;
       const from = '<span class="core-coverage">' + (completeLists > 0 && completeLists < 30
@@ -9305,7 +9819,7 @@
         if (t.closest('.bd-step, #bd-bar, summary')) return false;
         const row = t.closest('.flex-row[data-card-key]'), cell = t.closest('.core-row, .bd-cell');
         if (row) this.openCardSheet(row.dataset.cardKey, row.querySelector('.bd-open'));
-        else if (cell) this.openCardSheet(cell.classList.contains('core-row') ? cell.dataset.cardName + '|' : cell.dataset.bdCell, cell);
+        else if (cell) this.openCardSheet(cell.classList.contains('core-row') && !cell.matches('[data-bd-added]') ? cell.dataset.cardName + '|' : cell.dataset.bdCell, cell);
         return !!(row || cell);
       };
       host.onclick = e => { activate(e.target); };
@@ -9320,7 +9834,7 @@
           steps.forEach(s => { const box = document.getElementById(s.id); motion.fold(box, false); });
           open = 0;
           const head = document.getElementById('bd-bar');
-          if (head && head.getBoundingClientRect().top < 0) head.scrollIntoView({ block: 'center' });
+          if (head && head.getBoundingClientRect().top < 0) head.scrollIntoView({ block: 'center', behavior: motion.still && motion.still() ? 'auto' : 'smooth' });
         }
         this._flexOpen = open; if (!open) this._fitFlex();
         more.textContent = open < steps.length ? steps[open].label : 'Show fewer';
@@ -9923,7 +10437,7 @@
           this._individualPlayerName = (detail.player && detail.player.name) ||
             (players.find(p => String(p.id) === String(id)) || {}).name || '';
           if (actionsEl) actionsEl.hidden = false;
-          if (copyBtn) { copyBtn.hidden = false; copyBtn.disabled = false; copyBtn.textContent = 'Copy'; }
+          if (copyBtn) { copyBtn.hidden = false; copyBtn.disabled = false; copyBtn.textContent = 'Copy list'; }
           if (downBtn) {
             downBtn.hidden = false;
             downBtn.disabled = false;
@@ -10151,18 +10665,23 @@
         const base = share >= 5 && rate != null && rate >= 50 && !(cutKnown && cut < 1);
         say = !base ? 'Tier 1 by its cut: ' + cut.toFixed(2) + ' times its share of the top 32, with 2% or more of the field.'
           : cutKnown ? 'Tier 1: share, win rate and cut index all reach their lines.'
-            : 'Tier 1: share and win rate reach their lines. Too few top 32 places to judge the cut.';
+            : 'Tier 1: share and win rate reach their lines.';
       } else if (v.tier === 2) {
         const short = [share < 5 && 'share', (rate == null || rate < 50) && 'win rate', cutKnown && cut < 1 && 'cut index'].filter(Boolean);
         say = 'Tier 2.' + (short.length ? ' Short of Tier 1 on ' + short.join(' and ').replace(/ and (?=.* and )/, ', ') + '.' : '');
       } else say = 'Tier 3: under the Tier 2 lines, with ' + this.PLAYERS + ' players or more.';
       // The rule reads the family's cut index on a version page too.
       const fam = this._family(page);
+      // The Decks page gives a letter from 15 places, the tier counts the cut from 30: say both, so they agree.
+      const slots = Number(v.cut_slots) || 0, places = slots === 1 ? ' top 32 place' : ' top 32 places';
+      if (!cutKnown) say += ' ' + (fam ? 'All versions together have ' : 'It has ') + (slots || 'no') + places + (v.cut_band
+        ? ', enough for a cut grade (' + v.cut_band + '). The tier counts the cut only from 30 places on.'
+        : '. A cut grade needs 15, and the tier counts the cut only from 30 places on.');
       const marks = [
         // 4.96 must not read as 5.0 when it is short of the 5% line.
         { name: 'Share of the field', v: share, text: [2, 5].some(l => share < l && Number(share.toFixed(1)) >= l) ? share.toFixed(2) + '%' : this._pct(share), lo: 0, hi: Math.max(10, Math.ceil(share * 1.15 / 5) * 5), lines: [[2, '2%'], [5, '5%', true]] },
         { name: 'Win rate against this field', v: rate, text: rate == null ? '' : this._pct(rate), none: 'Too few decks met to count', lo: Math.min(40, Math.floor((rate || 50) - 2)), hi: Math.max(60, Math.ceil((rate || 50) + 2)), lines: [[48, '48%'], [50, '50%', true]] },
-        { name: fam ? 'Cut index, all ' + (fam.display_name || fam.archetype) : 'Cut index', v: cut, text: cut == null ? '' : cut.toFixed(2) + 'x', none: 'Not counted: fewer than 30 top 32 places here', lo: 0, hi: Math.max(2, Math.ceil((cut || 0) * 1.15 * 2) / 2), lines: [[1, '1x', true], [1.5, '1.5x']] },
+        { name: fam ? 'Cut index, all ' + (fam.display_name || fam.archetype) : 'Cut index', v: cut, text: cut == null ? '' : cut.toFixed(2) + 'x', none: (slots || 'No') + places + '. Counts from 30 on.', lo: 0, hi: Math.max(2, Math.ceil((cut || 0) * 1.15 * 2) / 2), lines: [[1, '1x', true], [1.5, '1.5x']] },
       ];
       const row = (m, i) => {
         const top = i * 54, at = val => ((val - m.lo) / (m.hi - m.lo) * 100).toFixed(2) + '%';
@@ -10428,8 +10947,11 @@
     // ----- rules -----
     // Why one more copy is not possible, or '' when it is.
     why(key, list) {
+      return this.total(list || this.list) >= 60 ? '60 of 60. Take one out first.' : this._limit(key, list);
+    },
+    // The rules of the game, whatever the total.
+    _limit(key, list) {
       const l = list || this.list, name = this._nameOf(key);
-      if (this.total(l) >= 60) return '60 of 60. Take one out first.';
       if (this.isAce(name)) {
         const has = Object.keys(l).find(k => l[k].n > 0 && this.isAce(this._nameOf(k)));
         if (has) return 'One ACE SPEC per deck. ' + this._nameOf(has) + ' is in.';
@@ -10459,25 +10981,103 @@
         }
       }
     },
+    // At 60 the plus still answers: it asks which card goes out for this one.
+    _swaps(key) { return this.total() === 60 && !this._limit(key); },
+    _off(key, d) { return d < 0 ? !this._n(key) : !!this.why(key) && !this._swaps(key); },
     step(cardKey, d, btn) {
       const key = this.resolve(cardKey);
       if (!(this._page().state.detail || {}).consensus) return false;
+      if (d > 0 && this._swaps(key)) { this.askSwap(key, btn); return false; }
       const why = d > 0 ? this.why(key) : this._n(key) ? '' : 'No ' + this._nameOf(key) + ' to take out.';
       if (why) { this._refuse(why, btn); return false; }
       this._add(key, null, d);
-      // A card that Fill added and you take out again is no longer Fill's.
-      const f = this.fillInfo;
-      if (f && f.added) {
-        if (d < 0 && f.added[key]) { f.added[key] -= 1; if (!f.added[key]) delete f.added[key]; }
-        f.edited = true;
-        if (!Object.keys(f.added).length) this.fillInfo = null;
-      }
+      this._unfill(d < 0 ? key : null);
       this._undo = null;
-      this._mine = true;
+      this._mine = true; this.promote = true;
       this._persist();
-      this.paint();
+      this._still(btn, () => this.paint());
       this._say(this._nameOf(key) + ', ' + this._n(key) + ' in your list. ' + this.total() + ' of 60.');
       return true;
+    },
+    // A card that Fill added and you take out again is no longer Fill's.
+    _unfill(key) {
+      const f = this.fillInfo;
+      if (!f || !f.added) return;
+      if (key && f.added[key]) { f.added[key] -= 1; if (!f.added[key]) delete f.added[key]; }
+      f.edited = true;
+      if (!Object.keys(f.added).length) this.fillInfo = null;
+    },
+    // A tile more above the row you press must not push the row from under the finger:
+    // the page moves along, and what stands above slides to its new place.
+    _still(btn, change) {
+      const host = document.getElementById('consensus-list');
+      if (!btn || !btn.getBoundingClientRect || !host.contains || !host.contains(btn) || !window.scrollBy) { change(); return; }
+      const root = document.documentElement, y = btn.getBoundingClientRect().top;
+      root.style.overflowAnchor = 'none';
+      change();
+      const by = btn.getBoundingClientRect().top - y;
+      if (Math.abs(by) > 1) {
+        window.scrollBy({ top: by, behavior: 'instant' });
+        if (motion.still && !motion.still()) document.querySelectorAll('#build-section > .card-head, #consensus-list > .core-head, #consensus-list > .core-grid').forEach(e =>
+          e.animate([{ transform: 'translateY(' + by + 'px)' }, { transform: 'none' }], { duration: 200, easing: 'cubic-bezier(.4,0,.2,1)' }));
+      }
+      requestAnimationFrame(() => requestAnimationFrame(() => { root.style.overflowAnchor = ''; }));
+    },
+    // Your cards for "Take out which card?": the flex cards fewest lists run
+    // first, then the core, the ones fewest lists agree on first.
+    _swapRows(key) {
+      const page = this._page(), core = {};
+      page._baselineCards().forEach(c => { core[this._key(c)] = c; });
+      const rows = Object.keys(this.list).filter(k => k !== key && this._n(k)).map(k => {
+        const n = this._n(k), base = this._n(k, this.core), c = (this.info[k] || {}).flex;
+        const at = c ? (c.quantity_options || []).reduce((t, q) => t + (Number(q.quantity) >= n ? Number(q.frequency) || 0 : 0), 0) || (n > base ? 0 : page._flexPct(c)) : 0;
+        const inCore = n <= base, agree = core[k] ? Number(core[k].quantity_agreement) || 100 : 0;
+        return { k, n, inCore, share: inCore ? agree : at,
+          note: inCore ? 'In the core' : at ? page._shareText(at) + ' run ' + (n > 1 ? n + ' or more' : 'it') : 'Your own pick' };
+      });
+      return rows.sort((a, b) => a.inCore - b.inCore || a.share - b.share || a.k.localeCompare(b.k));
+    },
+    askSwap(key, opener) {
+      let el = document.getElementById('build-swap-sheet');
+      if (!el) {
+        el = document.createElement('div');
+        el.id = 'build-swap-sheet'; el.className = 'sheet sheet--dialog'; el.hidden = true; el.dataset.scope = 'none';
+        el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'build-swap-title');
+        el.innerHTML = '<div class="sheet-head"><span class="sheet-title" id="build-swap-title" tabindex="-1">Take out which card?</span>' +
+          '<button class="sheet-close" type="button" aria-label="Close">&times;</button></div>' +
+          '<div class="sheet-body"><p class="bd-ask" id="build-swap-text"></p><ul class="ds-list" id="build-swap-list"></ul></div>';
+        document.body.appendChild(el);
+      }
+      const name = this._nameOf(key), list = el.querySelector('#build-swap-list');
+      el.querySelector('#build-swap-text').textContent = 'Your 60 is full. One ' + name + ' takes the place of the card you pick.';
+      list.innerHTML = this._swapRows(key).map(r => {
+        const e = this.list[r.k], out = this._nameOf(r.k);
+        return '<li><button type="button" class="ds-row" data-bd-out="' + escapeHtml(r.k) + '" aria-label="' + escapeHtml('Take out one ' + out + ', you have ' + r.n + '. ' + r.note) + '">' +
+          '<img class="arch-thumb arch-thumb-ph ds-art" width="245" height="342" alt="" loading="lazy"' + MetaScope.utils.cardImageAttrs({ card_name: out, card_set: e.set, card_number: e.number }) + '>' +
+          '<span class="ds-row-main"><span class="ds-row-name">' + escapeHtml(out) + '</span><span class="ds-row-note">' + escapeHtml(r.note) + '</span></span><span class="ds-row-num">' + r.n + '</span></button></li>';
+      }).join('');
+      MetaScope.utils.fadeInImages(list);
+      list.onclick = e => {
+        const b = e.target.closest('[data-bd-out]');
+        if (!b) return;
+        list.onclick = null; // one press, one card
+        this.swap(b.dataset.bdOut, key, opener);
+        MetaScope.sheet.back();
+      };
+      MetaScope.sheet.open('build-swap-sheet', opener);
+      el.querySelector('.sheet-body').scrollTop = 0;
+    },
+    swap(out, key, btn) {
+      if (!this._n(out)) return;
+      const undo = { list: this._clone(this.list), fill: this.fillInfo ? this._clone(this.fillInfo) : null, text: 'Out: ' + this._nameOf(out) + '. In: ' + this._nameOf(key) + '.' };
+      this._add(out, null, -1);
+      this._add(key, null, 1);
+      this._unfill(out);
+      this._undo = undo; this._mine = true; this.promote = true;
+      this._persist();
+      this._still(btn, () => this.paint());
+      document.querySelectorAll('#consensus-list [data-bd-cell]').forEach(t => { if (t.dataset.bdCell === out || t.dataset.bdCell === key) motion.tint(t); });
+      this._say(undo.text + ' ' + this.total() + ' of 60.');
     },
     _refuse(why, btn) {
       motion.refuse(btn);
@@ -10828,7 +11428,7 @@
         this._button(key, 1) + '</div><p class="bd-why">&nbsp;</p></div>';
     },
     _button(key, d) {
-      const off = d < 0 ? !this._n(key) : !!this.why(key);
+      const off = this._off(key, d);
       return '<button type="button" class="bd-btn" data-bd-step="' + d + '"' + (off ? ' aria-disabled="true"' : '') +
         ' aria-label="' + (d < 0 ? 'One less ' : 'One more ') + escapeHtml(this._nameOf(key)) + '">' + (d < 0 ? '\u2212' : '+') + '</button>';
     },
@@ -10852,7 +11452,7 @@
     },
     // The line under the bar: who filled it, or whose list this is.
     _sub() {
-      if (this._undo) return { text: this._undo.start ? this.who() : 'Back to the core.', act: 'undo', label: 'Undo' };
+      if (this._undo) return { text: this._undo.text || (this._undo.start ? this.who() : 'Back to the core.'), act: 'undo', label: 'Undo' };
       const lost = this._blocked && this._mine ? ' This browser does not keep it.' : '';
       const f = this.fillInfo;
       if (f) return { text: this.who() + this._moved + lost, act: f.start || !f.name || this._candidates().length < 2 ? '' : 'another', label: 'Another list' };
@@ -10868,17 +11468,25 @@
       return {
         t, full,
         togo: t < 60 ? (60 - t) + ' to go' : t > 60 ? 'take ' + (t - 60) + ' out' : '',
-        go: full ? 'Reset' : 'Fill ' + (60 - t),
-        idle: full && !this.differs(),
+        go: t === 60 ? 'Copy list<span class="btn-sub">your 60</span>' : full ? 'Full' : 'Fill ' + (60 - t),
+        act: t === 60 ? 'copy' : 'fill',
       };
+    },
+    // Fill, and once the list is full the way out with it. A second tap on Fill copies: it can not empty the list.
+    _paintGo(go, s) {
+      if (go.dataset.said === s.go) return;
+      if (motion.unsay) motion.unsay(go);
+      go.dataset.said = s.go; go.innerHTML = s.go; go.dataset.bdAct = s.act;
+      go.classList.toggle('btn-primary', s.act === 'copy');
+      if (s.full && s.act === 'fill') go.setAttribute('aria-disabled', 'true'); else go.removeAttribute('aria-disabled');
     },
     bar() {
       const s = this._barState(), sub = this._sub();
       return '<div class="bd-bar" id="bd-bar"><div class="bd-main">' +
         '<p class="bd-line" id="bd-line"><b><span class="bd-n">' + s.t + '</span> of 60</b><span class="bd-togo">' + s.togo + '</span>' +
-        '<button type="button" class="bd-link bd-reset" data-bd-act="reset"' + (this.differs() && !s.full ? '' : ' hidden') + '>Reset</button></p>' +
+        '<button type="button" class="bd-link bd-reset" data-bd-act="reset"' + (this.differs() ? '' : ' hidden') + '>Reset</button></p>' +
         '<span class="bd-meter" id="bd-meter" aria-hidden="true">' + this._split().map(x => '<i class="bd-' + x.k + '" style="left:' + x.left.toFixed(2) + '%;width:' + x.w.toFixed(2) + '%"></i>').join('') + '</span></div>' +
-        '<button type="button" class="btn bd-go" id="bd-go" data-bd-act="' + (s.full ? 'reset' : 'fill') + '"' + (s.idle ? ' aria-disabled="true"' : '') + '>' + s.go + '</button>' +
+        '<button type="button" class="btn bd-go' + (s.act === 'copy' ? ' btn-primary' : '') + '" id="bd-go" data-bd-act="' + s.act + '"' + (s.full && s.act === 'fill' ? ' aria-disabled="true"' : '') + '>' + s.go + '</button>' +
         '<div class="bd-sub" id="bd-sub"' + (sub.text ? '' : ' hidden') + '><span id="bd-who">' + escapeHtml(sub.text) + '</span>' +
         '<button type="button" class="bd-link" id="bd-link" data-bd-act="' + (sub.act || '') + '"' + (sub.act ? '' : ' hidden') + '>' + (sub.label || '') + '</button></div></div>';
     },
@@ -10901,22 +11509,20 @@
         const key = box.dataset.bdKey;
         this._num(box.querySelector('.bd-count'), this._n(key));
         box.querySelectorAll('[data-bd-step]').forEach(b => {
-          const off = Number(b.dataset.bdStep) < 0 ? !this._n(key) : !!this.why(key);
+          const off = this._off(key, Number(b.dataset.bdStep));
           if (off) b.setAttribute('aria-disabled', 'true'); else b.removeAttribute('aria-disabled');
         });
       });
       all('#consensus-list [data-bd-cell]').forEach(cell => this._paintCell(cell));
+      if (this._page().paintTiles) this._page().paintTiles();
       if (this._page().paintCoreHeads) this._page().paintCoreHeads();
       const bar = document.getElementById('bd-bar');
       if (bar && bar.querySelector) {
         const s = this._barState(), sub = this._sub(), q = c => bar.querySelector(c);
         this._num(q('.bd-n'), s.t);
         q('.bd-togo').textContent = s.togo;
-        q('.bd-reset').hidden = !(this.differs() && !s.full);
-        const go = q('#bd-go');
-        go.textContent = s.go;
-        go.dataset.bdAct = s.full ? 'reset' : 'fill';
-        if (s.idle) go.setAttribute('aria-disabled', 'true'); else go.removeAttribute('aria-disabled');
+        q('.bd-reset').hidden = !this.differs();
+        this._paintGo(q('#bd-go'), s);
         const meter = q('#bd-meter');
         motion.bars(meter, () => this._split().forEach((x, i) => {
           meter.children[i].style.left = x.left.toFixed(2) + '%';
@@ -10945,7 +11551,7 @@
       const copy = document.getElementById('copy-consensus-btn');
       if (copy && !copy.disabled) {
         if (motion.unsay) motion.unsay(copy);
-        copy.textContent = 'Copy ' + this.total();
+        copy.textContent = 'Copy list';
       }
     },
     // What is on screen, to show afterwards which cards changed.
@@ -10961,7 +11567,7 @@
       page._buildKeep = true;
       page.renderConsensus();
       page._buildKeep = false;
-      if (focus) { const b = document.querySelector('#bd-bar [data-bd-act]:not([hidden])'); if (b && b.focus) b.focus({ preventScroll: true }); }
+      if (focus) { const b = document.querySelector('#bd-bar [data-bd-act="' + focus + '"]:not([hidden])') || document.getElementById('bd-go'); if (b && b.focus) b.focus({ preventScroll: true }); }
       document.querySelectorAll('#consensus-list .bd-row, #consensus-list [data-bd-cell]').forEach(el => {
         const k = el.dataset.bdCell || el.dataset.cardKey;
         if (this._n(k) !== (before[k] || 0)) motion.tint(el);
@@ -10978,6 +11584,7 @@
       if (!act || act.getAttribute('aria-disabled') === 'true') return;
       const what = act.dataset.bdAct;
       if (what === 'fill') this.runFill(false);
+      else if (what === 'copy') { const c = document.getElementById('copy-consensus-btn'); if (c) c.click(); }
       else if (what === 'another') this.runFill(true);
       else if (what === 'reset') this.reset();
       else if (what === 'undo') this.undo();
@@ -11130,7 +11737,7 @@
     KEYS: { standings: ['q', 'archetype', 'country', 'tournament'], matches: ['q', 'archetype', 'vs', 'tournament', 'round', 'outcome', 'lv'] },
     // The list that stays, dimmed, until the other half has its rows.
     _old: null,
-    PAGE: 50,
+    PAGE: window.matchMedia('(max-width: 640px)').matches ? 40 : 50,   // rows are taller under a finger
     SERVER_CAP: 1000,
     // [FEATURE: deck-images-players] archetype→imageUrl lookup, populated at init.
     _archImages: {},
@@ -11141,8 +11748,8 @@
     async init() {
       const root = byId('people');
       if (!root) return;
-      try { history.scrollRestoration = 'manual'; } catch (e) { /* ignore */ }
       const st = this.state;
+      const kept = MetaScope.views.start({ show: more => this._comeBack(more), more: () => this._more() });
       this._readAddress();
       const back = this._returning();
       this._skel = byId('people-state').innerHTML;
@@ -11153,15 +11760,15 @@
       this._syncControls();
       this._paintMode();
       this._initHistory();
-      this._initPeople();
-      await initDivisionTabs(() => this._scopeChanged());
+      this._initPeople(kept && kept.more);
+      await initDivisionTabs(() => this._scopeChanged(), () => { this.populateFilters(); this.load(); this._loadFollowed(); });
       this._wire();
       MetaScope.matches._initMatches();
       await Promise.all([this.populateFilters(), this.load(), imgPromise]);
       this._writeUrl();
-      if (back) requestAnimationFrame(() => window.scrollTo(0, back));
+      MetaScope.views.land(kept ? undefined : back || null);
     },
-    // The address is the whole view: segment, filters, order and rows shown.
+    // The address is the view: segment, filters, order and rows shown. What it does not hold is in _more().
     _readAddress() {
       const qs = new URLSearchParams(window.location.search), st = this.state;
       st.mode = location.pathname === '/matches' || qs.get('view') === 'matches' ? 'matches' : 'standings';
@@ -11174,26 +11781,25 @@
       st.shown = Math.max(this.PAGE, Math.min(1000, Number(qs.get('n')) || this.PAGE));
       MetaScope.matches._want = Math.max(MetaScope.matches.FIRST, Math.min(500, Number(qs.get('m')) || 0));
     },
-    _viewKey() {
-      const st = this.state;
-      return [st.mode, ...this.KEYS[st.mode].map(k => this.f[k]), st.mode === 'standings' ? st.sortKey + st.sortDir : ''].join('|');
+    _more() { return { all: !!this._allChosen, each: !!this._eachChosen, sorted: !!this._sorted, earlier: !!this._earlier, open: [...this._openPeople] }; },
+    _takeMore(m) {
+      Object.assign(this, { _allChosen: m.all, _eachChosen: m.each, _sorted: m.sorted, _earlier: m.earlier, _openPeople: new Set(m.open) });
+      ssSet(PEOPLE_ALL, m.all ? '1' : null);
+      ssSet(PEOPLE_EACH, m.each ? '1' : null);
     },
-    // Standings and Matches are two addresses: Back goes from one to the other.
+    // Back or Forward to another view of this page.
+    async _comeBack(more) {
+      const mode = this.state.mode;
+      clearTimeout(this._searchTimer);
+      this._readAddress();
+      if (more) this._takeMore(more);
+      document.querySelectorAll('#people-per .seg-btn').forEach(b => b.classList.toggle('is-active', (b.dataset.mode === 'each') === !!this._eachChosen));
+      this._syncControls();
+      this._paintSort();
+      this._writeUrl();
+      await (this.state.mode !== mode ? this._switchView(mode) : this.load());
+    },
     _initHistory() {
-      window.addEventListener('popstate', () => {
-        if (!/^\/(players|matches)$/.test(location.pathname)) return;
-        const was = this._viewKey(), mode = this.state.mode, kept = Object.assign({}, this.f);
-        this._readAddress();
-        // A popup closing also pops: nothing about the view changed then.
-        if (this._viewKey() === was) { Object.assign(this.f, kept); return; }
-        clearTimeout(this._searchTimer);
-        this._syncControls();
-        this._paintSort();
-        if (this.state.mode !== mode) this._switchView(mode);
-        else this.load();
-        this._writeUrl();
-        MetaScope.syncScopeUrl();
-      });
       document.addEventListener('md:mydeck', () => {
         this._paintDeckOptions();
         if (this.state.mode === 'matches') MetaScope.matches.render(); else this.renderTable();
@@ -11213,7 +11819,7 @@
       byId('players-more').hidden = true;
       byId('people-state').innerHTML = '';
       this._paintMode();
-      this.load();
+      return this.load();
     },
     _dropOld() {
       if (!this._old) return;
@@ -11273,7 +11879,7 @@
       initSegToggle('#players-mode', this.state.mode, mode => this.setMode(mode));
       makeSortable(byId('players-table'), (k, d) => this._setSort(k, d));
       this._paintSort();
-      narrowMatches.addEventListener('change', () => { if (this.state.mode === 'matches') MetaScope.matches.render(); });
+      narrowMatches.addEventListener('change', () => { if (this.state.mode === 'matches') { MetaScope.matches.render(); MetaScope.matches.paintNotice(); } });
       // Sticky headings sit under the scope bar, whatever its height is here.
       const bar = byId('filters-bar');
       if (bar && window.ResizeObserver) {
@@ -11337,7 +11943,7 @@
       byId('people').dataset.mode = this.state.mode;
       byId('people-title').textContent = matches ? 'Matches' : 'Players';
       byId('people-sub').textContent = matches ? 'Every match, by deck, player or round.'
-        : 'Search, filter, and compare players across tournaments.';
+        : 'Winners and standings of every event.';
       const s = peopleSearch();
       s.placeholder = matches ? 'Player or deck' : 'Player name';
       s.setAttribute('aria-label', s.placeholder);
@@ -11352,13 +11958,14 @@
       else byId('matches-notice').hidden = true;
     },
     setMode(mode) {
-      const from = this.state.mode;
-      this.state.mode = mode;
-      this._writeUrl(true);
-      this._switchView(from);
+      MetaScope.views.step(() => {
+        const from = this.state.mode;
+        this.state.mode = mode;
+        this._writeUrl();
+        this._switchView(from);
+      });
     },
-    // push: a new history entry, for a change of segment only.
-    _writeUrl(push) {
+    _writeUrl() {
       const url = new URL(window.location.href);
       const st = this.state, matches = st.mode === 'matches';
       url.pathname = matches ? '/matches' : '/players';
@@ -11370,15 +11977,17 @@
       set('dir', !matches && st.sortDir === 'desc' ? 'desc' : '');
       set('n', !matches && st.shown > this.PAGE ? String(st.shown) : '');
       set('m', matches && MetaScope.matches._want > MetaScope.matches.FIRST ? String(MetaScope.matches._want) : '');
-      if (push) history.pushState({}, '', url);
-      else history.replaceState(history.state, '', url);
+      history.replaceState(history.state, '', url);
       ssSet(PEOPLE_URL, url.pathname + url.search);
     },
+    // A filter was tapped: other rows, so a step of its own.
     _refresh() {
-      this.state.shown = this.PAGE;
-      MetaScope.matches._want = MetaScope.matches.FIRST;
-      this._writeUrl();
-      this.load();
+      MetaScope.views.step(() => {
+        this.state.shown = this.PAGE;
+        MetaScope.matches._want = MetaScope.matches.FIRST;
+        this._writeUrl();
+        this.load();
+      });
     },
     _scopeChanged() {
       this.state.shown = this.PAGE;
@@ -11500,6 +12109,7 @@
         wrap.hidden = false;
         this.renderTable();
         MetaScope.ui.land([wrap, '#people-count']);
+        if (q && !fromPlace && !this.state.rows.length) this._lookElsewhere(params, signal, gen);
         // How many players the 1,000 rows were taken from. Never quoted under filters.
         if (!narrowed && this.state.rows.length >= this.SERVER_CAP) {
           api('/api/division-counts', { signal }).then(c => {
@@ -11520,6 +12130,24 @@
         MetaScope.ui.stale([wrap, '#people-count'], false);
         loads.fail('people', e, { what: 'the standings for ' + _scopeWord(), hosts: [state], retry: () => this.load(true) });
       }
+    },
+    // Nobody by that name in this division: the same question to all of them,
+    // so the name is one tap away when the scope stands on another division.
+    async _lookElsewhere(params, signal, gen) {
+      const here = getDivision(), host = document.querySelector('#players-table .empty-row [data-elsewhere]');
+      if (here === 'all' || !host) return;
+      const p = new URLSearchParams(params);
+      p.set('division', 'all'); p.set('group', '1');
+      let groups = [];
+      try { groups = await api('/api/players?' + p.toString(), { timeoutMs: 20000, signal }) || []; } catch (e) { return; }
+      if (gen !== this._loadGen || !host.isConnected) return;
+      const names = {};
+      groups.forEach(g => new Set((g.rows || []).map(r => r.division)).forEach(d => { names[d] = (names[d] || 0) + 1; }));   // people, as the rows count them
+      host.innerHTML = ['masters', 'seniors', 'juniors'].filter(d => d !== here && names[d]).map(d =>
+        '<button type="button" class="btn" data-go="' + d + '">' + MetaScope.ui.num(names[d]) + ' in ' + divisionName(d) + '</button>').join('');
+      host.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => {
+        document.querySelector('#division-bar [data-division="' + b.dataset.go + '"]').click();
+      }));
     },
     _placeCell(p, partial) {
       // Trophies for top 3, plain number otherwise, em-dash for unranked. A part
@@ -11580,8 +12208,9 @@
         count.textContent = '';
         const past = from && this.state.rows.length >= this.SERVER_CAP;
         tbody.innerHTML = '<tr class="no-hover empty-row"><td colspan="8" class="muted">' +
-          (past ? 'Place ' + ui.place(from) + ' is past the first ' + ui.num(this.SERVER_CAP) + ' rows. Pick a tournament to reach it.' : 'No players match.') +
-          (this._narrowed() ? ' <button type="button" class="btn btn-ghost" data-clear>Clear filters</button>' : '') + '</td></tr>';
+          (past ? 'Place ' + ui.place(from) + ' is past the first ' + ui.num(this.SERVER_CAP) + ' rows. Pick a tournament to reach it.'
+            : q && getDivision() !== 'all' ? 'No player called \u201c' + escapeHtml(this.f.q) + '\u201d in ' + divisionName(getDivision()) + '.' : 'No players match.') +
+          '<span class="empty-acts"><span data-elsewhere></span>' + (this._narrowed() ? ' <button type="button" class="btn btn-ghost" data-clear>Clear filters</button>' : '') + '</span></td></tr>';
         const c = tbody.querySelector('[data-clear]');
         if (c) c.addEventListener('click', () => this.clearFilters());
         return;
@@ -11653,7 +12282,7 @@
     _playerName: '',
     _deckName: '',
 
-    // Build PTCG Live import text from a cards array.
+    // Build TCG Live import text from a cards array.
     // Format: "Pokémon: N\nQty Name Set Num\n\nTrainer: N\n..."
     _toPtcgLiveText(cards) {
       const ORDER = [
@@ -11729,13 +12358,17 @@
         diff[k] = d;
         if (d > 0) more += d; else fewer -= d;
       });
-      return { diff, more, fewer, total: more + fewer, missing: this._core.filter(c => !own[this._keyOf(c)]),
+      return { diff, more, fewer, missing: this._core.filter(c => !own[this._keyOf(c)]),
         core: this._core.reduce((s, c) => s + c.quantity, 0) };
+    },
+    _coreSay(m) {
+      const has = m.core - m.fewer;
+      return 'Has ' + (m.fewer ? has + ' of ' : 'all ') + m.core + ' core cards and ' + (m.more || 'none') + ' of its own';
     },
     _coreHead() {
       const m = this._marks();
       if (!m) return this._coreWait ? '<div class="pl-core" aria-hidden="true"></div>' : '';
-      return '<div class="pl-core"><p class="pl-core-n"><b>' + m.total + (m.total === 1 ? ' card' : ' cards') + ' from the core</b>, ' + m.more + ' more and ' + m.fewer + ' fewer</p>' +
+      return '<div class="pl-core"><p class="pl-core-n"><b>' + this._coreSay(m) + '</b></p>' +
         '<p>Core: ' + m.core + ' cards of ' + escapeHtml(this._deckName) + ', ' + escapeHtml(this._coreWho) + '</p>' +
         '<p><span class="diff-key">+1</span> more than the core, <span class="diff-key diff-key--cut">\u22121</span> fewer</p></div>';
     },
@@ -11745,9 +12378,10 @@
     _placeCore() {
       const head = this._coreHead(), card = byId('core-card'), same = byId('player-same');
       if (!this._roomy.onchange) this._roomy.onchange = () => { if ((this._cards || []).length) this._renderDecklist(); };
-      const aside = this._roomy.matches && byId('player-columns').classList.contains('is-short');
+      const aside = this._roomy.matches && byId('player-columns').matches('.is-short, .is-mid');
       const old = card.querySelector('.pl-core');
       if (old) old.remove();
+      if (aside && byId('player-columns').classList.contains('is-mid')) { if (same.parentNode === card) byId('player-decklist').before(same); card.innerHTML = head; return ''; }
       if (aside) { card.insertAdjacentHTML('afterbegin', head); if (same.parentNode !== card) card.append(same); return ''; }
       if (same.parentNode === card) byId('player-decklist').before(same);
       return head;
@@ -11761,38 +12395,58 @@
         playerId: this._event.id, cards: this._cards, rare: core });
     },
 
+    // Two columns that end together: whole sections when they come out even, else the
+    // list runs on into the second column. A title weighs as much as one row.
+    _twoColumns(parts) {
+      const size = list => list.reduce((s, x) => s + x.cards.length + 1, 0);
+      let best = null;
+      for (let bits = 0; bits < 1 << (parts.length - 1); bits++) { // the first section stays at the left
+        const a = parts.filter((x, i) => !i || !(bits >> (i - 1) & 1)), b = parts.filter(x => !a.includes(x));
+        const off = Math.abs(size(a) - size(b));
+        if (!best || off < best.off) best = { off, cols: [a, b] };
+      }
+      if (best.off <= 1) return best.cols;
+      const cols = [[], []], half = size(parts) / 2;
+      parts.forEach(x => {
+        const room = Math.round(half - size(cols[0]) - 1);
+        if (cols[1].length || room < 2) { cols[1].push(x); return; }
+        if (x.cards.length - room < 2) { cols[0].push(x); return; }
+        cols[0].push(Object.assign({}, x, { cards: x.cards.slice(0, room) }));
+        cols[1].push(Object.assign({}, x, { cards: x.cards.slice(room), more: true }));
+      });
+      return cols;
+    },
+
     // Render text list view (default).
     _renderList(host) {
       const groups = { 'Pokemon': [], 'Trainer': [], 'Energy': [], 'Other': [] };
       (this._cards || []).forEach(c => { (groups[c.card_type] || groups['Other']).push(c); });
       const m = this._marks();
       if (m && m.missing.length) groups.Out = m.missing.map(c => Object.assign({}, c, { quantity: 0 }));
-      // The last section stands under the shorter column, so both columns end near each other.
-      host.classList.toggle('is-first-long', groups.Pokemon.length > groups.Trainer.length);
-      host.innerHTML = this._placeCore() + '<div class="pl-cards' + (m ? ' has-diff' : '') + '">' +
-        ['Pokemon', 'Trainer', 'Energy', 'Other', 'Out'].map(type => {
-          if (!groups[type] || !groups[type].length) return '';
-          const label = type === 'Pokemon' ? 'Pokémon' : type === 'Out' ? 'Not in this list' : type;
-          const total = type === 'Out' ? groups[type].length : groups[type].reduce((s, c) => s + (c.quantity || 0), 0);
-          return '<div class="deck-section"><h3>' + label +
-            ' <span class="count">(' + total + ')</span></h3>' +
-            groups[type].map(c => {
-              const setTag = (c.set_code && c.card_number)
-                ? '<span class="card-set-badge">' + escapeHtml(c.set_code) + ' ' + escapeHtml(c.card_number) + '</span>'
-                : (c.set_code ? '<span class="card-set-badge">' + escapeHtml(c.set_code) + '</span>' : '');
-              const hoverAttrs = c.card_name
-                ? ' data-card-name="' + escapeHtml(c.card_name) + '"' +
-                  (c.card_number ? ' data-card-number="' + escapeHtml(c.card_number) + '"' : '') +
-                  (c.set_code    ? ' data-card-set="'    + escapeHtml(c.set_code)    + '"' : '')
-                : '';
-              const df = m ? m.diff[this._keyOf(c)] || 0 : 0;
-              return '<div class="card-row card-hoverable' + (df > 0 ? ' diff-add' : df < 0 ? ' diff-cut' : '') + '"' + hoverAttrs + '>' +
-                '<span class="qty">' + c.quantity + '</span>' +
-                '<span class="name">' + escapeHtml(c.card_name) + setTag + '</span>' +
-                (df ? '<span class="diff-n" title="' + Math.abs(df) + (df > 0 ? ' more' : ' fewer') + ' than the core">' + (df > 0 ? '+' + df : '\u2212' + -df) + '</span>' : '<span></span>') +
-                '<span></span></div>';
-            }).join('') + '</div>';
-        }).join('') + '</div>';
+      const wide = this._roomy.matches;
+      const row = c => {
+        const setTag = (c.set_code && c.card_number)
+          ? '<span class="card-set-badge">' + escapeHtml(c.set_code) + ' ' + escapeHtml(c.card_number) + '</span>'
+          : (c.set_code ? '<span class="card-set-badge">' + escapeHtml(c.set_code) + '</span>' : '');
+        const hoverAttrs = c.card_name
+          ? ' data-card-name="' + escapeHtml(c.card_name) + '"' +
+            (c.card_number ? ' data-card-number="' + escapeHtml(c.card_number) + '"' : '') +
+            (c.set_code    ? ' data-card-set="'    + escapeHtml(c.set_code)    + '"' : '')
+          : '';
+        const df = m ? m.diff[this._keyOf(c)] || 0 : 0;
+        return '<div class="card-row card-hoverable' + (df > 0 ? ' diff-add' : df < 0 ? ' diff-cut' : '') + '"' + hoverAttrs + '>' +
+          '<span class="qty">' + c.quantity + '</span>' +
+          '<span class="name">' + escapeHtml(c.card_name) + setTag + '</span>' +
+          (df ? '<span class="diff-n" title="' + Math.abs(df) + (df > 0 ? ' more' : ' fewer') + ' than the core">' + (df > 0 ? '+' + df : '\u2212' + -df) + '</span>' : '<span></span>') +
+          '<span></span></div>';
+      };
+      const section = x => '<div class="deck-section" style="--n:' + x.cards.length + '"><h3>' + x.label +
+        (x.more ? ' <span class="count">continued</span>' : ' <span class="count">(' + x.total + ')</span>') + '</h3>' + x.cards.map(row).join('') + '</div>';
+      const parts = ['Pokemon', 'Trainer', 'Energy', 'Other', 'Out'].filter(type => groups[type] && groups[type].length).map(type => ({
+        label: type === 'Pokemon' ? 'Pokémon' : type === 'Out' ? 'Not in this list' : type, cards: groups[type],
+        total: type === 'Out' ? groups[type].length : groups[type].reduce((s, c) => s + (c.quantity || 0), 0) }));
+      const body = wide ? this._twoColumns(parts).map(col => '<div class="pl-col">' + col.map(section).join('') + '</div>').join('') : parts.map(section).join('');
+      host.innerHTML = this._placeCore() + '<div class="pl-cards' + (m ? ' has-diff' : '') + (wide ? ' is-two' : '') + '">' + body + '</div>';
       if (MetaScope.deckDetail && MetaScope.deckDetail._cardHover) {
         MetaScope.deckDetail._cardHover.attach(host);
       }
@@ -11945,7 +12599,7 @@
       if (marks) {
         ctx.fillStyle = '#111827';
         ctx.font = (12 * SCALE) + 'px sans-serif';
-        ctx.fillText(marks.total + ' cards from the core. +1 more than the core, \u22121 fewer', PAD, PAD + 12 * SCALE);
+        ctx.fillText(this._coreSay(marks) + '. +1 more than the core, \u22121 fewer', PAD, PAD + 12 * SCALE);
       }
       for (const sec of sections) {
         const secTotal = sec.cards.reduce((s, c) => s + (c.quantity || 0), 0);
@@ -12088,7 +12742,7 @@
 
     _paintRounds(rounds) {
       const rbody = document.querySelector('#rounds-table tbody');
-      if (!rounds.length) { rbody.innerHTML = '<tr class="no-hover empty-row"><td colspan="5" class="muted">No round data.</td></tr>'; return; }
+      if (!rounds.length) { rbody.innerHTML = '<tr class="no-hover empty-row"><td colspan="6" class="muted">No round data.</td></tr>'; return; }
       const ui = MetaScope.ui;
       rbody.innerHTML = rounds.map(r => {
         const res = r.result === 'win' || r.result === 'loss' || r.result === 'tie' ? r.result : 'none';
@@ -12100,10 +12754,42 @@
             ? '<a href="/players/' + r.opponent_id + '">' + escapeHtml(r.opponent_name || '—') + '</a>'
             : escapeHtml(r.opponent_name || '—')) + '</td>' +
           '<td class="r-deck">' + (ui.isUnknown(r.opponent_deck)
-            ? '<a class="archetype-link no-list" href="/decks/Unknown">No list</a>' : archetypeLink(r.opponent_deck)) + '</td>' +
+            ? '<a class="archetype-link no-list" href="/decks/Unknown">No list</a>' : archetypeLink(r.opponent_deck)) + '<span class="u-in"></span></td>' +
+          '<td class="r-usual" data-deck="' + escapeHtml(ui.isUnknown(r.opponent_deck) ? '' : r.opponent_deck) + '" data-res="' + res + '"></td>' +
           '<td class="r-res"><span class="result-pill ' + res + '">' + label + '</span></td>' +
           '</tr>';
       }).join('');
+    },
+
+    // How often this deck beats each opponent's deck, all players counted, and a
+    // quiet mark where the round went the other way. Under 100 games it says nothing.
+    async _paintUsual(p) {
+      const key = byId('rounds-key'), ui = MetaScope.ui, deck = p.deck_archetype;
+      const cells = [...document.querySelectorAll('#rounds-table td.r-usual')];
+      const plain = () => { cells.forEach(td => { td.innerHTML = '<span class="muted">\u2014</span>'; }); byId('rounds-card').classList.add('no-usual'); };
+      if (ui.isUnknown(deck) || !cells.some(td => td.dataset.deck)) { plain(); return; }
+      try {
+        const got = await api('/api/decks/' + encodeURIComponent(deck) + '/usual?division=' + encodeURIComponent(p.division), { timeoutMs: 45000 });
+        let upsets = 0, said = 0;
+        // On a phone the same words stand behind the deck's name, where they can wrap.
+        const put = (td, html) => { td.innerHTML = html; td.parentNode.querySelector('.u-in').innerHTML = html; };
+        cells.forEach(td => {
+          const name = td.dataset.deck, res = td.dataset.res, u = (got.usual || {})[name], mirror = name && name === deck;
+          if (mirror || !u || u[1] < ui.THIN_GAMES) {
+            put(td, '<span class="muted">' + (mirror ? 'Mirror' : name ? 'Few games' : '\u2014') + '</span>');
+            td.parentNode.querySelector('.u-in').hidden = !name;   // no list: the deck's own cell says it
+            return;
+          }
+          const side = ui.bucket(u[0]);
+          const upset = (side === 'favorable' && res === 'loss') || (side === 'unfavorable' && res === 'win');
+          said += 1; upsets += upset;
+          put(td, '<span class="u-rate" title="' + escapeHtml(deck + ' against ' + name + ', ' + ui.num(u[1]) + ' games') + '">' + Number(u[0]).toFixed(0) + '%</span>' +
+            (upset ? ' <span class="badge u-upset">Upset</span>' : ''));
+        });
+        if (!said) { plain(); return; }
+        key.textContent = 'The % is how often ' + deck + ' beats that deck, ' + divisionName(p.division) + '. ' +
+          (upsets ? 'Upset: the round went the other way.' : 'No round went against it.');
+      } catch (e) { plain(); } // a helper: the results stand without it
     },
 
     // The day in one picture: one cell per round, nine to a row on a phone.
@@ -12117,7 +12803,7 @@
         if (!cell) return;
         const row = document.querySelector('#rounds-table tr[data-round="' + cell.dataset.round + '"]');
         if (!row) return;
-        row.scrollIntoView({ block: MetaScope.ui.isPhone() ? 'center' : 'nearest', behavior: motion.still() ? 'auto' : 'smooth' });
+        row.scrollIntoView({ block: 'center', behavior: motion.still() ? 'auto' : 'smooth' });
         motion.tint(row);
       });
       // The opponent's deck pictures stand above the numbers on wide screens only.
@@ -12159,8 +12845,8 @@
       // Without the day of each round: one row, no labels.
       const dated = list.every(r => r.day === 1 || r.day === 2);
       const words = (n, one, many) => (n ? ui.num(n) : 'no') + ' ' + (n === 1 ? one : many);
-      const record = words(p.record_wins || 0, 'win', 'wins') + ', ' + words(p.record_ties || 0, 'tie', 'ties') + ', ' +
-        words(p.record_losses || 0, 'loss', 'losses') + '.';
+      const record = words(p.record_wins || 0, 'win', 'wins') + ', ' + words(p.record_losses || 0, 'loss', 'losses') + ', ' +
+        words(p.record_ties || 0, 'tie', 'ties') + '.';
       host.innerHTML = '<h2 class="run-record ds-h2">' + record.charAt(0).toUpperCase() + record.slice(1) + '</h2>' +
         '<div class="run' + (list.length > 20 ? ' run--long' : '') + '">' +
         (dated ? group('Day 1', list.filter(r => r.day === 1)) + group('Day 2 and top cut', list.filter(r => r.day === 2)) : group('', list)) +
@@ -12171,7 +12857,7 @@
     // No list: keep the card and say why.
     async _paintNoList(p) {
       const card = document.getElementById('decklist-card');
-      let why = 'No decklist recorded for this player.', way = '<a class="btn" href="' + MetaScope.deck.top(p.tournament_id, p.division) + '">Top 128 lists</a>';
+      let why = 'No decklist recorded for this player.', way = '<a class="btn" href="' + MetaScope.deck.top(p.tournament_id, p.division) + '">Top cut lists</a>';
       try {
         const events = await api('/api/settings/tournaments');
         const t = (events || []).find(x => x.id === p.tournament_id);
@@ -12212,7 +12898,7 @@
         MetaScope.ui.setTitle(p.name);
         document.getElementById('player-meta').innerHTML =
           // The event has its own line on a phone, so no separator is left hanging.
-          '<span class="pm-event">' + escapeHtml(p.tournament_name || '') + '</span><span class="pm-rest">' +
+          '<span class="pm-event">' + escapeHtml(p.tournament_name || '') + (p.tournament_date ? ' <span class="pm-date">\u00b7 ' + escapeHtml(dayMonth(p.tournament_date)) + '</span>' : '') + '</span><span class="pm-rest">' +
           // Every deck on this page opens on this player's event and division.
           ((document.body.dataset.deckT = p.tournament_id || '', document.body.dataset.deckDivision = p.division || '', '')) +
           divisionLabel(divisionName(p.division)) + ' · ' +
@@ -12246,10 +12932,12 @@
         }
         const grid = document.getElementById('player-stat-grid');
         const stat = (cls, l, v) => '<div class="ds-stat' + cls + '"><span class="ds-lab">' + l + '</span><span class="ds-val">' + v + '</span></div>';
-        grid.innerHTML = stat(' ds-lead', p.partial ? 'Place so far' : 'Final standing', p.final_standing != null ? '#' + p.final_standing : '—') +
+        grid.innerHTML = stat(' ds-lead', p.partial ? 'Place so far' : 'Final standing', p.final_standing != null
+            ? MetaScope.ui.place(p.final_standing) + (p.field_size ? ' <small class="pl-of">of ' + MetaScope.ui.num(p.field_size) + '</small>' : '') : '—') +
           '<div class="ds-quietstats">' + stat('', 'Record', formatRecord(p)) + stat('', 'Day 2', p.day2_flag ? 'Yes' : p.partial ? 'Not in yet' : 'No') + '</div>';
 
         this._paintRounds(data.rounds || []);
+        this._paintUsual(p);
         this._paintRun(data.rounds || [], p);
         this._paintPeople(p);
 
@@ -12260,6 +12948,7 @@
         const cols = document.getElementById('player-columns');
         cols.classList.toggle('is-bare', !this._cards.length);
         cols.classList.toggle('is-short', !!this._cards.length && (data.rounds || []).length < 12);
+        cols.classList.toggle('is-mid', !!this._cards.length && (data.rounds || []).length > 11 && (data.rounds || []).length < 15);
         const card = document.getElementById('decklist-card');
         card.hidden = false;
         document.getElementById('jump-decklist').hidden = !this._cards.length;
@@ -12293,6 +12982,7 @@
     _totals: null,
     // True when the typed words are read as a player, who then has a side.
     _asPlayer: false,
+    _people: null,       // whom those words fit
     init() { return MetaScope.players.init(); },
     // Whose side the page is told from: a chosen deck, or a searched player.
     _side() {
@@ -12316,7 +13006,8 @@
       });
       // The three result tiles are the result filter: a second tap lifts it.
       byId('matches-total').addEventListener('click', e => {
-        const tile = e.target.closest('[data-outcome]'), f = MetaScope.players.f;
+        const tile = e.target.closest('[data-outcome]'), f = MetaScope.players.f, name = e.target.closest('[data-name]');
+        if (name) { f.q = name.dataset.name; peopleSearch().value = f.q; MetaScope.players._refresh(); return; }
         if (!tile) return;
         f.outcome = f.outcome === tile.dataset.outcome ? '' : tile.dataset.outcome;
         setOption(byId('filter-result'), f.outcome);
@@ -12388,7 +13079,11 @@
       if (host.classList.contains('is-waiting') && !t) return;
       host.classList.remove('is-waiting');
       host.hidden = !side || !t || !(games + t.mirror);
+      const person = !!side && !side.deck;
+      host.classList.remove('is-names');
+      if (person && !(this._people && this._people.length)) host.hidden = true;   // not known whose record it is
       if (host.hidden) return;
+      if (person && this._people.length > 1) { this._paintNames(host); return; }
       if (!host.querySelector('.mt-line')) {
         host.innerHTML = '<div class="ma-head"><span class="ma-art-slot"></span><h2 class="ds-h2 ma-who mt-line"></h2></div>' +
           '<div class="ma-big ds-stat ds-lead"><b class="ma-rate ds-val"></b> <span class="ma-unit ds-lab">win rate</span></div>' +
@@ -12402,6 +13097,8 @@
       const vs = side.deck && f.vs ? this._label(f.vs) : '';
       motion.bars(host, () => {
         q('.ma-who').innerHTML = (side.deck ? MetaScope.deck.link(deck, side.label, 'ma-who-deck') : escapeHtml(side.label)) + escapeHtml(vs ? ' against ' + vs : side.deck ? ' against other decks' : '');
+        // Every other page counts mirrors, so this rate says that it does not.
+        q('.ma-unit').textContent = side.deck && !vs && t.mirror ? 'win rate without mirrors' : 'win rate';
         q('.ma-rate').textContent = games ? ((t.won + t.tie / 2) / games * 100).toFixed(1) + '%' : '\u2014';
         ['won', 'lost', 'tie'].forEach(k => {
           const tile = q('.ma-tile--' + k);
@@ -12432,7 +13129,7 @@
       return '<article class="ma-final ds-tile"' + this._at(m) + '>' + this._art(m['deck' + won]) +
         '<div class="ma-final-text"><p class="ds-label">' + escapeHtml(where) + '</p>' +
         '<h2 class="ds-h1 ma-final-name">' + player(won) + '</h2>' +
-        '<p class="ma-final-say">Won the last match with ' + deck(won) + '</p>' +
+        '<p class="ma-final-say">Won <span class="ma-wide">the last match </span>with ' + deck(won) + '</p>' +
         '<p class="ma-final-lost">Beat ' + player(lost) + ', ' + deck(lost) + '</p></div></article>';
     },
     // No deck chosen: who won last, then your pinned deck, else the three most
@@ -12447,15 +13144,18 @@
       const decks = mine ? [mine] : known.slice().sort((a, b) => b.player_count - a.player_count).slice(0, 3);
       const last = this._final();
       if (!decks.length && !last) { host.hidden = true; return; }
-      const key = getDivision() + '|' + decks.map(d => d.archetype + ':' + d.player_count).join('|') + '|' + (mine ? 'mine' : '') + '|' + (last ? last.id : '');
+      const key = getDivision() + '|' + decks.map(d => d.archetype + ':' + d.player_count).join('|') + '|' + (mine ? 'mine' : '') + '|' + (last ? last.id : '') + narrowMatches.matches;
       if (host.dataset.key === key) return;
       host.dataset.key = key;
       host.classList.remove('is-waiting');
       host.classList.toggle('has-final', !!last);
-      host.innerHTML = (last ? this._finalHtml(last) : '') + (decks.length ? '<div class="ma-decks"><p class="ds-label ma-h">' + (mine ? 'Your deck' : 'Open a deck\u2019s record') + '</p><ul class="ds-list ma-picks' + (mine ? ' ma-picks--one' : '') + '">' +
+      // Phones: the three decks wait behind one line; your own pinned deck stays open.
+      const fold = narrowMatches.matches && !mine;
+      host.classList.toggle('is-mine', !!mine);
+      host.innerHTML = (last ? this._finalHtml(last) : '') + (decks.length ? (fold ? '<details class="ma-decks ds-acc"><summary>Open a deck\u2019s record</summary>' : '<div class="ma-decks"><p class="ds-label ma-h">' + (mine ? 'Your deck' : 'Open a deck\u2019s record') + '</p>') + '<ul class="ds-list ma-picks' + (mine ? ' ma-picks--one' : '') + '">' +
         decks.map(d => '<li><button type="button" class="ds-row ma-pick" data-deck="' + escapeHtml(d.archetype) + '">' + this._art(d.archetype) +
           '<span class="ds-row-main"><span class="ds-row-name">' + escapeHtml(ui.deckName(d)) + '</span><span class="ds-row-note">' + (mine ? 'See who it beat and lost to' : ui.num(d.player_count) + ' players') + '</span></span>' +
-          '<svg class="chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></button></li>').join('') + '</ul></div>' : '');
+          '<svg class="chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></button></li>').join('') + '</ul>' + (fold ? '</details>' : '</div>') : '');
       this.fillArt();
     },
     populateRounds() {
@@ -12521,7 +13221,10 @@
           else if (f.outcome === 'tie') o.result = 'tie';
           return this._fetch(o);
         };
+        // A record belongs to one person: who does the name fit?
+        const who = !offset && this._asPlayer ? this._whoFits(f) : null;
         let data = await ask(this._asPlayer);
+        if (!offset) this._people = who ? await who : null;
         // No player by that name: search everything, as before.
         if (!offset && this._asPlayer && data && !data.total && !(data.totals && data.totals.won + data.totals.lost + data.totals.tie)) {
           this._asPlayer = false;
@@ -12540,6 +13243,28 @@
         this._all = all;
       }
       return { rows: this._all.slice(offset, offset + limit), total: this._all.length };
+    },
+    // One entry per name and country; for Seniors and Juniors one per event.
+    _whoFits(f) {
+      const p = new URLSearchParams({ division: getDivision(), group: '1', name: f.q });
+      if (f.tournament) p.set('tournament', f.tournament);
+      return api('/api/players?' + p.toString(), { timeoutMs: 20000, signal: this._signal }).catch(() => []);
+    },
+    // Several people: no record, the names to pick from. Their matches stay in the list.
+    _paintNames(host) {
+      const f = MetaScope.players.f, all = getDivision() === 'all', words = f.q.toLowerCase(), many = {};
+      this._people.forEach(g => { many[g.name] = (many[g.name] || 0) + 1; });
+      host.classList.add('is-names');
+      host.innerHTML = '<p class="ds-label">\u201c' + escapeHtml(f.q) + '\u201d fits more than one player. Pick one to see a record.</p><div class="ma-names">' +
+        this._people.slice(0, 6).map(g => {
+          const minor = g.division && g.division !== 'masters', c = (g.country || '').toUpperCase(), last = g.rows[0];
+          const label = escapeHtml(g.name) + (c ? ' <span title="' + escapeHtml(c) + '">' + flagOf(c) + '</span>' : '') +
+            (minor ? ' <span class="ma-names-at">' + escapeHtml((all ? divisionName(g.division) + ', ' : '') + eventCity(last.tournament_name)) + '</span>' : '');
+          // A name the search cannot tell from another one opens that player's own page.
+          return many[g.name] > 1 || g.name.toLowerCase() === words || minor
+            ? '<a class="btn" href="/players/' + last.id + '">' + label + '</a>'
+            : '<button type="button" class="btn" data-name="' + escapeHtml(g.name) + '">' + label + '</button>';
+        }).join('') + '</div>' + (this._people.length > 6 ? '<p class="ds-quiet">More of the name brings up others.</p>' : '');
     },
     async _namesDeck(q) {
       let decks = [];
@@ -12643,10 +13368,12 @@
       const only = skipped && !(f.q || f.round || f.outcome);
       const say = !skipped ? (f.tournament === String(newest.id) ? 'All events' : 'Hide ' + city) : (only ? 'Only ' : 'Show ') + city;
       host.classList.toggle('is-linkonly', !toggle);
-      host.innerHTML = '<span class="ln-text"><strong>' + city + ' decklists are not published yet</strong>, so its matches ' +
-        (skipped ? 'are left out here.' : 'show no decks.') + '</span><span class="ln-acts">' +
+      // Phones: one line that opens, so the matches start on the first screen.
+      const fold = narrowMatches.matches, was = host.querySelector('details'), open = was ? was.open : f.tournament === String(newest.id);
+      const lead = '<strong>' + city + ' decklists are not published yet</strong>', its = (skipped ? 'are left out here. ' : 'show no decks. ') + MetaScope.players._checked(newest.id);
+      host.innerHTML = (fold ? '<details class="ds-acc ln-fold"' + (open ? ' open' : '') + '><summary>' + lead + '</summary><div class="ln-body"><span class="ln-text">Its matches ' + its : '<span class="ln-text">' + lead + ', so its matches ' + its) + '</span><span class="ln-acts">' +
         (toggle ? '<button type="button" class="btn btn-ghost" data-lv>' + say + '</button>' : '') +
-        (next ? '<button type="button" class="btn btn-quiet ln-jump" data-jump>Only ' + escapeHtml(eventCity(next.name)) + '</button>' : '') + '</span>';
+        (next ? '<button type="button" class="btn btn-quiet ln-jump" data-jump>Only ' + escapeHtml(eventCity(next.name)) + '</button>' : '') + '</span>' + (fold ? '</div></details>' : '');
       const pick = t => {
         f.tournament = t ? String(t.id) : '';
         setOption(byId('filter-tournament'), f.tournament, t && t.name);
@@ -12766,7 +13493,7 @@
             const rd = i && g.rows[i - 1].round_number === m.round_number ? '' : '<li class="mrow-round">Round ' + escapeHtml(String(m.round_number || '?')) + '</li>';
             const bothMissing = ui.isUnknown(m.deck1) && ui.isUnknown(m.deck2);
             const sided = side && !m.mirror && m.side && m.player2_name;
-            let row = ui.matchRow(this._facing(m, side), { event: false, hideMissing: bothMissing, mine: true, left: sided ? 1 : 0 });
+            let row = ui.matchRow(this._facing(m, side), { event: false, hideMissing: bothMissing, mine: true, art: d => this._art(d), left: sided ? 1 : 0 });
             if (side && side.deck && m.mirror) row = row.replace(/<span class="mrow-res[^"]*"[^>]*>[^<]*<\/span>/, '<span class="mrow-res mrow-res--tie">Mirror</span>');
             if (bothMissing) row = row.replace('class="mrow"', 'class="mrow mrow--bare"');
             // An empty second seat is not a deck waiting to be published.
@@ -12814,9 +13541,10 @@
     // A name is searched and the finishes of one person fold into one row.
     _perPerson() { return !!this.f.q && !this._fromPlace() && !this._eachChosen; },
 
-    _initPeople() {
+    _initPeople(more) {
       this._allChosen = ssGet(PEOPLE_ALL) === '1';
       this._eachChosen = ssGet(PEOPLE_EACH) === '1';
+      if (more) this._takeMore(more);
       this._skelWinners = byId('sk-winners-t').innerHTML;
       this._skel = byId('sk-people-t').innerHTML;
       const state = byId('people-state');
@@ -12829,6 +13557,7 @@
           this.f.tournament = event.dataset.event;
           setOption(byId('filter-tournament'), this.f.tournament);
           this._refresh();
+          this._listTop();
         }
       });
       byId('people-more').addEventListener('click', e => {
@@ -12856,7 +13585,8 @@
       this._paintPeople();
       this._loadFollowed();
     },
-    _chooseAll(all) {
+    _chooseAll(all) { MetaScope.views.step(() => this._showAll(all)); },
+    _showAll(all) {
       this._allChosen = all;
       ssSet(PEOPLE_ALL, all ? '1' : null);
       if (!all) {
@@ -12867,6 +13597,10 @@
       this.state.shown = this.PAGE;
       this._writeUrl();
       this.load();
+      this._listTop();
+    },
+    // A new list is read from its top.
+    _listTop() {
       const bar = byId('players-mode');
       if (bar.getBoundingClientRect().top < 0) bar.scrollIntoView({ block: 'start' });
     },
@@ -12908,7 +13642,8 @@
       }
       loads.start('people');
       try {
-        const events = await api('/api/winners?division=' + encodeURIComponent(division), { timeoutMs: 45000, signal });
+        const [events] = await Promise.all([api('/api/winners?division=' + encodeURIComponent(division), { timeoutMs: 45000, signal }),
+          this._loadEvents().catch(() => {})]);   // a waiting event says when it was last looked at
         if (gen !== this._loadGen || division !== getDivision() || this.state.mode !== 'standings') return;
         loads.done('people');
         this._winners = events || [];
@@ -12924,6 +13659,11 @@
         ui.stale(box, false);
         loads.fail('people', e, { what: 'the winners for ' + _scopeWord(), hosts: [state], retry: () => this.load(true) });
       }
+    },
+    // When an event was last looked at, "Last checked 8 Dec". When the next look is due nobody knows here.
+    _checked(id) {
+      const t = this._tournaments.find(x => x.id === id), day = t && _stampDay(t.last_scraped_at);
+      return day ? 'Last checked ' + day.replace(/ \d{4}$/, '') + '.' : '';
     },
     _paintWinners() {
       const box = byId('players-winners');
@@ -12946,9 +13686,9 @@
           '<p class="win-ev"><strong>' + escapeHtml(eventCity(e.name)) + '</strong> <span>' + escapeHtml(dayMonth(e.date)) +
             (all ? ' · ' + escapeHtml(divisionName(e.division)) : '') + '</span>' +
             (e.top.length ? ' <a class="win-cut" href="' + escapeHtml(MetaScope.deck.top(e.tournament_id, e.division)) + '" aria-label="' +
-              escapeHtml('Top 128 of ' + eventCity(e.name) + ', deck by deck') + '">Top 128</a>' : '') + '</p>' +
+              escapeHtml('Top cut of ' + eventCity(e.name) + ', deck by deck') + '">Top cut</a>' : '') + '</p>' +
           (e.top.length ? '<ol class="win-top">' + e.top.map(place).join('') + '</ol>'
-            : '<p class="win-none ds-note"><span>' + (e.partial ? 'No final places yet, no lists yet' : 'No places recorded') + '</span>' +
+            : '<p class="win-none ds-note"><span>' + (e.partial ? 'No final places yet, no lists yet. ' + this._checked(e.tournament_id) : 'No places recorded') + '</span>' +
               '<button type="button" class="win-go btn btn-sm" data-event="' + e.tournament_id + '">See the standings</button></p>') +
           '</li>').join('') : '<li class="win-empty">No events in this scope.</li>';
       }, '.win-row', 'data-id');
@@ -13155,7 +13895,7 @@
   const _CMP_NAMES = { masters: 'Masters', seniors: 'Seniors', juniors: 'Juniors' };
   // Larger than chance: z of 3, not 1.96, because about 100 decks are tested at
   // once and the largest gap is picked. A named deck is also 1.25 times as common.
-  const _CMP_Z = 3, _CMP_MIN_PTS = 1, _CMP_MIN_EXPECTED = 5, _CMP_RATIO = 1.25;
+  const _CMP_Z = 3, _CMP_MIN_PTS = 1, _CMP_MIN_EXPECTED = 5;
   const _CMP_SMALL = 300;                                // "Only 72 Juniors with a known deck."
 
   MetaScope.compare = {
@@ -13190,7 +13930,7 @@
       });
     },
     async init() {
-      this._skel = ['compare-tbody', 'compare-m-body', 'compare-gap-rows', 'compare-sentence']
+      this._skel = ['compare-tbody', 'compare-m-body', 'compare-gap-rows', 'compare-sentence', 'compare-top3']
         .map(id => document.getElementById(id).innerHTML);
       this._initMine();
       this._restore();
@@ -13449,7 +14189,7 @@
     // The rows the page ships with are the skeleton: one shape, written once.
     _skeleton() {
       if (!this._skel) return;
-      ['compare-tbody', 'compare-m-body', 'compare-gap-rows', 'compare-sentence'].forEach((id, i) => {
+      ['compare-tbody', 'compare-m-body', 'compare-gap-rows', 'compare-sentence', 'compare-top3'].forEach((id, i) => {
         document.getElementById(id).innerHTML = this._skel[i];
       });
       document.getElementById('compare-mine').hidden = true;
@@ -13459,6 +14199,8 @@
       const gen = ++this._gen;
       const ui = MetaScope.ui, loads = MetaScope.loads, signal = batch('compare');
       const blocks = ['#compare-answer', '#compare-tbody', '#compare-m-body', '#compare-unknown'];
+      const mode = this.state.mode, st = MetaScope.state, scope = [st.last6w].concat(Array.from(st.tournamentIds)).join('|');
+      loads.forget('compare-mode');
       if (!retry) {
         const failed = loads.has('compare');
         loads.forget('compare');
@@ -13473,6 +14215,7 @@
           (this.state.mode === 'family' ? '&merge=family' : ''), { timeoutMs: 45000, signal });
         if (gen !== this._gen) return;
         loads.done('compare');
+        this._was = { mode, scope };
         const all = (data && data.rows) || [];
         this.state.rows = all.filter(r => !ui.isUnknown(r.archetype));
         this.state.unknown = all.find(r => /^unknown$/i.test(r.archetype)) || null;
@@ -13490,6 +14233,16 @@
       } catch (e) {
         if (gen !== this._gen) return;
         ui.stale(blocks, false);
+        // Only the grouping changed and there is no connection: the rows stay, the
+        // switch goes back, and the pressed one opens when the network returns.
+        const was = this._was;
+        if (e.isNetwork && was && was.scope === scope && was.mode !== mode && this.state.rows.length) {
+          loads.done('compare');
+          this.state.mode = was.mode; this._paintMode(); this._saveView();
+          document.querySelectorAll('[data-compare-mode]').forEach(x => motion.refuse(x));
+          loads.opensLater('compare-mode', mode, e, () => this._setMode(mode));
+          return;
+        }
         this.state.rows = [];
         this._message('', '');
         document.getElementById('compare-card').classList.add('is-empty');
@@ -13559,9 +14312,8 @@
         const se = Math.sqrt(q * (1 - q) * (1 / n1 + 1 / n2));
         const z = n1 && n2 && se > 0 ? Math.abs(p1 - p2) / se : 0;
         const clear = z >= _CMP_Z && Math.abs(p1 - p2) * 100 >= _CMP_MIN_PTS - 1e-9 && Math.min(n1, n2) * q >= _CMP_MIN_EXPECTED;
-        const named = clear && Math.max(p1, p2) >= _CMP_RATIO * Math.min(p1, p2);
         // Positive: more in the second division. Printed from the shares, as the table.
-        return { row, gap: this._use(row, b) - this._use(row, a), z, clear, named };
+        return { row, gap: this._use(row, b) - this._use(row, a), z, clear };
       });
       // Largest first, as printed; equal prints keep the order of popularity.
       list.sort((x, y) => Math.round(Math.abs(y.gap) * 10) - Math.round(Math.abs(x.gap) * 10));
@@ -13580,10 +14332,12 @@
         const name = this._name(x.row).replace(/, no partner$/, ' with no partner');
         return '<span' + (name.length > 20 ? '' : ' class="cmp-keep"') + '>' + MetaScope.deck.link(x.row.archetype, name, 'cmp-ans-deck') + '\u00a0<span class="cmp-fig">(' + sign + Math.abs(x.gap).toFixed(1) + ')</span></span>';
       };
-      const more = g.list.find(x => x.named && x.gap > 0), less = g.list.find(x => x.named && x.gap < 0);
-      if (more && less) return B + ' play more ' + fig(more, '+') + ' and less ' + fig(less, '-') + ' than ' + A + '.';
+      // The largest clear gap each way, the larger one first: the sentence starts with what the bars lead with.
+      const MINUS = '\u2212', more = g.list.find(x => x.clear && x.gap > 0), less = g.list.find(x => x.clear && x.gap < 0);
+      if (more && less) return B + ' play ' + (g.list.indexOf(more) < g.list.indexOf(less) ? 'more ' + fig(more, '+') + ' and less ' + fig(less, MINUS)
+        : 'less ' + fig(less, MINUS) + ' and more ' + fig(more, '+')) + ' than ' + A + '.';
       if (more) return B + ' play more ' + fig(more, '+') + ' than ' + A + '. No deck is clearly less common.';
-      if (less) return B + ' play less ' + fig(less, '-') + ' than ' + A + '. No deck is clearly more common.';
+      if (less) return B + ' play less ' + fig(less, MINUS) + ' than ' + A + '. No deck is clearly more common.';
       const small = g.n1 < g.n2 ? [a, g.n1] : [b, g.n2], known = this._known(small[0], small[1]);
       return 'No clear difference between ' + A + ' and ' + B + ' in this scope.' +
         (known < _CMP_SMALL ? ' Only ' + MetaScope.ui.num(known) + ' ' + _CMP_NAMES[small[0]] + ' with a known deck.' : '');
@@ -13592,7 +14346,7 @@
     _mineLine(a, b, g) {
       const mine = this._mine(), x = mine && g.list.find(e => e.row === mine);
       if (!x || !x.clear) return '';
-      const said = [g.list.find(e => e.named && e.gap > 0), g.list.find(e => e.named && e.gap < 0)];
+      const said = [g.list.find(e => e.clear && e.gap > 0), g.list.find(e => e.clear && e.gap < 0)];
       if (said.includes(x)) return '';
       return '<span class="my-deck-tag">My deck</span><span>' + escapeHtml(this._name(x.row)) + ': ' + _CMP_NAMES[x.gap > 0 ? b : a] +
         ' play it more, by ' + Math.abs(x.gap).toFixed(1) + ' points.</span>';
@@ -13608,7 +14362,8 @@
       mineEl.innerHTML = mine;
       mineEl.hidden = !mine;
       const top = g && g.n1 && g.n2 ? g.list.filter(x => Math.abs(x.gap) >= 0.05).slice(0, this._narrow() ? 6 : 8) : [];
-      gaps.hidden = note.hidden = !top.length;
+      const three = document.getElementById('compare-top3');
+      gaps.hidden = note.hidden = three.hidden = !top.length;
       if (!top.length) return;
       const [a, b] = pair;
       [['a', a], ['b', b]].forEach(([side, d]) => {
@@ -13617,6 +14372,13 @@
       });
       gaps.querySelector('.cmp-gap-head').classList.toggle('no-chance', top.every(x => x.clear));
       this._renderGaps(a, b, top);
+      // The three largest again as figures: the deck, the gap, who plays it more.
+      motion.swap(three, () => {
+        three.innerHTML = top.slice(0, 3).map(x => '<div class="ds-stat" data-arch="' + escapeHtml(x.row.archetype) + '">' +
+          '<span class="ds-lab">' + MetaScope.deck.link(x.row.archetype, this._name(x.row), 'cmp-ans-deck') + '</span>' +
+          '<span class="ds-val">' + Math.abs(x.gap).toFixed(1) + ' <small>points</small></span>' +
+          '<span class="cmp-top3-who"><i class="mk mk--' + (x.gap > 0 ? b : a) + '" aria-hidden="true"></i>More in ' + _CMP_NAMES[x.gap > 0 ? b : a] + '</span><span class="cmp-top3-who">' + (x.clear ? 'A clear gap' : 'Could be chance') + '</span></div>').join('');
+      }, '.ds-stat', 'data-arch');
     },
     // Same deck, same row: its bar grows or shrinks, the row slides to its new
     // place. A bar that changes side empties one half and fills the other.
@@ -13671,7 +14433,7 @@
     _sortValue(row, key) {
       const overall = row.overall || {};
       if (key === 'overall')       return overall.usage_share || 0;
-      if (key === 'overall_wr')    return overall.win_rate != null ? overall.win_rate : -Infinity;
+      if (key === 'overall_wr')    return MetaScope.ui.noGames(overall) ? -Infinity : overall.win_rate;
       if (key === 'spread')        return row.spread || 0;
       if (key === 'spread_pts')    return this._diff(row) != null ? this._diff(row) : 0;
       if (key === 'gap')           return Math.abs(this._diff(row) || 0);
@@ -13679,7 +14441,7 @@
       const [div, field] = key.split('_');
       const dv = this._dv(row, div);
       if (!field)       return dv.usage_share || 0;
-      if (field === 'wr')   return dv.win_rate != null ? dv.win_rate : -Infinity;
+      if (field === 'wr')   return MetaScope.ui.noGames(dv) ? -Infinity : dv.win_rate;
       if (field === 'lift') return dv.lift != null ? dv.lift : -Infinity;
       return 0;
     },
@@ -13793,7 +14555,7 @@
       if (!pair) return;
       const [a, b] = pair.map(d => _CMP_NAMES[d]);
       th.title = a + ' share minus ' + b + ' share, in points';
-      document.getElementById('compare-diff-pair').innerHTML = a + ' minus<br>' + b;
+      document.getElementById('compare-diff-pair').textContent = 'who plays it more';
     },
     // The button says the state of the list; the sheet holds the choices.
     _paintList() {
@@ -13862,7 +14624,7 @@
         '</span></span>';
     },
     _winHtml(dv) {
-      if (dv.win_rate == null) return '\u2014';
+      if (MetaScope.ui.noGames(dv)) return '\u2014';
       const few = this._players(dv) < MetaScope.ui.FEW_PLAYERS;
       const cls = few ? 'wr-few' : dv.win_rate >= 55 ? 'wr-good' : dv.win_rate <= 45 ? 'wr-bad' : '';
       return '<span class="' + cls + '">' + dv.win_rate.toFixed(1) + '%</span>';
@@ -13989,11 +14751,12 @@
         });
       }));
     },
-    diffHtml(d) {
-      const cls = d > 0.5 ? 'diff-up' : (d < -0.5 ? 'diff-down' : 'diff-flat');
-      const arrow = d > 0.5 ? '\u25B2' : (d < -0.5 ? '\u25BC' : '\u25B6');
-      const sign = d > 0 ? '+' : '';
-      return '<span class="' + cls + '"><span class="diff-mark">' + arrow + '</span> ' + sign + d.toFixed(1) + '</span>';
+    // The name of the division that plays it more, as on the phone: no sign to turn round.
+    diffHtml(r) {
+      const pair = this._pair(), d = this._use(r, pair[0]) - this._use(r, pair[1]);
+      if (Math.abs(d) < 0.05) return '<span class="diff-flat">Even</span>';
+      const lead = pair[d > 0 ? 0 : 1];
+      return '<span class="diff-up">' + this._mark(lead) + ' ' + _CMP_NAMES[lead] + ' +' + Math.abs(d).toFixed(1) + '</span>';
     },
     _xrowHtml(r, open) {
       return '<tr class="cmp-xrow no-hover"><td colspan="' + this.visibleColspan() + '"><div class="cmp-detail" id="cmp-x"' +
@@ -14037,7 +14800,7 @@
           (place ? '<span class="cmp-rank">' + place + '</span>' : '') + '</span>' +
           '<button type="button" class="cmp-chev" aria-expanded="' + (this.state.openRow === r.archetype) + '" aria-label="' + escapeHtml(shown) + ' in each division"></button></div></td>' +
         '<td class="cell-track">' + this._trackHtml(r, null) + '</td>' +
-        (diff != null ? '<td class="num diff-cell">' + this.diffHtml(diff) + '</td>' : '') +
+        (diff != null ? '<td class="num diff-cell">' + this.diffHtml(r) + '</td>' : '') +
         '<td class="num strong">' + (overall.usage_share != null ? overall.usage_share.toFixed(1) + '%' : '\u2014') + '<span class="cell-sub">' + ui.num(overall.player_count) + '</span></td>' +
         '<td class="num">' + this._winHtml(Object.assign({ players: overall.player_count }, overall)) +
           '<span class="cell-sub" title="Day 2 conversion">Day 2 ' + this._day2(overall.day2_conversion) + '</span></td>' +
@@ -14071,6 +14834,8 @@
       const unlockBtn = document.getElementById('settings-unlock-btn');
       if (unlockBtn) unlockBtn.addEventListener('click', () => this.toggleLock());
       this._initUnlock();
+      const foldBtn = document.getElementById('operator-unlock-btn');
+      if (foldBtn) foldBtn.addEventListener('click', () => this.askPassword(foldBtn));
       const recheckBtn = document.getElementById('refresh-set-codes');
       if (recheckBtn) recheckBtn.addEventListener('click', () => this.loadSetCodeGaps());
       const clearCacheBtn = document.getElementById('clear-image-cache-btn');
@@ -14164,15 +14929,18 @@
       sessionStorage.setItem('mdSettingsPwd', pwd);
       MetaScope.sheet.close();
       toast('Edit mode unlocked', 'success');
-      this.applyLockState();
-      document.getElementById('operator-tools').open = true;
+      const tools = document.getElementById('operator-tools');
+      if (tools.open) motion.size(tools, () => this.applyLockState());
+      else { this.applyLockState(); tools.open = true; }
       this.loadTournaments();
       this.loadBackupStatus();
     },
     applyLockState() {
       const unlocked = this.isUnlocked();
-      const banner = document.getElementById('settings-locked-banner');
-      if (banner) banner.style.display = unlocked ? 'none' : '';
+      // Locked, the fold holds one note and the names of the tools, not forms nobody can use.
+      const shut = document.getElementById('operator-locked'), all = document.getElementById('operator-unlocked');
+      if (shut) shut.hidden = unlocked;
+      if (all) all.hidden = !unlocked;
       const url = document.getElementById('new-url');
       const addBtn = document.getElementById('add-tournament');
       if (url) url.disabled = !unlocked;
@@ -14601,10 +15369,12 @@
         return isNaN(d) ? '' : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
       };
       const current = list.filter(t => t.is_active === 1);
-      const archived = list.length - current.length;
+      const archived = list.filter(t => t.is_active !== 1);
+      const wasOpen = !!host.querySelector('.health-archived[open]');
       this._paintVerdict(current);
       if (!list.length) { host.innerHTML = '<p class="muted">No events yet.</p>'; return; }
-      const rows = current.map(t => {
+      const half = Math.ceil(current.length / 2);   // two columns on a wide screen
+      const rows = current.map((t, i) => {
         const en = t.decklist_enrichment || {};
         const c = en.counts || {};
         const have = Number(c.complete || 0), expected = Number(c.expected || 0);
@@ -14622,37 +15392,47 @@
           : '<span class="health-count"><span class="health-bar ds-track ds-progress" aria-hidden="true"></span><span class="health-num">' + (en.status === 'not_published' ? 'Decklists not published yet' : 'No decklist count yet') + '</span></span>';
         // The row opens that event alone. Without lists there are no decks to show.
         const href = (have > 0 ? '/' : '/players') + '?t=' + encodeURIComponent(t.id);
-        return '<li><a class="ds-row health-row" href="' + href + '">' +
+        return '<li' + (i === half ? ' class="is-coltop"' : '') + '><a class="ds-row health-row" href="' + href + '">' +
           '<span class="ds-row-main"><span class="ds-row-name health-name">' + escapeHtml(t.name || t.url) + '</span>' +
           '<span class="ds-row-note"><span class="health-date">' + escapeHtml(day(t.date) || 'No date') + '</span> \u00b7 <span class="health-checked">' +
-            (day(t.last_scraped_at) ? 'Last checked ' + day(t.last_scraped_at) : 'Not checked yet') + '</span></span></span>' +
+            (_stampDay(t.last_scraped_at) ? 'Last checked ' + _stampDay(t.last_scraped_at) : 'Not checked yet') + '</span></span></span>' +
           lists + '<span class="health-state"><span class="badge ' + badge[0] + '">' + badge[1] + '</span></span>' +
           '</a></li>';
       }).join('');
-      host.innerHTML = '<ul class="ds-list health-list">' + rows + '</ul>' +
-        (archived ? '<p class="muted health-archived">' + archived + ' older event' + (archived === 1 ? ' is' : 's are') +
-          ' archived. The full list is under Operator tools.</p>' : '');
+      host.innerHTML = '<ul class="ds-list health-list" style="--rows:' + half + '">' + rows + '</ul>' +
+        // Every event stays open to everyone, to look at: the older ones in a fold.
+        (archived.length ? '<details class="ds-acc health-archived"' + (wasOpen ? ' open' : '') + '><summary>Archived events (' + ui.num(archived.length) + ')</summary>' +
+          '<ul class="ds-list ds-acc-body">' + archived.map(t => {
+            const have = Number(((t.decklist_enrichment || {}).counts || {}).complete || 0);
+            const name = escapeHtml(t.name || t.url);
+            return '<li><div class="ds-row"><span class="ds-row-main"><span class="ds-row-name">' +
+              (/^https?:/.test(t.url || '') ? '<a href="' + escapeHtml(t.url) + '" target="_blank" rel="noopener">' + name + '</a>' : name) + '</span>' +
+              '<span class="ds-row-note">' + escapeHtml(day(t.date) || 'No date') + '</span></span>' +
+              '<span class="health-lists">' + (have ? ui.num(have) + (have === 1 ? ' decklist' : ' decklists') : 'No decklists') + '</span></div></li>';
+          }).join('') + '</ul></details>' : '');
     },
     // The one sentence the page leads with, and what is not in yet, by name.
     _paintVerdict(current) {
       const host = document.getElementById('health-verdict');
       if (!host) return;
       const ui = MetaScope.ui, waiting = [], partial = [];
-      let full = 0;
+      let full = 0, measured = 0;
       current.forEach(t => {
         const en = t.decklist_enrichment || {}, c = en.counts || {};
         const have = Number(c.complete || 0), expected = Number(c.expected || 0), city = eventCity(t.name || t.url);
+        if (have) measured += 1;
         if (t.scrape_status === 'ok' && (en.status === 'complete' || (expected > 0 && have / expected >= 0.98))) full += 1;
         else if (en.status === 'not_published') waiting.push(city);
-        else partial.push(city + (expected > 0 ? ' (' + ui.num(have) + ' of ' + ui.num(expected) + ')' : ''));
+        else partial.push(city + (expected > 0 ? ' (' + ui.num(have) + ' of ' + ui.num(expected) + ' decklists, all divisions)' : ''));
       });
       const n = current.length;
       const names = x => x.slice(0, 3).join(', ') + (x.length > 3 ? ' and ' + (x.length - 3) + ' more' : '');
       const head = !n ? 'No events yet.'
         : full === n ? (n === 1 ? 'The event has its decklists.' : 'All ' + n + ' events have their decklists.')
-          : full + ' of ' + n + ' events have their decklists.';
+          // As in the scope chip: an event counts once lists are in.
+          : measured + ' of ' + n + ' events are in the numbers.';
       const rest = [waiting.length ? 'Not published yet: ' + names(waiting) + '.' : '',
-        partial.length ? 'Not all in: ' + names(partial) + '.' : ''].filter(Boolean);
+        partial.length ? 'Only in part: ' + names(partial) + '.' : ''].filter(Boolean);
       host.innerHTML = '<p class="health-say">' + escapeHtml(head) + '</p>' + rest.map(r => '<p class="health-rest">' + escapeHtml(r) + '</p>').join('');
     },
     async loadLog() {
@@ -15135,6 +15915,7 @@
       const pct = Math.round((this.state.index / this.state.questions.length) * 100);
       fill.style.width = Math.max(4, pct) + '%';
 
+      this._paintLog();
       const optsBox = document.getElementById('quiz-options');
       const current = this.state.answers[this.state.index];
       const keyed = !MS.ui.isPhone();
@@ -15163,6 +15944,21 @@
       // The focus follows the question, so a keyboard or screen reader starts from it.
       document.getElementById('quiz-prompt').focus();
     },
+    // Beside the question on a wide screen: the ten questions, with what you said. An earlier one is a way back.
+    _paintLog() {
+      const host = document.getElementById('quiz-log');
+      if (!host) return;
+      const { questions, answers, index } = this.state;
+      host.innerHTML = questions.map((q, i) => {
+        const a = answers[i] == null ? null : q.options[answers[i]];
+        const words = '<span class="quiz-log-n">' + (i + 1) + '</span><span class="ds-row-main">' +
+          (a ? escapeHtml(a.text) : i === index ? 'This question' : '') + '</span>';
+        return '<li>' + (i < index
+          ? '<button type="button" class="ds-row quiz-log-row" data-go="' + i + '" aria-label="Back to question ' + (i + 1) + (a ? ', you said ' + escapeHtml(a.text) : '') + '">' + words + '</button>'
+          : '<div class="ds-row quiz-log-row' + (i === index ? ' is-selected" aria-current="step' : '') + '">' + words + '</div>') + '</li>';
+      }).join('');
+      host.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => this.back(this.state.index - Number(b.dataset.go))));
+    },
     choose(optionIndex) {
       if (this._timer) return; // a second tap must not skip a question
       this.state.answers[this.state.index] = optionIndex;
@@ -15171,6 +15967,7 @@
       const opts = document.querySelectorAll('.quiz-option');
       opts.forEach((o, i) => { o.classList.toggle('selected', i === optionIndex); o.setAttribute('aria-pressed', String(i === optionIndex)); });
       document.getElementById('quiz-next-btn').disabled = false;
+      this._paintLog();
       // Advance after a short beat so the user sees their pick.
       this._timer = setTimeout(() => {
         this._timer = null;
@@ -15186,12 +15983,12 @@
         this.renderCurrent();
       } else this.submit();
     },
-    back() {
-      if (this.state.index === 0) return;
+    back(steps = 1) {
+      if (this.state.index < steps) return;
       clearTimeout(this._timer);
       this._timer = null;
-      if (this._histIndex() === this.state.index) { window.history.back(); return; }
-      this.state.index -= 1;
+      if (this._histIndex() === this.state.index) { window.history.go(-steps); return; }
+      this.state.index -= steps;
       this.renderCurrent();
     },
     async submit() {
@@ -15242,7 +16039,7 @@
   function setCodeNote(text) {
     const lines = String(text || '').split('\n').filter(l => /^\d+\s/.test(l));
     const missing = lines.filter(l => !/\s[A-Z][A-Z0-9-]{1,5}\s+[A-Z]{0,3}\d+[a-z]?\s*$/.test(l)).length;
-    const base = 'Paste into PTCG Live → Decks → Import.';
+    const base = 'In TCG Live: Decks, Import.';
     if (!missing) return base;
     if (missing === lines.length) return base + ' Set codes are not included; the importer will prompt you to choose a printing for each card.';
     return base + ' Some cards have no set code; the importer will prompt you to choose a printing for those.';
@@ -15307,7 +16104,8 @@
       this._loadFan(data.primary);
     },
     // The one page that puts on a small show: the match counts up, the sliders
-    // grow from the middle, and the division bars grow when they come on screen.
+    // grow from the middle. The division bars stand at their length from the start, so a
+    // saved or printed page never shows them empty; in view they grow by transform (page-quiz.css).
     _arrival(rec) {
       const meters = document.getElementById('qr-personality');
       const grow = host => host.querySelectorAll('[data-width]').forEach(b => {
@@ -15315,21 +16113,13 @@
         if (b.dataset.left) b.style.left = b.dataset.left;
       });
       const fit = document.querySelector('.qr-hero-fit-num');
-      const divs = document.getElementById('qr-divisions');
       if (!this._arrive) {
         if (fit) fit.textContent = fitNumber(rec) + '%';
-        grow(meters); grow(divs);
+        grow(meters);
         return;
       }
       if (fit) MS.motion.number(fit, fitNumber(rec) + '%');
       MS.motion.bars(meters, () => grow(meters));
-      if (!window.IntersectionObserver || MS.motion.still()) { grow(divs); return; }
-      const seen = new IntersectionObserver(found => {
-        if (!found.some(f => f.isIntersecting)) return;
-        seen.disconnect();
-        MS.motion.bars(divs, () => grow(divs));
-      }, { threshold: 0.3 });
-      seen.observe(divs);
     },
     // Three lines from what the player said: for each scale the sliders show,
     // strongest first, the answer that moved it most.
@@ -15525,7 +16315,7 @@
         return (
           '<div class="ds-stat qr-div-row">' +
             '<div class="qr-div-name"><span class="div-chip div-chip--' + d + '">' + divisionLabel(d) + '</span><span class="ds-quiet">' + MS.ui.num(dv.player_count || 0) + ((dv.player_count || 0) === 1 ? ' player' : ' players') + ((dv.player_count || 0) < 30 ? ', few' : '') + '</span></div>' +
-            '<div class="ds-track qr-div-bar"><i class="qr-div-bar-fill qr-div-' + d + '" style="width:0%" data-width="' + barPct + '%"></i></div>' +
+            '<div class="ds-track qr-div-bar"><i class="qr-div-bar-fill qr-div-' + d + '" style="width:' + barPct + '%"></i></div>' +
             '<div class="qr-div-stats">' +
               '<span><strong>' + fmtPct(usePct, 1) + '</strong> meta</span>' +
               '<span class="' + colorWinRate(dv.win_rate) + '"><strong>' + fmtPct(dv.win_rate, 1) + '</strong> win</span>' +
@@ -15569,7 +16359,6 @@
     },
     renderAnswers(answers) {
       const grid = document.getElementById('qr-answers-grid');
-      this._initAnswers(grid);
       grid.innerHTML = answers.map((a, i) => (
         '<div class="ds-stat qr-answer-chip">' +
           '<div class="ds-lab qr-answer-q">' + (i + 1) + '. ' + escapeHtml(a.prompt) + '</div>' +
@@ -15577,6 +16366,7 @@
             '<span>' + escapeHtml(a.answer_text) + '</span></div>' +
         '</div>'
       )).join('');
+      this._initAnswers(grid); // after the text: it measures
     },
     async copyShareLink(btn) {
       const url = window.location.href;
@@ -15593,11 +16383,21 @@
       if (!fold || !sheet || fold.dataset.ready) return;
       fold.dataset.ready = '1';
       const wide = window.matchMedia('(min-width: 1024px)'), inFold = fold.querySelector('.ds-acc-body');
-      const place = () => { (wide.matches ? sheet.querySelector('.sheet-body') : inFold).append(grid); if (wide.matches) fold.open = false; };
+      const root = document.getElementById('quiz-result-content');
+      const place = () => {
+        root.classList.remove('has-answers');
+        inFold.append(grid);
+        if (!wide.matches) return;
+        // Wide: open in a card of their own while the page stays under 1,500 px, else in a panel.
+        root.classList.add('has-answers'); fold.open = true;
+        if (document.documentElement.scrollHeight < 1500) return;
+        root.classList.remove('has-answers'); fold.open = false;
+        sheet.querySelector('.sheet-body').append(grid);
+      };
       place();
       wide.addEventListener('change', place);
       const sum = fold.querySelector('summary');
-      sum.addEventListener('click', e => { if (!wide.matches) return; e.preventDefault(); e.stopImmediatePropagation(); MS.sheet.open('qr-answers-sheet', sum); }, true);
+      sum.addEventListener('click', e => { if (!wide.matches || root.classList.contains('has-answers')) return; e.preventDefault(); e.stopImmediatePropagation(); MS.sheet.open('qr-answers-sheet', sum); }, true);
     },
     // The browser would not copy: show the text, already selected.
     _copyByHand(title, text, opener) {
@@ -15667,7 +16467,7 @@
         await navigator.clipboard.writeText(this._currentDecklist.text);
         MS.motion.say(document.getElementById('qr-modal-copy'), 'Copied');
       } catch (e) {
-        this._copyByHand('Copy this decklist', this._currentDecklist.text, document.getElementById('qr-modal-copy'));
+        this._copyByHand('Copy list', this._currentDecklist.text, document.getElementById('qr-modal-copy'));
       }
     },
     downloadDecklist() {

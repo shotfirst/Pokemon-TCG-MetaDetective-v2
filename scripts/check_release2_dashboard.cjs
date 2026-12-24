@@ -24,6 +24,14 @@ const check = (n, ok, v) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (v !== 
     if (label === 'mobile') {
       const det = await page.$$eval('details.matrix-deck', e => e.length);
       check('matrix list 12 details.matrix-deck', det === 12, det);
+      // Two decks may stand open at once, to be read against each other.
+      await page.locator('details.matrix-deck summary .md-bw').nth(1).click();
+      await page.locator('details.matrix-deck summary .md-bw').nth(0).click();
+      await page.waitForTimeout(500);
+      check('two decks open at the same time', (await page.locator('details.matrix-deck[open]').count()) === 2);
+      await page.locator('details.matrix-deck summary .md-bw').nth(1).click();
+      await page.locator('details.matrix-deck summary .md-bw').nth(0).click();
+      await page.waitForFunction(() => !document.querySelector('details.matrix-deck[open]'));
       await page.click('details.matrix-deck summary');
       const rows = await page.$$eval('details.matrix-deck[open] a.signal-row', e => e.length);
       const bad = await page.$$eval('details.matrix-deck a.signal-row .signal-meta span:first-child', e => e.filter(x => parseInt(x.textContent) < 5).length);
@@ -48,6 +56,27 @@ const check = (n, ok, v) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (v !== 
       check('desktop summary has cut cells', cut === 10, cut);
     }
   }
+  // One answer to one question, on every page and every width.
+  const one = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+  await one.goto(base + '/', { waitUntil: 'networkidle' });
+  await one.waitForSelector('.unknown-note-text', { timeout: 20000 });
+  const line = await one.evaluate(() => ({ where: (/\([^)]*\)/.exec(document.querySelector('.unknown-note-text').textContent) || [''])[0], move: document.getElementById('field-move').textContent,
+    tech: document.querySelector('.amm-summary').innerText, rows: [...document.querySelectorAll('#scatter-bar-list .bar-name')].map(e => e.textContent), key: document.querySelector('.cv-narrow') && document.querySelector('.cv-foot .cv-narrow') ? [document.querySelector('.cv-foot .cv-narrow').textContent, document.querySelector('.cv-note').textContent] : null }));
+  check('closed tech card says what it is and a line', /^Tech card check: .+\n.+/.test(line.tech), line.tech.replace(/\n/g, ' / '));
+  check('the move line speaks of the rows above it', !line.move || /among these: /.test(line.move), line.move);
+  check('Day 2 key: a wide screen says what a phone says', !line.key || line.key[1].endsWith(line.key[0]), line.key && line.key[1]);
+  await one.goto(base + '/decks/Unknown', { waitUntil: 'networkidle' });
+  await one.waitForTimeout(800);
+  const none = await one.evaluate(() => ({ h1: document.querySelector('h1').textContent.trim(), p: document.querySelector('#unknown-deck-note p').textContent }));
+  check('players without a list: same place as on the dashboard', none.h1 === 'Players without a list' && (!line.where || none.p.includes(line.where)), none.h1 + ' ' + line.where);
+  // Filter chips end before the i button, at the narrowest phone.
+  await one.setViewportSize({ width: 360, height: 780 });
+  await one.goto(base + '/decks?division=juniors', { waitUntil: 'networkidle' });
+  const row = await one.$eval('#decks-chips', e => [e.scrollWidth, e.clientWidth]);
+  check('deck filters fit at 360', row[0] <= row[1], row.join(' in '));
+  await one.goto(base + '/quiz/result?a=1111111111', { waitUntil: 'networkidle' });
+  const bars = await one.$$eval('.qr-div-bar-fill', e => e.map(x => x.offsetWidth));
+  check('quiz: division bars drawn before they are scrolled to', bars.length === 3 && bars.every(w => w > 0), bars.join());
   check('no page errors', errors.length === 0, errors.join('|'));
   await browser.close();
   process.exit(failures ? 1 : 0);

@@ -19,6 +19,7 @@
   <section class="card cmp-answer" id="compare-answer" aria-labelledby="compare-sentence">
     <h2 class="cmp-sentence ds-h2" id="compare-sentence" aria-live="polite"><span class="skeleton"></span><span class="skeleton"></span></h2>
     <p class="cmp-mine" id="compare-mine" hidden></p>
+    <div class="ds-stats cmp-top3" id="compare-top3" style="--n:3" role="group" aria-label="The three largest gaps">{% for _ in range(3) %}<div class="ds-stat"><span class="skeleton"></span></div>{% endfor %}</div>
     <div class="cmp-gaps" id="compare-gaps">
       <div class="cmp-gap-head">
         <span class="cmp-gap-key"><i class="cmp-hatch" aria-hidden="true"></i>May be chance</span>
@@ -83,7 +84,7 @@
           <th rowspan="2" class="col-track">Share of players
             <span class="cmp-legend"><span><i class="mk mk--masters" aria-hidden="true"></i>M</span><span><i class="mk mk--seniors" aria-hidden="true"></i>S</span><span><i class="mk mk--juniors" aria-hidden="true"></i>J</span></span>
             <span class="cmp-scale" aria-hidden="true"></span></th>
-          <th rowspan="2" class="num sortable-th col-diff" data-sort="spread_pts" title="Masters share minus Juniors share, in points"><span class="th-l">Difference</span><small id="compare-diff-pair">Masters minus<br>Juniors</small></th>
+          <th rowspan="2" class="num sortable-th col-diff" data-sort="spread_pts" title="Gap between the two shares, in points, with the division that plays the deck more"><span class="th-l">Difference</span><small id="compare-diff-pair">who plays it more</small></th>
           <th colspan="2" class="div-group div-overall">All divisions</th>
           <th colspan="2" class="div-group div-masters" data-div="masters"><i class="mk mk--masters" aria-hidden="true"></i>Masters</th>
           <th colspan="2" class="div-group div-seniors" data-div="seniors"><i class="mk mk--seniors" aria-hidden="true"></i>Seniors</th>
@@ -122,7 +123,7 @@
   <details class="ds-acc compare-help">
     <summary>How to read this</summary>
     <div class="ds-acc-body">
-    <p class="muted">The bars show the largest gaps in share between two divisions. Solid is larger than chance, hatched could be chance. With about 100 decks compared at once, a gap counts from 1 point and three times its usual random swing. The sentence names a deck only when one division plays it a quarter more than the other.</p>
+    <p class="muted">The bars show the largest gaps in share between two divisions. Solid is larger than chance, hatched could be chance. With about 100 decks compared at once, a gap counts from 1 point and three times its usual random swing. The sentence names the largest gap in each direction that is larger than chance.</p>
     <p class="muted">Each line shows one deck on one scale, stretched at the low end because most decks sit under 5%: a circle for Masters, a diamond for Seniors and a ring for Juniors. Further right means more of that division plays it.</p>
     <p class="muted compare-legend-phone">Tap a deck for players, share, win rate and Day 2 rate in all three divisions. Win rates from under 30 players are grey and marked few players.</p>
     <p class="muted compare-desktop-help"><strong>vs all divisions</strong> is a deck's share in one division minus its share in all divisions, in points: above zero means more popular there. <strong>Difference</strong> is the first division of the pair minus the second. <strong>Biggest difference</strong> is the highest division share minus the lowest.</p>

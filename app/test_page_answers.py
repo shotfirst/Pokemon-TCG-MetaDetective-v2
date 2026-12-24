@@ -192,6 +192,23 @@ class PageAnswers(Season):
         self.assertIsNone(self.get(f"/api/players/{first}/events")["prev"])
         self.assertEqual(self.client.get("/api/players/999999/events").status_code, 404)
 
+    def test_place_comes_with_the_players_of_that_event_and_division(self):
+        for pid in self.masters + self.juniors:
+            me = self.get(f"/api/players/{pid}")["player"]
+            n = self.conn.execute("SELECT COUNT(*) FROM players WHERE tournament_id=? AND division=?",
+                                  (me["tournament_id"], me["division"])).fetchone()[0]
+            self.assertEqual(me["field_size"], n)
+
+    def test_usual_rates_are_the_matchups_without_mirror_and_unknown(self):
+        for deck in DECKS:
+            for div in SCOPES:
+                got = self.get(f"/api/decks/{deck}/usual?division={div}")["usual"]
+                want = {} if deck == "Unknown" else {
+                    m["opponent"]: [m["win_rate"], m["games"]]
+                    for m in self.get(f"/api/decks/{deck}?division={div}")["matchups"]
+                    if m["opponent"] not in (deck, "Unknown")}
+                self.assertEqual(got, want)
+
     def test_grouped_names(self):
         groups = self.get("/api/players?name=alex+sample&group=1")
         shape = sorted((g["country"], g["division"], g["finishes"]) for g in groups)

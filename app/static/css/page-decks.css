@@ -77,8 +77,7 @@
 .longtail-disclosure[hidden] { display: none; }
 .longtail-disclosure .longtail-btn { flex: 1 1 0; min-width: 0; margin: 0; }
 .longtail-disclosure .longtail-btn::before { content: none; }
-.longtail-disclosure .longtail-hide { flex: 0 0 6rem; }
-.longtail-disclosure #decks-longtail-btn[hidden] + .longtail-hide { flex: 1 1 0; }
+.longtail-disclosure:has(#decks-longtail-all:not([hidden])) .longtail-hide { flex: 0 0 6rem; }
 .longtail-disclosure.is-open { position: sticky; bottom: 0; z-index: 4; padding: var(--s-2) 0; background: var(--card); }
 .longtail-btn[hidden] { display: none !important; } /* ds-ok: hidden stays hidden */
 .decks-key { margin: var(--s-2) 0 var(--s-2); font-size: var(--fs-1); line-height: var(--lh-1); color: var(--ink-3); }
@@ -157,28 +156,31 @@
 @media (max-width: 640px) {
   body[data-page="decks"] .decks-card { padding: var(--s-2); }
   /* Families or Versions beside the title; the search and the sort share a line. */
-  .decks-head { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "title seg" "measured measured" "find sort"; column-gap: var(--s-2); row-gap: var(--s-1); margin-bottom: var(--s-2); }
+  /* Lines that wrap: with large text a control goes to the next line instead of over its neighbour. */
+  .decks-head { display: flex; flex-flow: row wrap; align-items: center; gap: var(--s-1) var(--s-2); margin-bottom: var(--s-2); }
+  .decks-head h1 { flex: 1 1 auto; } .decks-head .measured-line { order: 2; flex: 1 1 100%; }
   .decks-head .decks-tools { display: contents; }
-  .decks-tools .seg-toggle { grid-area: seg; width: auto; }
+  .decks-tools .seg-toggle { order: 1; flex: 0 1 auto; width: auto; }
   .decks-tools .seg-btn { flex: 1 1 0; padding: 0 var(--s-3); }
-  .decks-tools .decks-find { grid-area: find; flex: none !important; width: auto; margin-top: var(--s-1); } /* ds-ok */
-  .decks-sort-wrap { grid-area: sort; margin-top: var(--s-1); }
+  .decks-tools .decks-find { order: 3; flex: 1 1 8.75rem !important; width: auto; margin-top: var(--s-1); } /* ds-ok */
+  .decks-sort-wrap { order: 4; flex: 1 0 11.25rem; margin-top: var(--s-1); }
   .decks-sort-wrap > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-  .decks-sort-wrap .select { width: 11.25rem; }
+  .decks-sort-wrap .select { width: 100%; }
   body[data-page="decks"] .measured-line { min-height: 16px; }
 
   /* Chips on one line that fills it. */
   .decks-bar { gap: var(--s-2); margin-bottom: var(--s-1); }
   .decks-bar { flex-wrap: wrap; row-gap: var(--s-1); }
   .decks-bar .decks-rule { order: 3; flex-basis: 100%; }
-  body[data-page="decks"] .chip-row--wrap { flex: 1 1 0; display: flex; flex-wrap: nowrap; gap: 6px; margin: 0; padding: 0; }
+  body[data-page="decks"] .chip-row--wrap { flex: 1 1 0; min-width: 0; display: flex; flex-wrap: nowrap; gap: 6px; margin: 0; padding: 0; overflow-x: auto; scrollbar-width: none; }
   body[data-page="decks"] .chip-row--wrap .chip { flex: 1 0 auto; min-height: var(--h-lg); padding: 0 var(--s-1); font-size: var(--fs-1); }
   /* Six of them run on to the side; the fade says there is more. */
-  body[data-page="decks"] #decks-chips:has(.chip--mine:not([hidden])) { overflow-x: auto; scrollbar-width: none; padding-right: var(--s-5);
+  body[data-page="decks"] #decks-chips:has(.chip--mine:not([hidden])) { padding-right: var(--s-5);
     -webkit-mask-image: linear-gradient(90deg, var(--g-900) calc(100% - 28px), transparent); mask-image: linear-gradient(90deg, var(--g-900) calc(100% - 28px), transparent); } /* ds-ok: more to the side */
   #decks-chips::-webkit-scrollbar { display: none; }
   body[data-page="decks"] #decks-chips:has(.chip--mine:not([hidden])) .chip { flex: 0 0 auto; padding: 0 var(--s-3); }
   .chip-n { font-weight: 400; }
+  .chip-long { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; } /* the line under the chips says share */
   .decks-bar .help-btn { margin-right: 0; width: var(--h-lg); min-height: var(--h-lg); padding: 0; border-color: var(--line-2); background: var(--card); color: var(--ink-2); }
   .help-i { display: inline; }
   .help-label, .decks-mine-sort { display: none; }
@@ -188,7 +190,7 @@
   /* Header sizes itself and stays with the list. */
   #decks-table thead { position: sticky; top: calc(var(--topbar-h, 52px) + 53px); z-index: 5; background: var(--card); }
   #filters-bar.filters-bar-hidden ~ main #decks-table thead { top: 0; }
-  #decks-table thead tr, #decks-table tr.deck-row { grid-template-columns: minmax(0, 1fr) 4.625rem 3.75rem 2rem; }
+  #decks-table thead tr, #decks-table tr.deck-row { grid-template-columns: minmax(0, 1fr) min(4.625rem, 20.6vw) min(3.75rem, 16.7vw) min(2rem, 8.9vw); } /* large text: the numbers take no more of the row, the name keeps its place */
   #decks-table thead tr { height: auto; min-height: 44px; border-bottom: 1px solid var(--line); }
   #decks-table thead th { position: static; border: 0; background: transparent; font-size: var(--fs-1); white-space: nowrap; min-height: 44px; display: flex; align-items: center; }
   #decks-table thead th.col-wr, #decks-table thead th.col-cut { justify-content: center; }
@@ -226,7 +228,7 @@
   #decks-table .deck-barline { display: block; margin-top: 3px; }
   #decks-table .deck-mine { margin-top: 0; }
   #decks-table .deck-mine .my-deck-tag { line-height: 0.875rem; }
-  #decks-table .wr-games { font-size: var(--fs-1); line-height: 0.875rem; letter-spacing: -.01em; }
+  #decks-table .wr-cell { padding: 0 2px; } #decks-table .wr-games { white-space: normal; text-align: center; font-size: var(--fs-1); line-height: 0.875rem; letter-spacing: -.01em; }
   #decks-table .arch-name-cell > :last-child { flex: 1 1 auto; min-width: 0; }
   #decks-table td { border: 0; }
   #decks-table .wr-cell, #decks-table .cut-cell { padding: 0; }
@@ -251,7 +253,8 @@
   #decks-table .deck-detail-grid dt, #decks-table .deck-detail-grid dd { margin: 0; font-size: var(--fs-1); }
   #decks-table .deck-detail-grid dd { font-size: var(--fs-2); }
   .longtail-disclosure.is-open { bottom: calc(61px + env(safe-area-inset-bottom)); }
-  .longtail-disclosure .longtail-btn { min-height: var(--h-lg); }
+  .longtail-disclosure:not([hidden]) { display: flex; } /* it stays over the list: one line, also with Hide */
+  .longtail-disclosure:has(#decks-longtail-all:not([hidden])) .longtail-hide { flex-basis: 4rem; }
 }
 /* The head hint takes the place of the words on every row. */
 @media (max-width: 389px) {
@@ -259,6 +262,11 @@
   #decks-table .ds-last { display: none; }
   #decks-table .th-name { display: none; }
   #decks-table .th-name:only-child { display: inline; }
+}
+/* So it does at every phone width when the row holds two shares: "0.0% before, 4.2%". */
+@media (max-width: 640px) {
+  #decks-table.sorted-trend_delta .m-hint { display: inline; font-weight: 400; color: var(--ink-3); }
+  #decks-table.sorted-trend_delta .ds-last { display: none; }
 }
 /* The measured line stays on one line down to 360 px. */
 @media (max-width: 379px) { body[data-page="decks"] .measured-line { letter-spacing: -.025em; } }
@@ -321,7 +329,7 @@
   body.has-picks #md-status { bottom: 84px; }
 }
 /* The end of the page stays reachable under the bar. */
-body[data-page="decks"].has-picks .footer { padding-bottom: 72px; }
+body[data-page="decks"].has-picks .footer { padding-bottom: calc(72px + 61px + env(safe-area-inset-bottom)); }
 
 /* ---------- Two decks: the sheet ---------- */
 .two-h { margin: 16px 0 6px; font-size: var(--fs-2); font-weight: 700; color: var(--ink); }
@@ -366,7 +374,7 @@ body[data-page="decks"].has-picks .footer { padding-bottom: 72px; }
 .deck-hover .dh-open { display: flex; justify-content: center; margin-top: 10px; border: 1px solid var(--line); }
 
 /* ---------- The map: one closed line under the list ---------- */
-.decks-map .chart { height: 420px; }
+.decks-map .chart { height: 420px; } .decks-map .chart > .plot-container { animation: m-fade var(--t-fast) var(--e-out); }
 .decks-map .chart .nsewdrag { cursor: pointer; }
 .decks-map-key { margin: 4px 0 0; font-size: var(--fs-1); line-height: var(--lh-1); color: var(--ink-3); }
 

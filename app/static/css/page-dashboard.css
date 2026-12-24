@@ -14,10 +14,12 @@
 /* Before the script has moved the row, a wide screen already shows it in its place. */
 @media (min-width: 641px) { .page > .dash-row-3 { order: 1; } .page > .dash-folds { order: 2; } }
 /* No lists in this scope: one note under the title, and nothing under it. */
-.page.has-no-lists > :is(section, .card):not(.hero, #no-lists) { display: none; }
+.page.has-no-lists > :is(section, .card, .dash-folds):not(.hero, #no-lists) { display: none; }
 
 /* The head is the shared one: title and its sentence at the left, what was measured at the right end. */
 .hero > :is(.measured-line, .saved-line:not(.is-failed)) { flex: 0 0 auto; } @media (max-width: 640px) { .hero.ds-pagehead { gap: 0; } .hero > :is(.measured-line, .saved-line:not(.is-failed)) { align-self: auto; } }
+/* Beside the title the line has its box from the start: the words land in it, the box does not grow to the left. */
+@media (min-width: 1024px) { .hero > :is(.measured-line, .saved-line:not(.is-failed)) { flex: 1 0 auto; text-align: right; } }
 /* Numbers from an earlier visit: said where the measured line stands, so nothing moves. */
 .saved-line { margin: 0; font-size: var(--fs-2); line-height: var(--lh-2); color: var(--ink-2); }
 .saved-line[hidden] { display: none; }
@@ -119,7 +121,8 @@
 }
 /* From 1024 px a white card: the whole card picture stands in it at the left, the number beside it. The board under it leads. */
 @media (min-width: 1024px) {
-  .insight-slide { min-height: 168px; }
+  .insight-slide { min-height: 11.375rem; }   /* what the tags, three lines and a button take, so the grey cards have the height of the real ones */
+  .is-pinned > .insight-slide { min-height: 14.375rem; } @media (min-width: 1240px) and (max-width: 1400px) { .is-pinned > .insight-slide { min-height: 15.375rem; } }   /* my deck's card has two buttons, one over the other */
   .insight-face { border: 1px solid var(--line); background: var(--card); color: var(--ink); }
   .insight-slide-bg { inset: var(--s-4) auto var(--s-4) var(--s-4); width: 96px; border-radius: var(--r-ctl); }   /* a card inside the card, never a coloured side */
   .insight-slide-overlay { display: none; }
@@ -145,9 +148,9 @@
 
 /* ---------- What you will face: the phone's list, and its own card up to 1023 px ---------- */
 @media (min-width: 1024px) { .dash-row-3 > .field-card { display: none; } }
-.field-card .card-head { align-items: center; }
+.field-card .card-head { flex-wrap: wrap; align-items: center; } .field-card .card-head > div { flex: 1 1 9rem; min-width: 0; } /* larger text: the button drops under the title */
 .field-card .card-head h2 + .pin-invite { font-size: var(--fs-1); line-height: var(--lh-1); }
-.field-head, .field-list .bar-row { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto 3.25rem; column-gap: var(--s-2); align-items: center; }
+.field-head, .field-list .bar-row { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto minmax(3.25rem, max-content); column-gap: var(--s-2); align-items: center; }
 .field-head { padding-bottom: var(--s-1); font-size: var(--fs-1); line-height: var(--lh-1); color: var(--ink-3); border-bottom: 1px solid var(--line); }
 .field-head > span:nth-child(n+3) { text-align: right; white-space: nowrap; }
 .field-head .field-share { min-width: 3.5rem; }
@@ -159,20 +162,21 @@
 .field-list .bar-thumb { width: 28px; height: 36px; border-radius: var(--r-art); }
 .bar-main { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .bar-title { display: flex; align-items: center; gap: var(--s-1); min-width: 0; }
-.field-list .bar-name { min-width: 0; }
+.field-list .bar-name { min-width: 0; } @media (max-width: 640px) { .field-list .bar-name { white-space: normal; } } /* a long name takes a second line, it is not cut */
 .field-list .bar-track { height: 8px; }
 .field-list .bar-share { display: flex; justify-content: flex-end; align-items: center; gap: 2px; min-width: 3.5rem; color: var(--ink-2); }
-.bar-trend { width: 12px; flex: none; color: var(--move); font-size: var(--fs-1); text-align: center; } .bar-trend--flat { color: var(--ink-3); }
+.bar-trend { min-width: 12px; flex: none; color: var(--move); font-size: var(--fs-1); text-align: center; } .bar-trend--flat { color: var(--ink-3); }
 .bar-wr.is-few { display: flex; flex-direction: column; align-items: flex-end; line-height: var(--lh-1); color: var(--ink-3); font-weight: 500; } .bar-wr.is-few small { font-size: var(--fs-1); line-height: .75rem; }
 .field-list .bar-row.is-mine { background: var(--fill-2); }
 .bar-empty { padding: 12px 0; font-size: var(--fs-2); color: var(--ink-3); }
 .field-move, .mine-key { margin: 0; padding-top: var(--s-2); font-size: var(--fs-1); line-height: var(--lh-1); color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .field-move:empty { display: none; }
+.field-hint { margin: 0; padding-top: var(--s-1); font-size: var(--fs-1); line-height: var(--lh-1); color: var(--ink-3); }
 .field-list:has(.skel-row) .field-move:empty { display: block; height: 24px; box-sizing: border-box; }   /* its line is held while the rows are grey */
 .field-move span { white-space: nowrap; } .field-move a { font-weight: 600; color: var(--ink); }
 .field-list.has-you .field-head, .field-list.has-you .bar-row { grid-template-columns: 28px minmax(0, 1fr) auto 40px 3.25rem; }
 .field-list.has-you .field-head > span.field-you { text-align: center; }
-.field-list.has-you .field-head > span:first-child, .field-list.has-you .hint-long, .field-list.has-you .bar-title .my-deck-tag { display: none; }
+.field-list.has-you .field-head > span:first-child, .field-list.has-you .bar-title .my-deck-tag { display: none; }
 .field-list.has-you .field-head > span:nth-child(2) { grid-column: span 2; }
 @media (min-width: 641px) {
   .field-heads { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--s-6); }
@@ -180,7 +184,6 @@
   .field-list .bar-list { columns: 2; column-gap: var(--s-6); } .field-list .bar-list > li { break-inside: avoid; }
   .field-list .bar-list > li:last-child > .bar-row { border-bottom: 1px solid var(--line); }
 }
-@media (max-width: 374px) { .hint-long { display: none; } }
 
 /* ---------- Chart on eight columns, three picks on four, both end together ---------- */
 .dash-row-3 > .block-state { display: none; }

@@ -40,6 +40,8 @@
 /* ---------- One deck or one player: the rate, then won, lost, tied ---------- */
 .people-total { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--s-2) var(--gut); margin-bottom: var(--s-4); }
 .people-total[hidden] { display: none; }
+.people-total.is-names { display: flex; flex-direction: column; align-items: stretch; } .is-names > p { margin: 0; }
+.ma-names { display: flex; flex-wrap: wrap; gap: var(--s-2); } .ma-names .btn { white-space: normal; } .ma-names-at { font-weight: 400; color: var(--ink-2); }
 .people-total.is-waiting { height: 136px; border-radius: var(--r-ctl); background: var(--fill-2); }
 .ma-head { grid-column: span 6; display: flex; align-items: center; gap: var(--s-4); min-width: 0; min-height: 112px; }
 .ma-head .ma-art { width: 80px; height: 112px; }
@@ -101,7 +103,9 @@
 /* ---------- Narrow: the shared match row ---------- */
 .match-event-h { position: sticky; top: calc(var(--topbar-h, 0px) + var(--people-bar-h, 0px)); z-index: var(--z-sticky); margin: 0; padding: var(--s-2) 0; background: var(--card); border-bottom: 1px solid var(--line); font-size: var(--fs-2); line-height: var(--lh-2); font-weight: var(--w-head); }
 .match-event + .match-event { margin-top: var(--s-3); }
-#matches-list .mrow { grid-template-rows: auto auto; min-height: 64px; padding: var(--s-1) 0; row-gap: 0; box-sizing: border-box; }
+#matches-list .mrow:not(.mrow--deck) { grid-template-columns: minmax(0, 1fr) 56px minmax(0, 1fr); column-gap: 2px; }
+#matches-list .mrow:not(.mrow--deck) > .mrow-res { min-width: 56px; padding-inline: 2px; }
+#matches-list .mrow { grid-template-rows: auto auto; min-height: 64px; padding: 0; row-gap: 0; box-sizing: border-box; }
 #matches-list .mrow-side { grid-row: 1 / 3; justify-content: center; }
 #matches-list .mrow-side:first-child { grid-column: 1; }
 #matches-list .mrow-side:nth-of-type(3) { grid-column: 3; }
@@ -110,27 +114,32 @@
 #matches-list .mrow:not(:has(.mrow-meta)) .mrow-res { grid-row: 1 / 3; align-self: center; margin: 0; }
 #matches-list .mrow-deck { white-space: normal; overflow-wrap: break-word; text-overflow: clip; }
 #matches-list .mrow-deck .my-deck-tag { margin-right: var(--s-1); }
-/* The clear borders make the name easy to touch; long names wrap. */
-#matches-list .mrow-player { display: block; white-space: normal; overflow-wrap: break-word; padding: 0; margin: 0; border-block: 7px solid transparent; line-height: var(--lh-1); }
-#matches-list .mrow-deck { margin-top: -4px; padding-bottom: var(--s-1); }
+/* Two targets on each side, 36 px or more and as wide as the side: the player, under it the deck. */
+#matches-list :is(.mrow-player, .mrow-deck) { display: flex; align-items: center; gap: 6px; min-height: 36px; box-sizing: border-box; white-space: normal; overflow-wrap: anywhere; line-height: var(--lh-1); }
+#matches-list .mrow-side > .mrow-player { align-items: flex-end; padding-bottom: 2px; }
+#matches-list .mrow-deck .ma-art { width: 20px; height: 28px; }
+#matches-list .mrow-deck > span { min-width: 0; }
+#matches-list .mrow-side:nth-of-type(3) .mrow-player { justify-content: flex-end; }
+#matches-list .mrow-side:nth-of-type(3) .mrow-deck { flex-direction: row-reverse; } #matches-list .mrow-side:nth-of-type(3) span.mrow-deck { flex-direction: row; justify-content: flex-end; }
+#matches-list .mrow--bare .mrow-player { min-height: 44px; }
 #matches-list .mrow--bare .mrow-deck { display: none; }
 #matches-list .mrow--bare .mrow-side { grid-row: 1; }
 #matches-list .mrow--bare .mrow-res { grid-row: 1; margin-bottom: 0; align-self: center; }
-#matches-list .mrow-round { padding: var(--s-3) 0 var(--s-1); font-size: var(--fs-1); line-height: var(--lh-1); font-weight: var(--w-strong); color: var(--ink-3); border-bottom: 1px solid var(--line); }
+#matches-list .mrow-round { padding: var(--s-2) 0 var(--s-1); font-size: var(--fs-1); line-height: var(--lh-1); font-weight: var(--w-strong); color: var(--ink-3); border-bottom: 1px solid var(--line); }
 @media (max-width: 640px) {
   body[data-page] #players-matches #matches-table { display: none; }
   body:has(#filters-bar.filters-bar-hidden) .match-event-h { top: 0; }
 }
 
 /* One match seen from the chosen deck. */
-#matches-list .mrow.mrow--deck { grid-template-columns: 32px minmax(0, 1fr) auto; grid-template-areas: "art opp res" "art who meta" "art tail tail"; column-gap: var(--s-3); align-items: center; padding: var(--s-2) 0; }
-#matches-list .mrow--deck > .ma-art { grid-area: art; align-self: start; width: 32px; height: 45px; }
+#matches-list .mrow.mrow--deck { grid-template-columns: 32px minmax(0, 1fr) auto; grid-template-areas: "art opp res" "art who meta" "art tail tail"; column-gap: var(--s-3); align-items: center; padding: 0; }
+#matches-list .mrow--deck > .ma-art { grid-area: art; align-self: center; width: 32px; height: 45px; }
 .ma-opp { grid-area: opp; min-width: 0; font-size: var(--fs-2); line-height: var(--lh-3); font-weight: var(--w-head); }
-.ma-deck { display: inline-block; max-width: 100%; padding: 10px 0; margin: -10px 0; vertical-align: middle; color: var(--ink); overflow-wrap: break-word; text-decoration: none; }
+.ma-deck { display: flex; align-items: center; min-height: 36px; color: var(--ink); overflow-wrap: break-word; text-decoration: none; }
 #matches-list .mrow--deck > .mrow-res { grid-area: res; justify-self: end; align-self: center; margin: 0; }
 .ma-players { grid-area: who; min-width: 0; font-size: var(--fs-1); line-height: var(--lh-2); color: var(--ink-3); }
 .ma-players i { font-style: normal; margin: 0 2px; }
-#matches-list .mrow--deck .mrow-player { display: inline; padding: var(--s-3) 0; margin: 0; border: 0; font-size: var(--fs-1); line-height: var(--lh-2); }
+#matches-list .mrow--deck .mrow-player { display: inline-flex; min-width: 36px; padding: 0; margin: 0; vertical-align: middle; border: 0; font-size: var(--fs-1); line-height: var(--lh-2); }
 #matches-list .mrow--deck .mrow-player.is-winner { color: var(--ink); font-weight: var(--w-head); }
 #matches-list .mrow--deck > .mrow-meta { grid-area: meta; align-self: center; justify-self: end; padding: 0; white-space: nowrap; }
 .ma-tail { grid-area: tail; font-size: var(--fs-1); line-height: var(--lh-1); color: var(--ink-3); }
@@ -158,10 +167,16 @@
 /* ---------- Phone ---------- */
 @media (max-width: 640px) {
   .matches-pick { grid-template-columns: minmax(0, 1fr); gap: var(--s-3); }
-  .matches-pick.is-waiting { height: 290px; }
+  .matches-pick.is-waiting { height: 200px; } .matches-pick.is-mine.is-waiting { height: 244px; }
+  .matches-pick > details.ma-decks { display: block; padding: 0 var(--s-2); } .matches-pick .ma-decks > summary { margin: 0; padding: 0; } .matches-pick details .ma-picks { padding-bottom: var(--s-2); }
+  .people-notice.ds-note:has(> .ln-fold), .people-notice.ds-note:has(> [aria-hidden]) { padding-block: 0; } .people-notice > [aria-hidden].ln-text { display: flex; align-items: center; min-height: var(--row-h); } .people-notice > [aria-hidden].ln-acts { display: none; }
+  .ln-fold { flex: 1 1 100%; min-width: 0; } .ln-fold > summary { margin: 0; padding: 0; } .ln-body { display: flex; flex-direction: column; gap: var(--s-2); padding-bottom: var(--s-3); } .ln-body > .ln-acts { display: flex; gap: var(--s-2); } .ln-body > .ln-acts > * { flex: 1 1 auto; }
   .ma-pick .ma-art { width: 32px; height: 45px; } .ma-picks--one .ma-pick .ma-art { width: 40px; height: 56px; } .ma-picks--one .ds-row-name { font-size: var(--fs-3); line-height: var(--lh-3); }
   .ma-final.ds-tile { gap: var(--s-3); padding: var(--s-3); }
   .ma-final > .ma-art { width: 80px; height: 112px; }
+  /* Its four links stand 36 px high, none over another. */
+  .ma-wide { display: none; } .ma-final.ds-tile { padding-block: var(--s-1); }
+  .ma-final-text { gap: 0; } .ma-final-text a { display: inline-block; padding-block: 10px; line-height: var(--lh-1); } .ma-final-name a { padding-block: 4px; line-height: var(--lh-4); }
   .ma-final-name { font-size: var(--fs-4); line-height: var(--lh-4); }
   .ma-final-say { font-size: var(--fs-2); line-height: var(--lh-2); }
   .ma-final-lost { font-size: var(--fs-1); line-height: var(--lh-1); }
@@ -174,7 +189,7 @@
   .ma-tile.ds-tile { flex-direction: row-reverse; justify-content: space-between; min-height: var(--h-lg); padding: var(--s-1) var(--s-3); }
   .ma-tile .ds-val { font-size: var(--fs-3); line-height: var(--lh-3); }
   .people-notice > .ln-text { flex: 1 1 100%; }
-  .people-notice > .ln-acts { flex: 1 1 100%; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+  .people-notice > .ln-acts { flex: 1 1 100%; } .people-notice > .ln-acts > * { flex: 1 1 auto; }
   .people-notice.is-linkonly .ln-jump { justify-content: flex-start; padding-left: 0; } /* alone it reads on from the sentence */
   /* Deck and opponent first; event, round and result stand behind More. */
   .people[data-mode="matches"] .people-bar .people-search { flex: 1 1 0; }

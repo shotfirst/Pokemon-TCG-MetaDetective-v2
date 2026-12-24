@@ -60,7 +60,7 @@ body[data-page="compare"] .compare-pair .seg-btn { flex: 0 0 auto; gap: var(--s-
 .cmp-gap-sides > span:last-child { justify-self: start; padding-left: var(--s-2); gap: var(--s-1); }
 .cmp-gap-sides .mk { vertical-align: 0; }
 .cmp-gap-sides > span:last-child .mk { margin: 0; }
-.cmp-gap-unit { text-align: right; }
+.cmp-gap-unit { justify-self: end; }
 .cmp-gap-head.no-chance .cmp-gap-key { visibility: hidden; }
 .cmp-hatch { flex: 0 0 auto; width: 12px; height: 10px; border-radius: var(--r-mark); color: var(--ink-3); background: var(--hatch); box-shadow: inset 0 0 0 1px var(--ink-3); }
 .sk-cmpgap { --sk-h: 168px; }
@@ -81,6 +81,10 @@ body[data-page="compare"] .compare-pair .seg-btn { flex: 0 0 auto; gap: var(--s-
 .cmp-gaprow.is-chance .cmp-bar { background: repeating-linear-gradient(135deg, var(--cmp-c) 0 2px, var(--g-0) 2px 5px); box-shadow: inset 0 0 0 1px var(--cmp-c); } /* ds-ok: data pattern */
 .cmp-gaprow.is-chance .cmp-bar[style*="width: 0%"] { box-shadow: none; }  /* an empty side draws nothing */
 .cmp-gap-note { display: none; margin: var(--s-2) 0 0; }
+.cmp-top3 { display: none; } /* a phone has the bars right under the sentence */
+.cmp-top3 .skeleton { display: block; height: var(--lh-4); }
+.cmp-top3 .ds-stat { gap: var(--s-1); } .cmp-top3 .ds-val { font-size: var(--fs-5); line-height: var(--lh-5); white-space: nowrap; } .cmp-top3 small { font-size: var(--fs-1); font-weight: var(--w-text); letter-spacing: 0; color: var(--ink-2); }
+.cmp-top3-who { white-space: nowrap; font-size: var(--fs-1); line-height: var(--lh-1); color: var(--ink-2); }
 @media (min-width: 360px) { .cmp-sentence { min-height: calc(2 * var(--lh-3)); } }
 @media (min-width: 481px) { .cmp-answer { --cmp-name: 168px; } }
 @media (min-width: 641px) { .cmp-sentence { min-height: var(--lh-4); font-size: var(--fs-4); line-height: var(--lh-4); } }
@@ -130,12 +134,13 @@ body[data-page="compare"] .compare-pair .seg-btn { flex: 0 0 auto; gap: var(--s-
 
 /* ---------- 1000 px and up: the table ---------- */
 @media (min-width: 1000px) {
-  /* The chart on twelve columns: name 2, bars 9, number 1. */
+  /* The sentence and what the marks mean on 5 columns, the bars beside them on 7: name, bar and number in one look. */
   .cmp-answer { --cmp-gaprow: var(--h-sm); }
-  .cmp-gap-head, .cmp-gaprow { grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--gut); }
-  .cmp-gap-head > :first-child, .cmp-gaprow > :first-child { grid-column: span 2; }
-  .cmp-gap-head > :nth-child(2), .cmp-gaprow > :nth-child(2) { grid-column: span 9; }
-  .cmp-gap-head > :nth-child(3), .cmp-gaprow > :nth-child(3) { grid-column: span 1; }
+  .cmp-stack > .cmp-answer { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); grid-template-rows: auto auto 1fr auto; column-gap: calc(2 * var(--gut)); }
+  /* The sentence starts where the first bar starts, the three figures fill the column, the key ends with the last bar. */
+  .cmp-answer > .cmp-sentence { grid-area: 1 / 1; min-height: 0; margin-top: var(--lh-4); } .cmp-answer > .cmp-mine { grid-area: 2 / 1; } .cmp-answer > .cmp-gap-note { grid-area: 4 / 1; }
+  .cmp-answer > .cmp-top3 { grid-area: 3 / 1; display: grid; } .cmp-answer > .cmp-top3[hidden] { display: none; }
+  .cmp-answer > .cmp-gaps { grid-area: 1 / 2 / -1; align-self: start; }
   .cmp-gap-key { visibility: hidden; }
   .cmp-gap-note { display: block; }
   .cmp-gap-note[hidden] { display: none; }
@@ -197,9 +202,8 @@ body[data-page="compare"] .compare-pair .seg-btn { flex: 0 0 auto; gap: var(--s-
 .compare-table.hide-lift th[data-sort$="_lift"], .compare-table.hide-lift td.cell-lift,
 .compare-table.hide-lift th[data-sort="spread"], .compare-table.hide-lift td.spread-cell { display: none; }
 @media (min-width: 1000px) and (max-width: 1240px) {
+  .cmp-top3 .ds-stat { padding: var(--s-2); } .cmp-top3 .mk { display: none; }
   /* Narrower columns, same columns: the table still fits its card. */
-  .cmp-gap-head > :first-child, .cmp-gaprow > :first-child { grid-column: span 3; }
-  .cmp-gap-head > :nth-child(2), .cmp-gaprow > :nth-child(2) { grid-column: span 8; }
   #compare-card .cmp-search { flex-basis: 100%; }
   .compare-divs > .btn, #compare-card .compare-divs { flex: 1 1 auto; }
   .compare-table th, .compare-table td { padding-left: var(--s-1); padding-right: var(--s-1); }
@@ -291,8 +295,11 @@ body[data-page="compare"] .compare-pair .seg-btn { flex: 0 0 auto; gap: var(--s-
   body[data-page="compare"] #compare-card .card-head, body[data-page="compare"] .compare-divs { display: none; }
   /* Two equal halves on a phone; a long choice takes a second line in its half. */
   .cmp-view { flex: 1 1 0; min-width: 0; padding: 0 var(--s-2); white-space: normal; text-wrap: balance; }
-  body[data-page="compare"] #compare-card .cmp-search { flex: 6 1 0; }
-  .compare-controls > .cmp-view { flex: 5 1 0; }
+  body[data-page="compare"] #compare-card .compare-controls { flex-wrap: wrap; }
+  body[data-page="compare"] #compare-card .cmp-search { flex: 6 1 9rem; }
+  .compare-controls > .cmp-view { flex: 5 1 8rem; }
+  /* With large text the head of the bars wraps, no word stands on another. */
+  .cmp-gap-head { display: flex; flex-wrap: wrap; } .cmp-gap-key { flex: 0 0 auto; min-width: var(--cmp-name); } .cmp-gap-sides { flex: 1 1 auto; } .cmp-gap-unit { flex: 0 0 auto; margin-left: auto; min-width: var(--cmp-val); text-align: right; }
   #compare-card #compare-search { padding-right: var(--s-1); }
   .cmp-head p { margin: 0; }
   .skel-list.sk-cmpm { --sk-h: 912px; }

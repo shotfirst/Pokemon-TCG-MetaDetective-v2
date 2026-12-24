@@ -46,10 +46,23 @@ const check = (n, ok, v) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (v !== 
   await d.goto(base + '/compare', { waitUntil: 'networkidle' });
   await d.waitForSelector('#compare-tbody tr td.diff-cell');
   const diffs = await d.$$eval('#compare-tbody td.diff-cell', e => e.slice(0, 25).map(x => x.textContent.trim()));
-  const okSym = diffs.every(t => /^(▲ \+|▼ -|▶ )/.test(t));
-  check('desktop Difference column symbols', okSym, diffs.slice(0, 4).join(' | '));
+  const okSym = diffs.every(t => /^((Masters|Seniors|Juniors) \+\d|Even$)/.test(t));
+  check('desktop Difference column names who plays it more', okSym, diffs.slice(0, 4).join(' | '));
   const sub = await d.$eval('#compare-card .cmp-sub', e => ({ t: e.textContent.trim().length, one: e.getBoundingClientRect().height < 30 }));
   check('desktop page-sub one line <= 90 chars', sub.t <= 90 && sub.one, JSON.stringify(sub));
+  // The sentence names the largest clear gap first, with a true minus; three figures stand under it, level with the bars.
+  for (const pair of ['masters-juniors', 'masters-seniors', 'seniors-juniors']) {
+    await d.click('#compare-pair [data-pair="' + pair + '"]'); await d.waitForTimeout(700);
+    const a = await d.evaluate(() => {
+      const first = document.querySelector('.cmp-gaprow:not(.is-chance)'), s = document.getElementById('compare-sentence'), box = e => e.getBoundingClientRect();
+      return { lead: first && first.querySelector('.cmp-gaprow-name').textContent, said: s.textContent, named: (s.querySelector('.cmp-ans-deck') || {}).textContent,
+        level: Math.abs(box(s).top - box(document.querySelector('.cmp-gapbar')).top), tiles: [...document.querySelectorAll('#compare-top3 .ds-lab')].map(e => e.textContent),
+        rows: [...document.querySelectorAll('.cmp-gaprow-name')].slice(0, 3).map(e => e.textContent) };
+    });
+    check(pair + ': sentence leads with the largest clear gap', !a.lead || (a.named === a.lead && !/\(-/.test(a.said)), a.said);
+    check(pair + ': three largest gaps as figures, sentence level with the first bar', a.tiles.join() === a.rows.join() && a.level <= 2, a.tiles.join() + ' ' + a.level);
+  }
+  await d.click('#compare-pair [data-pair="masters-juniors"]');
   await d.click('th[data-sort="spread_pts"]');
   const vals = await d.$$eval('#compare-tbody td.diff-cell', e => e.map(x => parseFloat(x.textContent.replace(/[^\d.+-]/g, ''))));
   const mono = vals.every((v, k) => k === 0 || v >= vals[k - 1]) || vals.every((v, k) => k === 0 || v <= vals[k - 1]);
