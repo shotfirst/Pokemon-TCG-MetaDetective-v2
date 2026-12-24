@@ -29,11 +29,16 @@ const check = (n, ok, v) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (v !== 
   const near = (a, b) => Math.abs(a - b) <= 2;
   // One press, and what the page then shows. `quiet`: the server was not asked.
   const move = async (p, dir) => { p.asked.length = 0; await p[dir](); await calm(p); return p.asked.slice(); };
-  const people = p => p.evaluate(() => ({
-    path: location.pathname, event: new URLSearchParams(location.search).get('tournament') || '',
-    view: document.getElementById('people').dataset.mode === 'matches' ? 'matches' : document.getElementById('players-winners').hidden ? 'table' : 'winners',
-    shown: ['players-matches', 'players-winners', 'players-standings'].filter(id => document.getElementById(id).offsetParent).length }));
-  const decks = p => p.evaluate(() => ({ path: location.pathname, chip: document.querySelector('#decks-chips .is-active').dataset.chip,
+  // Winners and standings are one page now, and Matches is a page of its own (study/checks-to-change.md 2: "winners and standings are one page, so 'See the standings' is no step").
+  const people = p => p.evaluate(() => { const q = new URLSearchParams(location.search), on = id => { const e = document.getElementById(id); return !!e && e.checkVisibility(); };
+    return { path: location.pathname, deck: q.get('archetype') || '', view: on('matches-list') ? 'matches' : 'standings', winners: on('winners-list'),
+      first: (document.querySelector('#players-rows details.row-m, #matches-list details.ma-row') || { dataset: {} }).dataset.object || '', tags: [...document.querySelectorAll('#people-tags button, #matches-tags button')].filter(e => e.checkVisibility()).length }; });
+  // A choice in the Filters sheet of a phone: open it, press, close it. On a wide screen the control stands on the page.
+  const pick = async (p, sel) => { if (p.viewportSize().width >= 1024) { await press(p, '[data-decks-chips] ' + sel); await calm(p); return; }
+    await press(p, '#decks-filters'); await p.waitForSelector('#decks-filter-sheet.is-open'); await press(p, '#decks-filter-sheet ' + sel); await p.waitForTimeout(100);
+    if (await p.evaluate(() => document.getElementById('decks-filter-sheet').classList.contains('is-open'))) await press(p, '#decks-filter-sheet .sheet-close');
+    await p.waitForFunction(() => document.getElementById('decks-filter-sheet').hidden, null, { timeout: 5000 }); await calm(p); };
+  const decks = p => p.evaluate(() => ({ path: location.pathname, chip: (document.querySelector('[data-decks-chips] .is-active, #decks-filter-sheet [data-chip][aria-checked="true"]') || { dataset: {} }).dataset.chip,
     mode: document.querySelector('[data-decks-mode] .is-active').dataset.mode, first: (document.querySelector('#decks-table .deck-row') || { dataset: {} }).dataset.archetype,
     q: document.getElementById('decks-search').value, sort: MetaScope.decksList.state.sortKey }));
   const top = p => p.evaluate(() => { const s = MetaScope.eventTop.state; return { path: location.pathname, t: s.t, cut: MetaScope.eventTop.data.cut, deck: s.deck,
@@ -46,30 +51,27 @@ const check = (n, ok, v) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (v !== 
   // ---- the same walk through the parts of Players, on both widths
   const players = async (w) => {
     const name = w + ' Players', p = await open(w, '/'); await p.waitForFunction(() => window.MetaScope && MetaScope.loads);
-    await p.goto(base + '/players?division=masters'); await calm(p);
-    const id = await p.evaluate(() => { const b = document.querySelector('#winners-list [data-event]'); if (b) return b.dataset.event;
-      // Every event here has its places: the button is drawn for the first one, as for an event without.
-      const row = document.querySelector('#winners-list .win-row'), n = document.createElement('button'); n.dataset.event = row.dataset.deckT; n.className = 'win-go btn btn-sm'; n.textContent = 'See the standings'; row.append(n); return n.dataset.event; });
+    await p.goto(base + '/players?division=masters&archetype=Dragapult'); await calm(p); await p.waitForSelector('#people-tags button', { timeout: 20000 }); await calm(p);
     const at = await to(p, 260), before = await people(p), h = await steps(p);
-    await press(p, '#winners-list [data-event="' + id + '"]'); await calm(p);
+    await press(p, '#people-tags button'); await calm(p);
     const list = await people(p);
-    check(name + ': See the standings opens them in one step', list.view === 'table' && list.event === id && await steps(p) === h + 1, list);
+    check(name + ': the filter taken off shows everyone in one step', before.deck === 'Dragapult' && !list.deck && list.view === 'standings' && await steps(p) === h + 1, [before, list]);
     const asked = await move(p, 'goBack'), back = await people(p);
-    check(name + ': Back brings the winners, at their place', same(back, before) && near(await y(p), at), [back, await y(p), at]);
+    check(name + ': Back brings the filter and its rows, at their place', same(back, before) && near(await y(p), at), [back, await y(p), at]);
     check(name + ': nothing is asked again', !asked.length, asked);
     await move(p, 'goForward');
-    check(name + ': Forward brings the standings', same(await people(p), list), await people(p));
+    check(name + ': Forward brings everyone', same(await people(p), list), await people(p));
     return { p, name, h, list };
   };
 
-  // 1. Phone: Dashboard, Players, See the standings, a player, and all the way back.
+  // 1. Phone: Dashboard, Players with a filter, everyone, a player, and all the way back.
   { const { p, name } = await players(390);
     const at = await to(p, 500), was = await people(p);
-    await press(p, '#players-table .player-link'); await p.waitForURL(/\/players\/\d+/);
+    await press(p, '#players-rows details.row-m > summary'); await p.waitForTimeout(400); const row = await to(p, 500); await press(p, '#players-rows details.row-m[open] a.player-link'); await p.waitForURL(/\/players\/\d+/);
     await p.goBack(); await calm(p);
-    check(name + ': Back from a player finds the standings at their place', same(await people(p), was) && near(await y(p), at), [await people(p), await y(p), at]);
+    check(name + ': Back from a player finds the standings at their place', same(await people(p), was) && near(await y(p), row), [await people(p), await y(p), row, at]);
     await move(p, 'goBack');
-    check(name + ': one more Back, the winners', (await people(p)).view === 'winners', await people(p));
+    check(name + ': one more Back, the filter', (await people(p)).deck === 'Dragapult', await people(p));
     await p.goBack(); await p.waitForTimeout(400);
     check(name + ': one more Back, the dashboard', new URL(p.url()).pathname === '/', p.url());
     await leaves(p, name); await over(p, name); }
@@ -77,7 +79,7 @@ const check = (n, ok, v) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (v !== 
   // 2. Phone: Standings and Matches, a filter, then what makes no step.
   { const name = '390 Matches', p = await open(390, '/matches?division=masters'); await calm(p);
     const h = await steps(p), at = await to(p, 300);
-    await press(p, '#players-mode [data-mode="standings"]'); await calm(p);
+    await press(p, '#players-mode [data-mode="standings"]'); await p.waitForURL(/\/players/); await calm(p);
     const mid = await people(p);
     check(name + ': Standings is one step', mid.path === '/players' && await steps(p) === h + 1, mid);
     await p.locator('#players-search, [type="search"], #people input[type="text"]').first().fill('an'); await p.waitForTimeout(600); await calm(p);
@@ -86,8 +88,11 @@ const check = (n, ok, v) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (v !== 
     check(name + ': typing, a sort and the division make no step', await steps(p) === h + 1, await steps(p) - h);
     await move(p, 'goBack');
     const back = await people(p);
-    check(name + ': one Back, the matches', back.view === 'matches' && back.path === '/matches' && back.shown === 1, back);
-    check(name + ': the scope stays as it was last set', await p.evaluate(() => MetaScope.utils.getDivision() === 'seniors' && /division=seniors/.test(location.search)), p.url());
+    check(name + ': one Back, the matches', back.view === 'matches' && back.path === '/matches', back);
+    // Matches is a page of its own (study/checks-to-change.md 2), so Back loads its address, as between any two pages: what the
+    // page shows, what its address says and what its scope bar says must be the same division.
+    check(name + ': address, page and scope bar say one division', await p.evaluate(() => { const d = MetaScope.utils.getDivision(), b = document.querySelector('#division-bar .is-active, #division-bar [aria-pressed="true"]');
+      return new URLSearchParams(location.search).get('division') === d && (!b || b.dataset.division === d); }), p.url());
     check(name + ': the place is kept', near(await y(p), at) || await p.evaluate(() => scrollY + innerHeight >= document.documentElement.scrollHeight - 2), [await y(p), at]);
     await leaves(p, name); await over(p, name); }
 
@@ -95,9 +100,9 @@ const check = (n, ok, v) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (v !== 
   const chips = async w => {
     const name = w + ' Decks', p = await open(w, '/decks?division=masters'); await calm(p);
     const h = await steps(p), one = await decks(p), at1 = await to(p, 240);
-    await press(p, '#decks-chips [data-chip="rising"]'); await calm(p);
+    await pick(p, '[data-chip="rising"]');
     const two = await decks(p), at2 = await to(p, 120);
-    await press(p, '#decks-chips [data-chip="falling"]'); await calm(p);
+    await pick(p, '[data-chip="falling"]');
     const three = await decks(p);
     check(name + ': Rising and Falling are two steps', two.chip === 'rising' && three.chip === 'falling' && await steps(p) === h + 2, [two.chip, three.chip, await steps(p) - h]);
     let asked = await move(p, 'goBack');
@@ -116,11 +121,11 @@ const check = (n, ok, v) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (v !== 
     await p.goBack(); await p.waitForTimeout(500);
     check(name + ': Back closes a sheet and leaves the view alone', same(await decks(p), two) && await p.evaluate(() => !document.querySelector('.sheet.is-open')), await decks(p));
     await press(p, '#decks-help'); await p.waitForTimeout(400);
-    await press(p, '#decks-help-sheet .sheet-close'); await press(p, '#decks-chips [data-chip="under2"]'); await calm(p);
+    await press(p, '#decks-help-sheet .sheet-close'); await pick(p, '[data-chip="under2"]');
     check(name + ': a chip tapped while a sheet closes is a step too', (await decks(p)).chip === 'under2' && /chip=under2/.test(p.url()), p.url());
     await move(p, 'goBack'); check(name + ': and one Back undoes it', same(await decks(p), two), await decks(p));
     const at = await to(p, 200);
-    await press(p, '#decks-table .deck-row a[href^="/decks/"]'); await p.waitForURL(/\/decks\/./); await p.goBack(); await calm(p);
+    await press(p, '#decks-table .deck-row > summary'); await p.waitForTimeout(400); await press(p, '#decks-table .deck-row[open] a[href^="/decks/"]'); await p.waitForURL(/\/decks\/./); await p.goBack(); await calm(p);
     check(name + ': Back from a deck finds Rising at its place', same(await decks(p), two) && near(await y(p), at), [await decks(p), await y(p), at]);
     await move(p, 'goBack'); check(name + ': then all decks', (await decks(p)).chip === 'all', await decks(p));
     await leaves(p, name); await over(p, name); void h; }
@@ -168,7 +173,7 @@ const check = (n, ok, v) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (v !== 
 
   // 6. Phone: two quick presses of Back, and Back before the answer is there.
   { const name = '390 Fast presses', p = await open(390, '/decks?division=masters'); await calm(p);
-    await press(p, '#decks-chips [data-chip="rising"]'); await press(p, '#decks-chips [data-chip="falling"]'); await calm(p);
+    await pick(p, '[data-chip="rising"]'); await pick(p, '[data-chip="falling"]');
     await p.evaluate(() => { history.back(); setTimeout(() => history.back(), 30); }); await p.waitForTimeout(500); await calm(p);
     check(name + ': two presses, two steps', (await decks(p)).chip === 'all', await decks(p));
     await p.goto(base + '/top?division=masters'); await calm(p);
@@ -183,9 +188,7 @@ const check = (n, ok, v) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (v !== 
 
   // 7 to 9. The same three pages on a wide screen.
   { const { p, name } = await players(1440); await move(p, 'goBack');
-    await press(p, '#winners-all'); await calm(p);
-    check(name + ': all finishes is a step', (await people(p)).view === 'table', await people(p));
-    await move(p, 'goBack'); check(name + ': Back brings the winners again', (await people(p)).view === 'winners', await people(p));
+    check(name + ': Back brings the filter again', (await people(p)).deck === 'Dragapult', await people(p));
     await p.goBack(); await p.waitForTimeout(400); check(name + ': then the dashboard', new URL(p.url()).pathname === '/', p.url());
     await leaves(p, name); await over(p, name); }
   { const { p, name } = await chips(1440); await move(p, 'goBack'); await leaves(p, name); await over(p, name); }

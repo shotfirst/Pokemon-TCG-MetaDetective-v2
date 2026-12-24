@@ -47,13 +47,14 @@ const check = (n, ok, v) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (v !== 
     say('a tap on the row opens the deck and pins nothing', !(await p.evaluate(() => localStorage.getItem('mdMyDeck'))));
 
     // 3. A matchup sheet: a button only when a card waits behind it.
-    await p.waitForSelector('#signals-struggles .signal-row', { timeout: 60000 });
+    // The matchup rows open in place (study/checks-to-change.md, check_deck_page_layout 44); the opened row leads to the matchup sheet or to the cards.
+    await p.waitForSelector('#signals-body .row-m', { timeout: 60000 }); await p.waitForSelector('#ref-pairs a.tile', { timeout: 60000 });
     for (let i = 0; i < 2; i++) {
-      await p.locator('#signals-struggles .signal-row').nth(i).click();
-      await p.waitForSelector('#pair-actions :is([data-pair-cards], .pair-nocards)', { timeout: 30000 });
+      await p.locator('#ref-pairs a.tile').nth(i).click();
+      await p.waitForSelector('#pair-sheet.is-open #pair-actions :is([data-pair-cards], .pair-nocards)', { timeout: 30000 });
       const got = await p.evaluate(() => { const o = MetaScope.pairSheet._o; return o.cardsAsk().then(r => ({ rows: r.rows.length, button: !!document.querySelector('[data-pair-cards]') })); });
       say('matchup ' + (i + 1) + ': button and answer agree', got.button === got.rows > 0, got);
-      await p.keyboard.press('Escape'); await p.waitForTimeout(500);
+      await p.keyboard.press('Escape'); await p.waitForFunction(() => !document.querySelector('.sheet.is-open'), null, { timeout: 5000 });
     }
 
     // 4. Top cut: the picked deck is in the list, the answer stays, no fake bar.
@@ -65,20 +66,22 @@ const check = (n, ok, v) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (v !== 
     }, EV);
     await p.goto(base + '/top?division=masters&cut=8&t=' + EV + '&deck=' + encodeURIComponent(out));
     await p.waitForSelector('#ref-lists [data-copy]', { timeout: 60000 });
-    const last = await p.evaluate(() => { const b = Array.from(document.querySelectorAll('.et-deck')).pop(); return [b.dataset.deck, b.classList.contains('is-selected'), b.querySelector('.et-deck-n').textContent]; });
-    say('a deck outside the cut is the last row', last[0] === out && last[1] && /^0 of /.test(last[2]), last);
+    const last = await p.evaluate(() => { const b = Array.from(document.querySelectorAll('.et-deck')).pop(); return [b.dataset.deck, b.classList.contains('is-selected'), b.querySelector('.et-deck-n').textContent, [...b.querySelectorAll('.row-facts > div')].map(e => e.textContent).join(' | ')]; });
+    say('a deck outside the cut is the last row', last[0] === out && last[1] && last[2].trim() === '0' && /Places in the top 8\s*0 of 8/.test(last[3]), last);
     say('the answer stands above the picked deck', await p.locator('#et-decks-head').isVisible());
     // The cut fits the division until one is picked; the picked one stays, also in the address.
     for (const division of ['masters', 'juniors']) {
       await p.goto(base + '/top?division=' + division + '&t=' + EV); await p.waitForSelector('.et-deck', { state: 'attached', timeout: 60000 });
-      const got = await p.evaluate(() => { const d = MetaScope.eventTop.data; return { cut: d.cut, field: d.field, title: document.getElementById('et-title').textContent.replace(/,/g, ''), wide: document.documentElement.scrollWidth - innerWidth,
+      const got = await p.evaluate(() => { const d = MetaScope.eventTop.data; return { cut: d.cut, field: d.field, known: d.known, // The heading names the winner since wave 2 (study/PLAN-v2.md, Top cut: "Then 'Vera Moreau won with Dragapult': podium"); the cut stands on the button that changes it, the field in the i of the list.
+        title: document.getElementById('et-pick').getAttribute('aria-label'), why: (document.getElementById('et-why').click(), document.getElementById('et-why-body').textContent.replace(/,/g, '')), wide: document.documentElement.scrollWidth - innerWidth,
         offered: Array.from(document.querySelectorAll('#et-cut .seg-item')).filter(b => !b.hidden).map(b => Number(b.dataset.cut)) }; });
-      say(division + ': the cut holds at most a quarter and the title says of how many', got.cut * 4 <= got.field && got.title === 'Top ' + got.cut + ' of ' + got.field && got.wide <= 1 && got.offered.every(c => c <= got.field), got);
+      say(division + ': the cut holds at most a quarter, the page says which cut and of how many', got.cut * 4 <= got.field && new RegExp('\\btop ' + got.cut + '\\b', 'i').test(got.title) && got.why.includes(got.known + ' players') && got.wide <= 1 && got.offered.every(c => c <= got.field), got);
     }
-    await p.locator('#et-pick').click(); await p.locator('#et-cut [data-cut="8"]').click(); await p.locator('#et-done').click(); await p.waitForFunction(() => /^Top 8 of/.test(document.getElementById('et-title').textContent), null, { timeout: 30000 });
+    await p.keyboard.press('Escape'); await p.waitForFunction(() => !document.querySelector('.sheet.is-open'));
+    await p.locator('#et-pick').click(); await p.locator('#et-cut [data-cut="8"]').click(); await p.locator('#et-done').click(); await p.waitForFunction(() => /\btop 8\b/i.test(document.getElementById('et-pick').getAttribute('aria-label') || ''), null, { timeout: 30000 });
     say('a picked cut is in the address', new URL(p.url()).searchParams.get('cut') === '8');
-    await p.goto(base + '/top?division=juniors&t=' + EV); await p.waitForFunction(() => /^Top \d+ of/.test(document.getElementById('et-title').textContent), null, { timeout: 30000 });
-    say('and is remembered', /^Top 8 of/.test(await p.locator('#et-title').textContent()));
+    await p.goto(base + '/top?division=juniors&t=' + EV); await p.waitForFunction(() => /\btop \d+\b/i.test(document.getElementById('et-pick').getAttribute('aria-label') || ''), null, { timeout: 30000 });
+    say('and is remembered', /\btop 8\b/i.test(await p.locator('#et-pick').getAttribute('aria-label')));
     await p.goto(base + '/top?division=masters&t=' + BARE); await p.waitForSelector('#et-none .btn', { timeout: 60000 });
     say('an event without lists draws no bars', (await p.locator('.et-deck').count()) === 0);
     await p.goto(base + '/?division=masters&t=' + BARE); await p.waitForSelector('#no-lists .state-card', { timeout: 60000 });

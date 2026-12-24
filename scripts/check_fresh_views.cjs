@@ -1,6 +1,6 @@
 /* What a person set must not hide, and what the page says must be true:
  *   the Decks tab opens fresh, a day picked elsewhere is named, short event names,
- *   two versus rows on the first phone screen, the Compare track keeps its width.
+ *   the last final and versus rows on the first phone screen, the Compare track keeps its width.
  *   CHROMIUM_PATH=... node scripts/check_fresh_views.cjs [base] */
 const path = require('node:path');
 const base = process.argv[2] || 'http://localhost:5000';
@@ -55,9 +55,17 @@ const check = (name, ok, detail) => {
     await p.context().close();
   }
 
-  // Matches on a phone
-  p = await open(390, '/matches?division=masters'); await p.waitForSelector('#matches-list details.ma-row', { timeout: 60000 }); await p.waitForTimeout(800);
-  const m = await p.evaluate(() => {
+  // Matches on a phone. It opens on the last final as a scene of two decks (study/AD-2.md 31, set for wave 4: "pick one hero shape; full bleed on phone ...
+  // for all four", matches is one of the four): that is the first match, whole with its two buttons on the first screen, and the rows start under it.
+  const still = p => p.waitForFunction(() => { if (document.getAnimations().some(a => a.playState === 'running' && a.effect.getTiming().iterations !== Infinity)) return false; const h = document.documentElement.scrollHeight, same = window.__h === h; window.__h = h; return same; }, null, { polling: 250, timeout: 20000 });
+  p = await open(390, '/matches?division=masters'); await p.waitForSelector('#matches-list details.ma-row', { timeout: 60000 }); await still(p);
+  const lead = await p.evaluate(() => { const end = innerHeight - document.querySelector('.mobile-nav').offsetHeight, bottom = e => Math.round(e.getBoundingClientRect().bottom), box = document.getElementById('matches-pick');
+    return { end, scene: bottom(box.querySelector('.scene')), acts: [...box.querySelectorAll('a, button')].map(bottom), who: (box.querySelector('.scene-text') || {}).innerText, row: Math.round(document.querySelector('#matches-list details.ma-row').getBoundingClientRect().top) }; });
+  check('the last final stands whole with its buttons on the first screen, the rows start on it', / beat /.test(lead.who) && lead.acts.length === 2 && [lead.scene, ...lead.acts].every(y => y <= lead.end) && lead.row < lead.end, JSON.stringify(lead));
+  await p.context().close();
+  // Without that scene (a round is picked) the rows themselves have the first screen: two of them whole.
+  p = await open(390, '/matches?division=masters&round=3'); await p.waitForSelector('#matches-list details.ma-row', { timeout: 60000 }); await still(p);
+  const measure = () => p.evaluate(() => {
     const end = innerHeight - document.querySelector('.mobile-nav').offsetHeight, list = document.getElementById('players-matches').getBoundingClientRect().bottom;
     const under = id => { const e = document.getElementById(id); return !e || e.hidden || !!e.closest('details, [role="dialog"]') || e.getBoundingClientRect().top >= list; };
     const whole = [...document.querySelectorAll('#matches-list details.ma-row')].filter(r => r.getBoundingClientRect().bottom <= end);
@@ -65,7 +73,11 @@ const check = (name, ok, detail) => {
       decks: !!document.getElementById('matches-decks') && !document.getElementById('matches-decks').hidden && under('matches-decks'), note: under('matches-notice'),
       events: [...document.querySelectorAll('#filter-tournament option')].map(o => o.textContent) };
   });
+  let m = await measure();
   check('two versus rows of 88 whole on the first screen', m.seen >= 2 && m.low >= 88, m.seen + ' rows, lowest ' + m.low);
+  await p.context().close();
+  p = await open(390, '/matches?division=masters'); await p.waitForSelector('#matches-list details.ma-row', { timeout: 60000 }); await still(p);
+  await p.waitForFunction(() => { const e = document.getElementById('matches-decks'); return e && !e.hidden; }, null, { timeout: 20000 }).catch(() => {}); m = await measure();
   check('deck records and the note stand under the matches', m.decks && m.note, JSON.stringify([m.decks, m.note]));
   check('event filter: short names', m.events[0] === 'All events' && m.events.length > 1 && !m.events.some(e => /Regional|Championship/.test(e)), m.events.slice(0, 3));
   await p.click('#matches-more'); await p.waitForTimeout(400);

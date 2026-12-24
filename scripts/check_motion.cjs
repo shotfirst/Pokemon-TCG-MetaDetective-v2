@@ -17,9 +17,11 @@ const watch = (p, sel, start, ms) => p.evaluate(async ([sel, start, ms]) => {
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, args: ['--no-sandbox'] });
   const phone = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }, errors = [];
   const open = async opts => { const p = await (await browser.newContext(opts)).newPage(); p.on('pageerror', e => errors.push(String(e).slice(0, 140))); return p; };
-  const deck = async p => { await p.goto(base + '/decks/Dragapult?division=masters'); await p.waitForSelector('#signals-struggles .signal-row', { timeout: 60000 }); await p.waitForTimeout(900); };
+  // The matchup sheet opens from the four Beats and Loses tiles; the rows under them open in place (study/checks-to-change.md: "rows open in place", "a tile opens the matchup").
+  const PAIR = 'a.tile[data-opp]';
+  const deck = async p => { await p.goto(base + '/decks/Dragapult?division=masters'); await p.waitForSelector(PAIR, { timeout: 60000 }); await p.waitForTimeout(900); };
   const p = await open(phone);
-  await p.goto(base + '/'); await p.waitForSelector('#scatter-bar-list .bar-row', { timeout: 60000 }); await p.waitForTimeout(900);
+  await p.goto(base + '/'); await p.waitForSelector('#scatter-bar-list li details', { timeout: 60000 }); await p.waitForTimeout(900);
   let r = await watch(p, '#scope-sheet', "document.getElementById('scope-chip').click()", 500);
   check('scope sheet travels in', r.travel >= 200 && r.level === 1, r);
   r = await watch(p, '#scope-sheet', "document.getElementById('scope-close').click()", 500);
@@ -38,15 +40,15 @@ const watch = (p, sel, start, ms) => p.evaluate(async ([sel, start, ms]) => {
 
   await deck(p);
   for (const ms of [40, 120, 300]) {
-    await p.evaluate(() => document.querySelector('#signals-struggles .signal-row').click()); await p.waitForTimeout(600);
-    await p.evaluate(ms => { MetaScope.sheet.close(); setTimeout(() => document.querySelectorAll('#signals-struggles .signal-row')[1].click(), ms); }, ms);
+    await p.evaluate(() => document.querySelector('a.tile[data-opp]').click()); await p.waitForTimeout(600);
+    await p.evaluate(ms => { MetaScope.sheet.close(); setTimeout(() => document.querySelectorAll('a.tile[data-opp]')[1].click(), ms); }, ms);
     await p.waitForTimeout(900);
     const up = await p.evaluate(() => [(history.state || {}).mdLayer || 0, !!document.querySelector('.sheet.is-open')]);
     await p.goBack(); await p.waitForTimeout(600);
     const after = await p.evaluate(() => [location.pathname, !!document.querySelector('.sheet.is-open')]);
     check('close, then open after ' + ms + ' ms: one Back closes it', up[0] === 1 && up[1] && after[0] === '/decks/Dragapult' && !after[1], [up, after]);
   }
-  await p.evaluate(() => document.querySelector('#signals-struggles .signal-row').click()); await p.waitForTimeout(700);
+  await p.evaluate(() => document.querySelector('a.tile[data-opp]').click()); await p.waitForTimeout(700);
   const drag = dist => p.evaluate(async dist => {
     const el = document.getElementById('pair-sheet'), h = el.querySelector('.sheet-head'), y = el.getBoundingClientRect().top + 14, tops = [];
     const send = (t, d) => h.dispatchEvent(new PointerEvent(t, { bubbles: true, pointerId: 1, clientX: 60, clientY: y + d, isPrimary: true }));
@@ -60,19 +62,20 @@ const watch = (p, sel, start, ms) => p.evaluate(async ([sel, start, ms]) => {
   r = await drag(80); check('a short drag springs back', !r.closed && r.top < r.at - 40, r);
   r = await drag(200); check('a long drag closes from where the finger let go', r.closed && r.first >= r.at - 2, r);
 
-  const more = await p.$('.longtail-btn, #flex-more, .flex-more');
-  if (more) {
-    const s = await p.evaluate(async () => {
-      const b = document.querySelector('#flex-more, .flex-more') || document.querySelector('.longtail-btn');
+  const MORE = '#ref-wall-more:not([hidden]), #flex-more, .flex-more, .longtail-btn';
+  check('Show more stands on the page', !!await p.$(MORE));
+  if (await p.$(MORE)) {
+    const s = await p.evaluate(async MORE => {
+      const b = document.querySelector(MORE);
       b.scrollIntoView({ block: 'center' }); await new Promise(r => setTimeout(r, 400));
       const y = scrollY; b.focus({ preventScroll: true }); b.click(); await new Promise(r => setTimeout(r, 700)); return [Math.round(y), Math.round(scrollY)];
-    });
+    }, MORE);
     check('Show more does not move the page', Math.abs(s[0] - s[1]) < 2, s);
   }
   check('no style is left behind', await p.evaluate(() => document.documentElement.style.overflowAnchor === ''));
 
   const q = await open(Object.assign({ reducedMotion: 'reduce' }, phone));
-  await q.goto(base + '/'); await q.waitForSelector('#scatter-bar-list .bar-row', { timeout: 60000 }); await q.waitForTimeout(600);
+  await q.goto(base + '/'); await q.waitForSelector('#scatter-bar-list li details', { timeout: 60000 }); await q.waitForTimeout(600);
   r = await watch(q, '#scope-sheet', "document.getElementById('scope-chip').click()", 400);
   check('reduced motion: the sheet does not travel', r.travel === 0 && !r.gone, r);
   r = await watch(q, '#scope-sheet', "document.getElementById('scope-close').click()", 300);
@@ -87,7 +90,7 @@ const watch = (p, sel, start, ms) => p.evaluate(async ([sel, start, ms]) => {
   const w = await open({ viewport: { width: 1440, height: 900 } });
   await w.goto(base + '/'); await w.waitForFunction(() => window.MetaScope && MetaScope.dashboard && MetaScope.dashboard.state.matrix, null, { timeout: 60000 }); await w.waitForTimeout(600);
   await w.evaluate(() => {
-    const m = MetaScope.dashboard.state.matrix, box = document.createElement('div');
+    const m = MetaScope.dashboard.state.matrix, box = document.createElement('div'); box.style.order = -1; // the page is a grid with an order now: the harness stays at its top
     m.archetypes.slice(1, 6).forEach((x, j) => {
       const b = document.createElement('button'), c = m.matrix[0][j + 1];
       b.className = 'try-cell'; b.textContent = j + 1;
@@ -106,7 +109,7 @@ const watch = (p, sel, start, ms) => p.evaluate(async ([sel, start, ms]) => {
   await w.goBack(); await w.waitForTimeout(500); r = await state();
   check('side panel: one Back closes it, focus on the last cell', !r.open && r.on === 'try-cell5', r);
   // A press on nothing closes it too; a press on text or a control does not.
-  await w.evaluate(() => { const b = document.createElement('div'); b.id = 'try-air'; b.innerHTML = '<p style="margin:0;height:20px;width:600px">Words to read</p><div style="height:60px;width:600px"></div>'; document.querySelector('main').prepend(b); });
+  await w.evaluate(() => { const b = document.createElement('div'); b.id = 'try-air'; b.style.order = -1; b.innerHTML = '<p style="margin:0;height:20px;width:600px">Words to read</p><div style="height:60px;width:600px"></div>'; document.querySelector('main').prepend(b); });
   await w.locator('.try-cell').nth(1).click(); await w.waitForTimeout(400);
   await w.locator('#try-air p').click({ position: { x: 20, y: 10 } }); await w.waitForTimeout(300); r = await state();
   check('side panel: a press on text leaves it open', r.open, r);
@@ -114,9 +117,10 @@ const watch = (p, sel, start, ms) => p.evaluate(async ([sel, start, ms]) => {
   check('side panel: another cell swaps it', r.open && r.on === 'try-cell3', r);
   const y0 = await w.evaluate(() => scrollY);
   await w.locator('#try-air div').click({ position: { x: 300, y: 30 } }); await w.waitForTimeout(500); r = await state();
-  check('side panel: a press on an empty part closes it', !r.open && r.on === 'try-cell3' && y0 === await w.evaluate(() => scrollY), r);
+  const y1 = await w.evaluate(() => scrollY);
+  check('side panel: a press on an empty part closes it', !r.open && r.on === 'try-cell3' && y0 === y1, Object.assign({ from: y0, to: y1 }, r));
   check('search by words', await w.evaluate(() => { const u = MetaScope.ui; return u.matchesWords("N's Zoroark", 'ns zoro') && u.matchesWords('Ana Garc\u00eda', 'garcia') && u.matchesWords('x', '') && !u.matchesWords('Dragapult', 'blaziken'); }));
   check('no script errors', !errors.length, errors);
   await browser.close();
   process.exit(failures ? 1 : 0);
-})();
+})().catch(e => { console.error(e); process.exit(1); });

@@ -166,7 +166,7 @@
   addEventListener('popstate', show);
   document.addEventListener('click', e => {
     if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-    const a = e.target.closest('[data-p1-view], [data-p1-back]'); if (!a) return;
+    const a = e.target.closest('a[data-p1-view], button[data-p1-view], [data-p1-back]'); if (!a) return;   // <main> wears data-p1-view too while a view is open: it is no door
     e.preventDefault(); go(a.hasAttribute('data-p1-back') ? '' : a.getAttribute('data-p1-view'));
   });
 
@@ -240,11 +240,11 @@
     catch (e) { if (seq === this._roundSeq) MS.ui.errorState(rows, 'the round projection', () => this.loadRound()); return; }
     if (seq !== this._roundSeq) return;
     const top = d.rows.filter(r => !r.mirror)[0], h = $('vr-h');
-    if (h) h.textContent = !top ? 'No rounds on file for this deck' : top.expected_faces >= 1 ? 'Expect ' + (top.display_name || top.opponent) + ' in about ' + one(top.expected_faces) + ' of ' + d.rounds + ' rounds' : 'No deck is met in more than one of ' + d.rounds + ' rounds';
+    if (h) h.textContent = !top ? 'No rounds on file for this deck' : top.expected_faces >= 1 ? 'Expect ' + (top.display_name || top.opponent) + ' in about ' + one(top.expected_faces) + ' of ' + d.rounds + ' rounds' : 'No ' + ((d.rows || []).some(r => (r.mirror || r.is_mirror || r.opponent === d.archetype) && r.expected_faces > 1) ? 'other ' : '') + 'deck is met in more than one of ' + d.rounds + ' rounds';
     $('round-summary').textContent = 'Expected ' + one(d.expected_wins) + ' wins of ' + d.rounds + ' in ' + d.event.label + (d.event.id === 'avg' && d.event.players ? ' of ' + num(d.event.players) + ' players' : '') + '.' +
       (d.likely_low == null ? '' : ' Most runs land ' + (d.likely_low === d.likely_high ? 'on ' + d.likely_low : 'between ' + d.likely_low + ' and ' + d.likely_high) + '.');
     const sel = $('round-event-size'), cur = String(st.roundEvent);
-    sel.innerHTML = '<option value="avg">Average event</option>' + (d.events || []).map(e => '<option value="' + e.id + '">' + esc(this._shortEvent(e.name)) + ' (' + e.players + ' players)</option>').join('');
+    sel.innerHTML = '<option value="avg">Average</option>' + (d.events || []).map(e => '<option value="' + e.id + '">' + esc(this._shortEvent(e.name)) + ' (' + e.players + ' players)</option>').join('');
     sel.value = cur;
     const ee = d.everyone_else;
     rows.innerHTML = '<ul class="item-group rows rows--m">' + d.rows.map(r => matchupRow(Object.assign({}, r, { eligible: !r.estimated, bucket: this._roundBucket(r) }), {
@@ -369,7 +369,9 @@
     const games = Number(s.games) || 0, G = { won: [], field: [], far: [] };
     const add = (g, k, val) => { if (val && val !== '\u2014') G[g].push([k, val]); };
     add('won', 'Expected win rate', s.field_rate != null ? one(s.field_rate) + '%' : '');
-    add('won', 'Raw win rate', s.win_rate != null ? one(s.win_rate) + '%' : '');
+    // Under the floor (30 players, 100 games) a rate says how far it can be trusted.
+    const iv = games > 0 && !D._isUnknown() && !MS.ui.rankable(s) && MS.ui.interval(s.win_rate, s.games);
+    add('won', 'Raw win rate', s.win_rate != null ? one(s.win_rate) + '%' + (iv ? ', likely ' + Math.round(iv.lo) + ' to ' + Math.round(iv.hi) + '%' : '') : '');
     add('won', 'Games tied', games ? Math.round((s.ties || 0) / games * 100) + '%' : '');
     add('won', 'Tier', txt('verdict-tier'));
     add('field', 'Share of the field', s.usage_share != null ? one(s.usage_share) + '%' : '');
@@ -394,7 +396,7 @@
     const word = { masters: 'Masters', seniors: 'Seniors', juniors: 'Juniors' };
     dl.innerHTML = (d.divisions || []).map(x => {
       const games = Number(x.games) || 0, few = x.players == null ? games < 30 : !MS.ui.rankable(x);
-      return '<div class="fact"><dt class="fact-num">' + (!games ? '\u2014' : few ? D._recordText(x) : one(x.win_rate) + '%') + '</dt><dd class="fact-lab">' + word[x.division] + (!games ? ', no lists' : few ? ', record' : '') + '</dd></div>';
+      return '<div class="fact"><dt class="fact-num">' + (!games ? '\u2014' : few ? D._recordText(x) : one(x.win_rate) + '%') + '</dt><dd class="fact-lab">' + word[x.division] + (!games ? ', no lists' : few ? ', ' + (x.players == null ? 'record' : num(x.players) + (Number(x.players) === 1 ? ' player' : ' players')) : '') + '</dd></div>';
     }).join('');
     const line = $('p1-division-line'), shares = (d.divisions || []).filter(x => Number(x.games) > 0 && x.usage_share != null);
     if (line) { line.hidden = !shares.length; line.textContent = 'Raw win rate. Share of the field: ' + shares.map(x => word[x.division] + ' ' + one(x.usage_share) + '%').join(', ') + '.'; }
@@ -406,16 +408,18 @@
     const bands = D._bands ? D._bands() : [], total = bands.reduce((n, b) => n + b.count, 0) || 1, share = Number(((D.state.detail || {}).summary || {}).usage_share) || 0;
     sec.hidden = !bands.length; if (!bands.length) return;
     const known = bands.some(b => b.share != null), max = Math.max(share, ...bands.map(b => b.share || 0)) * 1.15 || 1;
+    // The rule of the Day 2 bars: a gap to the line inside 1.96 standard errors could be chance, so it gets no colour.
+    const luck = b => share > 0 && b.slots > 0 && Math.abs(b.share - share) < 1.96 * Math.sqrt(share * (100 - share) / b.slots);
     document.querySelectorAll('#p1-finish-view [data-mode]').forEach(b => { const on = b.dataset.mode === finishView; b.classList.toggle('is-active', on); b.setAttribute('aria-pressed', String(on)); });
     if (finishView === 'table') {
       host.innerHTML = '<div class="table-card"><table class="table"><thead><tr><th scope="col">Place</th><th scope="col">Players</th><th scope="col">Of this deck</th>' + (known ? '<th scope="col">Of all finishes</th>' : '') + '</tr></thead><tbody>' +
         bands.map(b => '<tr><td>' + esc(b.label) + '</td><td>' + num(b.count) + '</td><td>' + one(b.count * 100 / total) + '%</td>' + (known ? '<td>' + (b.share == null ? '\u2014' : one(b.share) + '%') + '</td>' : '') + '</tr>').join('') + '</tbody></table></div>';
     } else {
       host.innerHTML = '<ul class="item-group rows rows--m rows--flat">' + bands.map(b => '<li><div class="item row-m"><span class="item-content"><span class="item-title">' + esc(b.label) + '</span>' +
-        (b.share != null ? '<span class="bar ' + (b.share >= share ? 'bar--win' : 'bar--even') + '"><i style="width:' + Math.max(2, Math.min(100, b.share * 100 / max)).toFixed(1) + '%"></i><u style="left:' + (share * 100 / max).toFixed(1) + '%"></u></span>' : '') + '</span>' +
+        (b.share != null ? '<span class="bar ' + (luck(b) ? 'bar--even' : b.share >= share ? 'bar--win' : 'bar--lose') + '"><i style="width:' + Math.max(2, Math.min(100, b.share * 100 / max)).toFixed(1) + '%"></i><u style="left:' + (share * 100 / max).toFixed(1) + '%"></u></span>' : '') + '</span>' +
         '<span class="item-actions"><span class="row-num">' + (b.share != null ? one(b.share) + '%' : num(b.count)) + '</span></span></div></li>').join('') + '</ul>';
     }
-    const note = $('p1-finish-note'); if (note) note.textContent = known ? 'Of everyone who finished in each band, the share who played this deck. The line is its share of the field, ' + one(share) + '%.' : 'Players of this deck in each band.';
+    const note = $('p1-finish-note'); if (note) note.textContent = known ? 'Of everyone who finished in each band, the share who played this deck. The line is its share of the field, ' + one(share) + '%. Grey: the gap could be chance.' : 'Players of this deck in each band.';
   }
   ['renderVerdict', 'renderRecord', 'renderViz'].forEach(k => { const f = D[k]; if (typeof f !== 'function') return; D[k] = function () { const r = f.apply(this, arguments); try { renderNumbers(); setTimeout(renderNumbers, 400); } catch (e) { /* the old parts stand */ } return r; }; });
 

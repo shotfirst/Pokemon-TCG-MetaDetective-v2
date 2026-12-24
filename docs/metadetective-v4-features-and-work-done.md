@@ -59,36 +59,37 @@
 
 ## Speed and stability
 
-| Measure | Before | After |
+| Measure | Version 3.2.0 | Now |
 |---|---|---|
-| First numbers on a simulated slow phone | 3.8 to 4.3 s | 2.1 to 2.7 s on five pages |
-| First call for a popular deck after a restart | 0.4 to 1.8 s | Under 0.1 s |
-| Dragapult deck data | 930 KB | 137 KB |
-| Script sent to a phone | 233 KB | 155 KB |
-| 25 minute test, 12 visitors | Not run | 1,569 pages, none failed. 14 of 27,688 requests refused, all recovered |
+| First number on the dashboard, simulated slow phone | 3.8 to 4.3 s | 2.3 s |
+| First call for a popular deck after a restart | 0.4 to 1.8 s | Under 0.1 s on the build of 24 December, 1 AM |
+| Dragapult deck data | 930 KB | 137 KB on the same build |
+| Scrolling on the dashboard and a deck page | Not measured | 55 to 61 frames a second |
+| 25 minute test, 12 visitors, build of 24 December, 1 AM | Not run | 1,569 pages, none failed. 14 of 27,688 requests refused, all recovered |
 
 ## How it was tested
 
 | Check | Result |
 |---|---|
-| Unit tests, 24 December | 320 pass, on Python 3.11 and 3.13 |
-| Sideways scroll | None at 360, 390, 768, 1024 and 1440 wide on the pages measured |
-| Page scripts | 21 check scripts pass on the final build |
-| Features of version 3.2.0 | 219 compared with the old version: none missing. 16 work differently |
-| Every control pressed | More than 2,000 controls on phone and desktop, no script errors |
-| Deck page height, desktop | 2,486 to 2,694 px across 24 decks |
-| Data | A full size copy with invented player names |
+| Unit tests | 348 pass |
+| Page scripts | 27 of 29 pass. One is over its size limits. One cannot prove a point with the invented names |
+| Numbers | 43 read off the pages and compared with the build before the redesign: 42 equal, 1 with a known reason |
+| Copied lists | Four places read by a parser: 60 cards each, valid |
+| Card art on the first phone screen | Deck page from 1% to 41%, dashboard from 35% to 48% |
+| Numbers far from their label | None on eight main pages at 390 and 1440 wide |
+| Cold art direction score | 7.0 phone, 6.8 desktop, before the last round of fixes. Not scored since |
+| Data | A full size copy with invented player names and stand-in card pictures |
 
 ## Known limits
 
 | Limit | Detail |
 |---|---|
-| Not tested | Real card art, real phones, Safari, screen readers, a paste into the real TCG Live |
-| Speed | On a simulated slow phone, first numbers come in 2.1 to 2.7 s; the target is 2.5 s. The longest pause on the dashboard is still over its limit |
+| Not tested | Real phones, Safari, screen readers, a paste into the real TCG Live |
+| New cards | A card from a new set has no marked face yet, so its picture falls back to the middle |
+| Quiz | The 40 answers keep their emoji |
+| Speed | The longest pause on the dashboard is about 200 ms on a simulated slow phone; the limit is 150. Styles are 51 to 67 KB on four pages; the limit is 50. The deck page script is 150 KB; the limit is 140 |
 | Database | New columns only. If the live site runs PostgreSQL, someone must add them by hand first |
 | Real data | The first run on real data is the Replit preview |
 | Version pages | The tier uses the whole family's cut figure. This needs a decision |
-| Keyboard | The dots on the Decks map cannot be reached. The list has every deck |
 | Search | Short, broad player searches can feel slow |
 | Offline | The event list, the quiz, Settings and card pictures are not kept |
-| Large text | At 360 wide and 130% text, the win rate touches the cuts badge on Decks |

@@ -425,7 +425,8 @@
 
   // ---------- The right file for the box (mdArtUrl in _page_art.html) ----------
   // The width a card is drawn at inside a box that it covers.
-  const _cardPx = el => { const b = el.getBoundingClientRect(); return Math.max(b.width, b.height * 0.717); };
+  // Nothing is asked of a picture in a closed fold: the browser would lay out the whole hidden part for each one.
+  const _cardPx = el => { if (el.closest('details:not([open]) > :not(summary)')) return 0; const b = el.getBoundingClientRect(); return Math.max(b.width, b.height * 0.717); };
   // A card that stands on the page in a larger file is not asked for again in a smaller one.
   const _filesHeld = new Map(), _FILE = /_(XS|SM|LG)\.png$/, _fileRank = u => ({ XS: 1, SM: 2, LG: 3 })[(_FILE.exec(u) || [])[1]] || 4;
   function _artFile(url, px) {
@@ -799,7 +800,9 @@
       }
       this._asked = null;
       // Something on screen that this page does not ask for twice: load the page.
-      if (Array.from(names).some(n => !asked.has(n))) this._reload();
+      // A list fetched ahead for a Copy button (the best list of some deck in a row) is not on screen: it is asked for when it is pressed.
+      const ahead = n => { const m = /^\/api\/decks\/([^/]+)\/best$/.exec(n); return !!m && location.pathname !== '/top' && !location.pathname.startsWith('/decks/' + m[1]); };
+      if (Array.from(names).some(n => !asked.has(n) && !ahead(n))) this._reload();
     },
     _reload() {
       const el = document.activeElement;
@@ -2041,7 +2044,10 @@
         if (!(opts && opts.keepHistory) && !this._popping) {
           // Entries of a popup closed underneath another go when that one goes.
           if (above) above.extra = (above.extra || 0) + rec.levels.length + (rec.extra || 0);
-          else if (history.state && history.state.mdLayer) this._rewind(rec.levels.length + (rec.extra || 0));
+          else if (history.state && history.state.mdLayer) {
+            const held = MetaScope.views._held, url = held && held.url;
+            this._rewind(rec.levels.length + (rec.extra || 0), held ? () => { MetaScope.views.settle(url); if (MetaScope.syncScopeUrl) MetaScope.syncScopeUrl(); } : undefined);
+          }
         }
         const o = rec.opener;
         if (!(opts && opts.keepFocus) && o && o.isConnected && o.focus) o.focus({ preventScroll: true });
@@ -2477,7 +2483,9 @@
     // Forward onto a popup that is closed: step off it, so no press is empty.
     if (level > was) { MetaScope.ui.layer._rewind(level - was); return; }
     if (!_layers.length) return;
+    const held = MetaScope.views._held, picked = held && held.url;
     MetaScope.ui.layer.pop(level);
+    if (held && !_layers.length) MetaScope.views.settle(picked);
     if (MetaScope.syncScopeUrl) MetaScope.syncScopeUrl();
   });
 
@@ -2488,7 +2496,7 @@
   //         more() what the address does not hold, address() for an address of its own }
   const _VIEWS_KEY = 'mdViews';
   MetaScope.views = {
-    back: false, _page: null, _id: '', _kept: {}, _run: 0, _goal: null,
+    back: false, _page: null, _id: '', _kept: {}, _run: 0, _goal: null, _held: null,
     // Answers what is kept of this step: after a reload, or on the way back from another page.
     start(page) {
       this._page = page;
@@ -2498,6 +2506,9 @@
         history.scrollRestoration = 'manual';
         if (!this._id) history.replaceState(Object.assign({}, history.state, { mdView: this._id = this._new() }), '');
       } catch (e) { /* ignore */ }
+      // While a sheet is open the picks write their address on the sheet's own entry: keep the newest.
+      const write = history.replaceState;
+      history.replaceState = (...args) => { const out = write.apply(history, args); if (this._held) this._held.url = location.href; return out; };
       window.addEventListener('popstate', () => this._pop());
       window.addEventListener('pagehide', () => {
         this._note();
@@ -2527,11 +2538,29 @@
         _layerIgnorePop = () => { if (typeof then === 'function') then(); else MetaScope.syncScopeUrl(); this.step(change); };
         return;
       }
+      // Inside an open sheet every pick shows at once, but the whole visit is one step: it is set when the sheet
+      // has left the history (settle). Two steps on top of each other would make a press of Back that does nothing.
+      if (_layers.length) {
+        if (!this._held) { this._note(); this._held = { from: location.href, url: location.href }; }
+        this._run += 1; this.back = false; this._goal = null;
+        change();
+        return;
+      }
       this._note();
       this._run += 1; this.back = false; this._goal = null;
       this._id = this._new();
       try { history.pushState({ mdView: this._id }, ''); } catch (e) { /* ignore */ }
       change();
+    },
+    // The last sheet is closed and the page stands on its old step: the picks become the next one.
+    settle(url) {
+      const held = this._held;
+      this._held = null;
+      const own = this._page && this._page.address; // a page with an address of its own writes it when its answer stands
+      if (!held || !url || (url === held.from && !own)) return;
+      this._id = this._new();
+      try { history.pushState({ mdView: this._id }, '', url); } catch (e) { /* ignore */ }
+      if (own) own.call(this._page);
     },
     async _pop() {
       const id = (history.state || {}).mdView;
@@ -2748,9 +2777,10 @@
 
   // A picture fades in the first time it is seen on a page, then just stands there.
   function fadeInImages(container) {
-    container.querySelectorAll(
-      'img.arch-thumb, img.amm-target-thumb, img.player-picker-thumb'
-    ).forEach(img => {
+    const imgs = [...container.querySelectorAll('img.arch-thumb, img.amm-target-thumb, img.player-picker-thumb')];
+    // Measure all of them first, then change them: one after the other, each picture would make the browser lay out the whole page again.
+    const widths = imgs.map(img => (img.dataset.cardImage ? _cardPx(img) : 0));
+    imgs.forEach((img, n) => {
       const placeholderClass = img.classList.contains('amm-target-thumb')
         ? 'amm-thumb-ph'
         : (img.classList.contains('player-picker-thumb')
@@ -2763,7 +2793,7 @@
         };
         const key = _artKey(hint.card_name, hint.card_set, hint.card_number);
         img.classList.remove('loaded', placeholderClass, 'img-failed');
-        const px = _cardPx(img) || 100;
+        const px = widths[n] || 100;
         if (img.dataset.known) {
           img.classList.add('loaded', 'm-seen');
           const now = img.getAttribute('src'), want = _artFile(_plainFile(now), px);
@@ -7724,19 +7754,6 @@
       const nextBtn = document.getElementById('deck-next-btn');
       if (prevBtn) prevBtn.addEventListener('click', () => this._goNeighbor('prev'));
       if (nextBtn) nextBtn.addEventListener('click', () => this._goNeighbor('next'));
-      // Wire standings (bar/table) view toggle in The full numbers.
-      this.state.standingsView = 'bar';
-      initSegToggle('#standings-view-toggle', this.state.standingsView, (newMode) => {
-        this.state.standingsView = newMode;
-        document.querySelectorAll('#standings-view-toggle .seg-btn').forEach(b => {
-          b.setAttribute('aria-selected', b.dataset.mode === newMode ? 'true' : 'false');
-        });
-        this._showStandingsView();
-      });
-      // Charts draw only once the disclosure is open (Plotly needs a visible box).
-      const detailsEl = document.getElementById('deck-details-details');
-      if (detailsEl) detailsEl.addEventListener('toggle', () => { if (detailsEl.open) this.renderViz(); });
-      foldsShareRow(document.querySelector && document.querySelector('.deck-columns'), ['day2-delta-details', 'deck-details-details'].map(id => document.getElementById(id)), '#day2-delta, #deck-details');
 
       // --- Verdict explanations, matchup sheet, player picker ---
       document.querySelectorAll('.verdict-tile[data-explain]').forEach(tile => {
@@ -8918,33 +8935,7 @@
       this._setHead('matchup-signals', ''); this._setHead('build-section', ''); this._setHead('featured-lists', ''); this._setHead('version-section', '');
       if (failed) ['rounds-strip'].concat(this._SKEL).forEach(id => { const e = document.getElementById(id); if (e) e.innerHTML = ''; });
     },
-    renderViz() {
-      const v = this.state.viz || {};
-      const detailsEl = document.getElementById('deck-details-details');
-      if (!detailsEl || !detailsEl.open) return;
-      const buckets = this._bands();
-      const tableHost = document.getElementById('viz-standings-table');
-      if (tableHost) {
-        const known = buckets.some(b => b.share != null);
-        const pilots = buckets.reduce((s, b) => s + b.count, 0) || 1;
-        tableHost.innerHTML = !buckets.length ? '<p class="viz-empty">No standings data yet.</p>' :
-          '<table class="data-table viz-data-table"><thead><tr>' +
-          '<th>Place</th><th class="numeric">Players</th><th class="numeric">Of this deck</th>' + (known ? '<th class="numeric">Of all finishes</th>' : '') +
-          '</tr></thead><tbody>' +
-          buckets.map(b => '<tr><td>' + escapeHtml(b.label) + '</td>' +
-              '<td class="numeric">' + b.count.toLocaleString('en-US') + '</td>' +
-              '<td class="numeric">' + (b.count * 100 / pilots).toFixed(1) + '%</td>' +
-              (known ? '<td class="numeric">' + (b.share == null ? '\u2014' : b.share.toFixed(1) + '%') + '</td>' : '') + '</tr>').join('') +
-          '</tbody></table>';
-      }
-      this._showStandingsView();
-      const types = (v.card_type_breakdown || [])
-        .map(t => ({ label: t.type, value: t.quantity }))
-        .filter(t => t.value > 0);
-      if (window.MetaScopeCharts && MetaScopeCharts.donut) {
-        MetaScopeCharts.donut('viz-cardtype-donut', types);
-      }
-    },
+    renderViz() {},   // deck-p1.js draws The numbers when this is called
     // Finishing bands with the share of ALL finishes in each band this deck
     // took. total_cut_slots counts top 32 places, so slots / 32 = brackets.
     _bands() {
@@ -8959,21 +8950,6 @@
         const count = Number(b.count) || 0;
         return { label, count, slots, share: slots && count <= slots ? count * 100 / slots : null };
       });
-    },
-    _showStandingsView() {
-      const tableHost = document.getElementById('viz-standings-table');
-      const barHost = document.getElementById('viz-standings-bar');
-      if (!tableHost || !barHost) return;
-      const isBar = (this.state.standingsView || 'bar') === 'bar';
-      barHost.hidden = !isBar;
-      tableHost.hidden = isBar;
-      if (isBar && window.MetaScopeCharts && MetaScopeCharts.standingsBar) {
-        const s = (this.state.detail || {}).summary || {};
-        const rows = this._bands(), known = rows.some(b => b.share != null);
-        MetaScopeCharts.standingsBar('viz-standings-bar', rows, { field: known ? s.usage_share : 0 });
-        const foot = document.getElementById('viz-standings-foot');
-        if (foot && known) foot.textContent = 'Of everyone who finished in each band, the share who played this deck. Past the line: more often than its size gives. Hatched: could be chance.';
-      }
     },
     renderNeighbors() {
       const n = this.state.neighbors;
@@ -9225,22 +9201,7 @@
       }
 
       this.renderVerdict();
-      const grid = document.getElementById('deck-stat-grid');
-      if (!s.player_count) { if (grid) grid.innerHTML = ''; return; }
-      if (grid) {
-        const few = !unknown && Number(s.games) > 0 && !MetaScope.ui.rankable(s), iv = few && MetaScope.ui.interval(s.win_rate, s.games);
-        grid.classList.toggle('is-four', !!iv);
-        grid.innerHTML = (iv ? [[MetaScope.ui.pct(s.win_rate), 'Raw win rate, likely ' + Math.round(iv.lo) + ' to ' + Math.round(iv.hi) + '%']] : []).concat([
-          [s.avg_placing != null ? MetaScope.ui.place(s.avg_placing) : '\u2014', 'Avg placing'],
-          [Number(s.player_count).toLocaleString('en-US'), 'Players'],
-          [[s.wins, s.losses, s.ties].map(x => Number(x || 0).toLocaleString('en-US')).map((x, i) => '<span>' + x + ' ' + 'WLT'[i] + '</span>').join(' '), 'Record'],
-        ]).map(([v, l]) =>
-          '<div class="stat-tile">' +
-            '<div class="stat-tile-val">' + v + '</div>' +
-            '<div class="stat-tile-label">' + l + '</div>' +
-          '</div>'
-        ).join('');
-      }
+      if (!s.player_count) return;
 
       // Fetch card image and populate the hero background + foreground card art.
       // Reset hero state first so re-renders on division change don't accumulate stale nodes.
@@ -12373,6 +12334,9 @@
         MetaScope.matches._want = MetaScope.matches.FIRST;
         // Loaded rows filter at once; the server is asked so anyone is reachable.
         if (this.state.mode === 'standings' && this.state.rows.length) this.renderTable();
+        // The keys of a phone leave about 420 px: the field goes right under the bars, so the first people found stand above them.
+        const low = (window.visualViewport ? visualViewport.height : innerHeight) < 560, bars = document.querySelector('.filters-bar');
+        if (low && phoneMatches.matches && bars) { const by = search.getBoundingClientRect().top - bars.getBoundingClientRect().bottom - 12; if (by > 4) window.scrollBy({ top: by, behavior: 'instant' }); }
         clearTimeout(this._searchTimer);
         this._searchTimer = setTimeout(() => { this._writeUrl(); this.load(); }, 250);
       });

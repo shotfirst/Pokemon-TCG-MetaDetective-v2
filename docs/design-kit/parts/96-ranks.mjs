@@ -13,6 +13,11 @@ export default [
   u({ part: 'RANK tool: a plain svg icon never shrinks', sel: '.act-tile > svg', cls: 'size-5 shrink-0' }),
   u({ part: 'RANK tool: picked (pin) keeps the brand tint and says it in its word', state: 1, sel: '.act-tile[aria-pressed="true"]', cls: 'bg-brand-primary_alt text-brand-secondary shadow-none' }),
   u({ part: 'RANK tools of one object: one line, as wide as their words, wrap when the line is full', sel: '.act-tiles', alias: ['.act-tiles:has(> :nth-child(4):last-child)'], cls: 'flex flex-row flex-wrap gap-x-2 gap-y-2' }),
+  // on a phone the tools of one object stand in equal columns: three with the icon over the word, two or four side by side
+  u({ part: 'RANK tools on a phone: equal columns', state: 1, sel: '.act-tiles:not(.act-tiles--lead)', alias: ['.act-tiles:not(.act-tiles--lead):has(> :nth-child(4):last-child)'], cls: 'max-lg:grid max-lg:grid-cols-2' }),
+  u({ part: 'RANK three tools on a phone: one line', state: 1, sel: '.act-tiles:not(.act-tiles--lead):has(> :nth-child(3):last-child)', cls: 'max-lg:grid-cols-3' }),
+  u({ part: 'RANK three tools on a phone: icon over word', state: 1, sel: '.act-tiles:not(.act-tiles--lead):has(> :nth-child(3):last-child) > .act-tile', cls: 'max-lg:flex-col max-lg:gap-1 max-lg:h-14 max-lg:min-h-14 max-lg:px-1' }),
+  u({ part: 'RANK a single tool on a phone: the whole line', state: 1, sel: '.act-tiles:not(.act-tiles--lead) > .act-tile:only-child', cls: 'max-lg:col-span-2' }),
   // the acts beside the page's one primary (the head of a deck or a player) are secondary: raised, equal, three in a line
   u({ part: 'RANK lead acts: secondary, raised, equal widths', src: BT + ':61-66', state: 1, sel: '.act-tiles--lead > .act-tile', cls: 'flex-1 flex-col gap-1 h-16! min-h-16! px-2 lg:flex-none lg:flex-row lg:gap-2 lg:h-12! lg:min-h-12! lg:px-4 bg-primary ring-1 ring-primary ring-inset shadow-raised hover:bg-primary_hover active:translate-y-0.5 active:shadow-none' }),
   u({ part: 'RANK lead acts: one line', state: 1, sel: '.act-tiles--lead', cls: 'flex-nowrap gap-3' }),

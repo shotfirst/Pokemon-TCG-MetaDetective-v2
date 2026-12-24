@@ -1,2 +1,2 @@
 /* The Matches page moved to css/pages/p6.css. The Players page still carries the old filter controls of Matches: they stay out of sight. */
-.people .matches-only, .people-bar .matches-more, .matches-low { display: none; }
+.people .matches-only, .matches-low { display: none; }

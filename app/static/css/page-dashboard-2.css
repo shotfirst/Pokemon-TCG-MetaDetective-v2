@@ -130,42 +130,31 @@
 .cv-top { margin: var(--s-2) 0 0; font-size: var(--fs-2); line-height: var(--lh-2); } .cv-top a { display: inline-block; font-weight: var(--w-strong); }
 @media (max-width: 640px) { .cv-top { margin: 0; text-align: center; } .cv-top a { padding: 12px var(--s-3); } }
 .cv-note { margin: 10px 0 0; font-size: var(--fs-1); line-height: 1.125rem; color: var(--ink-3); }
-.cv-key--above { color: var(--fav-text); } .cv-key--below { color: var(--unfav-text); }
 
 @media (min-width: 641px) {
   .cv-row { box-sizing: border-box; height: 40px; min-height: 40px; padding: 2px 4px; }
-  .cv-art { width: 24px; height: 33px; }
-  .cv-name { line-height: 1.125rem; }
+
 }
 
 @media (max-width: 1199px) {
   .cv-cols { grid-template-columns: minmax(0, 1fr); }
-  .cv-col + .cv-col .cv-axis { display: none; }
+  
 }
 @media (max-width: 640px) {
   .mx-legend { display: none; }
-  .cv-axis, .cv-row { grid-template-columns: 24px minmax(0, 1fr) 5.25rem 3.25rem; column-gap: 8px; }
+  .cv-row { grid-template-columns: 24px minmax(0, 1fr) 5.25rem 3.25rem; column-gap: 8px; }
   /* Two lines, as each row under it: the rate, then what its small numbers are. */
-  .cv-axis { padding: 0 0 4px; }
-  .cv-axis-deck { grid-area: 2 / 1 / 3 / 3; } .cv-axis-wr { grid-area: 2 / 3 / 3 / 5; }
-  .cv-axis-track { grid-area: 1 / 3; } .cv-axis-pct { grid-area: 1 / 4; }
-  .cv-wide { display: none; }
-  .cv-narrow, .cv-foot .cv-narrow { display: inline; }
-  .cv-axis { align-items: end; }
+
+  
   .cv-row { row-gap: 0; padding: 3px 0; min-height: 44px; }
-  .cv-art { width: 24px; height: 33px; }
-  .cv-name { align-self: center; line-height: 1.125rem; white-space: normal; }
-  .cv-pct { font-size: var(--fs-2); }
-  .cv-avg { top: -3px; bottom: -3px; }
+
+  
   /* Second line: who ran it on the left, the win rate change on the right. */
   .cv-row { grid-template-areas: "art name track pct" "art base wr wr"; }
-  .cv-base, .cv-wr { align-self: center; font-size: var(--fs-1); line-height: var(--lh-1); }
-  .cv-base { justify-self: start; column-gap: 4px; }
-  .cv-base > span + span::before { margin-right: 4px; }
-  .cv-wr { justify-self: end; flex-direction: row; gap: 6px; }
+
+  
   .cv-cols:not(.is-open) .cv-row--more { display: none; }
-  .cv-foot { display: flex; flex-direction: column; gap: var(--s-2); margin-top: var(--s-2); font-size: var(--fs-1); line-height: var(--lh-1); color: var(--ink-3); }
-  .cv-more { display: flex; width: 100%; }
+
   .cv-note { display: none; }
 }
 
@@ -177,17 +166,16 @@
 @media (min-width: 1024px) {
   #conversion-modal .modal-panel-fs { width: min(880px, calc(100vw - 32px)); max-width: 880px; height: auto; max-height: 80vh; }
 }
-.cv-modal-note { margin: 0; padding: var(--s-2) var(--pad); font-size: var(--fs-1); line-height: var(--lh-1); color: var(--ink-3); }
-#conversion-modal-sort, .cv-sub, .cv-pair { display: none; }
-.cv-few { font-size: var(--fs-1); color: var(--ink-3); }
+
+#conversion-modal-sort { display: none; }
+
 #conversion-modal .modal-body-fs { padding: 0 0 12px; }
 #conversion-modal .table-wrap { overflow: visible; }
 #conversion-modal th:first-child, #conversion-modal td:first-child { position: sticky; left: 0; background: var(--card); box-shadow: none; }
 #conversion-modal th:first-child { z-index: 2; }
 #conversion-modal th { white-space: nowrap; }
 #conversion-modal .seg-toggle { flex: 0 0 auto; }
-.cv-link { color: var(--ink); font-weight: 600; }
-.cv-delta { color: var(--move); font-weight: 600; white-space: nowrap; }
+
 @media (max-width: 640px) {
   #conversion-modal-sort { min-height: 44px; font-size: var(--fs-3); }
   #conversion-modal .seg-toggle { grid-row: 1; }
@@ -205,10 +193,8 @@
   #conversion-modal th:first-child, #conversion-modal td:first-child { position: static; box-shadow: none; padding-left: 16px; overflow-wrap: anywhere; }
   #conversion-modal td:first-child { background: none; }
   #conversion-modal th:nth-child(5), #conversion-modal td:nth-child(5) { padding-right: 16px; }
-  #conversion-modal td .cv-desk, #conversion-modal th .cv-desk { display: none; }
-  #conversion-modal td .cv-pair, #conversion-modal th .cv-pair { display: inline; white-space: nowrap; }
-  #conversion-modal td .cv-sub { display: block; font-size: var(--fs-1); line-height: var(--lh-1); font-weight: 500; color: var(--ink-3); white-space: nowrap; }
-  #conversion-modal td .cv-sub .cv-delta { font-size: var(--fs-1); }
+
+  
   #conversion-modal .family-pill { display: none; }
   #conversion-modal td[colspan] { display: table-cell; }
 }

@@ -58,13 +58,17 @@ const check = (n, ok, v) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (v !== 
       check('desktop slides: a lead and two tiles stacked beside it', t[0].w > t[1].w * 1.5 && t[1].x > t[0].x && Math.abs(t[1].x - t[2].x) < 2 && t[2].y > t[1].y,
         t.map(r => Math.round(r.x) + ',' + Math.round(r.y) + ' ' + Math.round(r.w)).join('; '));
     }
-    // Why opens a sheet, the slide itself opens its deck.
-    await page.locator('.insight-slide[data-archetype]').first().getByRole('button', { name: /^Why/ }).first().click();
-    await page.waitForTimeout(500);
-    const sheets = await page.locator('dialog[open]:visible, [role="dialog"]:visible').count();
-    check(label + ' Why opens the sheet', sheets > 0, sheets);
-    if (sheets) { await page.keyboard.press('Escape'); await page.waitForTimeout(400); }
-    else await page.goto(base + '/', { waitUntil: 'networkidle' });
+    // Why shows the reasons, the slide itself opens its deck. The reasons stand on the back of the card, not in a sheet:
+    // main.js, insights: "The whole scene opens the deck; Why turns the card, Back or a tap on the back turns it again." One press and one Back, as with a sheet.
+    const lead = page.locator('.insight-slide[data-archetype]').first(), back = lead.locator('.insight-face-back');
+    await lead.getByRole('button', { name: /^Why/ }).first().click();
+    await page.waitForFunction(() => { const s = document.querySelector('.insight-slide[data-archetype]'), b = s.querySelector('.insight-face-back'); return s.classList.contains('is-flipped') && !b.inert && !s.querySelector('.insight-slide-inner').getAnimations().length; }, null, { timeout: 5000 }).catch(() => {});
+    await page.waitForTimeout(300);
+    const why = await back.evaluate(b => ({ inert: b.inert, facts: b.querySelectorAll('.ic-fact dd').length, seen: (r => { const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!at && b.contains(at); })(b.querySelector('.ic-facts').getBoundingClientRect()) }));
+    check(label + ' Why shows its reasons', !why.inert && why.facts >= 1 && why.seen, JSON.stringify(why));
+    await page.goBack(); await page.waitForTimeout(700);
+    check(label + ' one Back puts the reasons away', new URL(page.url()).pathname === '/' && await back.evaluate(b => b.inert), page.url().replace(base, ''));
+    await page.goto(base + '/', { waitUntil: 'networkidle' });
     await page.waitForSelector('.insight-slide[data-archetype]', { timeout: 30000 });
     await page.locator('.insight-slide[data-archetype]').first().click({ position: { x: 24, y: 24 } });
     const opened = await page.waitForURL(/\/decks\//, { timeout: 8000 }).then(() => true, () => false);
@@ -101,18 +105,23 @@ const check = (n, ok, v) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (v !== 
       await page.locator('details.matrix-deck summary .md-bw').nth(0).click();
       await page.waitForFunction(() => !document.querySelector('details.matrix-deck[open]'));
       await page.click('details.matrix-deck summary');
-      const rows = await page.$$eval('details.matrix-deck[open] a.signal-row', e => e.length);
-      const bad = await page.$$eval('details.matrix-deck a.signal-row .signal-meta span:first-child', e => e.filter(x => parseInt(x.textContent) < 5).length);
+      const rows = await page.$$eval('details.matrix-deck[open] a.mm-row', e => e.length);
+      const counts = await page.$$eval('details.matrix-deck a.mm-row .item-desc', e => e.map(x => parseInt(x.textContent.replace(/,/g, ''), 10)));
+      const bad = counts.filter(n => !(n >= 5)).length;
       check('open deck shows 1 to 8 rows', rows >= 1 && rows <= 8, rows);
-      check('no row under 5 games', bad === 0, bad);
+      check('no row under 5 games', counts.length > 0 && bad === 0, bad + ' of ' + counts.length);
       await page.click('details.matrix-deck[open] summary');
       await page.waitForFunction(() => !document.querySelector('details.matrix-deck[open]')); // closes in 200 ms
     } else {
       // Thin cells are dashed, and their text still reads at 4.5 to 1.
       await page.locator('#matchup-matrix-section').scrollIntoViewIfNeeded();
       await page.waitForSelector('#matchup-matrix .matrix-cell', { timeout: 30000 });
+      if (!await page.locator('#matchup-matrix .matrix-cell--thin').count()) { // Masters has games enough everywhere: a smaller division shows them
+        await page.goto(base + '/?division=juniors', { waitUntil: 'networkidle' });
+        await page.locator('#matchup-matrix-section').scrollIntoViewIfNeeded(); await page.waitForSelector('#matchup-matrix .matrix-cell--thin', { timeout: 30000 }).catch(() => {}); await page.waitForTimeout(900);
+      }
       const thin = await page.$$eval('#matchup-matrix .matrix-cell--thin', cells => {
-        const rgb = v => { const m = (v.match(/[\d.]+/g) || []).map(Number); return m.length < 3 ? null : { c: m.slice(0, 3), a: m.length > 3 ? m[3] : 1 }; };
+        const rgb = v => { const x = (window.__ck = window.__ck || Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true })); x.clearRect(0, 0, 1, 1); x.fillStyle = v; x.fillRect(0, 0, 1, 1); const d = x.getImageData(0, 0, 1, 1).data; return { c: [d[0], d[1], d[2]], a: d[3] / 255 }; }; // any colour space: the page writes oklch and color-mix too
         const mix = (top, under) => top.c.map((v, i) => v * top.a + under[i] * (1 - top.a));
         const lum = c => c.map(v => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
         let dashed = 0, worst = 21;
@@ -132,12 +141,14 @@ const check = (n, ok, v) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (v !== 
         });
         return { n: cells.length, dashed, worst: Math.round(worst * 100) / 100 };
       });
-      check('desktop thin cells dashed', thin.dashed === thin.n, thin.dashed + ' of ' + thin.n);
+      check('desktop thin cells dashed', thin.n > 0 && thin.dashed === thin.n, thin.dashed + ' of ' + thin.n);
       check('desktop thin cells: text 4.5 to 1', !thin.n || thin.worst >= 4.5, thin.worst);
       // The cut cells stand in the Top 10 fold.
       await page.locator('#archetype-details > summary').click();
-      await page.waitForSelector('#archetype-table tbody tr td.col-cut', { timeout: 30000 });
-      const cut = await page.$$eval('#archetype-details #archetype-table tbody tr td.col-cut', e => e.length);
+      // Rows with numbers under one head, not table cells: the column is found by its head.
+      await page.waitForSelector('#archetype-rows .view-row .view-num', { timeout: 30000 });
+      const cut = await page.evaluate(() => { const at = [...document.querySelectorAll('#archetype-table thead th')].findIndex(x => /^Top 32/.test(x.textContent.trim())) - 1;
+        return [...document.querySelectorAll('#archetype-details #archetype-rows .view-row')].filter(r => { const c = r.querySelectorAll('.view-num')[at]; return c && c.checkVisibility() && /^\d+\.\d\dx$|^\d+ places?$/.test(c.textContent.trim()); }).length; });
       check('Top 10 fold has cut cells on ten rows', cut === 10, cut);
     }
   }
@@ -148,7 +159,9 @@ const check = (n, ok, v) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (v !== 
   await one.evaluate(() => { const f = document.getElementById('numbers-fold'); if (f) f.open = true; });
   const line = await one.evaluate(() => { const move = document.getElementById('field-move'), sum = document.querySelector('#amm-details > summary');
     return { where: (/\([^)]*\)/.exec(document.querySelector('.unknown-note-text').textContent) || [''])[0],
-      move: move && move.textContent, moved: !move || !move.textContent.trim() || !!move.closest('#numbers-fold'),
+      // The fold writes the line as one of its rows (index.html, "They are read from the lines the page already fills"); its source is not on the screen.
+      move: move && move.textContent, moved: !move || !move.textContent.trim() || !!move.closest('#numbers-fold') ||
+        [...document.querySelectorAll('#numbers-fold dd')].some(d => d.checkVisibility() && d.textContent.trim() === move.textContent.replace(/\s+/g, ' ').trim()) && !(move.checkVisibility() && move.getBoundingClientRect().width > 1),
       way: !!document.querySelector('#numbers-fold a[href^="/decks/Unknown"]'), tech: sum ? sum.innerText : '' }; });
   check('closed tech card says what it is and a line', /^Tech card check: .+\n.+/.test(line.tech), line.tech.replace(/\n/g, ' / '));
   check('the move line stands in The numbers', line.moved);
@@ -201,4 +214,4 @@ const check = (n, ok, v) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (v !== 
   check('no page errors', errors.length === 0, errors.join('|'));
   await browser.close();
   process.exit(failures ? 1 : 0);
-})();
+})().catch(e => { console.error(e); process.exit(1); });

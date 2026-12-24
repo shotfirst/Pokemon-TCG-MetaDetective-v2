@@ -23,7 +23,7 @@
 
 /* ---------- 1 Press, hover, focus ----------
    `scale` is its own property, so a control that is placed with transform keeps its place. */
-a, button, summary, select, label, [role=button], .cmp-row, .deck-row, .core-row, .flex-row, .bar-row, .cv-row, .signal-row, .card-row, .bd-cell { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+a, button, summary, select, label, [role=button], .deck-row, .core-row, .flex-row, .bar-row, .cv-row, .signal-row, .card-row, .bd-cell { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 
 body :is(.btn, .chip, .scope-btn, .scope-chip, .pin-btn, .verdict-tile, .featured-tile, .core-row, .player-jump, .insight-open, .ic-flip, .ic-unflip, .field-all, .deck-nav-card, .navlink, .longtail-btn, .help-btn, .div-toggle-pill, .tm-trigger, .quiz-cta, .quiz-option, .finder-field, .finder-all, .deck-pick--detail, .beside, .callout-card, .matrix-cell, .mx-rowbtn, .toast-btn, .div-tab, .seg-btn, .dvh-chip, .run-cell, .gallery-thumb, .mx-colbtn):not(:disabled):active { scale: .97; opacity: 1; transition-duration: var(--t-press); }
 body :is(.iconbtn, .mobile-nav-item, .topbar-gear, .brand-link, .sheet-close, .sheet-back, .qr-modal-close, .cards-link, .m-sort, .row-expand, .dot, .qr-alt-link, .btn-link, .sheet-links a, .back-link, .bd-btn, .bd-link, .mx-line-opp, .decks-mine-sort, .cs-open, .ln-jump, .cmp-chev, .pin-invite, .sbs-list, .topbar-find, .follow-star, .player-follow):not(:disabled, [aria-disabled="true"]):active { scale: .92; opacity: .8; transition-duration: var(--t-press); }
@@ -32,7 +32,7 @@ body :is(.bar-row, .cv-row, .signal-row, .cmp-row, .deck-row, .version-row, .pic
 body :is(#decks-table, #compare-table, #players-table, #rounds-table, #matchup-table, #archetype-table, #archetype-modal-table, #conversion-modal-table) tbody tr > td { transition: background-color var(--t-fast) var(--e-out); }
 body :is(.bar-row, .cv-row, .signal-row, .cmp-row, .deck-row, .version-row, .picker-row, .cmp-gaprow, .wins-line, .ver-row, .bd-cell, .card-row[role=button], .flex-row, .division-cell, .unknown-note, .sbs-card, .br-opp, .finder-row, .win-go, .win-p, .person-open, .also-row, .br-row > summary, .matrix-deck > summary, .callouts-summary, .archetype-summary, .amm-summary, .qr-answers-summary, .compare-help > summary, #main summary):active,
 body :is(#decks-table, #compare-table, #players-table, #rounds-table, #matchup-table, #archetype-table, #archetype-modal-table, #conversion-modal-table) tbody tr:not(.no-hover, .deck-row-detail):active > td { background-color: var(--press) !important; transition-duration: 0ms; }
-a:not([class]):active, .archetype-link:active, .player-link:active, .mrow-player:active, .mrow-deck a:active, .cv-link:active, .cmp-open:active, .footer a:active { color: var(--blue-700); text-decoration: underline; }
+a:not([class]):active, .archetype-link:active, .player-link:active, .mrow-player:active, .mrow-deck a:active, .footer a:active { color: var(--blue-700); text-decoration: underline; }
 
 /* The row that leads away stays lit until the next page is there. */
 body :is(.bar-row, .cv-row, .signal-row, .cmp-row, .core-row, .featured-tile, .callout-card, .deck-nav-card, .ver-row, .dvh-chip).is-going, body tr.is-going > td { background-color: var(--press) !important; }
@@ -42,7 +42,7 @@ body :is(button, .btn, select, input):disabled { cursor: default; }
 
 @media (hover: hover) {
   body :is(#decks-table, #compare-table, #players-table, #rounds-table, #matchup-table, #archetype-table, #archetype-modal-table, #conversion-modal-table) tbody tr:not(.no-hover, .deck-row-detail):hover > td { background-color: var(--hover); }
-  body .player-jump:hover, body .div-toggle-pill:hover, body .featured-tile:hover { background-color: var(--hover); border-color: var(--blue-300); }
+  body .div-toggle-pill:hover, body .featured-tile:hover { background-color: var(--hover); border-color: var(--blue-300); }
 
   body .featured-tile:hover { box-shadow: 0 0 0 1px var(--blue-300); }
   body :is(th.sortable-th, th[data-sort]):hover { color: var(--ink); box-shadow: var(--ring-sel); }
@@ -70,14 +70,14 @@ body select:not(:disabled):active { border-color: var(--blue-600); }
 .has-thumb.is-ready::before { transition: transform var(--t-base) var(--e-out), width var(--t-base) var(--e-out); }
 
 /* ---------- 3 Expand: the height is animated by motion.js; chevrons turn with it ---------- */
-.row-expand svg, details > summary::after, details > summary .chev { transition: transform var(--t-move) var(--e-move); }
+details > summary::after, details > summary .chev { transition: transform var(--t-move) var(--e-move); }
 
 /* ---------- 4 Popups: how they come and go. Their shape is in system.css part 6 ----------
    In from where they live, 200 to 280 ms; out the same way, 160 ms (motion.js, leave). */
 .sheet.is-open, .scope-sheet.is-open { animation: m-up var(--t-move) var(--e-out); }
 .sheet-backdrop:not([hidden]), .scope-sheet-backdrop:not([hidden]), .modal:not(.hidden) > .modal-backdrop, .qr-modal:not([hidden]) > .qr-modal-backdrop { animation: m-fade var(--t-base) linear; }
 .modal:not(.hidden) > .modal-panel, .qr-modal:not([hidden]) > .qr-modal-card { animation: m-up var(--t-move) var(--e-out); }
-.tm-popover:not([hidden]), .deck-hover:not([hidden]), .ds-pop:not([hidden]) { transform-origin: 0 0; animation: m-drop var(--t-fast) var(--e-out); }
+.tm-popover:not([hidden]), .deck-hover:not([hidden]) { transform-origin: 0 0; animation: m-drop var(--t-fast) var(--e-out); }
 #md-tip:not([hidden]) { animation: m-fade var(--t-fast) linear; }
 @media (min-width: 1024px) {
   .sheet.is-open { animation-name: m-right; }
@@ -108,7 +108,7 @@ body select:not(:disabled):active { border-color: var(--blue-600); }
 #m-bar.is-on { opacity: 1; transform: scaleX(.85); transition: transform 6s cubic-bezier(.1,.7,.2,1) 150ms, opacity 1ms linear 150ms; }
 
 /* ---------- 6 to 8 Numbers, bars and lists move in motion.js. Digits must not jiggle ---------- */
-.bar-share, .bar-wr, .cv-pct, .cv-wr, .wr-main, .cut-main, .cmp-num, .cmp-gap, .verdict-tile, .division-cell, .stat-tile-val, .signal-rate { font-variant-numeric: tabular-nums; }
+.bar-share, .bar-wr, .wr-main, .verdict-tile, .division-cell, .signal-rate { font-variant-numeric: tabular-nums; }
 
 /* ---------- 9 Load to content: a picture fades in the first time only ---------- */
 img.m-seen, img.m-seen.loaded { opacity: 1 !important; transition: none !important; }

@@ -107,8 +107,8 @@ h1:is(.t-heading, .page-title), body[data-page] .hero h1.page-title { font-size:
 .pg { width: 100%; box-sizing: border-box; padding-inline: var(--edge); }
 .mod { margin: var(--gap-mod) 0 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; min-width: 0; }   /* a module is a section of the page, never a card */
 .mod--first { margin-top: 0; }
-.mod--after-scene { margin-top: var(--gap-strip); }
-.mod > .t-heading + *, .mod-body { margin-top: var(--gap-head); }
+
+.mod > .t-heading + * { margin-top: var(--gap-head); }
 .mod-line { margin: var(--s-1) 0 0; }                               /* the one Label line under a heading */
 .sib > * + * { margin-top: var(--gap-sib); }
 .bleed { margin-inline: calc(-1 * var(--edge)); }                  /* full bleed inside .pg */
@@ -117,7 +117,7 @@ h1:is(.t-heading, .page-title), body[data-page] .hero h1.page-title { font-size:
 @media (min-width: 1024px) {
   .pg { max-width: calc(var(--content) + 2 * var(--edge)); margin-inline: auto; }
   .g12 { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--gutter); align-items: start; }
-  .g12 > .c12 { grid-column: span 12; } .g12 > .c8 { grid-column: span 8; } .g12 > .c7 { grid-column: span 7; } .g12 > .c6 { grid-column: span 6; } .g12 > .c5 { grid-column: span 5; } .g12 > .c4 { grid-column: span 4; }
+   .g12 > .c8 { grid-column: span 8; } .g12 > .c6 { grid-column: span 6; } .g12 > .c4 { grid-column: span 4; }
   .g12 > .mod { margin-top: 0; }
   .g12.mod > .mod, .g12 > .mod { margin-top: 0; }
 }
@@ -157,7 +157,8 @@ h1:is(.t-heading, .page-title), body[data-page] .hero h1.page-title { font-size:
    page margin inside, so the picture stands on the page's one left edge (20) and the name on the second (100 for M, 132 for L).
    What says "press me" is the chevron at the right end (down: opens in place; right: goes on). Results that do not open: .rows--flat. */
 .rows { --rows-out: var(--edge); display: flex; flex-direction: column; list-style: none; margin: 0 calc(-1 * var(--edge)); padding: 0; border-radius: 0; background: var(--color-bg-primary); box-shadow: inset 0 1px 0 var(--hair), inset 0 -1px 0 var(--hair); }
-@media (min-width: 1024px) { .rows { --rows-out: 0px; margin-inline: 0; background: none; } .rows:not(.rows--flat) .item:hover { box-shadow: -16px 0 0 var(--color-bg-primary_hover), 16px 0 0 var(--color-bg-primary_hover); } }
+@media (min-width: 1024px) { .rows { --rows-out: 0px; margin-inline: 0; background: none; } }
+@media (min-width: 1024px) and (hover: hover) { .rows:not(.rows--flat) .item:hover { box-shadow: -16px 0 0 var(--color-bg-primary_hover), 16px 0 0 var(--color-bg-primary_hover); } }
 .mod > .t-heading + .rows, .mod > .mod-line + .rows { margin-top: var(--gap-head); }
 .rows > li { margin: 0; padding: 0; border: 0; list-style: none; }
 .rows > li + li, .rows > .item + .item, .rows > details + details { border-top: 1px solid var(--hair); }
@@ -295,7 +296,7 @@ details[open] > .item .row-chev { transform: rotate(180deg); }
    <div class="rows folds"> <details class="fold"><summary class="item"> [.item-media.fold-ic] .item-content(.item-title .item-description) .item-actions(.row-chev) </summary> <div class="fold-body">…</div></details> </div> */
 .fold { --row-h: var(--row-m); --art-w: 0px; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
 .folds > * + * { border-top: 1px solid var(--hair); }
-.fold-ic { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: var(--r-pic); background: var(--color-bg-secondary); box-shadow: inset 0 0 0 1px var(--color-border-secondary); color: var(--grey); overflow: hidden; }
+
 .fold > .item .item-content { gap: 0; } .fold > .item :is(.item-desc, .item-description) { margin-top: 0; }
 .fold-body { padding: 0 var(--rows-out, 0px) var(--s-4); }
 @media (prefers-reduced-motion: no-preference) { .fold[open] > .fold-body { animation: fold-in var(--t-fast) var(--e-out) 60ms both; } }
@@ -331,7 +332,7 @@ details[open] > .item .row-chev { transform: rotate(180deg); }
 
 /* ---------- A finger needs 44 (WCAG 2.5.5, Apple HIG): on the phone every kit control that is lower than that grows; the kit's look stays ---------- */
 @media (max-width: 767px) {
-  :root .ds-tabs > .ds-tab { min-height: 44px; align-items: center; padding-block: 2px 0; }   /* .tab has its one spec in the kit (parts/96-ranks.mjs) */
+     /* .tab has its one spec in the kit (parts/96-ranks.mjs) */
   :root :is(select.select, input.input, .select-trigger, .input-wrap) { min-height: 44px; }
   :root .btn-icon, :root .iconbtn { min-width: 44px; }
 }

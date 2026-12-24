@@ -98,7 +98,6 @@
 .best-opplink { display: inline-flex; align-items: center; min-height: var(--h-md); color: var(--ink); } .best-opplink:hover { color: var(--act); }
 .best-round .best-rate { color: var(--ink); font-weight: var(--w-strong); font-size: var(--fs-2); } .best-round .best-rate.is-thin { color: var(--ink-3); font-weight: var(--w-text); }
 
-
 /* Large text on a phone: the lists keep their numbers apart, what the others run steps out. */
 @container (max-width: 17.5rem) { .best-table { --bcol: 2.25rem; --brest: 0px; } .best-table .best-rest { display: none !important; } }
 @container (min-width: 480px) {
@@ -124,19 +123,19 @@
    starts beside them, right under the headline. */
 @media (min-width: 1280px) {
   .best[data-deck] { --side: calc((100% + 2 * var(--pad) + var(--gut)) / 3 - var(--gut) - var(--pad)); }
-  .best[data-deck] .best-controls { margin-right: calc(var(--side) + var(--gut)); flex-wrap: nowrap; } .best[data-deck] .best-modes { flex: 0 0 auto; }
+  
   .best[data-deck] .best-side { margin-top: calc(-1 * (var(--h-md) + var(--s-3))); }
 }
 @media (min-width: 641px) and (max-width: 1023px) { .best-runlist { column-count: 2; column-gap: var(--s-6); } .best-round { break-inside: avoid; } }
 @media (max-width: 640px) {
   .best[data-page="top"] .best-size { flex: 1 0 100%; } .best[data-page="top"] .best-size .seg-btn { flex: 1 1 0; }
-  .best-size .seg-btn { min-width: 0; } .best-controls > .best-event { padding-left: 10px; padding-right: 30px; background-position: right 8px center; }
+  .best-size .seg-btn { min-width: 0; }
   .best-table .best-rec { display: none; }
   .best-table--wide { --bcol: 28px; --brest: 0px; } .best-table--wide .best-rest { display: none !important; }
   .best-table--wide .best-col .sbs-place { font-size: var(--fs-1); letter-spacing: -.04em; }
   .best-same { min-height: var(--h-lg); }
   .best-names { margin: 0 0 var(--s-2); font-size: var(--fs-1); line-height: var(--lh-1); color: var(--ink-2); } .best-names > span { white-space: nowrap; }
-  .best-head { gap: var(--s-2); margin-bottom: var(--s-2); } .best-split { gap: var(--s-2); }
+   .best-split { gap: var(--s-2); }
   .best-side { gap: var(--s-2); }
 }
 /* Phone: after the matchups, before "Start your list": one reviews lists, then builds. */

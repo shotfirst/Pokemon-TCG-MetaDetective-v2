@@ -223,7 +223,7 @@ class HeadlineTests(unittest.TestCase):
         self.assertIn("with 2 or more", headline_version([{"card_name": "X", "delta_wr": 3, "clear": True, "with_players": 50,
                                                            "without_players": 40, "split_kind": "B",
                                                            "with_wr": 55.0, "without_wr": 52.0}]))
-        self.assertIn("No clear difference", headline_version([{"card_name": "X", "delta_wr": 9.0}]))
+        self.assertIn("No version is clearly better", headline_version([{"card_name": "X", "delta_wr": 9.0}]))
 
     def test_lists_sparse_none(self):
         from .deck_signals import headline_lists

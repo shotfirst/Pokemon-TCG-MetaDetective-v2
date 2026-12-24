@@ -30,7 +30,6 @@ body[data-page="dashboard"] #dash-folds a.item { --row-h: var(--row-m); }
 body[data-page="dashboard"] #dash-folds .fold-body > .see-all { margin-top: var(--s-4); }
 body[data-page="dashboard"] #dash-folds .table-wrap { padding: 0; overflow-x: auto; }
 body[data-page="dashboard"] #dash-folds .numbers { padding: 0; }
-body[data-page="dashboard"] #dash-folds .amm-section-head { margin: 0 0 var(--s-4); padding: 0; }
 
 /* the map itself is drawn by charts.js and dressed by pages/r5.css */
 body[data-page="dashboard"] #meta-scatter { position: relative; }

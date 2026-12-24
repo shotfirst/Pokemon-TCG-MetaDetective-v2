@@ -22,7 +22,7 @@
 /* ---------- The deck head: one object. Scene, 16, facts, 16, its foot. ---------- */
 .ref-head { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; margin: 0; }
 /* 1 The scene: ground level, nothing on it is pressed. The art stays clear to 62% of the height; only under the words it sinks into the deck's own deep colour. */
-.ref-scene { position: relative; isolation: isolate; display: flex; flex-direction: column; justify-content: flex-end; min-height: 340px; margin: 0; padding: 0 0 20px; color: #fff; --art-up: 0px; --art-down: 0px; }
+.ref-scene { position: relative; isolation: isolate; display: flex; flex-direction: column; justify-content: flex-end; min-height: 312px; margin: 0; padding: 0 0 20px; color: #fff; --art-up: 0px; --art-down: 0px; }
 .ref-scene .art-scene--bleed { --ground: hsl(var(--deck-h) max(var(--deck-s), 62%) 20%); background: var(--ground); }   /* the deck's own hue stands on the scene element art.js fills */
 .ref-scene .art-scene--bleed::after, .ref-scene .art-scene-glow { display: none; }
 .ref-scene .art-scene--bleed .art-scene-img { -webkit-mask-image: none; mask-image: none; --w: max(118cqw, calc(100cqh / ((.475 - var(--ft, .115)) * 1.395))); left: clamp(calc(100cqw - var(--w) * .945), calc(50cqw - var(--w) * var(--fx, .5)), calc(var(--w) * -.055)); top: clamp(calc(100cqh - var(--w) * .6626), calc(30cqh - var(--w) * 1.395 * var(--fy, .28)), calc(var(--w) * -1.395 * var(--ft, .115))); }   /* the face: art.css, section K */
@@ -33,6 +33,7 @@
 .ref-scene .disambig { margin: 0; color: #fff; font-size: var(--fs-1); line-height: var(--lh-1); }
 .ref-answer { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; margin: 0; color: #fff; }
 .ref-num { font-size: var(--fs-6); line-height: var(--lh-6); font-weight: 700; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.ref-num.is-record { font-size: calc(var(--fs-6) * .75); white-space: nowrap; }
 .ref-num-lab { font-size: var(--fs-2); line-height: var(--lh-2); font-weight: 400; }
 .ref-scene-cards { display: none; }
 
@@ -48,9 +49,8 @@
 .ref-best-line .da-whose { color: var(--ink); }
 .ref-actions .pin-on, .ref-actions [aria-pressed="true"] .pin-off { display: none; } .ref-actions [aria-pressed="true"] .pin-on { display: block; }
 /* A fold in place: the chevron points down and turns up. */
-.ref-chev { flex: none; transition: transform var(--t-base, 200ms) var(--e-out); } [aria-expanded="true"] .ref-chev { transform: rotate(180deg); }
+
 :root .ref-fold-btn { display: flex; width: 100%; cursor: pointer; text-align: left; } :root .ref-fold-btn .item-actions { margin-left: auto; }
-@media (prefers-reduced-motion: reduce) { .ref-chev { transition: none; } }
 
 /* ---------- Modules: a section on the page, not a card ---------- */
 .ref-mod { margin: 0; }
@@ -62,8 +62,6 @@
 .ref-mod .card-head { display: block; margin: 0 0 var(--gap-h); padding: 0; min-height: 0; }
 .ref-mod .section-title { margin: 0; }
 .ref-mod .section-title .headline { display: block; margin: 0; color: var(--ink); font-size: var(--fs-4); line-height: var(--lh-4); font-weight: 700; letter-spacing: -.01em; max-width: 640px; }
-.ref-h-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 0 0 var(--gap-h); } .ref-h-row .ref-h { margin: 0; }
-:root .ref-way { margin-top: 16px; }
 
 /* ---------- 4 Your rounds ---------- */
 #rounds-strip { margin: 0; padding: 0; border: 0; background: none; }
@@ -78,12 +76,11 @@
 #rounds-strip .rounds-key li { display: inline-flex; align-items: center; gap: 6px; margin: 0; padding: 0; font-size: inherit; }
 #rounds-strip .rounds-key b { color: var(--ink); font-weight: 700; font-size: inherit; }
 #rounds-strip .rounds-key li.rounds-unit { display: none; }
-#rounds-strip:not(.is-open) .rounds-key li:nth-child(n+5), #rounds-strip:not(.is-open) .wins-line, #rounds-strip:not(.is-open) .art-shelf-box, #rounds-strip:not(.is-open) .ref-rounds-sheet { display: none; }
+#rounds-strip:not(.is-open) .rounds-key li:nth-child(n+5), #rounds-strip:not(.is-open) .wins-line, #rounds-strip:not(.is-open) .art-shelf-box { display: none; }
 #rounds-strip.is-open .wins-line { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; min-height: var(--row); margin: 16px 0 0; padding: 0; border: 0; border-top: 1px solid var(--line); background: none; color: var(--ink); font-size: var(--fs-2); line-height: var(--lh-2); font-weight: 400; text-align: left; }
 #rounds-strip.is-open .art-shelf-box { margin: 24px 0 0; }
 #rounds-strip .art-shelf-note { margin: 16px 0 0; color: var(--ink-3); font-size: var(--fs-1); line-height: var(--lh-1); }
 #rounds-strip .art-stand-name { font-size: var(--fs-1); line-height: var(--lh-1); font-weight: 400; } #rounds-strip .art-stand-rate { font-size: var(--fs-1); line-height: var(--lh-1); font-weight: 700; }
-.ref-rounds-sheet { margin-top: 16px; }
 
 /* ---------- 6 The list: one object. The wall (controls.css .wall, .qty-badge), the count with Fill on it, its actions in its own footer ---------- */
 #build-section .core-head, #build-section .core-coverage { display: none; }
@@ -98,9 +95,9 @@ main:not(.view-edit) #build-section:not(.is-all) .core-grid > .wall-h ~ .wall-h,
 #build-section .wall > .wall-h { color: var(--ink-3); font-size: var(--fs-1); line-height: var(--lh-1); font-weight: 400; }
 
 /* ---------- 7 Best lists: the group of five as objects (list.css, js/list.js). The comparison table opens under the group. ---------- */
-#best-lists .best-head { display: block; margin: 0 0 var(--gap-h); padding: 0; }
+
 #best-lists .best-title { margin: 0; }
-#best-lists .best-controls { display: block; margin: 16px 0 0; }
+
 #best-lists .best-event { width: 100%; }
 #best-lists:not(.is-comparing) :is(.best-size, .best-modes, .best-main) { display: none !important; }
 #best-lists.is-comparing :is(.best-size, .best-modes) { margin-top: 12px; }
@@ -120,6 +117,6 @@ main:not(.view-edit) #build-section:not(.is-all) .core-grid > .wall-h ~ .wall-h,
   /* wide: the face at 72 of 100; the picture runs out softly at both sides, and under the words the ground covers it by 75 to 90 percent */
   .ref-scene .art-scene--bleed .art-scene-img { --w: calc(112cqh / ((.475 - var(--ft, .115)) * 1.395)); left: clamp(calc(50cqw - var(--w) * .3), calc(70cqw - var(--w) * var(--fx, .5)), calc(100cqw - var(--w) * .8)); top: clamp(calc(100cqh - var(--w) * .6626), calc(40cqh - var(--w) * 1.395 * var(--fy, .28)), calc(var(--w) * -1.395 * var(--ft, .115))); --side: linear-gradient(90deg, transparent 6%, rgb(0 0 0 / .1) 12%, rgb(0 0 0 / .45) 22%, #000 34%, #000 80%, transparent 94%); -webkit-mask-image: var(--side); mask-image: var(--side); }
   .ref-scene-say { max-width: 588px; gap: 8px; }
-  :root .ref-way, :root #ref-wall-more { display: inline-flex; width: auto; min-width: 282px; justify-self: start; }
-  #ref-rounds-more, #ref-build, #ref-compare { max-width: 792px; }
+  :root #ref-wall-more { display: inline-flex; width: auto; min-width: 282px; justify-self: start; }
+  #ref-rounds-more, #ref-build { max-width: 792px; }
 }

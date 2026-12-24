@@ -9,7 +9,7 @@ button, input, select, textarea { font-family: inherit; }
 
 main:focus-visible { box-shadow: none; }
 
-.data-table .numeric, .signal-rate, .stat-tile-val { font-variant-numeric: tabular-nums; }
+.data-table .numeric, .signal-rate { font-variant-numeric: tabular-nums; }
 .skip-link { position: absolute; left: 12px; top: -60px; z-index: 400; background: var(--ink); color: var(--on-dark); padding: 10px 16px; border-radius: var(--r-ctl); font-weight: 600; }
 .skip-link:focus { top: 8px; color: var(--on-dark); }
 body.layer-open { overflow: hidden; }
@@ -53,7 +53,7 @@ body.layer-open { overflow: hidden; }
 .is-stale { opacity: 0.35; transition: opacity 120ms ease-out; pointer-events: none; }
 
 /* ---------- One match row, everywhere ---------- */
-.mrow-list { list-style: none; margin: 0; padding: 0; }
+
 .mrow { display: grid; grid-template-columns: minmax(0,1fr) 64px minmax(0,1fr); column-gap: 8px; align-items: center; padding: 8px 0 6px; border-bottom: 1px solid var(--line); }
 .mrow-side { min-width: 0; display: flex; flex-direction: column; }
 a.mrow-side { justify-content: center; min-height: 44px; margin: -4px 0; color: inherit; text-decoration: none; }
@@ -63,10 +63,6 @@ a.mrow-side { justify-content: center; min-height: 44px; margin: -4px 0; color: 
 .mrow-side.is-winner .mrow-player { color: var(--ink); font-weight: 700; }
 .mrow-deck { font-size: var(--fs-1); line-height: var(--lh-1); color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mrow-deck a { color: var(--ink-2); }
-.mrow-res { justify-self: center; }
-
-.mrow-res--none { background: var(--card); box-shadow: inset 0 0 0 1px var(--line-2); color: var(--ink-2); font-weight: 600; font-size: var(--fs-1); padding: 2px 5px; }
-.mrow-meta { grid-column: 1 / -1; font-size: var(--fs-1); line-height: var(--lh-1); color: var(--ink-3); text-align: center; }
 
 /* ---------- The scope sheet of a phone: division and day stand still, the events scroll ---------- */
 .scope-sheet { height: 85vh; height: 85dvh; }
@@ -102,7 +98,6 @@ a.mrow-side { justify-content: center; min-height: 44px; margin: -4px 0; color: 
 .pair-h { margin: var(--s-4) 0 var(--s-1); font-size: var(--fs-2); line-height: var(--lh-2); font-weight: var(--w-head); color: var(--ink); }
 .pair-sheet #pair-more { padding: var(--s-3) 0 0; } .pair-sheet #pair-more .btn { width: 100%; }
 
-
 .trend-up, .trend-down { color: var(--move); }
 
 /* A table wider than its card says so with a soft edge. */
@@ -110,7 +105,7 @@ a.mrow-side { justify-content: center; min-height: 44px; margin: -4px 0; color: 
   .decks-list-wrap:not(.is-fit), #compare-card > .table-wrap:not(.is-fit) {
     background: linear-gradient(to right, var(--g-0) 40%, transparent) 0 0 / 40px 100% no-repeat local, linear-gradient(to left, var(--g-0) 40%, transparent) 100% 0 / 40px 100% no-repeat local,
       linear-gradient(to left, var(--k-2), transparent) 100% 0 / 18px 100% no-repeat scroll; /* ds-ok: more to the side */ }
-  .decks-list-wrap:not(.is-fit) #decks-table td, #compare-card > .table-wrap:not(.is-fit) #compare-table td:not(.archetype-col):not(.cell-use) { background-color: transparent; }
+  .decks-list-wrap:not(.is-fit) #decks-table td { background-color: transparent; }
 }
 /* ---------- Card sheet: picture, name, how it is played ---------- */
 /* Wave 2, P7. Hover preview on wide screens: the whole card of the art system (.card-pic), lifted to level 2 with its glow, fixed beside
@@ -148,7 +143,6 @@ a.mrow-side { justify-content: center; min-height: 44px; margin: -4px 0; color: 
 /* ---------- Card lists: names in the page font, set codes stay mono ---------- */
 .card-row, .gallery-thumb .qty-badge, .qr-modal-pre { font-family: var(--sans); font-variant-numeric: tabular-nums; }
 
-
 /* Words for screen readers only. */
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
@@ -161,7 +155,7 @@ a.mrow-side { justify-content: center; min-height: 44px; margin: -4px 0; color: 
 .mine-seg--guess { color: var(--g-400); background: var(--hatch); }
 
 /* ---------- Nothing to read is under 12 px (capitals in small chips may be 11) ---------- */
-.div-tab .div-count, .family-pill.sm, .deck-name .family-pill, .band-chip, .stat-card .muted, code { font-size: var(--fs-1); }
+.div-tab .div-count, .family-pill.sm, .deck-name .family-pill, .band-chip, code { font-size: var(--fs-1); }
 
 /* ---------- One page head on phones: the same size, the same place on every tab ---------- */
 @media (max-width: 640px) {
@@ -176,7 +170,7 @@ a.mrow-side { justify-content: center; min-height: 44px; margin: -4px 0; color: 
 .ma-who-deck { color: inherit; }
 .deck-jump:hover, a.md-name:hover, .mx-rowlink:hover .matrix-row-text, .mx-collink:hover .mx-colname { text-decoration: underline; text-underline-offset: 2px; }
 .deck-jump:focus-visible { outline: 2px solid var(--primary-dark); outline-offset: 2px; }
-a.md-name, a.md-art, a.amm-deck, a.cmp-ans-deck, a.mx-rowlink, a.mx-collink { color: inherit; text-decoration: none; }
+a.md-name, a.md-art, a.amm-deck, a.mx-rowlink, a.mx-collink { color: inherit; text-decoration: none; }
 a.md-art { display: flex; flex: 0 0 auto; }
 a.md-name { align-self: flex-start; max-width: 100%; }
 /* The two quiet list actions where a deck's detail opens in place. */

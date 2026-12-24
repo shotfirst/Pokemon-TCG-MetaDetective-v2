@@ -19,12 +19,12 @@
 /* Quantity (addendum D): the count is part of the card. The badge (.qty-badge, look from the kit) stands INSIDE the picture,
    lower right corner, 6 px from both edges, the same place on every card, also for 1. Never outside, above or between two cards.
    A stepper stands under the card or in the row, never on the badge. */
-.wall-card, .has-qty { position: relative; }
-:root .wall-card > .qty-badge, :root .has-qty > .qty-badge { position: absolute; right: 6px; bottom: 6px; left: auto; top: auto; z-index: 4; margin: 0; pointer-events: none; }
+.wall-card { position: relative; }
+:root .wall-card > .qty-badge { position: absolute; right: 6px; bottom: 6px; left: auto; top: auto; z-index: 4; margin: 0; pointer-events: none; }
 
 /* Wall: whole cards, 4 across on the phone, 12 between columns, 24 between rows. Card and badge are one thing (0 apart); the next row is 24 away.
    Top edges align. A group (Pokemon, Trainer, Energy) has its heading 16 above its cards and ends 32 before the next. The last row stays left. */
-.wall { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px 12px; align-items: start; margin: 0; padding: 0 0 12px; list-style: none; }
+.wall { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(3.6rem, (100% - 37px) / 4), 1fr)); gap: 24px 12px; align-items: start; margin: 0; padding: 0 0 12px; list-style: none; }
 .wall > .wall-h { grid-column: 1 / -1; margin: 8px 0 -8px; padding: 0; }
 .wall > .wall-h:first-child { margin-top: 0; }
 .wall > .wall-card { display: block; min-width: 0; margin: 0; padding: 0; aspect-ratio: 245 / 342; }

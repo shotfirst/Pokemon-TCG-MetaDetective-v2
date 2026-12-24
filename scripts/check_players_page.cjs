@@ -14,7 +14,7 @@ function check(name, ok, detail) {
 
 (async () => {
   const browser = await chromium.launch({ headless: true, executablePath: process.env.CHROMIUM_PATH || undefined });
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', e => errors.push(String(e)));
@@ -38,7 +38,8 @@ function check(name, ok, detail) {
   await page.click('#players-more'); await page.waitForTimeout(600);
   check('players: Show 25 more adds exactly 25 rows', await count() === 35, await count());
   check('players: Show all is offered', await page.locator('#players-all').isVisible());
-  // The name and the star stand in the opened row: Open player, and Follow at 48 px.
+  // The name and the star stand in the opened row: Open player, and Follow as a tool. Its size by study/COMPONENT-LOGIC.md 2b
+  // ("Four ranks", wins over sections 1 and 2): "Tool ... .act-tile in .act-tiles ... 40 desktop, 44 touch". On the player's own page it is a lead act: 48.
   const top = page.locator(ROWS).first();
   const id = await top.getAttribute('data-id');
   await top.locator('summary').click(); await page.waitForTimeout(500);
@@ -46,7 +47,7 @@ function check(name, ok, detail) {
   check('players: the opened row has Open player', href === '/players/' + id, href);
   const star = top.locator('[data-follow]');
   const box = await star.boundingBox();
-  check('players: the star in the opened row is a 48 px target', !!box && box.width >= 48 && box.height >= 48, box && Math.round(box.width) + 'x' + Math.round(box.height));
+  check('players: the star in the opened row is a 44 px target', !!box && box.width >= 44 && box.height >= 44, box && Math.round(box.width) + 'x' + Math.round(box.height));
   await star.click();
   await page.waitForTimeout(600);
   const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('mdFollow:v1') || '[]').length);
@@ -96,17 +97,19 @@ function check(name, ok, detail) {
   await page.waitForFunction(() => document.getElementById('filter-archetype').value === 'Dragapult', null, { timeout: 30000 });
   check('matches?archetype= applies', true);
   await page.goto(base + '/compare?archetype=Dragapult', { waitUntil: 'domcontentloaded' });
-  // The deck's own row opens and the whole list stays (loop 1, package G).
-  await page.waitForFunction(() => document.querySelectorAll('#compare-m-body details.cmp-item').length > 3, null, { timeout: 30000 });
-  await page.waitForFunction(() => document.querySelector('#compare-m-body details.cmp-item[open]'), null, { timeout: 15000 }).catch(() => {});
-  await page.waitForTimeout(300);
-  check('compare?archetype= applies', await page.evaluate(() => (document.getElementById('compare-search').value === '') &&
-    [...document.querySelectorAll('#compare-m-body details.cmp-item[open]')].some(d => /Dragapult/.test(d.dataset.arch))));
+  // The deck's own panel opens and the whole list stays (loop 1, package G; R2: a tile per deck, the panel is a sheet).
+  await page.waitForSelector('#compare-deck-sheet.is-open .cmp-sheet-div', { timeout: 30000 }).catch(() => {});
+  await page.waitForFunction(() => document.querySelectorAll('#compare-m-body .cmp-tile').length > 3, null, { timeout: 30000 });
+  check('compare?archetype= applies', await page.evaluate(() => document.getElementById('compare-search').value === '' &&
+    !document.getElementById('compare-deck-sheet').hidden && /Dragapult/.test(document.getElementById('compare-deck-title').textContent)));
 
-  // About this number (the consistency blend): a 44 px button and a sheet with the words.
+  // About this number (the consistency blend): a 44 px target and a sheet with the words. study/COMPONENT-LOGIC.md 2b, rule 2:
+  // "Info: .btn-icon[data-does=why] is a 32 ghost with a 44 hit area". So the area that answers the finger is measured, not the drawing.
   await page.goto(base + '/decks?division=masters', { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('#decks-help', { timeout: 30000 }); await page.waitForTimeout(800);
-  const tip = await page.locator('#decks-help').boundingBox();
+  const tip = await page.evaluate(() => { const el = document.getElementById('decks-help'), r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+    const run = (dx, dy) => { let n = 0; while (n < 60) { const at = document.elementFromPoint(x + dx * n, y + dy * n); if (!at || at.closest('#decks-help') !== el) break; n++; } return n; };
+    return { width: run(1, 0) + run(-1, 0) - 1, height: run(0, 1) + run(0, -1) - 1 }; });
   await page.click('#decks-help'); await page.waitForTimeout(500);
   const said = await page.locator('[role="dialog"]:visible').first().innerText().catch(() => '');
   check('decks: About this number is a 44 px target with the text of the blend', tip.width >= 44 && tip.height >= 44 && said.includes('A 0 to 100 blend: 40% win rate'), Math.round(tip.width) + 'x' + Math.round(tip.height));
@@ -117,13 +120,19 @@ function check(name, ok, detail) {
 
   // A record belongs to one deck or one person; for more, the names to pick from and all their matches.
   const names = await page.evaluate(async () => (await (await fetch('/api/players?group=1&division=masters&name=a')).json()).data.map(g => g.name));
-  const first = names[0].split(' ')[0], single = names.find(n => names.filter(x => x.toLowerCase().includes(n.toLowerCase())).length === 1);
+  const first = names[0].split(' ')[0];
+  const people = q => page.evaluate(async q => (await (await fetch('/api/players?group=1&division=masters&name=' + encodeURIComponent(q))).json()).data.length, q);
+  let single = null;
+  for (const n of [...new Set(names)].slice(0, 80)) if (await people(n) === 1) { single = n; break; }
   await page.goto(base + '/matches?division=masters&q=' + encodeURIComponent(first), { waitUntil: 'domcontentloaded' });
-  await page.waitForSelector('#matches-total .ma-names', { timeout: 60000 });
-  check('matches: several people, no record, names to pick', await page.locator('#matches-total .ma-rate').count() === 0 && await page.locator('.ma-names .btn').count() > 1 && await page.locator(MROWS).count() > 0, first);
-  await page.goto(base + '/matches?division=masters&q=' + encodeURIComponent(single), { waitUntil: 'domcontentloaded' });
-  await page.waitForSelector('#matches-total', { state: 'visible', timeout: 60000 });
-  check('matches: one person has a record', (await page.evaluate(async q => (await (await fetch('/api/players?group=1&division=masters&name=' + encodeURIComponent(q))).json()).data.length, single)) === 1 ? await page.locator('#matches-total .ma-rate').count() === 1 : await page.locator('#matches-total .ma-names').count() === 1, single);
+  await page.waitForSelector('#matches-names .item', { timeout: 60000 }); await page.waitForSelector(MROWS, { timeout: 60000 });
+  check('matches: several people, no record, names to pick', await page.locator('.ma-rate:visible').count() === 0 && await page.locator('#matches-names .item').count() > 1 && await page.locator(MROWS).count() > 0, first);
+  check('matches: a name of one person is there to try', !!single, single);
+  if (single) {
+    await page.goto(base + '/matches?division=masters&q=' + encodeURIComponent(single), { waitUntil: 'domcontentloaded' });
+    await page.waitForSelector('#matches-pick .ma-rate', { timeout: 60000 }).catch(() => {});
+    check('matches: one person has a record', await page.locator('.ma-rate:visible').count() === 1 && await page.locator('#matches-total').isVisible() && await page.locator('#matches-names').isHidden(), single);
+  }
 
   check('no page errors', errors.length === 0, errors.join(' | '));
   await browser.close();

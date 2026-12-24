@@ -31,7 +31,8 @@
 .art > img { transition: opacity var(--t-move, 280ms) var(--e-out), scale 320ms var(--e-out); }
 @media (hover: hover) { :is(a.tile, .item, .insight-slide, .listcard--mini):hover .art > img { scale: 1.06; } }
 :is(a.tile, .rows:not(.rows--flat) .item):active .art > img { scale: 1.08; transition-duration: 80ms; }
-.rows:not(.rows--flat) .item:is(:hover, :active, :focus-visible) > .item-media.art { box-shadow: 0 0 0 1px rgb(255 255 255 / .6), 0 0 18px 0 var(--glow); }
+.rows:not(.rows--flat) .item:is(:active, :focus-visible) > .item-media.art { box-shadow: 0 0 0 1px rgb(255 255 255 / .6), 0 0 18px 0 var(--glow); }
+@media (hover: hover) { .rows:not(.rows--flat) .item:hover > .item-media.art { box-shadow: 0 0 0 1px rgb(255 255 255 / .6), 0 0 18px 0 var(--glow); } }   /* a finger leaves no hover behind */
 .item > .item-media.art { transition: box-shadow 180ms var(--e-out); }
 
 @media (prefers-reduced-motion: reduce) {

@@ -15,38 +15,22 @@
    ==================================================================== */
 
 /* ---------- Players: page head, four equal filters ---------- */
-.people-head .page-title, .people-head .page-sub { margin: 0; }
-.people-head .people-bar { flex: 0 1 35rem; flex-wrap: nowrap; justify-content: flex-end; margin: 0; }
-.people-head .people-search-box { flex: 1 1 0; min-width: 0; }
-.people-head .people-search { flex: 1 1 auto; width: 100%; height: var(--h-md); min-height: 0; }
-.people-head .seg-toggle { flex: 0 0 auto; }
+
 .people-filters { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--s-2) var(--gut); margin-bottom: var(--pad); }
 .people-filters .select { width: 100%; min-width: 0; }
-.people-sort { display: flex; gap: var(--s-2); min-width: 0; }
-.people-sort .select { flex: 1 1 0; }
-.people-sort .btn { flex: 0 0 var(--h-md); }
+
 .people-hint { margin: calc(var(--s-2) - var(--pad)) 0 var(--s-4); font-size: var(--fs-1); line-height: var(--lh-1); color: var(--ink-3); } /* under the filters it speaks of */
 @media (max-width: 640px) { .people-hint { margin-top: 0; } .people:not([data-more="1"]) .people-hint { display: none; } }
 .people-h.ds-h2 { margin-bottom: var(--s-2); font-size: var(--fs-4); line-height: var(--lh-4); }
-.people #players-more, #winners-all, #winners-earlier, #follow-more, #also-more { margin-top: var(--s-4); }
-.people-top { position: fixed; right: 16px; bottom: 24px; z-index: var(--z-scope); box-shadow: var(--el-3); }
-.partial-tag { display: inline-block; margin-left: var(--s-2); padding: 0 6px; border-radius: var(--r-cell); background: var(--fill); font-size: var(--fs-1); line-height: 1.25rem; color: var(--ink-2); white-space: nowrap; }
-.no-list { color: var(--ink-3) !important; font-weight: 500 !important; }
-.ev-short { display: none; }
-.players-table:not(.all-divisions) .c-div { color: var(--ink-3); }
+.people #players-more, #winners-earlier, #follow-more, #also-more { margin-top: var(--s-4); }
+
 .empty-acts { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-top: var(--s-2); } .empty-acts:not(:has(.btn)) { display: none; } .empty-acts > span { display: contents; }
 #players-table .player-link { display: inline-block; max-width: 100%; padding: 6px 0; line-height: var(--lh-2); vertical-align: middle; overflow: hidden; text-overflow: ellipsis; color: var(--ink); font-weight: 600; }
-#players-table .place-num { color: var(--ink); }
-#players-table .c-place { width: 72px; }
-.players-table th.c-star { width: 52px; }
-.players-table td.c-star { padding-block: 0; padding-right: var(--s-1); text-align: right; }
 
 /* ---------- Latest winners: event on 2 of 12, the three places equal on 10 ---------- */
-.win-list { margin: 0; padding: 0; list-style: none; }
+
 #players-winners[hidden] { display: none; }
-.win-row { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--gut); align-items: center; min-height: var(--row-lg); padding: var(--s-1) 0; border-top: 1px solid var(--line); }
-.win-ev { grid-column: span 2; display: flex; flex-wrap: wrap; align-content: center; align-items: baseline; gap: 0 var(--s-2); min-width: 0; margin: 0; font-size: var(--fs-1); line-height: var(--lh-1); color: var(--ink-3); }
-.win-ev strong { flex: 1 1 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-2); line-height: var(--lh-2); font-weight: 700; color: var(--ink); }
+
 .win-cut { position: relative; font-weight: 600; color: var(--act); }
 .win-cut::after { content: ''; position: absolute; inset: -14px -8px -10px; }
 .win-top { grid-column: span 10; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: var(--gut); align-self: stretch; margin: 0; padding: 0; list-style: none; }
@@ -55,28 +39,19 @@
 a.win-p:hover { background: var(--hover); text-decoration: none; }
 .win-art { position: relative; flex: 0 0 40px; height: 56px; }
 .win-art .arch-thumb { display: block; width: 40px; height: 56px; margin: 0; border-radius: var(--r-art); }
-.win-blank { background: var(--fill); }
-.win-n { position: absolute; right: -6px; bottom: -2px; display: flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: var(--r-full); background: var(--card); color: var(--ink-2); box-shadow: 0 0 0 1px var(--line-2); font-size: var(--fs-1); line-height: 1; font-weight: 700; }
+
 .win-n--1 { background: var(--ink); color: var(--on-dark); box-shadow: 0 0 0 1px var(--card); }
-.win-who { display: flex; flex-direction: column; justify-content: center; flex: 1 1 auto; min-width: 0; }
+
 .win-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-2); line-height: var(--lh-2); font-weight: 600; color: var(--ink-2); }
 .win-top li:first-child .win-name { font-size: var(--fs-3); line-height: var(--lh-3); font-weight: 700; color: var(--ink); }
-.win-deck { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-1); line-height: var(--lh-1); color: var(--ink-3); }
-.win-none { grid-column: span 10; }
-.win-none.ds-note { margin: 0; }
-.win-empty { padding: var(--s-4) 0; color: var(--ink-2); }
+
 #winners-earlier { display: none; }
 
 /* ---------- People you follow ---------- */
 .follow { margin-bottom: var(--s-4); }
 .follow[hidden], #follow-more[hidden] { display: none; }
 .follow-list { margin: 0; padding: 0; list-style: none; }
-.follow-row { display: flex; align-items: center; gap: var(--s-1); min-height: var(--row-h); border-bottom: 1px solid var(--line); }
-.follow-main { display: flex; flex: 1 1 auto; flex-direction: column; justify-content: center; min-width: 0; min-height: var(--row-h); border-radius: var(--r-ctl); color: inherit; text-decoration: none; }
-.follow-who { display: flex; align-items: baseline; gap: var(--s-1); min-width: 0; font-size: var(--fs-2); line-height: var(--lh-2); }
-.follow-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; color: var(--ink); }
-.follow-div { flex: 0 0 auto; font-size: var(--fs-1); color: var(--ink-3); }
-.follow-last { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-1); line-height: var(--lh-1); color: var(--ink-2); font-variant-numeric: tabular-nums; }
+
 @media (min-width: 900px) { .follow-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: var(--gut); } }
 
 /* ---------- The star ---------- */
@@ -84,34 +59,24 @@ a.win-p:hover { background: var(--hover); text-decoration: none; }
 .follow-star svg, .player-follow svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; }
 .follow-star[aria-pressed="true"], .player-follow[aria-pressed="true"] { color: var(--act); }
 .follow-star[aria-pressed="true"] svg, .player-follow[aria-pressed="true"] svg { fill: currentColor; }
-@media (hover: hover) { .follow-star:hover { background: var(--hover); color: var(--act); } a.follow-main:hover, .also-row:hover { background: var(--hover); text-decoration: none; } }
+@media (hover: hover) { .follow-star:hover { background: var(--hover); color: var(--act); } }
 a.is-followed.mrow-player::before, a.mrow-side.is-followed .mrow-player::before, #matches-table a.is-followed::before, #rounds-table a.is-followed::before, .win-p.is-followed .win-name::before { content: '\2605\00a0'; content: '\2605\00a0' / 'followed '; color: var(--act); }
 
 /* ---------- Count line, the way back, one row per what ---------- */
 .people-count { margin: 0 0 var(--s-2); min-height: var(--lh-1); font-size: var(--fs-1); line-height: var(--lh-1); color: var(--ink-3); font-variant-numeric: tabular-nums; }
-.people-countrow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: var(--s-3); }
-.people-countrow .people-count { flex: 1 1 200px; }
-.people-count[hidden], .people-back[hidden], .people-per[hidden] { display: none; }
-.people-back { flex: 1 1 100%; min-height: var(--h-md); padding: 0; border: 0; border-radius: var(--r-ctl); background: none; color: var(--act); font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
-.people-per { flex: 0 0 auto; margin-bottom: var(--s-2); } .per-short { display: none; }
+
+.people-count[hidden], .people-per[hidden] { display: none; }
+
+.people-per { flex: 0 0 auto; margin-bottom: var(--s-2); }
 
 /* ---------- One row per person ---------- */
 #players-table tr.person-row { cursor: pointer; }
-#players-table .c-chev { text-align: center; }
-.person-open { display: inline-flex; align-items: center; max-width: 100%; min-height: var(--h-md); padding: 0; border: 0; border-radius: var(--r-ctl); background: none; color: inherit; font: inherit; font-weight: 700; text-align: left; cursor: pointer; }
-#players-table .c-sum { color: var(--ink-2); font-variant-numeric: tabular-nums; }
-.person-flag { display: none; }
-#players-table tr.person-child > td { background: var(--fill-2); }
 
 /* ---------- Player page: who and the answer (7 and 5), then rounds and list ---------- */
 .player-page { gap: var(--gut); }
 .player-page .back-link { display: inline-flex; align-self: flex-start; align-items: center; min-height: var(--h-sm); margin-bottom: calc(var(--s-3) - var(--gut)); }
-.player-page .player-head { display: grid; margin: 0; }
-.player-head .page-title { margin: 0; overflow-wrap: anywhere; }
-.player-head .player-cover-frame { flex: 0 0 auto; width: 112px; height: 157px; border-radius: var(--r-art); }
-.player-head { grid-template-rows: auto; }
-.player-head > .ds-ent-id, .player-head > .ds-ent-say { grid-row: 1; }
-.player-follow-slot, .player-jumps { display: contents; }
+
+.player-follow-slot { display: contents; }
 /* Inside the ID card, at its right: Follow across, the places either side under it. */
 .player-beside { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: row dense; align-content: center; align-self: center; gap: var(--s-2); width: 20rem; min-height: 6rem; margin: 0; }
 .player-beside .btn { min-width: 0; }
@@ -119,52 +84,33 @@ a.is-followed.mrow-player::before, a.mrow-side.is-followed .mrow-player::before,
 .player-beside .beside { grid-row: 2; }
 .player-beside .beside:only-of-type { grid-column: 1 / -1; }
 .beside-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
-.beside-arrow { flex: 0 0 auto; color: var(--ink-3); }
-.player-head .ds-verdict > .ds-lead { align-items: flex-start; }
+
 #player-stat-grid .ds-val { white-space: nowrap; }
-.player-head .sk-stat { width: 100%; height: 100%; min-height: var(--h-lg); }
-.player-columns > .card { margin: 0; }
+
 #rounds-card, #decklist-card { scroll-margin-top: 12px; }
-.player-page.is-failed .player-head .ds-ent-say, .player-page.is-failed .player-head .player-beside, .player-page.is-failed #player-meta, .player-page.is-failed > :not(.player-head):not(#player-state):not(.back-link) { display: none; }
-.player-page.is-failed .player-head .ds-ent-id { grid-column: 1 / -1; }
+.player-page.is-failed #player-meta, .player-page.is-failed > :not(.player-head):not(#player-state):not(.back-link) { display: none; }
+
 #player-state .btn { align-self: flex-start; }
 #rounds-table th, #rounds-table td { padding: var(--s-1) var(--s-2); }
 #rounds-table tbody tr { height: var(--row-sm); scroll-margin: 96px 0; }
 #rounds-table .r-opp a, #rounds-table .r-deck a { color: var(--ink); font-weight: 500; }
 #rounds-table .r-opp a:hover, #rounds-table .r-deck a:hover { color: var(--act); }
 #rounds-table .result-pill.none { background: var(--card); box-shadow: inset 0 0 0 1px var(--line-2); color: var(--ink-2); }
-#player-meta .pm-event, #player-meta .pm-rest { display: block; }
+
 #player-meta .archetype-link { display: inline-block; padding: 8px 4px; margin: -8px -4px; }
 
 /* ---------- Run strip: one line, equal cells ---------- */
-.run-record { margin: 0 0 var(--s-3); }
+
 .run { display: flex; gap: var(--s-4); }
-.run-day { flex: 1 1 0; min-width: 0; }
-.run-label { margin: 0 0 var(--s-1); font-size: var(--fs-1); line-height: var(--lh-1); color: var(--ink-3); }
-.run-cells { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--s-1); margin: 0; padding: 0; list-style: none; }
-.run-cells li { display: flex; min-width: 0; }
+
 .run-cell { display: flex; flex-direction: column; align-items: center; gap: var(--s-1); width: 100%; padding: 0; border: 0; border-radius: var(--r-ctl); background: none; cursor: pointer; }
-.run-art { display: none; }
-.run-n { position: relative; display: flex; align-items: center; justify-content: center; width: 100%; height: var(--h-lg); border-radius: var(--r-cell); background: var(--even); color: var(--on-dark); font-size: var(--fs-1); font-weight: 700; font-variant-numeric: tabular-nums; }
-.run-cell.res-win .run-n { background: var(--blue-600); }
-.run-cell.res-loss .run-n { background: var(--unfav); color: var(--ink); }
-.run-cell.res-none .run-n { background: var(--card); box-shadow: inset 0 0 0 1px var(--line-2); color: var(--ink-2); }
+
 /* Readable without colour: a loss has a solid dot under the number, a tie a hollow one. */
-.run-cell.res-loss .run-n::after, .run-cell.res-tie .run-n::after { content: ''; position: absolute; left: 50%; bottom: 5px; box-sizing: border-box; width: 6px; height: 6px; margin-left: -3px; border-radius: var(--r-full); background: var(--ink); }
-.run-cell.res-tie .run-n::after { background: none; border: 1px solid var(--on-dark); }
-.run-cell:hover .run-n { filter: brightness(0.9); }
-@media (min-width: 1024px) {
-  .run-art { display: block; width: 32px; height: 44px; margin: 0; border-radius: var(--r-art); }
-  .run-art.arch-thumb { width: 32px; height: 44px; }
-  .run-art--none { background: var(--fill); }
-  /* A mouse needs no 44: 32 keeps the run second, behind the place. The mark stands beside its number. */
-  .run-n { height: var(--h-sm); gap: 6px; } .run-cell:is(.res-loss, .res-tie) .run-n::after { position: static; margin: 0; }
-}
 
 /* ---------- Decklist: head, then the sections ---------- */
 #decklist-card .card-head { flex-direction: column; align-items: stretch; gap: var(--s-3); }
-.decklist-head-controls { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); }
-#decklist-card.is-empty .decklist-head-actions, #decklist-card.is-empty .seg-toggle { display: none; }
+
+#decklist-card.is-empty .seg-toggle { display: none; }
 .is-bare #player-decklist { min-height: 50px; }
 #player-decklist .card-row { grid-template-columns: 24px minmax(0, 1fr) auto; min-height: var(--row-sm); }
 #player-decklist .card-row > span:empty { display: none; }
@@ -176,14 +122,14 @@ a.is-followed.mrow-player::before, a.mrow-side.is-followed .mrow-player::before,
 #core-card { display: none; }
 @media (min-width: 1024px) {
   #rounds-table .r-opp, #rounds-table .r-deck { max-width: 0; width: 38%; }
-  .player-columns > :is(#run-card, .card) { grid-column: 1 / -1; }
+  
 }
 /* Wide: three shapes, all on 7 and 5, all ending on one line.
    Long day: the run across, rounds beside the list. Short day: run, rounds and core beside the list.
    No list: the run beside the reason, rounds across. A round's cell is about 70 px wide in the first two. */
 @media (min-width: 1280px) {
-  .player-columns > #rounds-card, .is-short > :is(#run-card, #core-card), .is-mid > #core-card, .is-bare > #run-card { grid-column: 1 / span 7; }
-  .player-columns > #decklist-card { grid-column: 8 / span 5; }
+  .is-short > :is(#run-card, #core-card), .is-mid > #core-card, .is-bare > #run-card { grid-column: 1 / span 7; }
+  
   .is-short { grid-template-rows: auto 1fr auto; }
   .is-mid { grid-template-rows: auto 1fr auto; } .is-mid > #decklist-card { grid-row: 2 / span 2; }
   :is(.is-short, .is-mid) > #core-card { display: flex; flex-direction: column; gap: var(--s-1); }
@@ -191,66 +137,52 @@ a.is-followed.mrow-player::before, a.mrow-side.is-followed .mrow-player::before,
   .is-short > #decklist-card { grid-row: 1 / span 3; } .is-short > #decklist-card .gallery-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); } /* six and not eight: the pictures fill the column */
   .is-bare > #rounds-card { grid-column: 1 / -1; grid-row: 2; }
   .is-bare > #decklist-card { grid-row: 1; }
-  #core-card .same60 { border: 0; } #core-card .pl-core { min-height: 0; margin: 0; } #core-card .pl-core-n { margin-bottom: var(--s-1); font-size: var(--fs-4); line-height: var(--lh-4); }
-  .player-columns:not(.is-bare) #rounds-card .table-wrap { flex: 1 1 auto; display: flex; flex-direction: column; }
-  .player-columns:not(.is-bare) #rounds-table { flex: 1 1 auto; height: 100%; } #rounds-table tbody tr { height: var(--h-lg); }
-  .player-columns:not(.is-bare) #player-decklist.is-list .card-set-badge { display: block; margin: 0; line-height: var(--lh-1); }
+  #core-card .same60 { border: 0; } #core-card .pl-core-n { margin-bottom: var(--s-1); font-size: var(--fs-4); line-height: var(--lh-4); }
+  
+   #rounds-table tbody tr { height: var(--h-lg); }
+  
   /* Two columns that end together; what is left over goes into the rows of both. */
-  .player-columns:not(.is-bare) #player-decklist.is-list { flex: 1 1 auto; display: flex; flex-direction: column; align-items: stretch; }
-  #player-decklist.is-list .pl-cards.is-two { flex: 1 1 auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--gut); }
-  #player-decklist .pl-col { display: flex; flex-direction: column; min-width: 0; }
-  #player-decklist .pl-col > .deck-section { display: flex; flex-direction: column; flex: var(--n) 0 auto; }
-  #player-decklist .pl-col .card-row { flex: 1 0 auto; min-height: var(--h-lg); padding-block: 0; }
+
 }
 
 /* ---------- Same name, other events ---------- */
 #also-card[hidden], #also-more[hidden] { display: none; }
 #also-card h2 { margin: 0 0 var(--s-1); }
-.also-note { margin: 0 0 var(--s-2); font-size: var(--fs-1); line-height: var(--lh-1); color: var(--ink-3); }
+
 .also-list { display: flex; flex-wrap: wrap; gap: 0 var(--gut); margin: 0; padding: 0; list-style: none; }
 .also-list li { flex: 1 1 14rem; min-width: 0; border-top: 1px solid var(--line); }
 #also-card:not(.is-all) .also-list li:nth-child(n + 6) { display: none; }
 /* Wide: one or two other events stand on the line of the title (7 and 5, or 4, 4 and 4), three and more take a row of their own. */
 @media (min-width: 1024px) {
   #also-card:not(:has(li:nth-child(3))) { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--gut); align-items: center; }
-  #also-card:not(:has(li:nth-child(3))) .also-head { grid-column: span 4; } #also-card:not(:has(li:nth-child(3))) .also-list { grid-column: span 8; flex-wrap: nowrap; }
-  #also-card:not(:has(li:nth-child(2))) .also-head { grid-column: span 7; } #also-card:not(:has(li:nth-child(2))) .also-list { grid-column: span 5; }
-  #also-card:not(:has(li:nth-child(3))) .also-note { margin: 0; } #also-card:not(:has(li:nth-child(3))) .also-list li { border: 0; }
+   #also-card:not(:has(li:nth-child(3))) .also-list { grid-column: span 8; flex-wrap: nowrap; }
+   #also-card:not(:has(li:nth-child(2))) .also-list { grid-column: span 5; }
+   #also-card:not(:has(li:nth-child(3))) .also-list li { border: 0; }
   #also-card:not(:has(li:nth-child(3))) .also-list li + li { padding-left: var(--gut); border-left: 1px solid var(--line); }
 }
-.also-row { display: grid; grid-template-columns: minmax(3.5rem, max-content) minmax(0, 1fr) auto; grid-template-areas: "place event rec" "place deck rec"; align-items: center; column-gap: var(--s-2); min-height: var(--row-h); padding: var(--s-1) 0; border-radius: var(--r-ctl); color: inherit; text-decoration: none; font-variant-numeric: tabular-nums; }
-.also-place { grid-area: place; font-weight: 700; }
-.also-place small { display: block; font-size: var(--fs-1); font-weight: 500; color: var(--ink-3); }
-.also-event { grid-area: event; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.also-event strong { font-weight: 600; }
-.also-event span { font-size: var(--fs-1); color: var(--ink-3); }
-.also-deck { grid-area: deck; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-1); line-height: var(--lh-1); color: var(--ink-2); }
-.also-rec { grid-area: rec; font-weight: 600; }
 
 /* ---------- Tablet ---------- */
 @media (min-width: 641px) and (max-width: 1023px) {
-  .people .people-head .people-bar { flex-basis: 28rem; }
+  
   .people[data-mode="standings"] .people-filters { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .people-card #players-table th, .people-card #players-table td { padding-left: var(--s-2); padding-right: var(--s-2); }
-  #players-table th:nth-child(3), #players-table td.c-div { display: none; }
-  #players-table .ev-full, #players-table .ctry-code { display: none; }
-  #players-table .ev-short { display: inline; }
-  .win-ev { grid-column: span 3; }
-  .win-top, .win-none { grid-column: span 9; }
-  .win-row { column-gap: var(--s-4); }
+  
+  #players-table th:nth-child(3) { display: none; }
+
+  .win-top { grid-column: span 9; }
+  
   .win-top { column-gap: var(--s-4); }
   .player-beside { min-height: 9.25rem; } /* Follow, the places, the two jumps */
-  .player-jumps:has(#jump-decklist[hidden]) .player-jump { grid-column: 1 / -1; } /* no list: Rounds takes the line, not half of it */
+   /* no list: Rounds takes the line, not half of it */
   .win-art, .win-art .arch-thumb { flex-basis: 28px; width: 28px; }
   .win-art, .win-art .arch-thumb { height: 40px; }
   .win-name { white-space: normal; overflow-wrap: anywhere; }
   .win-top li:first-child .win-name { font-size: var(--fs-2); line-height: var(--lh-2); }
-  .player-head .player-cover-frame { width: 80px; height: 112px; }
+  
 }
 @media (min-width: 641px) { #players-table:not(.all-divisions) th:nth-child(3), #players-table:not(.all-divisions) tr:not(.empty-row) > td:nth-child(3) { display: none; } }
 /* 7 columns of a small laptop hold the picture and the name, not the four links as well: those take a line of their own. */
 @media (min-width: 1024px) and (max-width: 1279px) {
-  .player-head > .ds-ent-id { flex-wrap: wrap; row-gap: var(--s-4); min-height: 222px; } /* the links land later: their line is kept */ .player-head .ds-ent-text { flex: 1 1 60%; }
+   /* the links land later: their line is kept */
   .player-beside { flex: 1 1 100%; width: 100%; min-height: 0; grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
   .player-beside .player-follow, .player-beside .beside, .player-beside .beside:only-of-type { grid-column: auto; grid-row: 1; }
 }
@@ -258,24 +190,18 @@ a.is-followed.mrow-player::before, a.mrow-side.is-followed .mrow-player::before,
 /* ---------- Phone ---------- */
 @media (max-width: 640px) {
   .people, .player-page { gap: var(--gut); }
-  .people .people-head { flex-direction: column; align-items: stretch; gap: var(--s-2); }
-  .people-head .page-sub { font-size: var(--fs-1); line-height: var(--lh-1); }
-  .people-head .people-bar { flex: 0 0 auto; flex-wrap: wrap; }
-  .people-head .people-bar .seg-toggle { flex: 1 1 100%; }
-  .people-head .people-bar .seg-btn { flex: 1 1 0; }
-  .people-head .people-search-box { flex: 1 1 0; }
+
+  
   .people.is-opening .people-more { display: inline-flex; }
   .people:is(.is-opening, .is-seeking):not(.has-filters) .people-filters { display: none; }
   .people.is-opening:not(.has-filters):not(:has(#players-follow:not([hidden]))) .people-h { margin-top: 0; }
   .people-filters { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-2); margin-bottom: var(--s-3); }
-  .people-top { right: 12px; bottom: calc(72px + env(safe-area-inset-bottom)); }
+  
   .people .table-wrap { overflow: visible; }
 
   /* Winners: the event on its own line, the winner across, second and third as two halves. */
-  .win-row { grid-template-columns: minmax(0, 1fr); gap: var(--s-1); padding: var(--s-2) 0; }
-  .win-ev { grid-column: auto; flex-wrap: nowrap; }
-  .win-ev strong { flex: 0 1 auto; }
-  .win-ev span { white-space: nowrap; }
+
+  
   .win-cut { margin-left: auto; white-space: nowrap; }
   .win-top { grid-column: auto; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-1) var(--s-4); }
   .win-top li:first-child { grid-column: 1 / -1; }
@@ -283,10 +209,9 @@ a.is-followed.mrow-player::before, a.mrow-side.is-followed .mrow-player::before,
   .win-top li:nth-child(n + 2) .win-p { align-items: flex-start; gap: var(--s-2); }
   .win-top li:nth-child(n + 2) .win-art { flex-basis: 20px; height: 20px; }
   .win-top li:nth-child(n + 2) .arch-thumb { display: none; }
-  .win-top li:nth-child(n + 2) .win-n { position: static; }
-  .win-name, .win-deck { white-space: normal; overflow: visible; overflow-wrap: break-word; }
-  .win-none { grid-column: auto; }
-  #winners-list:not(.is-all) .win-row:nth-child(n + 13) { display: none; }
+  
+  .win-name { white-space: normal; overflow: visible; overflow-wrap: break-word; }
+
   #winners-earlier:not([hidden]) { display: flex; }
 
   /* Standings: two lines. Place, player, flag, record / deck, event, star. */
@@ -294,51 +219,29 @@ a.is-followed.mrow-player::before, a.mrow-side.is-followed .mrow-player::before,
   #players-table thead { display: none; }
   #players-table tr[data-id] { display: grid; grid-template-columns: 34px fit-content(50%) minmax(0, 1fr) auto var(--h-lg); grid-template-areas: "place name ctry rec star" "place deck deck event star"; column-gap: 6px; align-items: center; min-height: var(--row-lg); border-bottom: 1px solid var(--line); }
   #players-table tr[data-id] td { display: block; padding: 0; border: 0; min-width: 0; }
-  #players-table .c-place { grid-area: place; width: auto; text-align: left; }
-  #players-table .place-trophy { display: flex; flex-direction: column; align-items: center; line-height: var(--lh-1); width: 24px; }
-  #players-table .place-num { font-size: var(--fs-1); font-weight: 700; }
-  #players-table .c-name { grid-area: name; }
-  #players-table .c-ctry { grid-area: ctry; }
-  #players-table .ctry-code { display: none; }
-  #players-table .c-rec { grid-area: rec; text-align: right; font-weight: 600; }
-  #players-table .c-deck { grid-area: deck; }
-  #players-table .c-event { grid-area: event; text-align: right; font-size: var(--fs-1); white-space: nowrap; }
-  #players-table tr[data-id] td.c-div { display: none; }
-  #players-table tr[data-id] td.c-star { grid-area: star; justify-self: end; margin-right: calc(-1 * var(--s-2)); }
+
+  
+
   #players-table .player-link { display: block; padding: 0; line-height: 2rem; white-space: nowrap; }
   #players-table .arch-name-cell { display: flex; align-items: center; gap: 6px; min-width: 0; }
   #players-table .arch-thumb { flex: 0 0 auto; width: 20px; height: 28px; }
   #players-table .archetype-link { display: block; flex: 1 1 auto; min-width: 0; line-height: var(--lh-4); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  #players-table .ev-full { display: none; }
-  #players-table .ev-short { display: inline; }
-  #players-table .partial-tag { display: block; margin: 0; padding: 0; background: none; line-height: 0.875rem; }
+
   #players-table .empty-row, #players-table .empty-row td { display: block; }
   #players-table tr:has(.partial-tag) { padding-bottom: var(--s-2); }
   #players-table tr.person-row[data-id] { grid-template-columns: 34px minmax(0, 1fr) var(--h-lg); grid-template-areas: "chev name star" "chev sum star"; align-content: center; row-gap: 0; }
-  #players-table tr.person-row td.c-chev { grid-area: chev; }
-  #players-table tr.person-row td.c-name { grid-area: name; }
-  #players-table tr.person-row td.c-sum { grid-area: sum; font-size: var(--fs-1); line-height: 1.125rem; }
-  #players-table tr.person-row td.c-rec, #players-table tr.person-row td.c-ctry { display: none; }
-  .person-open { display: block; width: 100%; min-height: 0; height: 1.75rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: var(--lh-4); }
-  .person-flag { display: inline; }
-  #players-table tr.person-child { background: var(--fill-2); }
-  #players-table tr.person-child > td { background: none; }
-  #players-table tr.person-child .c-name, #players-table tr.person-child .c-ctry { display: none; }
-  #players-table tr[data-id].person-child { grid-template-columns: 34px minmax(0, 1fr) auto var(--h-lg); grid-template-areas: "place deck rec star" "place event ctry star"; }
-  #players-table tr.person-child .c-event { text-align: left; }
+
+  
+
   /* Count and switch share a line, so the first people stand right under the search. */
-  .people-countrow:has(> .people-per:not([hidden])) { flex-wrap: nowrap; } .people-countrow > .people-count { flex: 1 1 0; }
+  
   .mobile-nav { transition: transform var(--t-fast) var(--e-out); }
-  @media (max-height: 560px) { body:has(.people.is-seeking .people-search:focus) .mobile-nav { transform: translateY(100%); } .people-head:has(.people-search:focus) .page-sub { display: none; } } /* a keyboard is open: the room is for the people */
-  .per-long { display: none; } .per-short { display: inline; }
+  @media (max-height: 560px) { body:has(.people.is-seeking .people-search:focus) .mobile-nav { transform: translateY(100%); } } /* a keyboard is open: the room is for the people */
 
   /* Player page */
-  .player-head .page-title { font-size: var(--fs-4); line-height: var(--lh-4); }
-  .player-head .player-cover-frame { width: 56px; height: 78px; }
+
   #player-meta { font-size: var(--fs-1); line-height: var(--lh-1); }
-  .player-head > .ds-ent-id { flex-wrap: wrap; gap: var(--s-3); }
-  .player-head .ds-ent-text { flex: 1 1 60%; }
-  .player-head > .ds-ent-say { grid-row: 2; }
+
   .player-beside { flex: 1 1 100%; width: 100%; grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .player-beside .btn { grid-column: span 2; }
   .player-beside .player-follow { grid-column: span 2; grid-row: 2; }
@@ -346,20 +249,16 @@ a.is-followed.mrow-player::before, a.mrow-side.is-followed .mrow-player::before,
   .player-beside .beside { grid-column: span 3; grid-row: 1; }
   .player-beside .beside:only-of-type { grid-column: 1 / -1; }
   .player-page .back-link { margin: -4px 0 -8px; }
-  .player-beside .beside-arrow { display: none; } .beside-text { white-space: normal; overflow-wrap: anywhere; }
-  .player-beside .beside--prev .beside-text::before { content: '\2190\00a0'; color: var(--ink-3); }
-  .player-beside .beside--next .beside-text::after { content: '\00a0\2192'; color: var(--ink-3); }
+   .beside-text { white-space: normal; overflow-wrap: anywhere; }
 
   .run { flex-direction: column; gap: var(--s-2); }
-  .run-day { flex: 0 0 auto; }
-  .run-cells { grid-auto-flow: row; grid-template-columns: repeat(9, minmax(0, 1fr)); }
 
   /* Rounds: opponent and result on line one, their deck and table on line two. */
   #rounds-table, #rounds-table tbody { display: block; width: 100%; }
   #rounds-table thead { display: none; }
   #rounds-table tbody tr:not(.empty-row) { display: grid; grid-template-columns: 2.5rem minmax(0, 1fr) auto; grid-template-areas: "round opp res" "round deck table"; column-gap: var(--s-2); align-items: center; height: auto; padding: 2px 0; border-bottom: 1px solid var(--line); }
   #rounds-table tbody tr:not(.empty-row) td { display: block; padding: 0; border: 0; min-width: 0; }
-  #rounds-table .r-round { grid-area: round; align-self: stretch; display: flex !important; align-items: center; font-weight: 700; } /* ds-ok: beats the block rule above */
+   /* ds-ok: beats the block rule above */
   #rounds-table .r-opp { grid-area: opp; }
   /* Both keep 32 to press; the free space lies outside the pair, so name and deck read as one. */
   #rounds-table .r-opp a, #rounds-table .r-deck a { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -367,32 +266,23 @@ a.is-followed.mrow-player::before, a.mrow-side.is-followed .mrow-player::before,
   #rounds-table .r-deck > * { padding: 2px 0 12px; line-height: var(--lh-1); }
   #rounds-table .r-deck { grid-area: deck; font-size: var(--fs-1); line-height: var(--lh-1); }
   #rounds-table tr.m-tint > td { animation: none; }
-  #rounds-table td.r-usual { display: none !important; } #rounds-table .r-deck { padding: 2px 0 12px !important; } #rounds-table .r-deck > .u-in:not([hidden]) { display: inline; padding: 0; white-space: nowrap; color: var(--ink-2); } /* ds-ok: beats the block rule above */
+   #rounds-table .r-deck { padding: 2px 0 12px !important; } /* ds-ok: beats the block rule above */
   #rounds-table .u-upset { min-height: var(--lh-1); line-height: var(--lh-1); } #rounds-table .r-deck > a.archetype-link { display: inline; padding: 2px 0 12px; max-width: none; margin-right: var(--s-2); white-space: normal; } /* long names take a second line, they are not cut */
   #rounds-table .r-res { grid-area: res; text-align: right; }
   #rounds-table tr:not(.empty-row) > .r-res { align-self: end; padding-bottom: 2px; }
-  #rounds-table tr:not(.empty-row) > .r-table { align-self: start; padding-top: 2px; }
-  #rounds-table .r-table { grid-area: table; text-align: right; line-height: var(--lh-1); font-size: var(--fs-1); color: var(--ink-3); }
-  #rounds-table .r-table::before { content: 'Table '; }
-  #rounds-table .r-table.is-empty { display: none; }
+
+  
   #rounds-table .empty-row, #rounds-table .empty-row td { display: block; }
   #player-decklist .card-row { min-height: var(--h-lg); }
 }
 
 /* Desktop head: the jumps are not needed beside two columns; the filters are all shown. */
-.people-head .people-bar { display: flex; align-items: center; gap: var(--s-2); }
-.people-bar .people-more { display: none; }
+
 #player-state:empty { display: none; }
-#decklist-card .decklist-head-actions { width: 100%; margin: 0; }
-@media (min-width: 1024px) { .player-page .player-jumps { display: none; } }
-@media (max-width: 640px) {
-  .people-head .people-bar { display: flex; flex-wrap: wrap; }
-  .people:is(.is-opening, .is-seeking) .people-bar .people-more { display: inline-flex; }
-}
+
 .win-art { background: var(--fill); border-radius: var(--r-art); }
-.win-go.btn { flex: 0 0 auto; }
+
 #rounds-table td a.archetype-link, #rounds-table td a { max-width: 100%; }
-@media (min-width: 641px) { .player-head .player-cover-frame { width: 80px; height: 112px; } }
 @media (min-width: 1024px) {
   .player-page .back-link { margin-top: calc(-1 * var(--s-2)); }
   .player-page #rounds-table td a { display: block; white-space: normal; overflow-wrap: break-word; }
@@ -401,34 +291,24 @@ a.is-followed.mrow-player::before, a.mrow-side.is-followed .mrow-player::before,
 /* Under 1280 the 5 columns cannot hold two columns of card names beside their counts: full width for all. */
 @media (min-width: 1024px) and (max-width: 1279px) {
   #decklist-card .card-head { flex-direction: row; align-items: center; justify-content: space-between; }
-  .decklist-head-controls { flex: 0 0 auto; }
-  #decklist-card .decklist-head-actions { flex: 0 0 22rem; width: auto; }
+
   #player-decklist.is-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   #player-decklist.is-list .deck-section:nth-child(2) { grid-row: auto; }
 }
-.player-cover-frame.is-none { display: flex; align-items: center; justify-content: center; box-shadow: var(--el-0); font-size: var(--fs-1); color: var(--ink-3); }
-.player-cover-frame.is-none img { display: none; }
-.player-cover-frame.is-none::after { content: 'No list'; }
 
-/* Under 1024 the answer stands under the card that says who. */
-@media (max-width: 1023px) { .player-head > .ds-ent-say { grid-row: 2; } .player-head { row-gap: var(--gut); } }
-@media (min-width: 641px) { .decklist-head-controls { min-height: var(--h-md); margin-top: calc((var(--lh-4) - var(--h-md)) / 2); } } /* as .card-head: its title on the line of the card beside it */
-.run-record { margin-bottom: var(--s-2); }
+/* Under 1024 the answer stands under the card that says who. */ /* as .card-head: its title on the line of the card beside it */
+
 .pl-of { font-size: var(--fs-3); line-height: var(--lh-3); font-weight: 500; letter-spacing: 0; color: var(--g-300); white-space: nowrap; }
-.pm-date { white-space: nowrap; } #player-stat-grid .ds-lead .ds-val { white-space: normal; } .pl-of { display: inline-block; }
-.run-key { margin: var(--s-2) 0 0; font-size: var(--fs-1); line-height: var(--lh-1); color: var(--ink-3); }
-.rounds-key { margin: var(--s-3) 0 0; font-size: var(--fs-1); line-height: var(--lh-1); color: var(--ink-3); } .no-usual .rounds-key, .no-usual .r-usual { display: none; }
-.u-in { display: none; } #rounds-table .r-usual { white-space: nowrap; font-variant-numeric: tabular-nums; } #rounds-table .r-usual .muted { font-size: var(--fs-1); }
-@media (min-width: 641px) { #rounds-table .u-rate { display: inline-block; min-width: 2.25rem; } }
-#player-decklist.is-list > .pl-core { grid-column: 1 / -1; }
-@media (min-width: 641px) { .player-page .back-link { margin-block: calc(-1 * var(--s-3)) calc(-1 * var(--s-4)); } }
-@media (max-width: 640px) { #players-table .player-link { white-space: normal; overflow-wrap: break-word; padding: 4px 0; line-height: var(--lh-2); } }
+ .pl-of { display: inline-block; }
 
-@media (min-width: 641px) and (max-width: 1023px) { .player-page .player-head > .ds-ent-id { min-height: 182px; } } /* the links land later: their line is kept */
+.rounds-key { margin: var(--s-3) 0 0; font-size: var(--fs-1); line-height: var(--lh-1); color: var(--ink-3); } .no-usual .rounds-key { display: none; }
+
+@media (min-width: 641px) { .player-page .back-link { margin-block: calc(-1 * var(--s-3)) calc(-1 * var(--s-4)); } }
+@media (max-width: 640px) { #players-table .player-link { white-space: normal; overflow-wrap: break-word; padding: 4px 0; line-height: var(--lh-2); } } /* the links land later: their line is kept */
 
 /* ---------- Phones: a player and a deck in one row are two targets, 36 px or more, none over the other ---------- */
 @media (max-width: 640px) {
-  .win-top .win-who { justify-content: flex-start; } .win-top .win-art { align-self: center; }
+   .win-top .win-art { align-self: center; }
   .win-top li .win-name, .win-top .deck-jump { display: flex; align-items: center; min-height: 36px; box-sizing: border-box; }
   .win-top li .win-name { align-items: flex-end; padding-bottom: 2px; } .win-top .deck-jump { align-items: flex-start; padding-top: 2px; }
   .win-top li:nth-child(n + 2) .win-art { align-self: flex-start; margin-top: 16px; }

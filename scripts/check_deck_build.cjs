@@ -1,6 +1,6 @@
 /* "Start your list": the tiles, their group heads, the total and the copied text are the
- * same cards, whatever you do. Also: Fill never turns into Reset, a swap at 60, the line
- * in the phone head, a failed call that says so.
+ * same cards, whatever you do. Also: Fill never turns into Reset, a swap at 60, the four
+ * tiles of the matchups, the rounds bar and its way in, a failed call that says so.
  *   node scripts/check_deck_build.cjs [base] [deck,deck,deck] */
 const path = require('node:path');
 const base = process.argv[2] || 'http://localhost:5000';
@@ -104,7 +104,18 @@ const check = (name, ok, detail) => { console.log((ok ? 'PASS ' : 'FAIL ') + nam
       const gone = await read(page);
       check(l + ': taken out, the core again', gone.text === core.text && gone.tiles === core.tiles, gone);
     }
-    check(l + ': the stepper never stands on the count', await page.evaluate(() => [...document.querySelectorAll('#consensus-list .wall-card')].filter(c => c.offsetHeight).every(c => { const b = c.querySelector('.qty-badge'), s = c.querySelector('.bd-step'), a = c.querySelector('.art-card'); if (!b || !s || !a) return false; const rb = b.getBoundingClientRect(), rs = s.getBoundingClientRect(), ra = a.getBoundingClientRect(); return rb.bottom <= ra.bottom + 1 && rb.right <= ra.right + 1 && rb.top >= ra.top && rs.top >= ra.bottom - 1; })));
+    // The count is said once, inside the picture; the stepper stands around it and never on it (study/PLAN-v3-ADDENDUM.md D4). Since wave 4 the two are one
+    // pill on the picture's foot (study/AD-2.md 25: "steppers sit on the card, bottom edge, as a 32 px pill: minus, count, plus"), so what is measured is ink against ink.
+    const pills = await page.evaluate(() => [...document.querySelectorAll('#consensus-list .wall-card')].filter(c => c.offsetHeight).map(c => {
+      const box = e => { const r = e.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom }; }, step = c.querySelector('.bd-step'), art = c.querySelector('.art-card');
+      const counts = [...c.querySelectorAll('.qty-badge, .bd-count')].filter(e => e.checkVisibility() && e.getBoundingClientRect().width), marks = step ? [...step.querySelectorAll('[data-bd-step] svg')].map(box) : [];
+      if (counts.length !== 1 || marks.length !== 2 || !art) return 'parts ' + counts.length + '/' + marks.length;
+      const g = document.createRange(); g.selectNodeContents(counts[0]); const n = box(g), a = box(art);
+      if (c.querySelector('.qty') && counts[0].textContent.trim() !== c.querySelector('.qty').textContent.trim()) return 'another count';
+      if (n.l < a.l || n.r > a.r + 1 || n.t < a.t || n.b > a.b + 1) return 'outside the picture';
+      if (marks.some(m => m.l < n.r && m.r > n.l && m.t < n.b && m.b > n.t)) return 'on the count';
+      return [...step.querySelectorAll('[data-bd-step]')].some(b => b.offsetHeight < 43.5 && innerWidth < 1024) ? 'small' : ''; }).filter(Boolean));
+    check(l + ': the stepper never stands on the count', !pills.length, pills.slice(0, 4));
     check(l + ': no page errors', !page.errs.length, page.errs);
     await page.context().close();
     // Edit in the deck's head takes the best list along and opens the editor.
@@ -118,43 +129,51 @@ const check = (name, ok, detail) => { console.log((ok ? 'PASS ' : 'FAIL ') + nam
   }
 
   if (process.env.BUILD_ONLY) { await browser.close(); console.log(failures ? failures + ' failed' : 'all good'); process.exit(failures ? 1 : 0); }   // the list editor alone; what follows is the deck page
-  // Phone: the answer to "who do I beat" in the head, a tap opens the pair.
-  let page = await open(DECKS[0], 'masters', 390);
-  const beats = await page.evaluate(() => {
-    const p = document.getElementById('deck-beats'), r = p.getBoundingClientRect(), side = id => [...document.querySelectorAll('#signals-' + id + ' .signal-row .name, #signals-' + id + ' .signal-row')].map(x => x.textContent).join('|');
-    return { text: p.textContent, bottom: r.bottom, rows: side('wins') + side('struggles'), names: [...p.querySelectorAll('button')].map(b => b.firstChild.data.trim()),
-      order: !!(document.getElementById('signals-body').compareDocumentPosition(document.getElementById('record-block')) & 4) };
-  });
-  check('phone head: ' + beats.text, /^(Beats|Loses to) .+\d%$/.test(beats.text) && beats.bottom < 400, beats);
-  check('phone head: every deck in it stands in the list below', beats.names.every(n => beats.rows.includes(n)), beats.names);
-  check('phone: rates by division under the matchups', beats.order);
-  // Your 9 rounds: one target of 44 px over the whole bar.
-  const bar = await page.evaluate(() => { const a = document.querySelector('.rounds-all'), b = document.querySelector('.rounds-bar'); b.scrollIntoView({ block: 'center' }); const r = a.getBoundingClientRect(), q = b.getBoundingClientRect(), hit = x => document.elementFromPoint(x, q.top + q.height / 2) === a; return { h: r.height, hits: [2, 60, 150, 280, q.width - 2].every(x => hit(q.left + x)), x: q.left + q.width - 4, y: q.top + 2 }; });
-  check('phone: the rounds bar is one target of 44 px', bar.h >= 44 && bar.hits, bar);
-  await page.touchscreen.tap(bar.x, bar.y);
-  await page.waitForTimeout(500);
-  check('phone: a tap on it opens Who you will meet', await page.evaluate(() => document.getElementById('round-sheet').classList.contains('is-open')));
-  await press(page, '#round-sheet .sheet-close');
-  await page.waitForFunction(() => !document.querySelector('.sheet.is-open') && document.getElementById('round-sheet').hidden);
-  await press(page, '#deck-beats button');
-  await page.waitForTimeout(400);
-  check('phone head: a tap opens the pair', await page.evaluate(n => { const s = document.querySelector('.sheet.is-open'); return !!s && s.textContent.includes(n); }, beats.names[0]));
-  await page.context().close();
-  page = await open(DECKS[0], 'masters', 1440);
-  check('desktop: every block of the rounds bar is its own button', await page.evaluate(() => !document.querySelector('.rounds-all').offsetHeight));
-  check('desktop: rates by division stay in the answer card', await page.evaluate(() => !!document.querySelector('#deck-say > #record-block') && !document.getElementById('deck-beats').offsetHeight));
-  await page.context().close();
+  // The answer to "who do I beat" is a module of four tiles (study/checks-to-change.md, check_deck_build 118 to 131:
+  // "module of four tiles; every deck in it also stands in ?view=matchups; a tile opens the matchup").
+  const arrived = page => page.waitForFunction(() => { if (document.getAnimations().some(a => a.playState === 'running' && a.effect.getTiming().iterations !== Infinity)) return false; const h = document.documentElement.scrollHeight, same = window.__h === h; window.__h = h; return same; }, null, { polling: 250, timeout: 20000 });
+  let page;
+  for (const width of [390, 1440]) {
+    const w = width < 700 ? 'phone' : 'desktop';
+    page = await open(DECKS[0], 'masters', width); await arrived(page);
+    const beats = await page.evaluate(() => ({ text: document.getElementById('ref-beats-h').textContent, top: document.getElementById('ref-beats-h').getBoundingClientRect().top + scrollY,
+      tiles: [...document.querySelectorAll('#ref-pairs a.tile')].map(t => [t.querySelector('.t-label').textContent, t.dataset.opp, t.querySelector('.tile-name').textContent.trim(), t.querySelector('.tile-num').textContent]) }));
+    check(w + ': ' + beats.text, /^(Beats .+\.( Loses to .+\.)?|Loses to .+\.)$/.test(beats.text) && beats.top < 781 && beats.tiles.length >= 1 && beats.tiles.length <= 4 && beats.tiles.every(t => (t[0] === 'Beats' ? parseInt(t[3], 10) > 50 : t[0] === 'Loses to' && parseInt(t[3], 10) < 50)) && beats.tiles.some(t => beats.text.includes(t[2])), beats);
+    // Rates by division stand in The numbers at both widths (same row, 120 and 135: "one fold").
+    const fold = await page.evaluate(() => { const f = document.getElementById('ref-numbers'), shut = !f.open; f.open = true; return { shut, facts: [...document.querySelectorAll('#ref-numbers #p1-division-facts .fact')].map(e => e.innerText.replace(/\s+/g, ' ')),
+      after: !!(document.getElementById('signals-body').compareDocumentPosition(f) & 4), other: document.querySelectorAll('#p1-division-facts').length }; });
+    check(w + ': rates by division in The numbers, under the matchups', fold.shut && fold.after && fold.other === 1 && ['Masters', 'Seniors', 'Juniors'].every((d, i) => new RegExp('(\\d%|\\d+-\\d+-\\d+|\u2014) ' + d).test(fold.facts[i])), fold);
+    // Your rounds: the bar is a picture, the button under it is the one way in (study/COMPONENT-LOGIC.md 5: "rounds bar ... Who you will meet, the button under the bar"; never "bar parts 6 to 20 px wide as buttons").
+    const bar = await page.evaluate(() => { const b = document.querySelector('#rounds-strip .rounds-bar'), go = document.getElementById('ref-rounds-more'); go.scrollIntoView({ block: 'center', behavior: 'instant' }); const r = go.getBoundingClientRect();
+      return { role: b.getAttribute('role'), says: b.getAttribute('aria-label'), pressed: document.querySelectorAll('#rounds-strip .rounds-track :is(a, button, [tabindex])').length, h: r.height, gap: r.top - b.getBoundingClientRect().bottom, word: go.textContent.trim(),
+        hits: [4, r.width / 2, r.width - 4].every(x => { const e = document.elementFromPoint(r.left + x, r.top + r.height / 2); return !!e && e.closest('#ref-rounds-more') === go; }) }; });
+    check(w + ': the rounds bar is a picture with one way in under it, 44 px or more', bar.role === 'img' && /rounds/.test(bar.says) && !bar.pressed && bar.h >= 44 && bar.gap >= 0 && bar.hits && bar.word === 'Who you will meet', bar);
+    await page.click('#ref-rounds-more'); await page.waitForSelector('#view-rounds:not([hidden]) #round-rows .item', { timeout: 20000 }).catch(() => {});
+    check(w + ': a press on it opens Who you will meet, with an address', /view=rounds/.test(page.url()) && await page.evaluate(() => document.getElementById('vr-h').checkVisibility() && document.querySelectorAll('#round-rows .item').length > 0), page.url());
+    await page.goBack(); await page.waitForFunction(() => !/view=/.test(location.search)); await arrived(page);
+    await page.click('#ref-pairs a.tile'); await page.waitForSelector('.sheet.is-open');
+    check(w + ': a tile opens the matchup', await page.evaluate(n => { const s = document.querySelector('#pair-sheet.is-open'); return !!s && s.textContent.includes(n) && /matchup=/.test(location.search); }, beats.tiles[0][2]), page.url());
+    await page.keyboard.press('Escape'); await page.waitForFunction(() => !document.querySelector('.sheet.is-open'));
+    await page.click('#matchups-see-all'); await page.waitForSelector('#vm-rows .row-m');
+    check(w + ': every deck of the tiles stands in all matchups', await page.evaluate(names => { const rows = [...document.querySelectorAll('#vm-rows .row-m')].map(e => e.dataset.opp); return names.every(n => rows.includes(n)); }, beats.tiles.map(t => t[1])), beats.tiles);
+    check(w + ': no page errors', !page.errs.length, page.errs);
+    await page.context().close();
+  }
 
   // The best lists do not load: nobody says there are none.
   page = await open(DECKS[0], 'masters', 390, p => p.route('**/api/decks/*/best?*', r => r.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"x"}' })));
-  await page.waitForTimeout(300);
-  const lost = await page.evaluate(() => { const b = document.getElementById('da-copy'); return [b.textContent, b.disabled]; });
+  // The line right over the button names the list (study/COMPONENT-LOGIC.md 2b: one word on the button), so it says it there.
+  const says = () => document.querySelector('.ref-best-line').textContent + ' ' + document.getElementById('da-copy').textContent;
+  await page.waitForFunction(() => /did not load/.test(document.querySelector('.ref-best-line').textContent), null, { timeout: 15000 }).catch(() => {});
+  const lost = [await page.evaluate(says), await page.evaluate(() => document.getElementById('da-copy').disabled)];
   check('failed call: the copy button waits and says so', /Copy best list/.test(lost[0]) && /did not load/.test(lost[0]) && lost[1], lost);
   await page.context().close();
-  // Lists from other events: the switch is not on the title.
-  page = await open(DECKS[0], 'masters', 390);
-  const over = await page.evaluate(() => { document.getElementById('best-more').open = true; const a = document.querySelector('#featured-lists .section-title').getBoundingClientRect(), b = document.getElementById('lists-view').getBoundingClientRect(); return [a.bottom, b.top, b.height]; });
-  check('phone: the Tiles switch stands under the title', !over[2] || over[1] >= over[0], over);
+  // Lists from other events have a view of their own (study/checks-to-change.md: "?view=lists"): nothing one can press stands on its title.
+  page = await open(DECKS[0], 'masters', 390); await page.goto(base + '/decks/' + encodeURIComponent(DECKS[0]) + '?division=masters&view=lists', { waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('#lv-featured [data-player-id]', { timeout: 60000 }); await arrived(page);
+  const over = await page.evaluate(() => { const h = [...document.querySelectorAll('h1')].find(e => e.checkVisibility()), t = h.getBoundingClientRect(), box = h.closest('section') || document.getElementById('main');
+    return { title: h.textContent, on: [...box.querySelectorAll('a, button, select, input')].filter(e => e.checkVisibility() && !h.contains(e)).filter(e => { const r = e.getBoundingClientRect(); return r.height && r.top < t.bottom && r.bottom > t.top && r.left < t.right && r.right > t.left; }).map(e => e.id || e.className) }; });
+  check('phone: nothing to press stands on the title of the lists', /lists/.test(over.title) && !over.on.length, over);
   await browser.close();
   console.log(failures ? failures + ' failed' : 'all good');
   process.exit(failures ? 1 : 0);

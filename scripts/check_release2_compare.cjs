@@ -15,7 +15,7 @@ const DIVS = ['masters', 'seniors', 'juniors'], NAME = { masters: 'Masters', sen
   const top = d => rows.filter(r => ((r.divisions[d] || {}).player_count || 0) > 0).sort((a, b) => use(b, d) - use(a, d)).slice(0, 5);
 
   // ---------- phone ----------
-  const mc = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const mc = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }); // a finger: the 44 sizes are for touch
   const m = await mc.newPage();
   const errs = []; m.on('pageerror', e => errs.push(String(e).slice(0, 120)));
   await m.goto(base + '/compare?division=juniors', { waitUntil: 'networkidle' });
@@ -28,7 +28,8 @@ const DIVS = ['masters', 'seniors', 'juniors'], NAME = { masters: 'Masters', sen
       my: (document.querySelector('#compare-my [aria-pressed="true"]') || {}).dataset.my,
       myH: Math.round(box(document.getElementById('compare-my')).height),
       order: cols.slice().sort((a, b) => box(a).top - box(b).top || box(a).left - box(b).left).map(c => c.dataset.div),
-      firstFull: box(cols.find(c => c.classList.contains('is-my'))).width > 300,
+      // The three stand side by side and swipe (page-compare.css): whole means that all of it is on the screen, and it has at least three quarters of the line.
+      firstFull: (r => r.left >= 0 && r.right <= innerWidth && r.width >= innerWidth * .75)(box(cols.find(c => c.classList.contains('is-my')))),
       colTop: Math.round(box(cols.find(c => c.classList.contains('is-my'))).top + scrollY),
       sentence: document.getElementById('compare-sentence').textContent,
       scopeDivs: vis(document.getElementById('division-bar')) || vis(document.getElementById('scope-divisions')),
@@ -61,10 +62,12 @@ const DIVS = ['masters', 'seniors', 'juniors'], NAME = { masters: 'Masters', sen
   // the grid: a tile a deck, three labelled bars, value at the bar, words, full name
   const shape = await m.$eval('#compare-m-body .cmp-tile', t => ({ bars: t.querySelectorAll('.cmp-b').length, labels: [...t.querySelectorAll('.cmp-b-name')].map(e => e.textContent).join(),
     vals: [...t.querySelectorAll('.cmp-b b')].map(e => e.textContent), thick: Math.min(...[...t.querySelectorAll('.cmp-b i')].map(e => e.getBoundingClientRect().height)),
-    near: Math.max(...[...t.querySelectorAll('.cmp-b')].map(b => b.querySelector('b').getBoundingClientRect().left - b.querySelector('i').getBoundingClientRect().right)),
+    // study/AD-3.md fault 11: "Bars 8px on a neutral track"; page-compare.css: "then the value in its own column, so the three values stand under each other". The bar's line is the track now, and the value stands at its end.
+    near: Math.max(...[...t.querySelectorAll('.cmp-b-in')].map(b => b.querySelector('b').getBoundingClientRect().left - b.getBoundingClientRect().left - parseFloat(getComputedStyle(b).gridTemplateColumns))),
+    level: new Set([...t.querySelectorAll('.cmp-b b')].map(b => Math.round(b.getBoundingClientRect().right))).size,
     words: t.querySelector('.cmp-words').textContent, cut: t.querySelector('.t-clip').scrollWidth > t.querySelector('.t-clip').clientWidth + 1, pic: !!t.querySelector('.art img') }));
   check('tile: three bars named Masters, Seniors, Juniors, 8 px or thicker, value within 8 px of its bar, words, full name, art',
-    shape.bars === 3 && shape.labels === 'Masters,Seniors,Juniors' && shape.vals.every(v => /^\d+\.\d%$/.test(v)) && shape.thick >= 8 && shape.near <= 8.5 && shape.words.length > 8 && !shape.cut && shape.pic, JSON.stringify(shape));
+    shape.bars === 3 && shape.labels === 'Masters,Seniors,Juniors' && shape.vals.every(v => /^\d+\.\d%$/.test(v)) && shape.thick >= 8 && shape.near >= 0 && shape.near <= 8.5 && shape.level === 1 && shape.words.length > 8 && !shape.cut && shape.pic, JSON.stringify(shape));
   const tiles = await m.$$eval('#compare-m-body .cmp-tile', ts => ts.map(t => t.dataset.arch));
   const bySpread = rows.slice().sort((a, b) => (b.spread || 0) - (a.spread || 0)).slice(0, 12).map(r => r.archetype);
   check('largest differences first: 12 tiles in the order of the biggest difference', tiles.length === 12 && tiles.join() === bySpread.join(), tiles.slice(0, 3).join());
@@ -81,9 +84,10 @@ const DIVS = ['masters', 'seniors', 'juniors'], NAME = { masters: 'Masters', sen
 
   // my division: picked here, it is the scope's division too, and it is remembered
   await m.click('#compare-my [data-my="seniors"]'); await m.waitForTimeout(500);
-  const after = await m.evaluate(() => ({ url: new URL(location.href).searchParams.get('division'), first: [...document.querySelectorAll('#compare-cols3 .cmp-col')].sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top)[0].dataset.div,
+  const after = await m.evaluate(() => ({ url: new URL(location.href).searchParams.get('division'), first: [...document.querySelectorAll('#compare-cols3 .cmp-col')].sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top || a.getBoundingClientRect().left - b.getBoundingClientRect().left)[0].dataset.div,
+    seen: (r => r.left >= 0 && r.right <= innerWidth)(document.querySelector('#compare-cols3 .cmp-col.is-my').getBoundingClientRect()),
     said: document.getElementById('compare-sentence').textContent, badge: document.querySelector('#compare-cols3 .cmp-col.is-my .cmp-mine-word').textContent }));
-  check('My division switch: Seniors first, the address and the sentence follow', after.url === 'seniors' && after.first === 'seniors' && /Seniors/.test(after.said) && after.badge === 'My division', JSON.stringify(after));
+  check('My division switch: Seniors first, the address and the sentence follow', after.url === 'seniors' && after.first === 'seniors' && after.seen && /Seniors/.test(after.said) && after.badge === 'My division', JSON.stringify(after));
   await m.goto(base + '/compare', { waitUntil: 'networkidle' });
   await m.waitForSelector('#compare-cols3 .cmp-col');
   check('my division is remembered after a reload', await m.$eval('#compare-my [aria-pressed="true"]', b => b.dataset.my) === 'seniors');

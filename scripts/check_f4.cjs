@@ -1,5 +1,5 @@
 /* The last review round: one share and one rate on every page, the way from a cut to its
-   players, a name typed on a phone, one deck typed on Matches, whose list a button copies.
+   players, a name typed on a phone, one deck typed on Matches, the two decks a matrix panel names.
    node scripts/check_f4.cjs [base URL] */
 const { chromium } = require('playwright');
 const base = process.argv[2] || 'http://127.0.0.1:5001';
@@ -71,24 +71,30 @@ const check = (n, ok, v) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (v !== 
   // One deck typed on Matches: the same answer as that deck picked in the filter.
   for (const w of [390, 1440]) {
     p = await open(w, 844, '/matches?division=masters&q=slowking');
-    await p.waitForFunction(() => /win rate/.test(document.getElementById('matches-total').textContent), null, { timeout: 60000 });
-    const words = await p.innerText('#matches-total'), link = await p.getAttribute('#matches-total a.ma-who-deck', 'href');
-    check(w + ': a typed deck has its record and a link to its page', /\d\.\d%/.test(words) && /^\/decks\/Slowking/.test(link), link);
-    await p.goto(base + '/matches?division=masters'); await p.waitForSelector('.mrow, #matches-table tbody tr', { timeout: 60000 }); await p.waitForTimeout(800);
-    if (w === 390) { await p.click('#matches-more'); await p.waitForTimeout(400); }
+    await p.waitForFunction(() => /win rate/.test((document.querySelector('#matches-pick .ma-match .scene-num') || {}).textContent) && !!document.getElementById('matches-total'), null, { timeout: 60000 });
+    // The answer is the lead's scene now: the deck as a link, its rate, and under it won, lost and tied (templates/matches.html, "the record of the deck ... that is picked").
+    const said = () => p.evaluate(() => ['.scene-num', '#matches-total'].map(s => document.querySelector('#matches-pick').querySelector(s).innerText.replace(/\s+/g, ' ')).join(' | '));
+    const words = await said(), link = await p.getAttribute('#matches-pick a.ma-who-deck', 'href');
+    check(w + ': a typed deck has its record and a link to its page', /\d\.\d%.* \| [\d,]+ matches [\d,]+ wins [\d,]+ losses/.test(words) && /^\/decks\/Slowking/.test(link), link);
+    await p.goto(base + '/matches?division=masters'); await p.waitForSelector('#matches-list details.ma-row', { timeout: 60000 });
+    await p.click('#matches-more'); await p.waitForSelector('#people-filters.is-open');   // Filters is one sheet at both widths
+    await p.waitForFunction(() => document.querySelectorAll('#filter-archetype option').length > 1);
     await p.selectOption('#filter-archetype', 'Slowking');
-    await p.waitForFunction(() => /win rate/.test(document.getElementById('matches-total').textContent), null, { timeout: 60000 }); await p.waitForTimeout(600);
-    check(w + ': the same numbers as the deck picked in Filters', await p.innerText('#matches-total') === words && await p.isVisible('#matches-total'));
+    await p.waitForFunction(() => /win rate/.test((document.querySelector('#matches-pick .ma-match .scene-num') || {}).textContent) && !!document.getElementById('matches-total'), null, { timeout: 60000 }); await p.keyboard.press('Escape'); await p.waitForTimeout(600);
+    check(w + ': the same numbers as the deck picked in Filters', await said() === words && await p.isVisible('#matches-total'));
     await p.context().close();
   }
 
-  // The panel of a matrix cell says whose list it copies.
+  // The panel of a matrix cell names its two decks and leads to the right one. It copies no list any more:
+  // study/checks-to-change.md 2: "the matchup sheet has no Copy list, so line 90 goes with N-67" (Copy list is in the opened row of Decks, check_deck_anywhere).
   p = await open(1440, 900, '/?division=masters');
-  await p.waitForSelector('#matchup-matrix button[aria-label*=" against "], button[aria-label*="Show matches"]', { timeout: 60000 }); await p.waitForTimeout(1000);
-  await p.evaluate(() => [...document.querySelectorAll('button[aria-label*="Show matches"], td[aria-label*="Show matches"]')].find(x => x.offsetWidth).click());
-  await p.waitForSelector('#pair-sheet.is-open [data-deck-copy]', { timeout: 30000 });
-  const said = await p.evaluate(() => [document.querySelector('#pair-actions [data-deck-copy]').textContent, [...document.querySelectorAll('#pair-actions a.btn')].map(a => a.textContent)]);
-  check('the matrix panel names the deck of its list', said[1].some(t => t.replace('Open ', 'Copy ') + ' list' === said[0]), said);
+  await p.waitForSelector('#matchup-matrix button.matrix-cell[aria-label*=" against "]', { timeout: 60000 });
+  const cell = await p.evaluate(() => { const b = [...document.querySelectorAll('#matchup-matrix button.matrix-cell[aria-label*=" against "]')].find(x => x.offsetWidth); b.click(); return b.getAttribute('aria-label'); });
+  await p.waitForSelector('#pair-sheet.is-open #pair-actions a[href^="/decks/"]', { timeout: 30000 });
+  const said = await p.evaluate(() => ({ title: document.querySelector('#pair-sheet .sheet-title').textContent.trim(), copy: document.querySelectorAll('#pair-sheet [data-deck-copy]').length,
+    ways: [...document.querySelectorAll('#pair-actions a[href^="/decks/"]')].map(a => [a.querySelector('.item-title').textContent, decodeURIComponent(new URL(a.href).pathname.split('/').pop())]) }));
+  const two = cell.split(':')[0].split(' against ');
+  check('the matrix panel names the two decks of its cell, and every way out names where it goes', two.every(t => said.title.includes(t)) && said.ways.length === 2 && said.ways.every(([t, to]) => t.startsWith('Open ') && two.includes(t.slice(5))) && !said.copy, { cell, said });
   if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT });
   await p.context().close();
   check('no page errors', !errors.length, errors);

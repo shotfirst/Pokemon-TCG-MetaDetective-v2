@@ -939,43 +939,7 @@
   matrix.stats = mxStats;
   matrix.mark = mxMark;
 
-  // ---------- One average 60-card deck as a bar (deck page) ----------
-  // items: [{label, value}] summed over every list; the bar shows the split.
   function esc(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
-  function donut(divId, items) {
-    const host = document.getElementById(divId);
-    if (!host) return;
-    const total = (items || []).reduce((s, i) => s + i.value, 0);
-    if (!total) { host.innerHTML = '<p class="viz-empty">No decklist data yet.</p>'; return; }
-    const name = l => (l === 'Pokemon' ? 'Pok\u00e9mon' : l);
-    const parts = items.map(i => ({ label: name(i.label), key: String(i.label).toLowerCase(), pct: i.value * 100 / total, cards: i.value * 60 / total }));
-    host.innerHTML =
-      '<div class="sixty-bar" role="img" aria-label="' + esc(parts.map(p => p.label + ' ' + p.cards.toFixed(1) + ' of 60 cards').join(', ')) + '">' +
-        parts.map(p => '<span class="sixty-seg sixty-seg--' + esc(p.key) + '" style="width:' + p.pct.toFixed(2) + '%"></span>').join('') + '</div>' +
-      '<ul class="sixty-key">' + parts.map(p =>
-        '<li><i class="sixty-seg--' + esc(p.key) + '"></i><span>' + esc(p.label) + '</span><b>' + p.cards.toFixed(1) + ' cards</b><small>' + p.pct.toFixed(1) + '%</small></li>').join('') + '</ul>';
-  }
 
-  // ---------- Share of the finishes in each band, against field share ----------
-  // rows: [{label, count, slots, share}] (slots = all finishes in that band, share = percent of all finishes in that band,
-  // null when the number of finishes is unknown). opts.field = field share.
-  function standingsBar(divId, rows, opts) {
-    opts = opts || {};
-    const host = document.getElementById(divId);
-    if (!host) return;
-    if (!rows || !rows.length) { host.innerHTML = '<p class="viz-empty">No standings data yet.</p>'; return; }
-    const field = Number(opts.field) || 0;
-    const top = Math.max(field, ...rows.map(r => r.share || 0)) * 1.12 || 1;
-    const at = v => Math.min(100, v / top * 100).toFixed(2);
-    // The rule of the Day 2 bars: a gap to the line inside 1.96 standard errors could be chance.
-    const luck = r => field > 0 && r.slots > 0 && Math.abs(r.share - field) < 1.96 * Math.sqrt(field * (100 - field) / r.slots);
-    host.innerHTML = '<div class="bands">' +
-      (field ? '<div class="band-row band-row--axis"><span></span><span class="band-track"><em style="left:' + at(field) + '%">its share of the field, ' + field.toFixed(1) + '%</em></span><span></span></div>' : '') +
-      rows.map(r => '<div class="band-row"><span class="band-name">' + esc(r.label) + '</span>' +
-        '<span class="band-track">' + (r.share == null ? '' : '<i class="' + [r.share >= field ? 'is-over' : '', luck(r) ? 'is-chance' : ''].join(' ').trim() + '" style="width:' + at(r.share) + '%"></i>') +
-          (field ? '<u style="left:' + at(field) + '%"></u>' : '') + '</span>' +
-        '<span class="band-val"><b>' + (r.share == null ? '\u2014' : r.share.toFixed(1) + '%') + '</b><small>' + Number(r.count || 0).toLocaleString('en-US') + ' players</small></span></div>').join('') + '</div>';
-  }
-
-  window.MetaScopeCharts = { scatter, mapLit, mapTitle, mapRate, mapFielded, matrix, donut, standingsBar };
+  window.MetaScopeCharts = { scatter, mapLit, mapTitle, mapRate, mapFielded, matrix };
 })();

@@ -53,22 +53,16 @@ tr.sk-arch > td { height: 60px; }
 #et-decks > .et-head { min-height: 44px; } #et-deck-list > .sk-et-decks { --sk-h: 793px; margin-top: 40px; }   /* 40: the line that says what the mark is */ #et-deck-list > .sk-et-decks > .skel-row { min-height: 0; }
 /* Players and matches */
 .sk-people { --sk-h: 3000px; gap: 12px; }
-.sk-winners { --sk-h: 904px; gap: 1px; }
-@media (max-width: 640px) { .sk-winners { --sk-h: 2210px; } }
-@media (min-width: 900px) { .sk-winners { --sk-h: 872px; } }
+
 .people[data-mode="matches"] .sk-people { --sk-h: 1630px; } /* twenty rows, as the page opens */
 @media (min-width: 641px) { .people[data-mode="matches"] .sk-people { --sk-h: 1400px; } }
 @media (min-width: 1024px) { .people[data-mode="matches"] .sk-people { --sk-h: 900px; } }
 #matches-notice > span.btn { visibility: hidden; }
 /* One player */
-.sk-line { width: 200px; height: 12px; margin: 4px 0; } .sk-stat { width: 60%; height: 40px; }
-.stat-card .sk-stat { margin: 0 auto; }
-tr.sk-round > td { height: 69px; }
-.sk-list { --sk-h: 722px; }
-.sk-strip { --sk-h: 92px; } .sk-strip.sk-strip--one { --sk-h: 92px; }
+.sk-line { width: 200px; height: 12px; margin: 4px 0; }
+
 /* Compare */
-.sk-cmpm { --sk-h: 912px; gap: 0; } .sk-cmpm .skel-row { border-radius: 0; border-bottom: 1px solid var(--g-0); }
-tr.sk-cmp > td { height: 3.5rem; }
+
 #compare-sentence:has(.skeleton) { min-height: calc(3 * var(--lh-heading)); }
 #compare-sentence:has(.skeleton) + #compare-sub { min-height: calc(2 * var(--lh-body)); }
 #compare-cols3 > .cmp-col--skel > .skeleton { height: 722px; }
@@ -82,10 +76,10 @@ tr.sk-cmp > td { height: 3.5rem; }
   #insights-dots { min-height: 28px; }
   .sk-callouts { --sk-h: 176px; } .sk-conv { --sk-h: 363px; }
   .sk-signals { --sk-h: 508px; } .sk-version { --sk-h: 310px; } .sk-core { --sk-h: 730px; }
-  tr.sk-round > td { height: 40px; }
+  
 }
 @media (max-width: 640px) {
-  .sk-strip { --sk-h: 172px; } .sk-strip.sk-strip--one { --sk-h: 100px; } .sk-list { --sk-h: 1344px; }
+  
   .page #mobile-matchup-list .sk { gap: 6px; }
   /* Rows are cards here: one picture, one name line, one short number. */
   #decks-table tr.skeleton-row, #rounds-table tr.skeleton-row { display: block; position: relative; height: 56px; box-sizing: border-box; padding: 0; }
@@ -99,10 +93,7 @@ tr.sk-cmp > td { height: 3.5rem; }
   #rounds-table tr.skeleton-row .skeleton { width: 180px; }
 }
 /* Settings */
-.sk-health { --sk-h: 972px; }
-@media (min-width: 641px) { .sk-health { --sk-h: 576px; } }
-@media (min-width: 1280px) { .sk-health { --sk-h: 288px; } }
 
 /* Wide screens: the strip carries the deck pictures, the round rows are shorter. */
-@media (min-width: 1024px) { .sk-strip { --sk-h: 140px; } .sk-list { --sk-h: 596px; } .sk-core { --sk-h: 816px; } .sk-version { --sk-h: 116px; } }
-@media (min-width: 1280px) { tr.sk-round > td { height: 38px; } .sk-list { --sk-h: 814px; } .sk-core { --sk-h: 676px; } .sk-version { --sk-h: 84px; } .people[data-mode="matches"] .sk-people { --sk-h: 944px; } }
+@media (min-width: 1024px) { .sk-core { --sk-h: 816px; } .sk-version { --sk-h: 116px; } }
+@media (min-width: 1280px) { .sk-core { --sk-h: 676px; } .sk-version { --sk-h: 84px; } .people[data-mode="matches"] .sk-people { --sk-h: 944px; } }

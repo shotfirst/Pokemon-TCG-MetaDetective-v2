@@ -43,10 +43,6 @@
 .art-scene--tile .art-scene-scrim { background: linear-gradient(100deg, hsl(var(--deck-h) min(var(--deck-s), 58%) 10% / .76) 0, hsl(var(--deck-h) min(var(--deck-s), 58%) 11% / .68) 66%, hsl(var(--deck-h) min(var(--deck-s), 58%) 12% / .26) 100%); }
 
 /* White type on a scene. Only words directly on the scene; a white card on it keeps its ink. */
-.has-scene > .art-on, .art-on.has-scene { color: #fff; }
-.art-on :is(h1, h2, h3, p, a, span, b, strong, small, dt, dd) { color: inherit; }
-.art-on .art-soft { color: rgba(255, 255, 255, .86); }
-.art-on { text-shadow: 0 1px 2px hsl(var(--deck-h) 40% 6% / .55); }
 
 /* ---------- 3 Strip ----------
    A row with [data-art-strip] (empty: the row's own card picture; or a deck name). art.js adds
@@ -76,10 +72,6 @@
 /* ---------- 5 Glow ----------
    .art-glow on anything that holds art: light in the deck's colour behind it on hover, focus, press,
    selected, and once on arriving (.is-arriving, art.js takes it off). Never at rest. */
-.art-glow { position: relative; isolation: isolate; }
-.art-glow::after { content: ''; position: absolute; inset: -10px; z-index: -1; border-radius: inherit; background: radial-gradient(closest-side, var(--deck-glow), transparent); opacity: 0; transform: scale(.92); transition: opacity var(--t-base, 200ms) var(--art-e), transform var(--t-move, 280ms) var(--art-e); pointer-events: none; }
-@media (hover: hover) { .art-glow:hover::after { opacity: 1; transform: none; } }
-.art-glow:focus-visible::after, .art-glow:active::after, .art-glow.is-selected::after, .art-glow[aria-pressed="true"]::after, .art-glow.is-arriving::after { opacity: 1; transform: none; }
 
 /* ---------- 6 From deck to deck: the next room ----------
    The head of a deck page is one named picture for the page change. Next comes in from the right,
@@ -94,8 +86,8 @@ html[data-art-dir="next"] { --art-dir: 1; } html[data-art-dir="prev"] { --art-di
 /* ---------- 7 Reduce motion: still pictures ---------- */
 @media (prefers-reduced-motion: reduce) {
   .art-scene.is-in .art-scene-img { animation: none; } .art-scene-img { transform: none; }
-  .art-strip, .art-thumb > i, .art-glow::after, .art-row::before, .art-scene-glow { transition-duration: 1ms; }
-  .art-row:hover > .art-strip { transform: none; } .art-glow::after { transform: none; }
+  .art-strip, .art-thumb > i, .art-row::before, .art-scene-glow { transition-duration: 1ms; }
+  .art-row:hover > .art-strip { transform: none; }
   ::view-transition-old(art-room), ::view-transition-new(art-room) { animation: none; }
 }
 
@@ -121,9 +113,6 @@ html[data-art-dir="next"] { --art-dir: 1; } html[data-art-dir="prev"] { --art-di
 .deck-nav-card.has-scene .dnc-thumb { box-shadow: 0 0 0 1px rgba(255, 255, 255, .3); }
 @media (hover: hover) { .deck-nav-card.has-scene:hover:not(:disabled) { background: transparent; box-shadow: 0 0 0 1px rgba(255, 255, 255, .5), 0 0 28px -4px var(--deck-glow); } .deck-nav-card.has-scene .art-scene-img { transition: scale var(--t-move, 280ms) var(--art-e); } .deck-nav-card.has-scene:hover .art-scene-img { scale: 1.06; } }
 /* The answer stands on the deck's picture. */
-.ds-lead.has-scene { background: transparent; }
-.ds-lead.has-scene .ds-val { text-shadow: 0 1px 3px hsl(var(--deck-h) 50% 5% / .6); }
-.ds-lead.has-scene .ds-lab { color: #fff; }
 
 /* Rows of the deck page that had no picture: the opponent's art at the row start. */
 #signals-body .signal-row { padding-left: 68px; }
@@ -192,7 +181,6 @@ html[data-art-dir="next"] { --art-dir: 1; } html[data-art-dir="prev"] { --art-di
 .art > img { opacity: 0; transition: opacity var(--t-move, 280ms) var(--e-out); background: none; box-shadow: none; }   /* place and size: section K */
 .art > img.loaded, .art > img[data-known], .art > img.is-in { opacity: 1; } .art > img.img-failed { opacity: 0; }
 .art > .art-name { position: absolute; inset: auto 8px 6px 8px; font-size: var(--fs-label); line-height: var(--lh-label); font-weight: 700; color: var(--ground); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; z-index: -1; }
-.art--sq { aspect-ratio: 1; }
 
 /* ---------- C Scene: the picture on top, dissolving into the ground of its type; the words stand on the ground ----------
    <section class="scene" data-type style="--scene-h:340px">
@@ -259,11 +247,8 @@ html[data-art-dir="next"] { --art-dir: 1; } html[data-art-dir="prev"] { --art-di
 .versus { display: grid; grid-template-columns: 96px minmax(0, 1fr) 96px; column-gap: var(--s-3, 12px); align-items: center; min-height: 88px; color: inherit; text-decoration: none; }
 .versus > .art { width: 96px; height: 72px; aspect-ratio: auto; }
 .versus > .art.is-win { box-shadow: 0 0 0 2px var(--color-bg-primary, #fff), 0 0 0 4px var(--fav); } .versus > .art.is-lose { opacity: .72; }
-.versus-mid { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); column-gap: var(--s-2, 8px); align-items: center; min-width: 0; }
-.versus-mid > :first-child { text-align: left; } .versus-mid > :last-child { text-align: right; }
-.versus-mid > .t-clip { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+
 @media (max-width: 640px) { .versus { grid-template-columns: 72px minmax(0, 1fr) 72px; } .versus > .art { width: 72px; height: 54px; } }
-.versus-res { font-size: var(--fs-body); line-height: var(--lh-body); font-weight: 700; font-variant-numeric: tabular-nums; color: var(--ink); white-space: nowrap; }
 
 /* ---------- H Run strip: squares of opponents' art with result frames, 9 a line. Source: the player's run strip. ---------- */
 .run-strip { display: grid; grid-template-columns: repeat(9, 32px); gap: var(--s-1, 4px); margin: 0; padding: 0; list-style: none; }
@@ -332,10 +317,11 @@ html[data-art-dir="next"] { --art-dir: 1; } html[data-art-dir="prev"] { --art-di
   /* Words left, the face in the middle (56 of 100), the deck's cards right: no card on a face. Two masks: one fixed to the scene (thin under the words, gone under the cards,
      so the cards and the right end stand on the deck's deep ground and never on a pale card back), one fixed to the picture (its printed frame never shows). */
   :root .ref-scene .art-scene--bleed .art-scene-img { --w: max(calc(112cqh / ((.475 - var(--ft, .115)) * 1.395)), 80cqw); --l: calc(56cqw - var(--w) * var(--fx, .5)); left: var(--l);
-    --by-scene: linear-gradient(90deg, transparent calc(0cqw - var(--l)), rgb(0 0 0 / .14) calc(10cqw - var(--l)), rgb(0 0 0 / .26) calc(max(26cqw, 372px) - var(--l)), rgb(0 0 0 / .62) calc(max(35cqw, 420px) - var(--l)), #000 calc(max(43cqw, 476px) - var(--l)), #000 calc(68cqw - var(--l)), rgb(0 0 0 / .4) calc(82cqw - var(--l)), rgb(0 0 0 / .22) calc(100cqw - var(--l)));
+    --by-scene: linear-gradient(90deg, transparent calc(0cqw - var(--l)), rgb(0 0 0 / .08) calc(10cqw - var(--l)), rgb(0 0 0 / .11) calc(max(32cqw, 392px) - var(--l)), rgb(0 0 0 / .62) calc(max(38cqw, 440px) - var(--l)), #000 calc(max(43cqw, 476px) - var(--l)), #000 calc(68cqw - var(--l)), rgb(0 0 0 / .4) calc(82cqw - var(--l)), rgb(0 0 0 / .22) calc(100cqw - var(--l)));
     --by-card: linear-gradient(90deg, transparent 8%, #000 22%, #000 78%, transparent 92%);
     -webkit-mask-image: var(--by-scene), var(--by-card); mask-image: var(--by-scene), var(--by-card); -webkit-mask-composite: source-in; mask-composite: intersect; }
-  :root .ref-scene .art-scene-glow { display: block; opacity: 1; background: radial-gradient(420px 270px at 20% 74%, hsl(var(--deck-h) max(var(--deck-s), 50%) 48% / .42), transparent 100%); }
+  /* the light stands behind the number alone: under the small words beside it, it would take them below 7 to 1 */
+  :root .ref-scene .art-scene-glow { display: block; opacity: 1; background: radial-gradient(210px 240px at 96px 74%, hsl(var(--deck-h) max(var(--deck-s), 50%) 48% / .42), transparent 100%); }
 }
 
 /* ---------- N0 Side tile (.tile--side, beside the lead of Matches): the same small scene. Art full bleed, the type's ground rising from the foot, white words bottom left ---------- */

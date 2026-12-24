@@ -14,7 +14,7 @@ body[data-page="decks"] .page:has(> .p3), body[data-page="compare"] .page:has(> 
 
 /* ---------- the bar: search full width, under it sort and Filters as halves ---------- */
 .p3-tools { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap-sib); margin-top: var(--gap-head); }
-.p3-tools > .p3-find, .p3-tools > .p3-full { grid-column: 1 / -1; }
+.p3-tools > .p3-find { grid-column: 1 / -1; }
 .p3-tools > * { min-width: 0; }
 .p3-tools .select, .p3-tools .btn { width: 100%; }
 .p3-sheet { display: grid; grid-auto-rows: max-content; gap: var(--gap-head); }
@@ -48,13 +48,10 @@ body[data-page="decks"] .page:has(> .p3), body[data-page="compare"] .page:has(> 
 
 /* ---------- Compare ---------- */
 .p3-pair { margin-top: var(--gap-head); }
-.p3-side { margin: var(--s-2) 0 0; }
-.p3-track { position: relative; display: block; }
-.p3-shares { margin-top: var(--s-4); }
 
 @media (min-width: 1024px) {
   :root .p3 .p3-wide { display: revert; }
-  :root .p3 .p3-narrow { display: none; }
+  
   .p3-tools { grid-template-columns: minmax(11rem, 1fr) auto minmax(0, calc(2 * var(--s-9))) auto; align-items: center; column-gap: var(--s-4); }   /* one line: search, filter, sort, Decks or Versions */
   .p3-field > .field-strip.bleed { margin-inline: 0; border-radius: var(--r-tile); }
   .p3-tools > .p3-find { grid-column: auto; }
@@ -80,14 +77,10 @@ body[data-page="decks"] .page:has(> .p3), body[data-page="compare"] .page:has(> 
 }
 
 /* ---------- Compare, the list: Row M with the track in place of the bar ---------- */
-.p3-skel--m { min-height: var(--row-m); }
-.p3-skel--m > .skeleton { height: var(--art-m-h); }
+
 .rows > p.decks-few { margin: 0; }
 .rows > .p3-none > .empty { margin-inline: auto; }
 .p3-list > .p3-tools + .rows, .p3-list > .p3-tools + .p3-cols { margin-top: var(--gap-head); }
-@media (min-width: 1024px) {
-  .p3-list .p3-tools > .p3-full { grid-column: span 1; }
-}
 
 /* ---------- round two ---------- */
 .p3-headline { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--gap-sib) var(--s-4); }

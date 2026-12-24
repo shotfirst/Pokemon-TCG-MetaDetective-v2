@@ -646,7 +646,7 @@ def headline_version(version_choices):
     if not _clean_token(top.get("card_name")):
         return None
     if not any(r.get("clear") for r in rows):
-        return "No clear difference between versions yet; play the one you know."
+        return "No version is clearly better yet"
     if (top.get("clear") and abs(top.get("delta_wr") or 0) >= HEADLINE_MIN_DELTA
             and (top.get("with_players") or 0) >= 30 and (top.get("without_players") or 0) >= 30):
         name, better = top["card_name"], top["delta_wr"] > 0

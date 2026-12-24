@@ -535,7 +535,7 @@ class VersionChoiceTests(unittest.TestCase):
         core = {"total_lists": 170, "baseline_card_count": 45, "flex_slots": 15}
         self.assertEqual(headline_build(core, [row]), "Run these 45 cards, then spend 15 slots.")
         self.assertEqual(headline_version([row]),
-                         "No clear difference between versions yet; play the one you know.")
+                         "No version is clearly better yet")
         self.assertIn("Judge", headline_version([{**row, "clear": True}]))
 
 

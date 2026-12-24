@@ -114,8 +114,9 @@ const STATE = () => {
   await page.click('#division-bar [data-division="juniors"]');
   await page.waitForFunction(() => document.querySelector('.state-card--error'), null, { timeout: 20000 });
   s = await page.evaluate(STATE);
-  const slab = await page.innerText('#deck-vitals-hero');
-  check('no Masters number under Juniors', /[\d,]+ players/.test(before) && !/players/.test(slab) && s.cards.length === 1 && /Juniors/.test(s.cards[0]) && /offline/.test(s.cards[0]), { slab, s });
+  // The scene says the rate now, not the number of players: that number and the three facts under it must be gone too.
+  const slab = await page.innerText('#deck-vitals-hero'), facts = await page.$$eval('#ref-facts3 b', all => all.map(b => b.textContent.trim()));
+  check('no Masters number under Juniors', /\b\d+%\s+wins against the field/.test(before) && !/\d/.test(slab) && facts.every(t => /^\D*$/.test(t)) && s.cards.length === 1 && /Juniors/.test(s.cards[0]) && /offline/.test(s.cards[0]), { before, slab, facts, s });
   await page.context().setOffline(false); await settle(page); await page.waitForTimeout(1500);
   s = await page.evaluate(STATE);
   check('back online: heals, says so once', !s.cards.length && s.toasts.filter(t => t === 'Back online').length === 1, s);
@@ -126,9 +127,11 @@ const STATE = () => {
   page = await open('/compare', 1440, async r => { if (slow && /compare-divisions/.test(r.request().url())) await new Promise(d => setTimeout(d, 10000)); await r.fallback(); });
   await settle(page); slow = true;
   // "Show top" cuts in the page now; the other grouping is what asks the server again.
-  await page.click('.card-head [data-compare-mode] [data-mode="variant"]'); await page.waitForTimeout(400);
+  // It stands in the sheet "Sort and show" (study/checks-to-change.md, check_release2_compare 30 to 33: "pills in Sort and show").
+  await page.click('#compare-view'); await page.waitForSelector('#compare-view-sheet.is-open');
+  await page.click('#compare-view-sheet [data-compare-mode] [data-mode="variant"]'); await page.waitForTimeout(400);
   s = await page.evaluate(STATE);
-  check('old rows stay, dimmed', s.stale > 0 && !s.shapes && (await page.locator('#compare-tbody tr').count()) >= 12, s);
+  check('old rows stay, dimmed', s.stale > 0 && !s.shapes && (await page.locator('#compare-m-body .cmp-tile').count()) >= 12, s);
   await page.waitForTimeout(8300); s = await page.evaluate(STATE);
   check('after 8 s one sentence', /Still loading/.test(s.foot) && !s.cards.length, s);
   await settle(page); await page.waitForTimeout(400); s = await page.evaluate(STATE);

@@ -46,11 +46,7 @@
 @media (hover: none), (max-width: 640px) { .sheet .card-row { min-height: 44px; } }
 
 /* ---------- List sheet ---------- */
-.sheet-links { align-items: center; flex-wrap: wrap; gap: 0 14px; }
-.sheet-links a { position: relative; min-height: 32px; height: auto; display: inline-flex; align-items: center; cursor: pointer; }
-.sheet-links .btn-link { position: relative; display: inline-flex; align-items: center; }
-.sheet-links a::after { content: ''; position: absolute; inset: -6px 0; }
-#list-sheet .sheet-links { padding-top: 4px; padding-bottom: 4px; row-gap: 8px; }
+
 #individual-list-actions { flex-wrap: wrap; width: 100%; }
 #start-from-list { flex: 1 0 100%; justify-content: center; min-height: 44px; }
 #individual-card-view { display: none; }
@@ -95,7 +91,6 @@
 #picker-with[hidden] { display: none; }
 #picker-with .seg-btn { flex: 1 1 0; font-variant-numeric: tabular-nums; }
 .picker-wait { list-style: none; }
-
 
 /* ---------- Real Day 2 lists: the switch in the head ---------- */
 #featured-lists > .card-head { position: relative; }
@@ -162,7 +157,6 @@
 /* ---------- Build actions: four in one line ---------- */
 #build-section .build-actions { gap: var(--s-2); }
 #build-section .build-actions > .btn { flex: 1 1 0; }
-@media (max-width: 389px) { }
 
 /* ---------- Same 60 ---------- */
 .same60 { border-bottom: 1px solid var(--line); margin-bottom: 8px; }
@@ -175,13 +169,6 @@
 /* ---------- One player: the list against the core ---------- */
 #decklist-card:not(.is-empty) #player-same { min-height: calc(var(--row-h) + 1px); margin-bottom: 8px; }
 #decklist-card #player-same .same60 { margin: 0; }
-.pl-core { min-height: 64px; margin: 0 0 4px; font-size: var(--fs-1); line-height: var(--lh-2); color: var(--ink-2); }
-.pl-core p { margin: 0; }
-.pl-core .pl-core-n { font-size: var(--fs-2); color: var(--ink); }
-@media (max-width: 374px) { .pl-core { min-height: 84px; } }
-#player-decklist .pl-cards { display: contents; }
+
 #player-decklist .has-diff .card-row { grid-template-columns: 40px minmax(0, 1fr) auto; }
 #build-link-cards .card-row { cursor: pointer; }
-@media (min-width: 1024px) {
-  #player-decklist.is-list > .pl-core { grid-column: 1 / -1; }
-}

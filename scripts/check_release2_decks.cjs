@@ -5,7 +5,8 @@ let failures = 0;
 const check = (n, ok, v) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (v !== undefined ? ' [' + v + ']' : '')); if (!ok) failures++; };
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, args: ['--no-sandbox'] });
-  const m = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+  // A phone: a finger, so the bar's controls are at their touch size.
+  const m = await (await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })).newPage();
   await m.goto(base + '/decks', { waitUntil: 'networkidle' });
   const ROW = 'details.deck-row[data-archetype]';
   await m.waitForSelector(ROW);
@@ -53,11 +54,14 @@ const check = (n, ok, v) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (v !== 
     const o = document.querySelector('details.deck-row[open] .row-more');
     if (!o) return null;
     const tiles = [...o.querySelectorAll('.act-tile')].filter(t => t.offsetParent).map(t => { const r = t.getBoundingClientRect(); return [Math.round(r.x), Math.round(r.y), Math.round(r.height), t.textContent.trim()]; });
-    return { facts: o.querySelectorAll('.row-facts > div').length, tiles };
+    const all = [...o.querySelectorAll('.row-facts > div')], rest = all.filter(x => x.closest('details') !== o.closest('details.deck-row'));
+    return { facts: all.length - rest.length, rest: rest.length, shut: !!rest.length && !rest[0].closest('details').open, tiles };
   });
-  check('opened row holds six facts', open !== null && open.facts === 6, open && open.facts);
+  // study/5-type-space.md, do 8: "move everything past the first 4 facts into a tray or an accordion with a plain label"; main.js: "Four at rest; the rest stands in one fold" (a pinned deck adds a fifth).
+  check('opened row holds four facts, the others in one fold', open !== null && open.facts === 4 && open.rest >= 2 && open.shut, open && open.facts + ' and ' + open.rest);
   check('opened row: four tiles, two by two', open !== null && open.tiles.length === 4 && new Set(open.tiles.map(t => t[0])).size === 2 && new Set(open.tiles.map(t => t[1])).size === 2, open && JSON.stringify(open.tiles));
-  check('Compare is a tile of 72', open !== null && open.tiles.some(t => t[3] === 'Compare' && t[2] >= 72), open && JSON.stringify(open.tiles.map(t => t[2])));
+  // study/COMPONENT-LOGIC.md 2b: "Tool ... .act-tile in .act-tiles ... 40 desktop, 44 touch"; "are tools now, not raised tiles of 72".
+  check('Compare is a tool of 44, like the other three', open !== null && open.tiles.some(t => t[3] === 'Compare') && open.tiles.every(t => t[2] >= 44), open && JSON.stringify(open.tiles.map(t => t[2])));
   await m.click(ROW + ':not([open]) > summary >> nth=1').catch(() => {});
   const openCount = await m.$$eval('details.deck-row[open]', e => e.length);
   check('one detail open at a time', openCount === 1, openCount);
@@ -100,13 +104,13 @@ const check = (n, ok, v) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (v !== 
   // Desktop: Row L with two numbers in 8 columns, the picked deck in 4.
   const d = await dsk.evaluate(() => {
     const row = document.querySelector('details.deck-row > summary'), list = document.querySelector('.p3-list'), rail = document.getElementById('decks-rail'), grid = document.querySelector('.p3-grid');
-    const tag = [...document.querySelectorAll('[data-decks-chips] .tag')].find(x => x.offsetParent);
+    const chips = [...document.querySelectorAll('[data-decks-chips] [data-chip]')].filter(x => x.offsetParent).map(x => x.getBoundingClientRect().height); // the filter's items stand in one button group: "Button group items (.seg-item, .seg-btn): 40 desktop, 44 touch, in every bar" (COMPONENT-LOGIC 2b, 4)
     return { nums: [...row.querySelectorAll('.row-num')].filter(x => x.offsetParent).length, share: list.getBoundingClientRect().width / grid.getBoundingClientRect().width,
-      rail: rail && rail.offsetParent ? rail.getBoundingClientRect().width / grid.getBoundingClientRect().width : 0, chip: tag ? tag.getBoundingClientRect().height : 0 };
+      rail: rail && rail.offsetParent ? rail.getBoundingClientRect().width / grid.getBoundingClientRect().width : 0, chips };
   });
   check('desktop row holds two numbers', d.nums === 2, d.nums);
   check('desktop list in 8 columns, picked deck in 4', d.share > 0.6 && d.share < 0.7 && d.rail > 0.28 && d.rail < 0.36, d.share.toFixed(2) + ' and ' + d.rail.toFixed(2));
-  check('desktop chip 40 px', Math.round(d.chip) === 40, d.chip);
+  check('desktop filter items 40 px', d.chips.length >= 4 && d.chips.every(h => Math.round(h) === 40), d.chips.join());
   // The bar for two decks comes with the first Compare and says what is missing.
   const bar = () => dsk.evaluate(() => { const b = document.getElementById('pick-bar'); return [!b.hidden && !!b.offsetParent || getComputedStyle(b).display !== 'none', document.getElementById('pick-names').textContent, document.getElementById('pick-go').disabled].join('|'); });
   const tick = async n => { await dsk.locator('details.deck-row > summary').nth(n).click(); await dsk.locator('#decks-rail .deck-pick').click(); };
@@ -117,11 +121,16 @@ const check = (n, ok, v) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (v !== 
   await tick(1); await tick(0); await dsk.waitForTimeout(500);
   check('none picked: no bar', /^false/.test(await bar()), await bar());
   // Small grey counts can be read: 4.5 to 1 or more.
-  const ratio = await dsk.evaluate(() => { const l = t => { const v = t.match(/[\d.]+/g).slice(0, 3).map(x => { x /= 255; return x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4; }); return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]; };
-    const bg = e => { for (; e; e = e.parentElement) { const c = getComputedStyle(e).backgroundColor, m = c.match(/[\d.]+/g); if (m && (m.length < 4 || +m[3] > .5)) return c; } return 'rgb(255,255,255)'; };
-    const all = [...document.querySelectorAll('.p3-list .item-desc, .p3-list .t-label, #decks-rail dt, .p3-cols span')].filter(e => e.offsetParent && e.textContent.trim());
-    return Math.min(21, ...all.map(e => { const a = l(getComputedStyle(e).color) + .05, b = l(bg(e)) + .05; return Math.max(a, b) / Math.min(a, b); })); });
-  check('grey counts and labels have contrast', ratio >= 4.5, ratio.toFixed(2));
+  await dsk.waitForFunction(() => !document.getAnimations().some(a => a.playState === 'running' && a.effect.getTiming().iterations === 1), null, { timeout: 8000 }).catch(() => {}); // a colour read during a fade is not the colour
+  const ratio = await dsk.evaluate(() => {
+    const x = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true });
+    const rgba = v => { x.clearRect(0, 0, 1, 1); x.fillStyle = v; x.fillRect(0, 0, 1, 1); const d = x.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], d[3] / 255]; }; // any colour space: the page writes oklch and color-mix too
+    const over = (t, u) => [0, 1, 2].map(i => t[i] * t[3] + u[i] * (1 - t[3])), l = c => { const v = c.map(n => { n /= 255; return n <= .03928 ? n / 12.92 : ((n + .055) / 1.055) ** 2.4; }); return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]; };
+    const bg = e => { const up = []; for (; e; e = e.parentElement) { const c = rgba(getComputedStyle(e).backgroundColor); if (c[3]) up.push(c); if (c[3] === 1) break; } return up.reduceRight((u, t) => over(t, u), [255, 255, 255]); };
+    const all = [...document.querySelectorAll('.p3-list .item-desc, .p3-list .t-label, #decks-rail dt, .p3-cols span')].filter(e => e.offsetParent && e.textContent.trim() && !e.closest('.scene, .tile.lit'));
+    const got = all.map(e => { const g = bg(e), a = l(over(rgba(getComputedStyle(e).color), g)) + .05, b = l(g) + .05; return [Math.max(a, b) / Math.min(a, b), e.className + ' ' + e.textContent.trim().slice(0, 30)]; }).sort((a, b) => a[0] - b[0]);
+    return { n: got.length, worst: got[0] ? got[0][0] : 0, who: got[0] ? got[0][1] : '' }; });
+  check('grey counts and labels have contrast', ratio.n > 0 && ratio.worst >= 4.5, ratio.worst.toFixed(2) + ' of ' + ratio.n + ', ' + ratio.who);
   await browser.close();
   process.exit(failures ? 1 : 0);
-})();
+})().catch(e => { console.error(e); process.exit(1); });

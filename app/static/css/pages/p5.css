@@ -20,6 +20,7 @@
 
 /* ---------- Players: head, three views, the filter bar ---------- */
 .p5 { --p5-first: var(--s-6); }                                   /* filters to the first module: 32 on the phone, 40 on desktop */
+@media (max-width: 640px) and (max-height: 560px) { .p5 { --p5-first: var(--s-4); } }   /* the keys are open: two people found stand above them */
 .p5-head { display: grid; grid-template-columns: minmax(0, 1fr); row-gap: var(--s-4); padding-top: var(--s-4); }
 .p5-bar { display: grid; grid-template-columns: minmax(0, 1fr); row-gap: var(--s-3); }
 .p5-bar-halves { align-items: stretch; }

@@ -22,7 +22,9 @@ const check = (n, ok, v) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (v !== 
     }
     for (const [k, token] of tokens.entries()) {
       await p.goto(base + '/quiz/result?a=' + token);
-      await p.waitForSelector('#quiz-result-content:not([hidden]) .qr-hero-actions .quiz-cta', { timeout: 60000 }); await p.waitForTimeout(500);
+      await p.waitForSelector('#quiz-result-content:not([hidden]) .qr-hero-actions .quiz-cta', { timeout: 60000 }); 
+      // The picture and the words have landed: nothing moves any more.
+      await p.waitForFunction(() => !document.getAnimations().some(a => a.playState === 'running' && a.effect.getTiming().iterations !== Infinity), null, { timeout: 20000 });
       const r = await p.evaluate(() => {
         const cta = document.querySelector('.qr-hero-actions .quiz-cta').getBoundingClientRect(), y = Math.round(cta.bottom);
         const free = document.elementFromPoint(cta.left + 20, cta.bottom - 3);
@@ -35,7 +37,8 @@ const check = (n, ok, v) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (v !== 
       if (!k) check(width + ' px: the first title is the result, not the wait', r.h1 === r.own, r.h1);
       const n = width + ' px, text ' + text + '%, result ' + (k + 1);
       if (text === 100) check(n + ': Open deck stands above the tab bar on arrival', r.seen, [r.name, r.y]);
-      if (text === 100) check(n + ': Open deck is 56 high', r.high === 56, r.high);
+      // study/COMPONENT-LOGIC.md 2b: "Primary ... ONE per page ... 48". It wins over the 56 of PLAN-v3-ADDENDUM B ("Where this page and a page plan differ on a control, this page wins").
+      if (text === 100) check(n + ': Open deck is 48 high', r.high === 48, r.high);
       check(n + ': no name breaks inside a word', !r.broken.length && r.over <= 0, [r.name, r.broken, r.over]);
     }
     await ctx.close();

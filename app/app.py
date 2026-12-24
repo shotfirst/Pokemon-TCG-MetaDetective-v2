@@ -9,7 +9,7 @@ import threading
 import time
 from datetime import datetime
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import urlencode, urlparse
 
 try:
     from dotenv import load_dotenv
@@ -345,6 +345,11 @@ def deck_detail(archetype: str):
 
 @app.route("/players")
 def players_index():
+    # Matches has its own address. An older link is sent there before a page is
+    # drawn: in the browser both pages would ask for their decks and events.
+    if request.args.get("view") == "matches":
+        rest = urlencode([(k, v) for k, v in request.args.items(multi=True) if k != "view"])
+        return redirect(url_for("matches_index") + (f"?{rest}" if rest else ""))
     return render_template("players.html", page="players", supports_day=False)
 
 

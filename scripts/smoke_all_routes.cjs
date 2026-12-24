@@ -46,11 +46,12 @@ const rowsOf = sel => async page => {
 
   for (const size of SIZES) {
     const mobile = size.w < 700;
-    await visit(browser, size, '/', '/', rowsOf('#archetype-table tbody tr'), async page => {
+    // study/checks-to-change.md, table 2: "the dashboard waits for the first slide, not for the closed table"
+    await visit(browser, size, '/', '/', rowsOf('.insight-slide[data-archetype]'), async page => {
       if (mobile) { await page.click('#scope-chip'); await page.click('[data-scope-division="masters"]'); await page.click('#scope-apply'); }
       else await page.click('.div-tab[data-division="masters"]');
       await page.waitForTimeout(2500);
-      await rowsOf('#archetype-table tbody tr')(page);
+      await rowsOf('.insight-slide[data-archetype]')(page);
       return 'division change to Masters ok';
     });
     await visit(browser, size, '/decks', '/decks', rowsOf('#decks-table details.deck-row'), async page => {
@@ -71,26 +72,26 @@ const rowsOf = sel => async page => {
       const after = await rowsOf('#decks-table details.deck-row')(page);
       return `tournament change ok (${before} -> ${after})`;
     });
-    await visit(browser, size, '/decks/Basic', '/decks/Basic', '#signals-body .signal-row, #consensus-list .signal-group-label', async page => {
-      await page.waitForSelector('#consensus-list .signal-group-label', { timeout: 60000 });
+    await visit(browser, size, '/decks/Basic', '/decks/Basic', '#signals-body .row-m, #consensus-list .wall-card', async page => {
+      await page.waitForSelector('#consensus-list .wall-card', { timeout: 60000 });
       await page.evaluate(() => { window.__c = []; navigator.clipboard.writeText = async t => { window.__c.push(t); }; });
       await page.click('#copy-consensus-btn');
       await page.waitForFunction(() => window.__c.length > 0, null, { timeout: 5000 });
       const len = await page.evaluate(() => window.__c[0].split('\n').length);
       await page.click('#best-other'); // wave 2: the lists of other events stand in the view ?view=lists
-      await page.waitForSelector('.picker-row', { timeout: 10000 });
-      await page.locator('.picker-row').first().click();
+      await page.waitForSelector('#lv-list [data-player-id]', { timeout: 20000 });
+      await page.locator('#lv-list [data-player-id]').first().click();
       await page.waitForSelector('#list-sheet.is-open #individual-list .card-row', { timeout: 15000 });
       return `copy ok (${len} lines), picker opened a list`;
     });
-    await visit(browser, size, '/decks/Dragapult', '/decks/Dragapult', '#signals-body .signal-row, #consensus-list .signal-group-label', async page => {
-      await page.waitForSelector('#consensus-list .signal-group-label', { timeout: 60000 });
+    await visit(browser, size, '/decks/Dragapult', '/decks/Dragapult', '#signals-body .row-m, #consensus-list .wall-card', async page => {
+      await page.waitForSelector('#consensus-list .wall-card', { timeout: 60000 });
       await page.evaluate(() => { window.__c = []; navigator.clipboard.writeText = async t => { window.__c.push(t); }; });
       await page.click('#copy-consensus-btn');
       await page.waitForFunction(() => window.__c.length > 0, null, { timeout: 5000 });
       await page.click('#best-other'); // wave 2: the lists of other events stand in the view ?view=lists
-      await page.waitForSelector('.picker-row', { timeout: 10000 });
-      await page.locator('.picker-row').first().click();
+      await page.waitForSelector('#lv-list [data-player-id]', { timeout: 20000 });
+      await page.locator('#lv-list [data-player-id]').first().click();
       await page.waitForSelector('#list-sheet.is-open #individual-list .card-row', { timeout: 15000 });
       return 'copy ok, picker ok';
     });
@@ -101,7 +102,7 @@ const rowsOf = sel => async page => {
       return 'stats + ' + (await page.locator('#rounds-list details.row-m').count()) + ' round rows';
     });
     await visit(browser, size, '/matches', '/matches', rowsOf('#matches-list details.ma-row'));
-    await visit(browser, size, '/compare', '/compare', rowsOf('#compare-m-body details.cmp-item'));
+    await visit(browser, size, '/compare', '/compare', rowsOf('#compare-m-body .cmp-tile'));
     await visit(browser, size, '/quiz', '/quiz', async page => {
       await page.click('#quiz-start-btn');
       await page.waitForSelector('#quiz-options .quiz-option', { timeout: 15000 });
@@ -111,7 +112,7 @@ const rowsOf = sel => async page => {
       await page.waitForSelector('#quiz-result-content:not([hidden]) #qr-alts-grid > *', { timeout: 60000 });
       return 'result rendered';
     });
-    await visit(browser, size, '/settings', '/settings', rowsOf('#tournaments-table tbody tr'));
+    await visit(browser, size, '/settings', '/settings', rowsOf('#data-health .health-row'));
     await visit(browser, size, '/changelog', '/changelog', '.changelog-entry');
   }
   await browser.close();

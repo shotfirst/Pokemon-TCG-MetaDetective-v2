@@ -57,7 +57,7 @@
 /* ---------- wall: .art-wall > item (.art-card, .qty or .art-n, .name) ---------- */
 .art-wall { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--art-w, 60px), 1fr)); gap: var(--s-3) var(--s-2); }
 .art-wall .art-card { width: 100%; }
-.art-n, .art-wall .qty { position: absolute; top: -6px; left: -6px; z-index: 4; min-width: 1.5rem; height: 1.5rem; padding: 0 var(--s-1); display: grid; place-items: center; border-radius: var(--r-full); background: var(--ink); color: var(--on-dark); font-size: var(--fs-2); line-height: 1; font-weight: 800; font-variant-numeric: tabular-nums; box-shadow: 0 0 0 2px var(--card); } /* ds-ok: ring that parts the count from the picture */
+.art-wall .qty { position: absolute; top: -6px; left: -6px; z-index: 4; min-width: 1.5rem; height: 1.5rem; padding: 0 var(--s-1); display: grid; place-items: center; border-radius: var(--r-full); background: var(--ink); color: var(--on-dark); font-size: var(--fs-2); line-height: 1; font-weight: 800; font-variant-numeric: tabular-nums; box-shadow: 0 0 0 2px var(--card); } /* ds-ok: ring that parts the count from the picture */
 
 /* ---------- standing cards on a shelf: size = how often, light = win or lose ---------- */
 .art-shelf { display: flex; align-items: flex-end; gap: var(--s-2); margin-top: var(--s-3); padding: var(--s-2) 0 0; }
@@ -71,7 +71,6 @@
 .art-stand-rate { font-size: var(--fs-2); line-height: var(--lh-2); font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .is-win > .art-stand-rate { color: var(--fav-text); } .is-lose > .art-stand-rate { color: var(--unfav-text); } .is-even > .art-stand-rate { color: var(--ink-2); }
 .art-shelf-note { margin: var(--s-1) 0 0; font-size: var(--fs-1); line-height: var(--lh-1); color: var(--ink-3); }
-.art-shelf-line { height: 1px; background: var(--line); margin-top: -1px; }
 
 /* ---------- row picture: a card in every row that names a card or a deck ---------- */
 .art-card--row { --art-w: 28px; box-shadow: none; }
@@ -90,7 +89,7 @@ img.arch-thumb, .ds-art { transition: transform var(--t-fast) var(--e-out), opac
 .dvh-left > .art-fan > .art-card { width: var(--fan-w, 104px); } .dvh-left > .art-fan { --fan-w: 104px; }
 @media (max-width: 1279px) and (min-width: 641px) { .dvh-left > .art-fan { --art-w: 84px; --fan-w: 84px; } }
 @media (max-width: 640px) {
-  .ds-grid > .card.ds-ent-id:has(.art-fan) { grid-template-columns: 96px minmax(0, 1fr) auto; }
+  
   .dvh-left > .art-fan { --art-w: 56px; --fan-w: 56px; padding: 6px 10px 0 8px; }
   .dvh-left > .art-fan > .art-card + .art-card { margin-left: -39px; }
 }

@@ -4,7 +4,7 @@
 
 /* ---------- 1 The page ---------- */
 body[data-page="matches"] .page { padding: 0 var(--edge) var(--s-7); max-width: calc(var(--content, 1200px) + 2 * var(--edge)); }
-.ma-page { --ma-scene: 18.5rem; --ma-win: 88px; --ma-lose: 60px; min-width: 0; }
+.ma-page { --ma-scene: 15rem; --ma-win: 88px; --ma-lose: 60px; min-width: 0; }
 .ma-top { display: grid; grid-template-columns: minmax(0, 1fr); row-gap: var(--s-4); padding-top: var(--s-4); }   /* title, then the one tab part of the kit, left (wave 5, AD-3 fault 5) */
 .ma-top > .tabs > .tab { text-decoration: none; }
 

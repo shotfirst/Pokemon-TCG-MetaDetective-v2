@@ -108,7 +108,8 @@ const SAID = /^(No connection|Still loading)\. Saved \d{1,2}:\d\d [AP]M\.$/;
   }
   await page.goto(site + '/players/2', { waitUntil: 'load' }); await page.waitForTimeout(800);
   const ownPage = await page.evaluate(() => ({ h: document.querySelector('h1').textContent, links: [...document.querySelectorAll('#off-list a')].map(a => a.getAttribute('href') + ' ' + a.innerText.replace(/\s+/g, ' ')), at: location.pathname }));
-  check('no copy: our own page, with links to the saved ones', ownPage.h === "You're offline" && ownPage.at === '/players/2' && ['/', '/decks', '/decks/Dragapult', '/compare'].every(p => ownPage.links.some(l => l.startsWith(p + ' '))) && !(await line(page)), ownPage);
+  // The words are those of study/copy.json ("You are offline"), as in app/test_offline.py.
+  check('no copy: our own page, with links to the saved ones', ownPage.h === 'You are offline' && ownPage.at === '/players/2' && ['/', '/decks', '/decks/Dragapult', '/compare'].every(p => ownPage.links.some(l => l.startsWith(p + ' '))) && !(await line(page)), ownPage);
   await cut(ctx, false);
   check('and it opens the page itself when the network returns', await until(() => page.evaluate(() => !!document.getElementById('player-page'))));
 
@@ -148,11 +149,13 @@ const SAID = /^(No connection|Still loading)\. Saved \d{1,2}:\d\d [AP]M\.$/;
   net.slow = null; await page.waitForTimeout(4500);
 
   // 7. Families and Versions
-  for (const [path, seg, rows, name] of [['/decks', '.seg-toggle[data-decks-mode]', '#decks-table tbody tr', 'decksList'], ['/compare', '.card-head [data-compare-mode]', '#compare-m-body', 'compare']]) {
+  // On Compare the switch stands in the sheet "Sort and show" (study/checks-to-change.md, check_release2_compare 30 to 33).
+  for (const [path, seg, opener, name] of [['/decks', '.seg-toggle[data-decks-mode]', '', 'decksList'], ['/compare', '#compare-view-sheet [data-compare-mode]', '#compare-view', 'compare']]) {
     const wide = await fresh(1440), p = wide.page;
     await go(p, path); await p.waitForFunction(() => navigator.serviceWorker.controller, null, { timeout: 30000 }); await p.waitForTimeout(1500);
     const on = () => p.evaluate(s => document.querySelector(s + ' .seg-btn.is-active').dataset.mode, seg);
     const was = await on(); await cut(wide.ctx, true);
+    if (opener) { await p.click(opener); await p.waitForSelector('#compare-view-sheet.is-open'); }
     await p.click(seg + ' [data-mode="variant"]');
     const back = await until(async () => /Versions opens when it is back/.test(await line(p)), 15000);
     check(name + ': no connection, the switch goes back and the line says why', back && await on() === was && was === 'family' && await p.evaluate(() => ![...document.querySelectorAll('.state-card--error')].some(e => e.offsetHeight)), { l: await line(p), on: await on() });

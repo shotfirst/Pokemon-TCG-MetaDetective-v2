@@ -3,8 +3,8 @@
 /* ---------- The head: .ds-ent (system.css) with what a deck has ---------- */
 .deck-top { container-type: normal; }
 .ds-ent:has(> .ds-ent-say[hidden]) > :is(.ds-ent-id, .ds-actions) { grid-column: 1 / -1; }
-.ds-ent-say[hidden], .ds-actions [hidden] { display: none; }
-.ds-ent-id { flex-wrap: wrap; align-content: center; row-gap: var(--s-3); }
+.ds-actions [hidden] { display: none; }
+
 .dvh-left { flex: 0 0 auto; }
 .dvh-card-img { opacity: 0; transition: opacity var(--t-base) var(--e-out); } .dvh-card-img.loaded { opacity: 1; }
 .dvh-left:has(.dvh-card-img:not(.loaded)) { border-radius: var(--r-art); background: var(--fill); }
@@ -16,9 +16,9 @@
 .dvh-back-chev { flex: 0 0 auto; width: 12px; height: 12px; }
 .dvh-back-pos { font-weight: var(--w-text); font-variant-numeric: tabular-nums; } .dvh-back { white-space: nowrap; }
 @media (max-width: 389px) { .dvh-back-pos.is-family { display: none; } }   /* the version's own line under the card says which one it is */
-.ds-ent-text .dvh-sub { color: var(--ink); font-weight: var(--w-mid); }
-.ds-ent-text .dvh-sample, .ds-ent-text .record-line, .ds-ent-text .disambig { font-size: var(--fs-1); line-height: var(--lh-1); color: var(--ink-2); font-variant-numeric: tabular-nums; }
-.dvh-sample.is-thin { color: var(--amber-800); }
+
+.ds-ent-text .record-line, .ds-ent-text .disambig { font-size: var(--fs-1); line-height: var(--lh-1); color: var(--ink-2); font-variant-numeric: tabular-nums; }
+
 .dvh-best { display: block; }
 /* Before and after this deck: two equal tiles, as high as the card picture. */
 .dvh-right { flex: 0 0 176px; flex-direction: column; align-self: stretch; min-height: 157px; }
@@ -38,19 +38,17 @@
 .dvh-chips:empty, .dvh-vbtn:has(.dvv-name:empty) { visibility: hidden; } .dvh-chips { min-height: 2rem; }
 
 /* The answer: one dark tile, three quiet ones, the three divisions. */
-.ds-lead .verdict-val, .ds-verdict .ds-val { white-space: nowrap; }
+
 .verdict-why { margin: calc(var(--s-2) * -1) 0; } @media (max-width: 640px) { .verdict-why { margin: calc(var(--s-1) * -1) 0; } } .verdict-why[hidden] { display: none; }
-.verdict-tile.is-few:not(.ds-lead) .ds-val, .ds-val.is-none { color: var(--ink-3); } .ds-lead.is-few .ds-val { color: var(--g-300); }
+.verdict-tile.is-few:not(.ds-lead) .ds-val, .ds-val.is-none { color: var(--ink-3); }
 /* Under the floor of a ranking: the record in the rate's place, smaller, so 119-104-32 fits. */
-.ds-lead.is-few .ds-val { font-size: var(--fs-5); line-height: var(--lh-5); } .ds-lead.is-few.is-long .ds-val { font-size: var(--fs-4); line-height: var(--lh-4); }
+
 .record-block { display: flex; flex-direction: column; gap: var(--s-2); }
-.record-top { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); }
-.record-top .btn-link { position: relative; }
-.record-top .btn-link::after { content: ''; position: absolute; inset: -14px -8px; }
+
 .division-cell { min-height: 6.25rem; cursor: pointer; }
 @media (min-width: 1240px), (min-width: 641px) and (max-width: 1023px) {
   /* Chip and rate on one line, the track and the share under them. */
-  .ds-parts > .division-cell { min-height: 4.75rem; display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: center; align-items: center; row-gap: var(--s-1); }
+  
   .division-cell .div-cell-text { display: contents; } .division-cell .ds-val { text-align: right; } .division-cell .div-chip { align-self: center; }
   .division-cell :is(.ds-track, .ds-lab) { grid-column: 1 / -1; } .div-cell-skel { justify-self: end; }
 }
@@ -93,32 +91,31 @@
 @media (min-width: 1024px) and (max-width: 1239px) {
   /* The two neighbours stand at the right as on wide screens, without their pictures: under the facts they left a hole beside them. */
   .dvh-right { flex-basis: 136px; } .deck-nav-card { gap: var(--s-2); padding: var(--s-2); } .deck-nav-card .dnc-thumb { display: none; }
-  .ds-verdict { grid-template-columns: 146px minmax(0, 1fr); } .ds-verdict > .ds-lead { padding: var(--s-3); }
+  
 }
 @media (max-width: 640px) {
   /* The name stands level with the two neighbours; the facts take the width under both. */
-  .ds-grid > .card.ds-ent-id { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; gap: 0 var(--s-3); align-items: start; }
-  .is-unknown .ds-grid > .card.ds-ent-id { grid-template-columns: 0 minmax(0, 1fr) auto; column-gap: 0; }
+
   .dvh-left { grid-area: 1 / 1 / span 4; } .ds-ent-text { display: contents; }
-  .ds-ent-text > * { grid-column: 2 / 4; } .ds-ent-text > .dvh-back { grid-area: 1 / 2; } .ds-ent-text > .ds-h1 { grid-area: 2 / 2; } .ds-ent-text > .record-line { grid-column: 1 / -1; margin-top: var(--s-1); }
+  .ds-ent-text > * { grid-column: 2 / 4; } .ds-ent-text > .dvh-back { grid-area: 1 / 2; } .ds-ent-text > .record-line { grid-column: 1 / -1; margin-top: var(--s-1); }
   .dvh-left .art-placeholder { width: 56px; } .dvh-left .art-placeholder :is(.art-placeholder-initials, .art-placeholder-badge) { display: none; }
   .ds-ent-text .dvh-skel { margin: 3px 0; }
-  .ds-ent-text { gap: 0; } .ds-ent-text .dvh-sub { font-size: var(--fs-1); line-height: var(--lh-1); }
+  .ds-ent-text { gap: 0; }
   .ds-ent-text :is(.dvh-pos, .disambig) { display: none; }
   .dvh-right { grid-area: 1 / 3 / span 2; flex-direction: row; align-self: center; min-height: 0; }
   .deck-nav-card { flex: 0 0 var(--h-lg); width: var(--h-lg); height: var(--h-lg); padding: 0; justify-content: center; }
   .deck-nav-card :is(.dnc-thumb, .dnc-body) { display: none; }
-  .ds-ent-id > .dvh-chips { display: none; }
+  
   .dvh-vbtn:not([hidden]) { display: flex; grid-column: 1 / -1; margin-top: var(--s-2); justify-content: flex-start; padding: 0 var(--s-3); min-width: 0; }
   .dvv-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .dvv-sub { flex: 0 0 auto; font-weight: var(--w-text); color: var(--ink-2); white-space: nowrap; } .dvh-vbtn .chev { margin-left: auto; }
   .division-cell { min-height: 0; } .division-cell .ds-track { display: none; } .div-cell-text { gap: 0; min-height: 2.5rem; }
-  .ds-verdict { min-height: 8.75rem; grid-template-columns: 9.125rem minmax(0, 1fr); }
+  
 }
 
 @media (max-width: 374px) {
-  .ds-verdict { grid-template-columns: 8.75rem minmax(0, 1fr); } .ds-verdict > .ds-lead { padding: var(--s-2); }
-  .ds-verdict { column-gap: var(--s-1); } .ds-quietstats .verdict-label { letter-spacing: -0.02em; }   /* "steady share, last 3 events" on one line */
+  
+     /* "steady share, last 3 events" on one line */
   .ds-ent-text .record-line { letter-spacing: -0.02em; }
 }
 
@@ -139,16 +136,15 @@
   #matchup-signals .section-title { display: contents; } #matchup-signals .headline, #matchup-signals .headline-sub { grid-column: 1 / -1; }
 }
 .is-unknown :is(.deck-columns, #deck-say) { display: none; } .is-unknown .deck-top { row-gap: 0; } .is-unknown .deck-top :is(.dvh-left, .record-line, .dvh-sample, .ds-actions) { display: none; }
-@media (max-width: 640px) { .deck-page .ds-lead .ds-val, #deck-title { overflow-wrap: break-word; } .deck-nav-card { flex-basis: 44px !important; width: 44px !important; } .signal-row { grid-template-columns: minmax(0, 1fr) auto 24px; } #matchup-signals .eyebrow { min-width: 0; } }
+@media (max-width: 640px) { #deck-title { overflow-wrap: break-word; } .deck-nav-card { flex-basis: 44px !important; width: 44px !important; } .signal-row { grid-template-columns: minmax(0, 1fr) auto 24px; } #matchup-signals .eyebrow { min-width: 0; } }
 @media (max-width: 1023px) { #matchup-signals { order: 1; } #build-section { order: 2; } #version-section { order: 3; } #day2-delta { order: 5; } #deck-details { order: 6; } }
 
 /* ---------- States: loading, failed, not a deck ---------- */
 #deck-error[hidden], #unknown-deck-note[hidden], .deck-columns[hidden] { display: none !important; }
-.slow-line { margin: 0; display: flex; align-items: center; gap: 8px; font-size: var(--fs-2); line-height: var(--lh-2); color: var(--ink-2); }
-.slow-dot { flex: 0 0 8px; height: 8px; border-radius: var(--r-full); background: var(--primary); animation: slow-beat 1.2s ease-in-out infinite alternate; }
+
 @keyframes slow-beat { from { opacity: 0.25; } to { opacity: 1; } }
 /* Not a deck: the head is a plain page head, what it is on five columns, the events on seven. */
-.is-unknown .ds-ent-id .ds-h1 { font-size: var(--fs-5); line-height: var(--lh-5); }
+
 #unknown-deck-note .card { gap: var(--s-2); } #unknown-deck-note p { margin: 0; font-size: var(--fs-2); line-height: var(--lh-2); color: var(--ink-2); }
 /* Its place is kept until the words land. */
 #main.is-unknown > #unknown-deck-note { min-height: 26rem; align-content: start; } @media (min-width: 1024px) { #main.is-unknown > #unknown-deck-note { min-height: 13.5rem; } }
@@ -318,15 +314,8 @@ button.version-row { cursor: pointer; }
 a.signal-row.signal-row { text-decoration: none; }
 
 /* ---------- The full numbers ---------- */
-.deck-viz-grid { gap: var(--s-2); } .viz-tile { padding: var(--s-4); border: 0; border-radius: var(--r-ctl); background: var(--fill-2); }
-#deck-details .viz-chart { height: auto; min-height: 0; }
-.viz-empty { margin: 0; padding: 12px 0; font-size: var(--fs-2); color: var(--ink-2); }
-.viz-foot { font-size: var(--fs-1); line-height: var(--lh-1); }
-.stat-tile-label { font-size: var(--fs-1); text-transform: none; letter-spacing: 0; color: var(--ink-2); }
-.stat-tile { padding: 8px; } .stat-tile-val span { white-space: nowrap; }
-@media (max-width: 640px) { .stat-grid { grid-template-columns: 1fr 1fr; } .stat-tile:last-child { grid-column: 1 / -1; } }
-.stat-grid.is-four { grid-template-columns: 1fr 1fr; } .stat-grid.is-four > .stat-tile:last-child { grid-column: auto; }
-@media (min-width: 721px) { .viz-tile-head { min-height: 52px; } }
+.deck-viz-grid { gap: var(--s-2); }
+
 #deck-details details[open] { padding-bottom: 10px; }
 .bands { display: grid; gap: 4px; }
 .band-row { display: grid; grid-template-columns: 92px minmax(0,1fr) 84px; column-gap: 10px; align-items: center; min-height: 36px; font-size: var(--fs-2); }
@@ -336,12 +325,6 @@ a.signal-row.signal-row { text-decoration: none; }
 .band-row--axis { min-height: 20px; } .band-row--axis .band-track { height: 16px; background: none; }
 .band-track em { position: absolute; bottom: 0; transform: translateX(-50%); font-style: normal; font-size: var(--fs-1); line-height: var(--lh-1); color: var(--ink-2); white-space: nowrap; }
 .band-val { display: flex; flex-direction: column; text-align: right; line-height: var(--lh-1); font-variant-numeric: tabular-nums; } .band-val small { font-size: var(--fs-1); color: var(--ink-2); }
-.sixty-bar { display: flex; gap: 2px; height: 28px; margin-top: 12px; }
-.sixty-bar span { height: 100%; } .sixty-bar span:first-child { border-radius: var(--r-cell) 0 0 var(--r-cell); } .sixty-bar span:last-child { border-radius: 0 var(--r-cell) var(--r-cell) 0; }
-.sixty-seg--pokemon { background: var(--g-700); } .sixty-seg--trainer { background: var(--g-400); } .sixty-seg--energy { background: var(--g-300); } .sixty-seg--other { background: var(--fill-3); }
-.sixty-key { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 4px; }
-.sixty-key li { display: grid; grid-template-columns: 12px 1fr auto 52px; column-gap: 8px; align-items: center; font-size: var(--fs-2); line-height: var(--lh-3); font-variant-numeric: tabular-nums; }
-.sixty-key i { width: 12px; height: 12px; border-radius: var(--r-mark); } .sixty-key small { font-size: var(--fs-1); color: var(--ink-2); text-align: right; }
 
 /* Filter chips wrap, so every filter is in view. */
 .sheet .chip-row { flex-wrap: wrap; overflow: visible; }

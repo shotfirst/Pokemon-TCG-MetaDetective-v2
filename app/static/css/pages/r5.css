@@ -57,9 +57,6 @@
 @media (prefers-reduced-motion: reduce) { .map .map-dot, .map .map-mark, .map .map-mark > .art { transition: none; } }
 
 /* what a tick on a bar means: once, at the head of the list, its mark right above the first tick */
-.tick-says { position: relative; height: var(--lh-label); margin: 0 0 var(--s-1); }
-.tick-says .tick-says-at { position: absolute; top: 0; display: inline-flex; align-items: flex-end; gap: var(--s-1); margin-left: -1px; white-space: nowrap; }
-.tick-says .tick-says-at > i { width: 2px; height: 12px; margin-bottom: 2px; border-radius: 1px; background: var(--ink); }
-.tick-says .tick-says-at.is-left { flex-direction: row-reverse; transform: translateX(-100%); margin-left: 1px; }
+
 /* the full map on a small phone: the switch takes the width of its two words, the finder the rest */
 @media (max-width: 379px) { :root #meta-chart-modal .modal-toolbar { grid-template-columns: max-content minmax(0, 1fr); } }

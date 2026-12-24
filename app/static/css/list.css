@@ -44,7 +44,6 @@
   .listgroup-all { max-width: 588px; margin-top: 24px; }
 }
 
-
 /* ================= THE ONE ROW (wave 4, AD-2 faults 11 to 18) =================
    picture | name over its fact or bar | value | chevron. Same order in every list, so the number is always in the same place.
    Value and label: in a row with a bar the bar joins name and number, and the list's head line names the column;

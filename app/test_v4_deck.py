@@ -151,6 +151,11 @@ class Season(unittest.TestCase):
 
     @classmethod
     def tearDownClass(cls):
+        # A warm-up may still be reading. Closing the database under it crashes SQLite, so it ends first.
+        for thread in threading.enumerate():
+            if thread is not threading.current_thread() and thread.name in (
+                    "deck-choices-warm", "cache-rewarm", "field-stats-first-fill"):
+                thread.join(120)
         analytics.invalidate_analytics_cache()
         cls._no_images.stop()
         cls._patch.stop()

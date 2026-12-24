@@ -40,22 +40,30 @@ const check = (name, ok, detail) => { console.log((ok ? 'PASS ' : 'FAIL ') + nam
   const desk = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const page = await desk.newPage();
   await page.goto(base + '/players/' + id, { waitUntil: 'domcontentloaded' });
-  await page.waitForSelector('#rounds-table .r-res', { timeout: 60000 });
-  await page.waitForFunction(() => document.querySelector('#rounds-key').textContent.trim() || document.querySelector('.no-usual'), null, { timeout: 60000 });
+  await page.waitForSelector('#rounds-list details.row-m', { timeout: 60000 });
+  await page.waitForFunction(() => { const k = document.getElementById('rounds-key'); return !k.hidden && k.textContent.trim(); }, null, { timeout: 60000 });
+  await page.waitForFunction(() => !document.getElementById('list-line').hidden, null, { timeout: 60000 }).catch(() => {});
+  await page.waitForFunction(() => document.querySelectorAll('#run-strip [data-round]').length > 0, null, { timeout: 60000 });
   await page.waitForTimeout(1500);
+  // study/checks-to-change.md on this script: "player rows 44 to 52, cards end level" -> "Row M 72, no level ends".
   const one = await page.evaluate(() => {
-    const end = s => Math.round(document.querySelector(s).getBoundingClientRect().bottom), rows = [...document.querySelectorAll('#rounds-table tbody tr')].map(e => e.getBoundingClientRect().height);
-    const bad = [...document.querySelectorAll('.u-upset')].filter(b => { const tr = b.closest('tr'), n = parseFloat(b.parentNode.textContent); return !(tr.classList.contains('res-win') ? n <= 47 : tr.classList.contains('res-loss') && n >= 53); }).length;
-    const core = document.querySelector('#core-card'), left = core.offsetHeight ? '#core-card' : '#rounds-card';
-    return { of: document.querySelector('.pl-of').textContent, low: Math.min(...rows), high: Math.max(...rows), gap: Math.abs(end(left) - end('#decklist-card')), bad, core: (document.querySelector('.pl-core-n') || {}).textContent };
+    const rows = [...document.querySelectorAll('#rounds-list details.row-m')], high = rows.map(e => e.querySelector('summary').getBoundingClientRect().height);
+    const fact = (r, k) => { const d = [...r.querySelectorAll('.row-facts > div')].find(x => x.querySelector('dt').textContent === k); return d ? d.querySelector('dd').textContent : ''; };
+    // Both ways: a round marked must have gone the other way, and a round that went the other way must be marked.
+    const bad = rows.filter(r => { const res = r.querySelector('.item-media').textContent.trim(), u = fact(r, 'Usual win rate'), n = /% in /.test(u) ? parseFloat(u) : null, odd = n !== null && (/^Win/.test(res) ? n <= 47 : /^Loss/.test(res) && n >= 53);
+      return (fact(r, 'Against the odds') === 'Yes') !== odd; });
+    return { of: document.getElementById('player-answer-text').textContent, low: Math.min(...high), high: Math.max(...high), marked: rows.filter(r => fact(r, 'Against the odds') === 'Yes').length,
+      rates: rows.filter(r => /% in /.test(fact(r, 'Usual win rate'))).length, key: document.getElementById('rounds-key').textContent, bad: bad.map(r => r.innerText.replace(/\s+/g, ' ').slice(0, 80)),
+      core: document.getElementById('list-line').hidden ? '' : document.getElementById('list-h').textContent + '. ' + document.getElementById('list-line').textContent };
   });
-  check('player: the place says out of how many', /^of [\d,]+$/.test(one.of), one.of);
-  check('player: rows 44 to 52 px, cards end level', one.low >= 43.5 && one.high <= 53 && one.gap <= 1, JSON.stringify(one));
-  check('player: Upset only where the result went the other way', one.bad === 0, one.bad);
-  check('player: the core line says what the list has', !one.core || /^Has (all|\d+ of) \d+ core cards and (none|\d+) of its own$/.test(one.core), one.core);
-  await page.evaluate(() => [...document.querySelectorAll('.run-cell')].pop().click());
-  await page.waitForTimeout(500);
-  check('player: a press on a round lights its row in view', await page.evaluate(() => { const tr = document.querySelector('#rounds-table tr.m-tint'), r = tr && tr.getBoundingClientRect(); return !!r && r.top > 0 && r.bottom < innerHeight; }));
+  check('player: the place says out of how many', /^of [\d,]+ (with .+|players)$/.test(one.of), one.of);
+  check('player: rows are Row M, 72 px', one.low >= 71.5 && one.high <= 73, one.low + ' to ' + one.high);
+  check('player: Against the odds only where the result went the other way', !one.bad.length && one.rates > 0, one.rates + ' rates, ' + one.marked + ' marked ' + one.bad.join(' | '));
+  check('player: the line over the rounds counts them', one.key === (one.marked === 1 ? '1 result went against the usual odds' : one.marked ? one.marked + ' results went against the usual odds' : 'No surprise results'), one.key);
+  check('player: the core line says what the list has', /^Has (all \d+ cards most lists|\d+ of \d+ cards most) share\. (\d+ of its own\. )?Compared with .+\.$/.test(one.core), one.core);
+  const last = await page.evaluate(() => { const c = [...document.querySelectorAll('#run-strip [data-round]')].pop(); c.click(); return c.dataset.round; });
+  await page.waitForTimeout(900);
+  check('player: a press on a round opens its row in view', await page.evaluate(n => { const d = document.querySelector('#rounds-list details[data-round="' + n + '"]'), r = d && d.querySelector('summary').getBoundingClientRect(); return !!r && d.open && r.top > 0 && r.bottom < innerHeight; }, last), 'round ' + last);
 
   // A deck with players and no finished game: a dash, and last by win rate.
   await page.route(/\/api\/decks\?/, async route => {
@@ -65,13 +73,17 @@ const check = (name, ok, detail) => { console.log((ok ? 'PASS ' : 'FAIL ') + nam
     await route.fulfill({ response: res, json: body });
   });
   await page.goto(base + '/decks?division=masters', { waitUntil: 'domcontentloaded' });
-  await page.waitForSelector('#decks-table tr.deck-row .wr-main', { timeout: 60000 });
-  await page.click('#decks-table th.col-wr');
-  const more = page.locator('#decks-longtail-btn');
-  for (let i = 0; i < 6 && await more.isVisible(); i++) await more.click();
+  const ROW = '#decks-table details.deck-row';
+  await page.waitForSelector(ROW + ' .row-num', { timeout: 60000 });
+  await page.selectOption('#decks-sort', 'win_rate');
+  await page.waitForFunction(() => /sort=win_rate/.test(location.search));
+  await page.click('#decks-longtail-all');
+  await page.waitForFunction(() => { const s = MetaScope.decksList.state.stats.filter(r => r.archetype !== 'Unknown'); return document.querySelectorAll('#decks-table details.deck-row').length === s.length; }, null, { timeout: 15000 });
   await page.waitForTimeout(600);
-  const none = await page.evaluate(() => { const rows = [...document.querySelectorAll('#decks-table tr.deck-row')].filter(r => r.offsetParent), at = rows.findIndex(r => r.querySelector('.wr-main').textContent === '\u2014'); return { at, n: rows.length, text: at < 0 ? '' : rows[at].querySelector('.wr-cell').textContent + '|' + rows[at].querySelector('.cut-cell').textContent }; });
-  check('decks: no games is a dash and stands last', none.at === none.n - 1 && !/%|cut/.test(none.text), JSON.stringify(none));
+  const none = await page.evaluate(ROW => { const rows = [...document.querySelectorAll(ROW)].filter(r => r.offsetParent && r.dataset.archetype !== 'Unknown'), dash = r => [...r.querySelectorAll('summary .row-num')].some(x => x.textContent.trim().startsWith('\u2014')), at = rows.findIndex(dash);
+    return { at, n: rows.length, name: at < 0 ? '' : rows[at].dataset.archetype, text: at < 0 ? '' : rows[at].querySelector('summary').innerText.replace(/\s+/g, ' ') }; }, ROW);
+  // Its win rate is a dash; the only percent in the row is the share of players.
+  check('decks: no games is a dash and stands last', none.at === none.n - 1 && (none.text.match(/%/g) || []).length <= 1 && !/cut/i.test(none.text), JSON.stringify(none));
 
   // The map eases open, also at the foot of the window.
   const steps = await page.evaluate(async () => {
@@ -84,10 +96,14 @@ const check = (name, ok, detail) => { console.log((ok ? 'PASS ' : 'FAIL ') + nam
   check('decks: the map grows open', steps.length >= 4 && steps[1] - steps[0] < 60, steps.join(' '));
 
   await page.goto(base + '/compare', { waitUntil: 'domcontentloaded' });
-  await page.waitForSelector('.cmp-gaprow', { timeout: 60000 });
-  await page.waitForTimeout(600);
-  const cmp = await page.evaluate(() => { const b = document.querySelector('.cmp-gaprow').getBoundingClientRect(), s = document.querySelector('.cmp-sentence').getBoundingClientRect(); return { bars: Math.round(b.width), beside: s.right <= b.left && s.bottom > b.top }; });
-  check('compare: the sentence stands beside bars of 760 px at most', cmp.bars <= 760 && cmp.beside, JSON.stringify(cmp));
+  await page.waitForSelector('#compare-m-body .cmp-tile .cmp-b i', { timeout: 60000 });
+  await page.waitForSelector('#compare-cols3 .cmp-col:not(.cmp-col--skel)', { timeout: 60000 });
+  await page.waitForTimeout(900);
+  // R2 (study/COMPARE-VALUE.md, compare.html): "a sentence with a plain factor; the three divisions side by side as equals; tiles with three thick labelled bars".
+  // So the sentence stands right over the divisions it speaks of, and no bar runs the width of the page.
+  const cmp = await page.evaluate(() => { const box = e => e.getBoundingClientRect(), cols = [...document.querySelectorAll('#compare-cols3 .cmp-col')].map(box), s = box(document.getElementById('compare-sentence'));
+    return { bars: Math.round(Math.max(...[...document.querySelectorAll('#compare-m-body .cmp-b-in')].map(e => box(e).width))), cols: cols.length, level: Math.max(...cols.map(c => c.top)) - Math.min(...cols.map(c => c.top)) < 2, over: Math.round(Math.min(...cols.map(c => c.top)) - s.bottom) }; });
+  check('compare: the sentence stands over the three divisions, bars of 760 px at most', cmp.bars > 0 && cmp.bars <= 760 && cmp.cols === 3 && cmp.level && cmp.over >= 0 && cmp.over <= 96, JSON.stringify(cmp));
   await browser.close();
   process.exit(failures ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

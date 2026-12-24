@@ -41,6 +41,23 @@
     </div>
     <script>/* Before the first frame: a pinned deck adds its own, taller card. */
     try { if (localStorage.getItem('mdMyDeck')) document.getElementById('insights-carousel').classList.add('is-pinned'); } catch (e) { /* private mode */ }</script>
+    <script>/* The first number does not wait for the scripts: its answer is asked for with the page (_first_calls.html). The
+       words of the lead stand as soon as it is here, in the same parts; the page's own code then draws the whole card. */
+    (function (track) {
+      var first = window.mdFirst || {}, key = Object.keys(first).filter(function (k) { return k.indexOf('/api/signal-cards') === 0; })[0];
+      if (!key || !track || track.classList.contains('is-pinned')) return;
+      first[key].answer.then(function (r) { return r.ok ? r.clone().json() : null; }).then(function (a) {
+        var c = a && a.data && (a.data.signal_cards || [])[0], hold = track.querySelector('.insight-slide--skeleton');
+        if (!c || !hold || hold !== track.firstElementChild || !c.archetype || !/%$/.test(c.main_text || '')) return;
+        var el = function (cls, text) { var e = document.createElement(cls === 'ic-stat t-number' || cls === 'ic-unit t-body' || cls === 't-clip' || cls === 'ic-badge badge' ? 'span' : 'div'); e.className = cls; if (text) e.textContent = text; return e; };
+        var put = function (box) { for (var i = 1; i < arguments.length; i++) box.appendChild(arguments[i]); return box; };
+        var words = put(el('ic-text scene-text'), put(el('ic-tags'), el('ic-badge badge', c.label)), put(el('ic-arch t-heading'), el('t-clip', c.display_name || c.archetype)),
+          put(el('ic-num'), el('ic-stat t-number', c.main_text), el('ic-unit t-body', c.unit_text === 'of the field' ? 'of all players' : c.unit_text)));
+        var face = put(el('insight-face insight-face-front scene slide is-lead'), el('insight-slide-bg scene-art'), el('insight-slide-overlay scene-ground'), put(el('insight-slide-content'), words));
+        hold.className = 'insight-slide is-early'; hold.appendChild(put(el('insight-slide-inner'), face));
+        if (c.card_image_url) new Image().src = window.mdArtUrl ? window.mdArtUrl(c.card_image_url, innerWidth) : c.card_image_url;
+      }).catch(function () { /* the page asks again itself */ });
+    })(document.getElementById('insights-carousel'));</script>
     <script>/* Pin your deck has its home in the lead scene's action row on a desk: the third of its acts (fault 9). The slides are written by script, so it is set in each time they are. */
     (function () {
       var track = document.getElementById('insights-carousel'), src = document.querySelector('.ic-head .pin-invite');

@@ -20,28 +20,35 @@ const check = (n, ok, v) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (v !== 
     const page = document.querySelector('.page'), st = getComputedStyle(page), r = page.getBoundingClientRect();
     const cards = [...document.querySelectorAll(s)].filter(x => x.offsetHeight).map(x => x.getBoundingClientRect());
     return { left: Math.round(Math.min(...cards.map(c => c.left)) - r.left - parseFloat(st.paddingLeft)), right: Math.round(r.right - parseFloat(st.paddingRight) - Math.max(...cards.map(c => c.right))),
-      ends: Math.round(Math.abs(cards[0].bottom - cards[cards.length - 1].bottom)), wide: document.documentElement.scrollWidth - innerWidth };
+      starts: Math.round(Math.max(...cards.map(c => c.top)) - Math.min(...cards.map(c => c.top))), full: cards.every(c => Math.abs(c.width - (r.width - parseFloat(st.paddingLeft) - parseFloat(st.paddingRight))) < 2), wide: document.documentElement.scrollWidth - innerWidth };
   }, sel);
+  // What was "cards end level" is now docs/layout-lessons.md 50: "columns start on one line and stacks run from the top", "Pick the split so they end level", no stretching.
   const fits = f => Math.abs(f.left) < 2 && Math.abs(f.right) < 2 && f.wide <= 0;
 
   for (const width of [1024, 1440]) {
     let o = await open('/settings', width);
     await o.p.waitForSelector('.health-row', { timeout: 60000 }); await o.p.waitForTimeout(400);
-    let f = await frame(o.p, '#data-summary-card, #data-health-card, #operator-tools > summary');
+    let f = await frame(o.p, '#data-summary-card, #data-health-card, .tools-folds');
     check('settings fills the frame at ' + width, fits(f), f);
-    const say = await o.p.evaluate(() => ({ head: document.querySelector('.health-say').textContent, chip: document.getElementById('tm-label').textContent, rows: document.querySelectorAll('.health-row').length,
-      cols: [...new Set([...document.querySelectorAll('.health-row')].map(r => Math.round(r.getBoundingClientRect().left)))].length, sub: document.getElementById('data-health-card').innerText }));
-    check('the headline counts like the scope chip', (say.head.match(/^\d+ of \d+/) || [''])[0] === (say.chip.match(/\d+ of \d+/) || [(say.head.match(/^\d+ of \d+/) || [''])[0]])[0] && / of \d+ events are in the numbers\.$|have their decklists\.$/.test(say.head) && /in all divisions/.test(say.sub), [say.head, say.chip]);
-    check('events in ' + (width >= 1280 ? 'two columns' : 'one column'), say.cols === (width >= 1280 ? 2 : 1), say.cols);
-    check('settings opens on data health', await o.p.evaluate(() => document.querySelector('.settings-grid').firstElementChild.id === 'data-summary-card' && document.getElementById('health-verdict').getBoundingClientRect().bottom < 500));
+    await o.p.locator('#data-health .health-row').first().click(); await o.p.waitForTimeout(500);
+    const say = await o.p.evaluate(() => ({ head: document.querySelector('.health-say').textContent.replace(/\s+/g, ' ').trim(), chip: document.getElementById('tm-label').textContent, sub: document.querySelector('#data-health details[open] .row-facts').textContent }));
+    check('the headline counts like the scope chip', (say.head.match(/^\d+ of \d+/) || [''])[0] === (say.chip.match(/\d+ of \d+/) || [(say.head.match(/^\d+ of \d+/) || ['-'])[0]])[0] && /^\d+ of \d+ events are in the numbers$/.test(say.head) && /all divisions/.test(say.sub), [say.head, say.chip, say.sub]);
+    await o.p.locator('#data-health .health-row').first().click(); await o.p.waitForTimeout(500);
+    await o.p.locator('#health-folds details[data-k="full"] > summary').click(); await o.p.waitForTimeout(600);
+    const cols = await o.p.evaluate(() => { const left = s => [...new Set([...document.querySelectorAll(s)].filter(x => x.offsetHeight).map(r => Math.round(r.getBoundingClientRect().left)))].length;
+      return { wait: left('#data-health .health-row'), waiting: document.querySelectorAll('#data-health .health-row').length, folds: left('.tools-folds #health-folds > details:not([open]), #operator-tools'), wide: document.documentElement.scrollWidth - innerWidth }; });
+    // css/pages/tools.css, "Wide screens (wave 3, law 2)": "rows and folds in two columns", from 1024 on.
+    check('events in two columns', cols.wait === Math.min(2, cols.waiting) && cols.wide <= 0, cols);
+    check('every event is named, full or waiting', await o.p.evaluate(async () => document.querySelectorAll('.health-row').length === (await (await fetch('/api/settings/tournaments')).json()).data.filter(t => t.is_active === 1).length));
+    check('settings opens on data health', await o.p.evaluate(() => { scrollTo(0, 0); return document.querySelector('.tools > section').id === 'data-summary-card' && document.getElementById('health-verdict').getBoundingClientRect().bottom < 500; }));
     await o.close();
 
     o = await open('/quiz', width);
-    f = await frame(o.p, '#quiz-intro > .card');
-    check('quiz start fills the frame at ' + width, fits(f) && f.ends < 2, f);
+    f = await frame(o.p, '#quiz-intro > .quiz-hero, #quiz-intro .quiz-types');
+    check('quiz start fills the frame at ' + width, fits(f) && f.full, f);
     await o.p.click('#quiz-start-btn'); await o.p.waitForSelector('.quiz-option');
-    f = await frame(o.p, '#quiz-question > .card');
-    check('a question fills the frame at ' + width, fits(f) && f.ends < 2, f);
+    f = await frame(o.p, '#quiz-question .quiz-ask, #quiz-question .quiz-aside');
+    check('a question fills the frame at ' + width, fits(f) && f.starts < 2, f);
     for (let i = 0; i < 3; i++) { await o.p.locator('.quiz-option').nth(i).click(); await o.p.waitForTimeout(500); }
     check('your answers stand beside the question', await o.p.locator('#quiz-log button').count() === 3);
     await o.p.locator('#quiz-log button').first().click(); await o.p.waitForTimeout(500);
@@ -51,8 +58,8 @@ const check = (n, ok, v) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (v !== 
     await o.close();
 
     o = await open('/changelog', width);
-    f = await frame(o.p, '.changelog-feed, .changelog-nav');
-    check('changelog fills the frame at ' + width, fits(f), f);
+    f = await frame(o.p, '.tools > .changelog-entry, .tools > section');
+    check('changelog fills the frame at ' + width, fits(f) && f.full, f);
     const lines = await o.p.evaluate(() => {
       const li = document.querySelector('.cl-lead li'), text = li.textContent, node = document.createRange();
       node.selectNodeContents(li);
@@ -60,13 +67,12 @@ const check = (n, ok, v) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (v !== 
       return { perLine: Math.round(text.length / rows), width: li.clientWidth };
     });
     check('its lines are 48 to 80 characters', lines.perLine >= 48 && lines.perLine <= 80, lines);
-    const nav = await o.p.evaluate(() => [...document.querySelectorAll('.changelog-entry')].map(e => {
-      const a = document.querySelector('.changelog-nav a[href="#' + e.id + '"] .cl-nav-v'); return !!a && a.textContent === e.querySelector('.cl-version-pill').textContent;
-    }));
-    check('every version is in the list beside it', nav.length > 7 && nav.every(Boolean), nav.length);
-    await o.p.click('.changelog-nav a[href="#v3-1"]'); await o.p.waitForTimeout(500);
-    const at = await o.p.evaluate(() => [document.getElementById('v3-1').getBoundingClientRect().top, document.querySelector('.changelog-nav').getBoundingClientRect().top].map(Math.round));
-    check('a version opens under the header, the list stays', at[0] >= 56 && at[0] < 120 && at[1] >= 56 && at[1] < 120, at);
+    // The list beside the feed is gone: css/pages/tools.css, "What is new: the release's name left, what it brings right"; an earlier version is a fold that says its number.
+    const nav = await o.p.evaluate(() => [...document.querySelectorAll('.changelog-entry')].map(e => { const v = e.querySelector('.item-desc, .t-label'), r = e.getBoundingClientRect(); return !!e.id && !!v && /^v\d+\.\d+/.test(v.textContent.trim()) && r.height > 0; }));
+    check('every version is on the page by its number', nav.length > 7 && nav.every(Boolean), nav.length);
+    await o.p.goto(base + '/changelog#v3-1'); await o.p.reload(); await o.p.waitForTimeout(1200);
+    const at = await o.p.evaluate(() => { const e = document.getElementById('v3-1'), t = e.getBoundingClientRect().top; return { top: Math.round(t), open: e.open, room: Math.round(document.documentElement.scrollHeight - innerHeight - scrollY) }; });
+    check('the address of a version opens it under the header', at.open && at.top >= 56 && (at.top < 120 || at.room < 2 && at.top < 700), at);
     await o.close();
   }
 
@@ -81,20 +87,20 @@ const check = (n, ok, v) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (v !== 
     const o = await open('/settings', width), p = o.p;
     await p.waitForSelector('.health-row', { timeout: 60000 });
     await p.click('#operator-tools > summary'); await p.waitForTimeout(500);
-    const shut = await p.evaluate(() => ({ tall: document.getElementById('operator-tools').offsetHeight, names: document.getElementById('operator-names').textContent,
+    const shut = await p.evaluate(() => ({ tall: document.getElementById('operator-tools').offsetHeight, names: document.getElementById('operator-locked').textContent,
       off: [...document.querySelectorAll('#operator-tools :is(button, input)')].filter(x => x.offsetHeight && x.disabled).length, wide: document.documentElement.scrollWidth - innerWidth }));
     check('locked tools stay short at ' + width, shut.tall < (width < 700 ? 1900 : 1100) && !shut.off && shut.wide <= 0, shut);
     check('and name every tool', tools.every(t => shut.names.includes(t)));
     check('Log and set codes stand in the fold and work without the password', await p.evaluate(() => ['refresh-log', 'refresh-set-codes'].every(id => { const b = document.getElementById(id); return b && !b.disabled && b.closest('#operator-tools') && !b.closest('#operator-unlocked, #operator-locked'); }) && document.getElementById('refresh-log').offsetHeight > 0));
     // What could be read without the password before stays readable: address, scope, import, checks, image counts.
     const seen = await p.evaluate(() => { const c = document.getElementById('sources-card'), li = [...c.querySelectorAll('li')];
-      return { rows: li.length, events: document.querySelectorAll('.health-list li').length, ok: li.every(x => x.offsetHeight && x.querySelector('a[href^="http"]') && /Active|Archived/.test(x.innerText) && /Checked \d+ \w{3} 20\d\d, |Not checked yet/.test(x.innerText) && x.querySelector('.badge').textContent),
+      return { rows: li.length, events: document.querySelectorAll('.health-row').length, ok: li.every(x => x.offsetHeight && x.querySelector('a[href^="http"]') && /active|archived/.test(x.innerText) && /checked \d+ \w{3} 20\d\d, |not checked yet/.test(x.innerText) && /^(Imported|Import failed|Importing|Old card rules|Waiting) /.test(x.querySelector('.t-label').textContent)),
         labs: document.getElementById('sources-labs').textContent, cache: document.getElementById('sources-cache').textContent, buttons: c.querySelectorAll('button').length }; });
     check('locked, the sources can be read at ' + width, seen.rows >= seen.events && seen.rows > 0 && seen.ok && /Limitless Labs/.test(seen.labs) && /^Card images kept: \d/.test(seen.cache) && !seen.buttons, seen);
-    await p.click('#operator-unlock-btn'); await p.waitForSelector('#unlock-sheet.is-open');
+    await p.click('#settings-unlock-btn'); await p.waitForSelector('#unlock-sheet.is-open');
     await p.fill('#unlock-password', password); await p.click('#unlock-form [type="submit"]');
     await p.waitForSelector('#operator-unlocked:not([hidden])', { timeout: 10000 }); await p.waitForTimeout(800);
-    const openTools = await p.evaluate(() => [...document.querySelectorAll('#operator-unlocked h2')].filter(h => h.offsetHeight).map(h => h.textContent.trim()));
+    const openTools = await p.evaluate(() => [...document.querySelectorAll('#operator-unlocked h3')].filter(h => h.offsetHeight).map(h => h.textContent.trim()));
     check('unlocked, every tool is there at ' + width, tools.every(t => openTools.includes(t)) && await p.isEnabled('#refresh-all') && await p.isEnabled('#export-corpus-btn') && await p.isHidden('#operator-locked') && await p.isHidden('#sources-card'), openTools);
     if (process.env.SHOTS) await p.screenshot({ path: process.env.SHOTS + '/unlocked-' + width + '.png', fullPage: true });
     await p.click('#settings-unlock-btn'); await p.waitForTimeout(600);
@@ -109,13 +115,13 @@ const check = (n, ok, v) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (v !== 
       await r.fulfill({ response: res, json: j });
     })), p = o.p;
     await p.waitForSelector('.health-row', { timeout: 60000 });
-    if (!n) { check('no archived events, no fold at ' + width, await p.locator('.health-archived').count() === 0); await o.close(); continue; }
-    const shut = await p.evaluate(() => { const d = document.querySelector('.health-archived'); return { text: d.querySelector('summary').textContent, open: d.open, tall: d.offsetHeight }; });
-    await p.click('.health-archived > summary'); await p.waitForTimeout(600);
-    const a = await p.evaluate(() => { const d = document.querySelector('.health-archived'), rows = [...d.querySelectorAll('li')];
+    if (!n) { check('no archived events, no fold at ' + width, await p.locator('#health-folds [data-k="old"]').count() === 0); await o.close(); continue; }
+    const shut = await p.evaluate(() => { const d = document.querySelector('#health-folds [data-k="old"]'); return { text: [...d.querySelectorAll('.item-title, .item-desc')].map(x => x.textContent).join(' '), open: d.open, tall: d.offsetHeight }; });
+    await p.click('#health-folds [data-k="old"] > summary'); await p.waitForTimeout(600);
+    const a = await p.evaluate(() => { const d = document.querySelector('#health-folds [data-k="old"]'), rows = [...d.querySelectorAll('li')];
       return { rows: rows.length, seen: rows.every(x => x.offsetHeight >= 40), links: d.querySelectorAll('li a[href^="http"]').length, buttons: d.querySelectorAll('button').length, first: rows[0].innerText, wide: document.documentElement.scrollWidth - innerWidth, locked: document.getElementById('operator-unlocked').hidden }; });
-    check('archived events open without the password at ' + width, shut.text === 'Archived events (3)' && !shut.open && shut.tall < 60 && a.rows === 3 && a.seen && a.links === 3 && !a.buttons && /20\d\d/.test(a.first) && /decklists?/.test(a.first) && a.wide <= 0 && a.locked && !o.errors.length, [shut, a]);
-    if (width >= 1024) { const f = await frame(p, '#data-summary-card, #data-health-card'); check('and the page keeps its frame', fits(f), f); }
+    check('archived events open without the password at ' + width, shut.text === 'Archived events 3 events' && !shut.open && shut.tall <= 80 /* a fold is one Row M, 72 */ && a.rows === 3 && a.seen && a.links === 3 && !a.buttons && /20\d\d/.test(a.first) && /\blists?\b/.test(a.first) && a.wide <= 0 && a.locked && !o.errors.length, [shut, a]);
+    if (width >= 1024) { const f = await frame(p, '#data-summary-card, #data-health-card, .tools-folds'); check('and the page keeps its frame', fits(f), f); }
     if (process.env.SHOTS) await p.locator('#data-health-card').screenshot({ path: process.env.SHOTS + '/archived-' + width + '.png' });
     await o.close();
   }

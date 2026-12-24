@@ -4,8 +4,7 @@
 .decks-saved:not(.is-failed) { font-size: var(--fs-1); line-height: var(--lh-1); color: var(--ink-3); }
 .decks-unknown { margin-top: var(--s-2); }
 .decks-unknown:empty { display: none; }
-.other-note { display: flex; align-items: center; min-height: var(--h-lg); padding: 0 var(--s-3); font-size: var(--fs-2); color: var(--ink-2); }
-.decks-map[hidden] { display: none; }
+#decks-map[hidden] { display: none; }
 .help-body h4 { margin: 16px 0 4px; font-size: var(--fs-2); line-height: var(--lh-2); }
 .help-body h4:first-child { margin-top: 0; }
 .help-body p { margin: 0 0 8px; font-size: var(--fs-2); line-height: var(--lh-2); color: var(--ink-2); }
@@ -47,9 +46,7 @@ body[data-page="decks"].has-picks .footer { padding-bottom: calc(72px + 61px + e
 .two-weak td .two-lose { font-weight: 700; color: var(--unfav-text); }
 .two-sr { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .two-sheet .sheet-title { flex-wrap: wrap; row-gap: 4px; }
-.decks-map .chart { height: 420px; }
-.decks-map .chart > .plot-container { animation: m-fade var(--t-fast) var(--e-out); }
-.decks-map .chart .nsewdrag { cursor: pointer; }
+#decks-map .chart { height: 420px; }
 .decks-map-key { margin: 4px 0 0; font-size: var(--fs-1); line-height: var(--lh-1); color: var(--ink-3); }
 .map-pick { margin-top: 8px; padding: 8px 12px; border-radius: var(--r-ctl); background: var(--fill-2); }
 .two-go { min-width: var(--h-lg); min-height: var(--h-md); padding: 0; border: 0; background: none; font: inherit; font-weight: 700; text-align: right; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: transparent; }

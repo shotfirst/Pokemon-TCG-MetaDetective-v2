@@ -15,7 +15,7 @@ const check = (n, ok, v) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (v !== 
   check('card-lift keys', ['answers', 'hurts', 'no_effect_count', 'rows'].every(k => k in lift) && lift.rows.length > 0, lift.rows.length);
   check('answers <=3, hurts <=2, edges', lift.answers.length <= 3 && lift.hurts.length <= 2 && lift.answers.every(r => r.lift >= 3) && lift.hurts.every(r => r.lift <= -3));
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, args: ['--no-sandbox'] });
-  const p = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+  const p = await (await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })).newPage(); // a finger: the 44 sizes are for touch
   await p.goto(base + '/decks/Dragapult', { waitUntil: 'networkidle' });
   // Wave 2: a version is a Row M that opens in place; the lists stand behind "See the lists".
   await p.waitForSelector('#version-body .row-m'); await p.waitForTimeout(600);
@@ -33,8 +33,10 @@ const check = (n, ok, v) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (v !== 
   await p.keyboard.press('Escape'); await p.waitForTimeout(400);
   // The cards you choose stand open in the list editor (?view=edit).
   await p.goto(base + '/decks/Dragapult?view=edit', { waitUntil: 'networkidle' });
-  await p.waitForSelector('.bd-row[data-card-key], .flex-row[data-card-key]');
-  await p.locator('.bd-row[data-card-key] .wall-open, .bd-row[data-card-key] img, .flex-row[data-card-key]').first().click();
+  await p.waitForSelector('.bd-row[data-card-key] .wall-open'); await p.waitForTimeout(600);
+  // The card's own button is the target (study/COMPONENT-LOGIC.md 4: "the card opens the card sheet"). A sticky bar stands at the foot: the card is brought to the middle first.
+  const card = p.locator('.bd-row[data-card-key] .wall-open').first();
+  await card.evaluate(e => e.scrollIntoView({ block: 'center', behavior: 'instant' })); await card.click();
   await p.waitForFunction(() => !document.getElementById('card-sheet').hidden);
   const c = await p.evaluate(() => ({ t: document.getElementById('card-sheet-title').textContent, s: document.getElementById('card-sheet-sub').textContent,
     labels: [...document.querySelectorAll('#card-sheet-body .signal-group-label')].map(x => x.textContent), foot: (document.querySelector('.card-sheet-foot') || {}).textContent || '', none: (document.querySelector('#card-sheet-body .signal-empty') || {}).textContent || '' }));
@@ -45,7 +47,7 @@ const check = (n, ok, v) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (v !== 
   await p.keyboard.press('Escape'); await p.waitForTimeout(400);
   await p.goto(base + '/decks/Dragapult?view=matchups', { waitUntil: 'networkidle' });
   await p.waitForSelector('#vm-rows .row-m');
-  await p.click('#vm-rows .row-m > summary');
+  await p.click('#vm-rows .row-m > summary'); await p.waitForSelector('#vm-rows .row-m[open] [data-p1-cards]', { timeout: 5000 });
   const h = await p.$eval('#vm-rows .row-m[open] [data-p1-cards]', e => Math.round(e.getBoundingClientRect().height));
   check('reverse cards button 44 px', h >= 44, h);
   await p.click('#vm-rows .row-m[open] [data-p1-cards]');
@@ -54,4 +56,4 @@ const check = (n, ok, v) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (v !== 
   check('reverse view title', /^Cards against /.test(rt), rt);
   await browser.close();
   process.exit(failures ? 1 : 0);
-})();
+})().catch(e => { console.error(e); process.exit(1); });

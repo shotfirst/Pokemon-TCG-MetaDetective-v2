@@ -64,3 +64,9 @@ def test_odd_addresses():
     old = client.get("/static/css/page.css?v=old&files=ui.main")
     assert old.status_code == 200 and old.headers["Cache-Control"] == "no-store"
     assert len(static_squeeze._joins) == kept
+
+
+def test_an_older_matches_link_goes_to_its_own_page_before_anything_is_asked():
+    answer = client.get("/players?division=juniors&view=matches&archetype=N%27s+Zoroark")
+    assert answer.status_code == 302 and answer.headers["Location"] == "/matches?division=juniors&archetype=N%27s+Zoroark"
+    assert client.get("/players?view=matches").headers["Location"] == "/matches"

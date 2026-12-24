@@ -10,6 +10,7 @@
     const src = $('verdict-field'), lab = $('verdict-field-label'), num = $('ref-num'), say = $('ref-num-lab'); if (!src || !num) return;
     const t = (src.textContent || '').trim(), m = /^(\d+(?:\.\d+)?)%$/.exec(t);
     num.textContent = m ? Math.round(Number(m[1])) + '%' : t || '\u2014';
+    num.classList.toggle('is-record', /^\d+-\d+/.test(t));   // under the floor: won, lost and tied, whole on one line
     const raw = lab ? (lab.textContent || '').trim() : '';
     say.textContent = !m && raw ? raw : /raw/.test(raw) ? 'wins, raw rate' : 'wins against the field';
   }
@@ -38,7 +39,7 @@
   function facts() {
     const put = (id, t) => { const e = $(id); if (e && t && e.textContent !== t) e.textContent = t; };
     put('ref-fact-tier', (($('verdict-tier') || {}).textContent || '').trim());
-    const m = /([\d.]+%) of field/.exec(($('deck-summary') || {}).textContent || ''); put('ref-fact-share', m ? m[1] : '');
+    const m = /([\d.]+%) of field/.exec(($('deck-summary') || {}).textContent || ''); put('ref-fact-share', m ? m[1] : '\u2014');   // no share of another division when an answer fails
     put('ref-fact-day2', (($('verdict-day2') || {}).textContent || '').trim());
   }
   /* 7 The wall shows the Pokemon line, eight at most; one button shows every card. */

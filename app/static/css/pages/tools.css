@@ -55,7 +55,7 @@
   .tools { width: auto; }
   /* rows and folds in two columns */
   .tools .tools-folds > #health-folds { display: contents; }   /* its folds stand in the same two columns as the fold beside them */
-  .tools :is(.health-list, .places, .closest-decks, .folds):not(.fold-body *) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--gutter); align-items: start; }
+  .tools :is(.health-list, #data-health > .sk-rows, .places, .closest-decks, .folds):not(.fold-body *) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--gutter); align-items: start; }
   .tools .folds > details[open], .tools #health-folds > details[open], .tools .health-list > li:has(> details[open]) { grid-column: 1 / -1; }
   .tools .folds > details:only-child { grid-column: 1 / -1; }
   /* an opened release: its lines in two columns, a line is never cut */

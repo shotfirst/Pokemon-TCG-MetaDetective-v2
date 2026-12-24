@@ -169,4 +169,4 @@ dl > .fact > :is(dt, dd) { margin: 0; }
 /* ---------- 11 One back control (wave 4): every full view opens with the same bar: 16 under the scope bar, 24 above the title ---------- */
 :root #main :is(.p1-view-bar, .view-bar, .p7-viewbar, .head-scene) { margin: var(--s-4) 0 var(--s-5); padding: 0; }
 :root #main :is(.p1-view-bar, .view-bar, .p7-viewbar, .head-scene):first-child { margin-top: var(--s-4); }
-body:is([data-view], :has(#main[data-p1-view]), :has(#main:is(.view-edit, .view-compare))) .page { padding-top: 0; }
+body[data-view] main#main.page, main#main.page[data-p1-view], main#main.page:is(.view-edit, .view-compare) { padding-top: 0; }

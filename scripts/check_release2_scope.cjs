@@ -16,7 +16,15 @@ const check = (n, ok, v) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (v !== 
     check(path + ' division active masters', active === want, active);
     check(path + ' measured line', /^Measured from \d+( of \d+)? events? · [\d,]+ players · top 32 cut/.test(line || ''), line);
     // It is not a line of the first screen: it stands in The numbers (a closed fold or the sheet behind About this number).
-    const kept = await page.$eval('[data-measured]', e => !!e.closest('#numbers-fold, .numbers-fold, details, [role="dialog"]')).catch(() => false);
+    // The dashboard keeps the source line off the screen and writes its three facts in the fold as rows (index.html, "The numbers: the facts that explain or prove, in one fold").
+    const kept = await page.evaluate(() => {
+      const el = document.querySelector('[data-measured]'); if (!el) return false;
+      if (el.closest('#numbers-fold, .numbers-fold, details, [role="dialog"]')) return true;
+      const r = el.getBoundingClientRect(); if (el.checkVisibility() && r.width > 1 && r.height > 1) return false;
+      const fold = document.getElementById('numbers-fold'); if (!fold || fold.open) return false;
+      const facts = [...fold.querySelectorAll('dd')].map(x => x.textContent.trim()), m = el.textContent.split(' \u00b7 ');
+      return m.length >= 3 && [m[0].replace(/^Measured from /, ''), m[1].replace(/ players$/, ''), m[2]].every(x => facts.includes(x));
+    });
     check(path + ' measured line stands in The numbers', kept);
   }
   // Last 6 weeks
@@ -50,4 +58,4 @@ const check = (n, ok, v) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (v !== 
   check('mobile sheet offers last6w', !!has);
   await browser.close();
   process.exit(failures ? 1 : 0);
-})();
+})().catch(e => { console.error(e); process.exit(1); });
