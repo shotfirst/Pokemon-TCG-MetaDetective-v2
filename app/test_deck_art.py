@@ -132,6 +132,15 @@ class DeckArt(unittest.TestCase):
         self.assertEqual(got["Nobody"], {"card_name": "Nobody ex", "card_set": None, "card_number": None})
         self.assertIsNone(got["Unknown"])
 
+    def test_a_version_wears_its_own_pokemon(self):
+        """'Dragapult Dusknoir' stood under Dreepy: no card carries both names, so the most copies won."""
+        got = A.headline_cards(["Dragapult Dusknoir", "Basic Box"])
+        self.assertEqual(got["Dragapult Dusknoir"]["card_name"], "Dragapult ex")
+        self.assertEqual(got["Basic Box"]["card_name"], "Ogerpon ex")   # 'Basic' names nobody
+        self.assertEqual(A._shorter_namesakes("Seaking Festival Lead"), ["Seaking Festival", "Seaking"])
+        self.assertEqual(A._shorter_namesakes("N's Zoroark"), [])
+        self.assertEqual(A._shorter_namesakes("Mega Excadrill Metang"), ["Mega Excadrill"])
+
     def test_the_number_of_queries_does_not_grow_with_the_decks(self):
         self.seen.clear()
         A.headline_cards(["Dragapult", "Lucario", "Gholdengo", "Basic Box", "Mew", "Froslass", "Stall"])

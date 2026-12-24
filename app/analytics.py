@@ -588,6 +588,14 @@ def _namesake(label: str) -> str:
     return re.sub(r"\s+Box$", "", lead) if lead != "Basic Box" else lead
 
 
+def _shorter_namesakes(lead: str) -> list[str]:
+    """'Seaking Festival Lead' -> ['Seaking Festival', 'Seaking']: a version's name is the
+    Pokémon's and a partner's, so no card carries it whole. Words that name nobody stay out."""
+    words = lead.split()
+    cuts = [" ".join(words[:n]) for n in range(len(words) - 1, 0, -1)]
+    return [c for c in cuts if c.lower() not in ("mega", "basic", "team") and not c.endswith(("'s", "’s"))]
+
+
 def headline_cards(labels: list[str], division: Optional[str] = None,
                    tournament_ids: Optional[list[int]] = None) -> dict:
     """{label: hint or None}: _headline_card_for_archetype for many decks at once.
@@ -633,6 +641,10 @@ def headline_cards(labels: list[str], division: Optional[str] = None,
         cands = list(merged.items())
         named = [c for c in cands if _fold(c[0][0]).startswith(lead)]
         named = named or [c for c in cands if lead in _fold(c[0][0])]
+        for short in [] if named else _shorter_namesakes(_namesake(label)):
+            named = [c for c in cands if _fold(short) in _fold(c[0][0])]   # 'Mega Lucario ex' too
+            if named:
+                break
         if not cands:
             no_list.append(label)
             continue
@@ -4132,6 +4144,17 @@ def _headline_card_for_archetype(
                 tuple(names) + (lead_contains,) + tuple(flt_args),
             )
             row = cur.fetchone()
+        for short in [] if row else _shorter_namesakes(lead):
+            cur.execute(
+                base_sql.format(
+                    extra="AND d.card_name LIKE ?",
+                    order_by="list_count DESC, total_copies DESC, card_name COLLATE NOCASE ASC",
+                ),
+                tuple(names) + ("%" + short + "%",) + tuple(flt_args),
+            )
+            row = cur.fetchone()
+            if row:
+                break
         if not row:
             # 3. Fall back to the most-used Pokémon in the deck (last resort).
             cur.execute(
