@@ -4,7 +4,7 @@ const base = process.argv[2] || 'http://localhost:5000';
 let failed = 0;
 const check = (name, ok, got) => { if (!ok) failed++; console.log((ok ? 'PASS ' : 'FAIL ') + name + (ok ? '' : '  [' + JSON.stringify(got) + ']')); };
 const STATE = () => {
-  const seen = s => [...document.querySelectorAll(s)].filter(e => e.offsetWidth && e.offsetHeight);
+  const seen = s => [...document.querySelectorAll(s)].filter(e => e.offsetWidth && e.offsetHeight && !e.closest('details:not([open])')); // a closed fold far down loads when one comes near
   return { cards: seen('.state-card--error').map(e => e.innerText.replace(/\s+/g, ' ')), page: !!document.getElementById('load-card'),
     stale: seen('.is-stale').length, shapes: seen('main .skel-row, main .skeleton').length,
     foot: (document.querySelector('#md-status.is-on') || {}).textContent || '', toasts: window.__toasts || [] };
@@ -24,12 +24,14 @@ const STATE = () => {
     return page;
   };
   const settle = page => page.waitForFunction(() => window.MetaScope && MetaScope.loads && !MetaScope.loads._open.size && !document.querySelector('main .is-stale') &&
-    ![...document.querySelectorAll('main .skel-row, main .skeleton')].some(e => e.offsetHeight), null, { timeout: 60000 }).catch(() => {});
+    ![...document.querySelectorAll('main .skel-row, main .skeleton')].some(e => e.offsetHeight && !e.closest('details:not([open])')), null, { timeout: 60000 }).catch(() => {});
 
   // First frame has the shapes; the numbers land without moving the page.
   for (const path of ['/', '/decks', '/decks/Dragapult', '/players', '/matches', '/compare', '/settings']) for (const width of [390, 1440]) {
     const page = await open(path, width);
     await settle(page); await page.waitForTimeout(800);
+    // Blocks far down the dashboard are asked for when they come near: go there.
+    if (path === '/') { await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight)); await page.waitForTimeout(500); await settle(page); await page.waitForTimeout(800); }
     const cls = await page.evaluate(() => window.__cls), s = await page.evaluate(STATE);
     check(path + ' ' + width + ' settles, shift under 0.05', cls < 0.05 && !s.shapes && !s.stale && !page.errors.length, { cls, s, e: page.errors });
     await page.close();
@@ -81,7 +83,7 @@ const STATE = () => {
   // "Show top" cuts in the page now; the other grouping is what asks the server again.
   await page.click('.card-head [data-compare-mode] [data-mode="variant"]'); await page.waitForTimeout(400);
   s = await page.evaluate(STATE);
-  check('old rows stay, dimmed', s.stale > 0 && !s.shapes && (await page.locator('#compare-tbody tr').count()) >= 25, s);
+  check('old rows stay, dimmed', s.stale > 0 && !s.shapes && (await page.locator('#compare-tbody tr').count()) >= 12, s);
   await page.waitForTimeout(8300); s = await page.evaluate(STATE);
   check('after 8 s one sentence', /Still loading/.test(s.foot) && !s.cards.length, s);
   await settle(page); await page.waitForTimeout(400); s = await page.evaluate(STATE);

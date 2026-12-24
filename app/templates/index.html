@@ -5,21 +5,28 @@
 {% endblock %}
 {% block content %}
 {% import '_skeleton.html' as sk %}
-<section class="hero">
-  <h1 class="page-title">Meta Overview</h1>
-  <p class="page-sub">What people play, what beats it, and what makes Day 2, from the latest events.</p>
+<section class="hero ds-pagehead">
+  <div>
+    <h1 class="page-title">Meta Overview</h1>
+    <p class="page-sub">What people play, what beats it, and what makes Day 2, from the latest events.</p>
+  </div>
   <p class="measured-line" data-measured>&nbsp;</p>
   <p class="saved-line" id="saved-line" role="status" hidden></p>
 </section>
 
 <!-- Row 1: Insights. Four cards in a row on a wide screen; below that they
      scroll, and the position marks follow the scroll. -->
-<section class="card insights-carousel-card">
-  <div class="card-head ic-head">
-    <h2>Key Meta Insights</h2>
+<section class="insights-carousel-card">
+  <div class="ic-head">
+    <h2 class="ds-h2">Key Meta Insights</h2>
+    <a class="pin-invite only-wide" href="/decks?chip=all">Pin a deck to see your nine rounds here</a>
+    <div class="ic-pos">
+      <span class="ic-count" id="insights-count"></span>
+      <div class="carousel-dots" id="insights-dots"></div>
+    </div>
     <div class="carousel-controls">
-      <button class="iconbtn" id="insights-prev" type="button" aria-label="Previous insight">‹</button>
-      <button class="iconbtn" id="insights-next" type="button" aria-label="Next insight">›</button>
+      <button class="iconbtn" id="insights-prev" type="button" aria-label="Previous insight"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3 5 8l5 5"/></svg></button>
+      <button class="iconbtn" id="insights-next" type="button" aria-label="Next insight"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg></button>
     </div>
   </div>
   <div class="insights-carousel-viewport">
@@ -27,38 +34,23 @@
       <div class="insight-slide insight-slide--skeleton"></div>
       <div class="insight-slide insight-slide--skeleton"></div>
       <div class="insight-slide insight-slide--skeleton"></div>
-      <div class="insight-slide insight-slide--skeleton"></div>
     </div>
-  </div>
-  <div class="ic-pos">
-    <span class="ic-count" id="insights-count"></span>
-    <div class="carousel-dots" id="insights-dots"></div>
   </div>
 </section>
 
-<!-- Usage vs Win Rate scatter (left) + 3 callout cards (right). On phones this
-     card is the field list. Source order is the phone order; on wider screens the
-     script moves it below conversion, so reading order always matches the screen. -->
-<section class="card dash-row-3">
-  <div class="card-head between">
-    <div>
-      <h2><span class="only-wide">Popularity vs. Win Rate</span><span class="only-phone">What you will face</span></h2>
-      <p class="muted only-wide">Share of players (log scale) against win rate. Right of the 2% line is popular. A bigger dot means more players.</p>
-    </div>
-    <div class="chart-controls only-wide">
-      <button class="btn btn-ghost chart-toggle" id="scatter-color-btn" type="button" aria-pressed="false">Colour by consistency</button>
-      <button class="btn btn-ghost chart-toggle" id="scatter-all-btn" type="button" aria-pressed="false">Show all</button>
-      <button class="btn btn-secondary" id="open-meta-chart-btn" type="button">
-        Full chart
-        <span class="btn-arrow" aria-hidden="true">→</span>
-      </button>
-    </div>
-  </div>
-  <div id="field-state" class="block-state"></div>
-  <div class="dash-row-3-grid">
-    <div class="chart-col">
-      <div id="meta-scatter" class="chart" role="img" aria-label="Scatter chart of share of players against win rate. The deck table below lists the same numbers.">{{ sk.rows(1, 'sk-chart') }}</div>
-      <p class="chart-legend" id="scatter-legend" hidden>Consistency score: <span class="key key--low"></span>under 45 <span class="key key--mid"></span>45 to 70 <span class="key key--high"></span>over 70</p>
+<!-- Popularity and win rate. Wide: the chart on eight columns, the three picks on
+     four, the note under both. Phone: the field list, the picks folded, the note.
+     Source order is the phone order; on wider screens the script moves the row
+     below conversion, so reading order always matches the screen. -->
+<section class="dash-row-3 ds-grid">
+  <div class="card field-card" id="field-card" role="region" aria-label="What you will face">
+    <div class="card-head">
+      <div>
+        <h2>What you will face</h2>
+        <a class="pin-invite only-phone" href="/decks?chip=all">Pin a deck to see your nine rounds here</a>
+        <script>try { if (localStorage.getItem('mdMyDeck')) document.querySelectorAll('.pin-invite').forEach(e => { e.hidden = true; }); } catch (e) {}</script>
+      </div>
+      <a class="btn btn-sm field-all" href="/decks?chip=all">All decks</a>
     </div>
     <div class="field-list">
       <div class="field-heads" aria-hidden="true">
@@ -67,15 +59,40 @@
       <ul class="bar-list" id="scatter-bar-list" aria-label="Top decks by share and win rate">{% for _ in range(8) %}<li class="skel-row" aria-hidden="true"></li>{% endfor %}</ul>
       <p class="field-move" id="field-move"></p>
     </div>
+  </div>
+  <div class="card ds-c8 chart-card">
+    <div class="card-head">
+      <div>
+        <h2>Popularity vs. Win Rate</h2>
+        <p class="card-sub">Share of players (log scale) against win rate. Right of the 2% line is popular. A bigger dot means more players.</p>
+      </div>
+      <button class="btn" id="open-meta-chart-btn" type="button">Full chart</button>
+    </div>
+    <div id="meta-scatter" class="chart ds-fill--chart" role="img" aria-label="Scatter chart of share of players against win rate. The deck table below lists the same numbers.">{{ sk.rows(1, 'sk-chart') }}</div>
+    <div class="chart-foot">
+      <p class="chart-legend" id="scatter-legend" hidden>Consistency score: <span class="key key--low"></span>under 45 <span class="key key--mid"></span>45 to 70 <span class="key key--high"></span>over 70</p>
+      <div class="chart-controls">
+        <button class="btn btn-sm chart-toggle" id="scatter-color-btn" type="button" aria-pressed="false">Colour by consistency</button>
+        <button class="btn btn-sm chart-toggle" id="scatter-all-btn" type="button" aria-pressed="false">Show all</button>
+      </div>
+    </div>
+  </div>
+  <div class="card ds-c4 picks-card">
     <details class="callouts-details" id="callouts-details">
-      <summary class="callouts-summary">Highlighted decks<span class="sum-preview" id="callouts-preview"></span></summary>
+      <summary class="callouts-summary fold-line"><span class="fold-text"><strong>Highlighted decks</strong><span class="sum-preview" id="callouts-preview"></span></span></summary>
+      <div class="card-head picks-head">
+        <div>
+          <h2>Highlighted decks</h2>
+          <p class="card-sub">Win rate weighted by what you will face.</p>
+        </div>
+      </div>
       <aside class="callout-stack" id="callout-stack" aria-label="Highlighted decks">
         {{ sk.rows(3, 'sk-callouts') }}
       </aside>
     </details>
-    <div id="field-note" class="field-note"><span class="skel-row sk-note" aria-hidden="true"></span></div>
-    <a class="field-all only-phone" href="/decks?chip=all">All decks <span aria-hidden="true">›</span></a>
   </div>
+  <div id="field-state" class="block-state"></div>
+  <div id="field-note" class="field-note"><span class="skel-row sk-note" aria-hidden="true"></span></div>
 </section>
 
 <!-- Row 3: Head-to-Head Matchup Matrix — full width (desktop) / ranked list (mobile) -->
@@ -100,15 +117,12 @@
 
 <!-- Row 2b: Day 1 → Day 2 Conversion Rate module -->
 <section class="card" id="conversion-card">
-  <div class="card-head between">
+  <div class="card-head">
     <div>
       <h2>Day 1 → Day 2 Conversion</h2>
-      <p class="muted">Share of each deck's Day 1 players who reached Day 2, and how its win rate moved.</p>
+      <p class="card-sub">Share of each deck's Day 1 players who reached Day 2, and how its win rate moved.</p>
     </div>
-    <button class="btn btn-secondary" id="open-conversion-modal-btn" type="button">
-      Full table
-      <span class="btn-arrow" aria-hidden="true">→</span>
-    </button>
+    <button class="btn" id="open-conversion-modal-btn" type="button">Full table</button>
   </div>
   <div id="conversion-grid" class="conversion-grid">
     {{ sk.rows(5, 'sk-conv') }}
@@ -116,12 +130,14 @@
 </section>
 
 
-<!-- Row 5: All decks. One closed line; open, the ten most played. -->
-<section class="card fold-card" id="archetype-summary-card">
+<!-- The last row: the ten most played, and the Clefairy advice, six columns each while closed.
+     An open one takes all twelve and the other follows under it, so no hole opens beside it. -->
+<div class="ds-grid dash-folds" id="dash-folds">
+<section class="card ds-c6 fold-card" id="archetype-summary-card">
   <h2 class="sr-only">All decks</h2>
   <details class="archetype-details" id="archetype-details">
-    <summary class="archetype-summary fold-line"><span class="fold-text"><strong>Top 10 decks</strong><span class="sum-preview" id="top10-preview"></span></span></summary>
-    <p class="muted fold-note">Top 10 by usage. Open the full table to search, split families into versions, and see every deck.</p>
+    <summary class="archetype-summary fold-line"><span class="fold-ic" aria-hidden="true"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 4h.01M2 8h.01M2 12h.01M6 4h8M6 8h8M6 12h8"/></svg></span><span class="fold-text"><strong>Top 10 decks</strong><span class="sum-preview" id="top10-preview"></span></span></summary>
+    <p class="card-sub fold-note">Top 10 by usage. Open the full table to search, split families into versions, and see every deck.</p>
     <div class="table-wrap">
     <table class="data-table sortable" id="archetype-table">
       <thead>
@@ -143,12 +159,12 @@
     </table>
     </div>
   </details>
-  <button class="btn btn-secondary fold-btn" id="open-archetype-modal-btn" type="button">All decks</button>
+  <button class="btn fold-btn" id="open-archetype-modal-btn" type="button">All decks</button>
   <div id="summary-state" class="block-state"></div>
 </section>
 
 <!-- Row 2: Anti-Meta-Meta — Lillie's Clefairy ex module -->
-<section class="card amm-card" id="anti-meta-card">
+<section class="card ds-c6 fold-card" id="anti-meta-card">
   <details class="amm-details" id="amm-details">
     <summary class="amm-summary fold-line"><span class="amm-line-art" aria-hidden="true"></span><span class="fold-text"><strong>Lillie's Clefairy ex</strong><span id="amm-preview"></span></span></summary>
   <div class="amm-section-head">
@@ -172,45 +188,32 @@
   </div>
   </details>
 </section>
+</div>
 
 <script>
 /* Before the first frame, so nothing moves when the page starts.
    Folds: closed on arrival, a choice to open is kept for the visit.
-   Field: phones carry the card above the matchups; from 641 to 1099 px the deck
+   Field: phones carry the card above the matchups; from 641 to 1023 px the deck
    list stands there on its own and the chart stays under conversion. */
 (function () {
   var phone = matchMedia('(max-width: 640px)');
-  var mid = matchMedia('(min-width: 641px) and (max-width: 1099px)');
+  var mid = matchMedia('(min-width: 641px) and (max-width: 1023px)');
   ['amm-details', 'archetype-details', 'callouts-details'].forEach(function (id) {
     var kept = null;
     try { kept = sessionStorage.getItem('mdFold:' + id); } catch (e) { /* private mode */ }
     var fold = document.getElementById(id);
     // On wider screens the highlighted decks have no line to fold to.
     fold.open = id === 'callouts-details' && !phone.matches ? true : kept === '1';
+    if (fold.open && id !== 'callouts-details') document.getElementById('dash-folds').classList.add('has-open');
   });
   window.MDPlaceField = function () {
-    var card = document.querySelector('.dash-row-3'), matrix = document.getElementById('matchup-matrix-section'),
-      conv = document.getElementById('conversion-card'), list = document.querySelector('.field-list'),
-      own = document.getElementById('field-card');
-    if (!card || !matrix || !conv || !list) return;
-    if (phone.matches) { if (card.nextElementSibling !== matrix) matrix.before(card); }
-    else if (conv.nextElementSibling !== card) conv.after(card);
-    if (mid.matches) {
-      if (!own) {
-        own = document.createElement('div');
-        own.id = 'field-card';
-        own.className = 'card';
-        own.setAttribute('role', 'region');
-        own.setAttribute('aria-label', 'What you will face');
-        own.innerHTML = '<div class="card-head"><h2>What you will face</h2><a class="field-card-all" href="/decks?chip=all">All decks <span aria-hidden="true">\u203a</span></a></div>';
-        own.classList.toggle('is-state', card.classList.contains('is-state'));
-        matrix.before(own);
-        own.appendChild(list);
-      }
-    } else if (own) {
-      card.querySelector('.chart-col').after(list);
-      own.remove();
-    }
+    var row = document.querySelector('.dash-row-3'), matrix = document.getElementById('matchup-matrix-section'),
+      conv = document.getElementById('conversion-card'), field = document.getElementById('field-card');
+    if (!row || !matrix || !conv || !field) return;
+    if (phone.matches) { if (row.nextElementSibling !== matrix) matrix.before(row); }
+    else if (conv.nextElementSibling !== row) conv.after(row);
+    if (mid.matches) { if (matrix.previousElementSibling !== field) matrix.before(field); }
+    else if (row.firstElementChild !== field) row.prepend(field);
   };
   window.MDPlaceField();
 })();
@@ -235,11 +238,11 @@
     <header class="modal-head">
       <h3 id="conv-title">Day 1 → Day 2 conversion by deck</h3>
       <div class="modal-toolbar">
-        <input type="text" id="conversion-modal-search" class="input" placeholder="Filter decks" aria-label="Filter decks" />
         <div class="seg-toggle" id="conv-modal-seg" role="tablist" aria-label="Group by">
           <button type="button" class="seg-btn is-active" data-mode="family">Families</button>
           <button type="button" class="seg-btn" data-mode="variant">Versions</button>
         </div>
+        <input type="text" id="conversion-modal-search" class="input" placeholder="Filter decks" aria-label="Filter decks" />
         <select id="conversion-modal-sort" class="select" aria-label="Sort decks by">
           <option value="conv_pct:desc">Day 2 rate</option>
           <option value="players_d1:desc">Day 1 players</option>
@@ -358,7 +361,6 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="https://cdn.plot.ly/plotly-2.35.2.min.js" charset="utf-8" async></script>
 <script>
   document.addEventListener('DOMContentLoaded', () => MetaScope.dashboard.init());
 </script>

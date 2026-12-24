@@ -1,0 +1,68 @@
+{# The first calls of a page go out while its HTML is still being read; api() in
+   main.js takes each of them over once, by its full address (_takeFirst). A guess
+   that is wrong is never shown: the page asks for another address, and nobody takes
+   this one. So keep the addresses here the same as in the page's own code
+   (scripts/check_first_calls.cjs compares them in a browser). Last 6 weeks is worked
+   out from the event list: there only the list goes early.
+   This stands above every style sheet: a script under one waits for it. #}
+{% set first_page = {'home': 'dashboard', 'decks_index': 'decks', 'deck_detail': 'deck' if archetype else '',
+                     'compare_index': 'compare', 'players_index': 'players'}.get(request.endpoint) if request else '' %}
+{% if first_page %}<script>
+(function (page, deck, dayTabs) {
+  var first = window.mdFirst = {};
+  try {
+    var q = new URLSearchParams(location.search), S = sessionStorage, L = localStorage;
+    var kept = function (k) { return S.getItem(k) || L.getItem(k); };
+    var json = function (s) { try { return JSON.parse(s) || {}; } catch (e) { return {}; } };
+    var DIV = /^(all|masters|seniors|juniors)$/, DAY = /^(all|1|2)$/;
+    var div = (q.get('division') || '').toLowerCase();
+    if (!DIV.test(div)) div = DIV.test(kept('mdDivision')) ? kept('mdDivision') : 'masters';
+    var day = q.get('day');
+    if (!dayTabs || !DAY.test(day)) day = DAY.test(S.getItem('mdDay')) ? S.getItem('mdDay') : 'all';
+    var stored = JSON.parse(kept('mdTournamentIds') || '[]').map(Number), ids = stored, t = q.get('t');
+    if (t === 'all' || t === '') ids = [];
+    else if (t === 'last6w') ids = null;
+    else if (parseInt(t, 10) > 0) ids = [parseInt(t, 10)];
+    else if (ids.length > 1 || (!ids.length && S.getItem('mdScope') === 'last6w')) ids = null;
+    var ask = function (path, events) {
+      if (events && events.length) path += (path.indexOf('?') < 0 ? '?' : '&') + 'tournament_ids=' + encodeURIComponent(events.join(','));
+      if (events && day !== 'all') path += (path.indexOf('?') < 0 ? '?' : '&') + 'day=' + day;
+      var held = json(S.getItem('mdVisit:' + path));
+      if (first[path] || (held.ts && Date.now() - held.ts <= 300000)) return;
+      var ctrl = new AbortController(), answer = fetch(path, { headers: { Accept: 'application/json' }, signal: ctrl.signal });
+      answer.catch(function () {}); // api() hears of it when it takes the call
+      first[path] = { answer: answer, ctrl: ctrl, at: Date.now() };
+    };
+    // What the page asks once it knows its events.
+    var scoped = function (path) { if (ids) ask(path, ids); };
+    var by = '?division=' + div, family = by + '&merge=family';
+    ask('/api/settings/tournaments-list');
+    if (page === 'dashboard') ['meta', 'signal-cards', 'matchup-matrix'].forEach(function (b) { scoped('/api/' + b + family); });
+    if (page === 'decks') {
+      var own = ['q', 'chip', 'sort', 'dir', 'view', 'tail'].some(function (k) { return q.has(k); });
+      var view = own ? q : new URLSearchParams(json(S.getItem('mdDecksView')).qs || '');
+      scoped('/api/decks' + by + '&merge=' + (view.get('view') === 'variants' ? 'variant' : 'family'));
+    }
+    if (page === 'deck') {
+      var name = '/api/decks/' + encodeURIComponent(deck);
+      scoped(name + by + '&roster=0');
+      // The best lists do not wait for the event list: they go with the stored events.
+      var best = json(S.getItem('mdBest:v1')), num = /^\d+$/, size = 5, ev = '';
+      [String(best.size), q.get('best_size')].forEach(function (n) { if (/^[358]$/.test(n)) size = n; });
+      [String(best.event || ''), q.get('t') || q.get('best_event') || ''].forEach(function (n) { if (num.test(n) && Number(n)) ev = Number(n); });
+      ask(name + '/best?division=' + (div === 'all' ? 'masters' : div) + '&size=' + size + (ev ? '&t=' + ev : ''), stored);
+      scoped(name + '/neighbors' + by);
+    }
+    if (page === 'compare') scoped('/api/compare-divisions?top_n=200' + (json(S.getItem('compare_view')).mode === 'variant' ? '' : '&merge=family'));
+    if (page === 'players') {
+      var bare = !['q', 'archetype', 'country', 'tournament', 'view', 'sort', 'dir', 'n'].some(function (k) { return q.get(k); });
+      if (bare && S.getItem('mdPeopleAll') !== '1') scoped('/api/winners' + by);
+      ask('/api/archetype-images', stored);
+    }
+    scoped('/api/division-counts');
+    // Compare and Players have no line of their own division; there it only counts the events of Current Meta.
+    if (ids && !ids.length || !/^(compare|players)$/.test(page)) scoped('/api/field-summary' + family);
+    if (page === 'compare') scoped('/api/field-summary?division=all&merge=family');
+  } catch (e) { /* storage is closed: the page asks for itself */ }
+})({{ first_page|tojson }}, {{ (archetype or '')|tojson }}, {{ (supports_day or false)|tojson }});
+</script>{% endif %}

@@ -26,10 +26,10 @@ const check = (n, ok, v) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (v !== 
     page: document.documentElement.scrollHeight,
     order: [...document.querySelectorAll('#build-section, #version-section')].sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top).map(x => x.id).join(','),
   }));
-  // Loop 1 W: a row per choice is 44 px on a phone (56 from 641 px).
-  check('version rows 44 px on a phone', i.rows.length >= 1 && i.rows.every(h => h === 44), i.rows.join(','));
+  // A tile per choice, 44 px or more: a long card name takes a second line, it is never cut.
+  check('version rows 44 px or more on a phone', i.rows.length >= 1 && i.rows.every(h => h >= 44 && h <= 72), i.rows.join(','));
   check('chips 20 px', i.chip === 20, i.chip);
-  check('Pick your version <= 250 px', i.block <= 250, i.block);
+  check('Pick your version <= 310 px', i.block <= 310, i.block);
   check('Pick your version card follows Start your list', i.order === 'build-section,version-section', i.order);
   check('deck page <= 3600 px', i.page <= 3600, i.page);
   await p.click('.version-row');

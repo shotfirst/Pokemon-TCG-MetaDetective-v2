@@ -2,38 +2,38 @@
 {% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/page-decks.css') }}?v={{ static_v }}" />{% endblock %}
 {% block content %}
 {% import '_skeleton.html' as sk %}
-<section class="hero">
-  <h1 class="page-title">Decks</h1>
-  <p class="measured-line" data-measured>&nbsp;</p>
-  <p class="page-sub">Every deck by share of players and results. Open one for matchups and cards.</p>
+<section class="hero ds-pagehead decks-head">
+  <div>
+    <h1 class="page-title">Decks</h1>
+    <p class="measured-line" data-measured>&nbsp;</p>
+    <p class="page-sub">Every deck by share of players and results. Open one for matchups and cards.</p>
+  </div>
+  <div class="ds-bar decks-tools">
+    <label class="ds-search ds-grow decks-find"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></svg><input type="text" id="decks-search" class="input" placeholder="Filter decks" aria-label="Filter decks" /></label>
+    <label class="decks-sort-wrap"><span>Sort by</span><select id="decks-sort" class="select"><option value="usage_share">Usage share</option></select></label>
+    <div class="seg-toggle" data-decks-mode role="group" aria-label="Variant grouping">
+      <button type="button" data-mode="family" class="seg-btn is-active">Families</button>
+      <button type="button" data-mode="variant" class="seg-btn">Versions</button>
+    </div>
+  </div>
 </section>
 
-<section class="card">
+<section class="card decks-card">
   <div class="decks-bar">
     <h2 class="decks-h2">All decks</h2>
-    <div class="modal-toolbar">
-      <div class="seg-toggle" data-decks-mode role="group" aria-label="Variant grouping">
-        <button type="button" data-mode="family" class="seg-btn is-active">Families</button>
-        <button type="button" data-mode="variant" class="seg-btn">Versions</button>
-      </div>
-      <input type="text" id="decks-search" class="input" placeholder="Filter decks" aria-label="Filter decks" />
-    </div>
     <div class="chip-row chip-row--wrap" id="decks-chips" role="group" aria-label="Deck filter">
       <button type="button" class="chip is-active" data-chip="all" aria-pressed="true">All <span class="chip-n"></span></button>
       <button type="button" class="chip" data-chip="rising" aria-pressed="false">Rising <span class="chip-n"></span></button>
       <button type="button" class="chip" data-chip="falling" aria-pressed="false">Falling <span class="chip-n"></span></button>
-      <button type="button" class="chip" data-chip="under2" aria-pressed="false">Sleepers <span class="chip-n"></span></button>
+      <button type="button" class="chip" data-chip="under2" aria-pressed="false">Under 2% share <span class="chip-n"></span></button>
       <button type="button" class="chip chip--mine" data-chip="good" aria-pressed="false" hidden>Good for me <span class="chip-n"></span></button>
       <button type="button" class="chip chip--mine" data-chip="bad" aria-pressed="false" hidden>Bad for me <span class="chip-n"></span></button>
       <script>/* Before the first frame, so nothing moves. */
       try { if (JSON.parse(localStorage.getItem('mdMyDeck'))) document.querySelectorAll('.chip--mine').forEach(function (c) { c.hidden = false; }); } catch (e) { /* no pin */ }</script>
     </div>
-    <div class="decks-tools">
-      <label class="decks-sort-wrap"><span>Sort by</span><select id="decks-sort" class="select"><option value="usage_share">Usage share</option></select></label>
-      <button class="help-btn" id="decks-help" type="button" aria-label="What the columns mean"><span class="help-i" aria-hidden="true">i</span><span class="help-label">What the columns mean</span></button>
-    </div>
+    <p class="decks-rule" id="decks-rule">&nbsp;</p>
+    <button class="btn btn-quiet btn-sm help-btn" id="decks-help" type="button" aria-label="What the columns mean"><span class="help-i" aria-hidden="true">i</span><span class="help-label">What the columns mean</span></button>
   </div>
-  <p class="decks-rule" id="decks-rule">&nbsp;</p>
   <p class="decks-saved" id="decks-saved" role="status" hidden></p>
   <p class="decks-rule decks-mine-key" id="decks-mine-key" hidden></p>
   <script>/* Before the first frame: the line keeps its place. */
@@ -61,23 +61,26 @@
       <tbody id="decks-tail-tbody" hidden></tbody>
     </table>
     <div id="decks-longtail" class="longtail-disclosure" hidden>
-      <button type="button" class="longtail-btn" id="decks-longtail-btn">Show long tail</button>
-      <button type="button" class="longtail-btn longtail-hide" id="decks-longtail-hide" hidden>Hide</button>
+      <button type="button" class="btn ds-more longtail-btn" id="decks-longtail-btn">Show long tail</button>
+      <button type="button" class="btn longtail-btn longtail-hide" id="decks-longtail-hide" hidden>Hide</button>
     </div>
   </div>
-  <details id="decks-map" class="decks-map" hidden>
-    <summary><span>Map: share against win rate</span></summary>
-    <div id="decks-map-chart" class="chart" role="img" aria-label="Scatter chart of share of players against win rate. The deck list holds the same numbers."></div>
-    <p class="decks-map-key">Every deck with 100 games or more. Tap a dot to find its row.</p>
-  </details>
   <p class="decks-key">Cut grade: S 1.50x or more, A 1.15x, B 0.80x, C 0.40x, D below. A grey count means too few top 32 spots to grade.</p>
+  <details id="decks-map" class="ds-acc decks-map" hidden>
+    <summary><span>Map: share against win rate</span></summary>
+    <div class="ds-acc-body">
+      <div id="decks-map-chart" class="chart" role="img" aria-label="Scatter chart of share of players against win rate. The deck list holds the same numbers."></div>
+      <p class="decks-map-key">Every deck with 100 games or more. Tap a dot for its deck, a name to open it.</p>
+      <div class="map-pick" id="decks-map-pick" aria-live="polite" hidden></div>
+    </div>
+  </details>
   <div id="decks-unknown" class="decks-unknown"><span class="skel-row sk-note" aria-hidden="true"></span></div>
 </section>
 
 <div class="pick-bar" id="pick-bar" role="region" aria-label="Two decks to compare" hidden>
   <div class="pick-inner">
     <p class="pick-names" id="pick-names" role="status"></p>
-    <span class="pick-btns"><button type="button" class="btn btn-primary" id="pick-go" aria-haspopup="dialog">Side by side</button>
+    <span class="pick-btns ds-actions"><button type="button" class="btn btn-primary" id="pick-go" aria-haspopup="dialog">Side by side</button>
     <button type="button" class="btn btn-ghost" id="pick-clear">Clear</button></span>
   </div>
 </div>
@@ -110,5 +113,5 @@
 {% endblock %}
 
 {% block scripts %}
-<script>window.addEventListener('load', () => MetaScope.decksList.init());</script>
+<script>document.addEventListener('DOMContentLoaded', () => MetaScope.decksList.init());</script>
 {% endblock %}

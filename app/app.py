@@ -4,6 +4,7 @@ from __future__ import annotations
 import functools
 import hashlib
 import os
+import re
 import threading
 import time
 from datetime import datetime
@@ -17,10 +18,11 @@ except ImportError:
     pass
 
 from flask import Flask, jsonify, redirect, render_template, request, abort, url_for
+from markupsafe import Markup
 from flask_compress import Compress as _Compress
 
 from . import analytics, backup as _backup, card_image, config, db, pressure_recovery, quiz, scraper, scheduler, set_codes
-from . import page_answers
+from . import deck_best, deck_snapshots, event_top, js_parts, page_answers, static_squeeze
 
 
 pressure_recovery.limit_heap_arenas()
@@ -53,6 +55,9 @@ def _static_stamp() -> str:
     for path in sorted(p for d in ("css", "js") for p in (root / d).rglob("*") if p.is_file()):
         digest.update(path.relative_to(root).as_posix().encode() + b"\0")
         digest.update(path.read_bytes() + b"\0")
+    # What cuts and packs them counts too.
+    for module in (js_parts, static_squeeze):
+        digest.update(Path(module.__file__).read_bytes() + b"\0")
     return digest.hexdigest()[:10]
 
 
@@ -61,7 +66,67 @@ _STATIC_VERSION = _static_stamp()
 
 @app.context_processor
 def inject_static_version():
-    return {"static_v": _STATIC_VERSION}
+    def main_js():
+        """How this page loads main.js: its parts, or None for the whole file."""
+        if app.debug:
+            return None
+        endpoint = request.endpoint if request else None
+        return js_parts.for_page(Path(app.static_folder) / "js", _STATIC_VERSION, endpoint)
+    return {"static_v": _STATIC_VERSION, "main_js": main_js, "one_css": _one_css}
+
+
+_SHEET = re.compile(r'<link rel="stylesheet" href="/static/css/([\w-]+)\.css\?v=(\w+)" />')
+
+
+def _one_css(links):
+    """The style sheets of a page as one address, in the same order. Anything it
+    does not know in between: the links stay as they are."""
+    names = [m.group(1) for m in _SHEET.finditer(links)]
+    if app.debug or not names or _SHEET.sub("", links).strip():
+        return links
+    static_squeeze.expect(Path(app.static_folder) / "css", tuple(names))
+    return Markup(f'<link rel="stylesheet" href="/static/css/page.css?v={_STATIC_VERSION}&amp;files={".".join(names)}" />')
+
+
+@app.before_request
+def _packed_static():
+    """A stamped CSS or JS file, squeezed. Anything else falls through to Flask."""
+    parts = request.path.split("/")
+    part = request.args.get("part") if request.path == "/static/js/main.js" else None
+    if part and part != "shared" and (
+            app.debug or request.args.get("v") != _STATIC_VERSION
+            or js_parts.packed(Path(app.static_folder) / "js", _STATIC_VERSION, part) is None):
+        # A page of another release, or the cutting is off since: that page
+        # loads again. A page that got the whole file needs nothing.
+        response = app.response_class("window.mdPartGone && mdPartGone();", content_type="text/javascript; charset=utf-8")
+        response.headers["Cache-Control"] = "no-store"
+        return response
+    if request.path == "/static/css/page.css":
+        held = static_squeeze.joined(Path(app.static_folder) / "css", tuple(request.args.get("files", "").split(".")))
+        if held is None:
+            abort(404)
+        response = _send_packed(held)
+        if request.args.get("v") != _STATIC_VERSION:   # a page of another release
+            response.headers["Cache-Control"] = "no-store"
+        return response
+    if (request.method != "GET" or request.args.get("v") != _STATIC_VERSION or len(parts) != 4
+            or parts[1] != "static" or parts[2] not in ("css", "js")):
+        return None
+    path = Path(app.static_folder) / parts[2] / parts[3]
+    if path.suffix != "." + parts[2] or not path.is_file():
+        return None
+    held = js_parts.packed(path.parent, _STATIC_VERSION, part) if part and not app.debug else None
+    held = held or static_squeeze.packed(path)
+    return None if held is None else _send_packed(held)
+
+
+def _send_packed(held: dict):
+    coding = request.accept_encodings.best_match([c for c in ("br", "gzip") if c in held])
+    response = app.response_class(held[coding or ""], content_type=held["type"])
+    if coding:
+        response.headers["Content-Encoding"] = coding
+    response.headers["Vary"] = "Accept-Encoding"
+    return response
 
 
 # ---------- scrape single-flight guard ----------
@@ -220,17 +285,23 @@ def deck_detail(archetype: str):
         return render_template("404.html", deck_query=archetype, closest=closest,
                                popular=popular), 404
     try:
-        shown = analytics.deck_display_name(archetype)
+        shown, versions = analytics.deck_display_name(archetype), analytics.deck_has_versions(archetype)
     except Exception:  # noqa: BLE001  the page corrects the name itself
         app.logger.exception("deck display name failed")
-        shown = archetype
-    return render_template("deck_detail.html", page="decks", archetype=archetype,
+        shown, versions = archetype, False
+    return render_template("deck_detail.html", page="decks", archetype=archetype, has_versions=versions,
                            display_name=shown, supports_day=False)
 
 
 @app.route("/players")
 def players_index():
     return render_template("players.html", page="players", supports_day=False)
+
+
+@app.route("/top")
+def event_top_page():
+    """The best lists of one deck at one event (prototype)."""
+    return render_template("event_top.html", page="players", supports_day=False)
 
 
 @app.route("/players/<int:player_id>")
@@ -571,6 +642,28 @@ def api_deck_neighbors(archetype: str):
 @app.route("/api/decks/<path:archetype>")
 @shared_answer
 def api_deck_detail(archetype: str):
+    # What the deck page asks on arrival: the light form over the default events.
+    if (request.args.get("roster") == "0" and not _scope()
+            and not (request.args.get("tournament_ids") or "").strip()):
+        saved = deck_snapshots.read(archetype, _division())
+        if saved is not None:
+            return api_response(saved)
+    return _deck_detail(archetype)
+
+
+def _build_light_deck(archetype: str, division: str) -> dict | None:
+    """The deck answer as the warm-up saves it; None when a part of it is missing."""
+    with app.test_request_context("/", query_string={"division": division, "roster": "0"}):
+        response, status = _deck_detail(archetype)
+        if status != 200 or request.environ.get("metascope.unfinished"):
+            return None
+        return response.get_json()["data"]
+
+
+deck_snapshots.set_builder(_build_light_deck)
+
+
+def _deck_detail(archetype: str):
     div = _division()
     tids = _tournament_ids()
     # Look up the summary in family-merged stats first (so a family slug like
@@ -633,6 +726,7 @@ def api_deck_detail(archetype: str):
     except Exception:
         app.logger.exception("headline projection failed")
         projection = None
+        request.environ["metascope.unfinished"] = True
     divisions = []
     by_family = analytics.is_family_label(archetype)
     for dv in ("masters", "seniors", "juniors"):
@@ -744,6 +838,35 @@ def api_deck_core_list(archetype: str):
         archetype, division=_division(), tournament_ids=_tournament_ids())
     return api_response({"consensus": profile["baseline"],
                          "consensus_summary": profile["summary"]})
+
+
+@app.route("/api/event-top")
+@shared_answer
+def api_event_top():
+    def num(name, default=None):
+        raw = (request.args.get(name) or "").strip()
+        return int(raw) if raw.isdigit() else default
+    deck = (request.args.get("deck") or "").strip()
+    out = event_top.answer(num("t"), _division() or "masters", num("cut", 128), None, num("n", 5))
+    if deck and out.get("event") and out.get("has_lists"):
+        # The same answer as the deck page: one table, two ways in.
+        out["best"] = deck_best.best_lists(deck, out["division"], out["event"]["id"],
+                                           num("n", 5), cut=out["cut"],
+                                           mode=(request.args.get("mode") or "").strip())
+    return api_response(out)
+
+
+@app.route("/api/decks/<path:archetype>/best")
+@shared_answer
+def api_deck_best(archetype: str):
+    """The best lists of the deck at one event, in one division."""
+    def num(name, default=None):
+        raw = (request.args.get(name) or "").strip()
+        return int(raw) if raw.isdigit() else default
+    return api_response(deck_best.best_lists(
+        archetype, division=(request.args.get("division") or "").lower() or None,
+        event=num("t") or num("event"), size=num("size", 5), cut=num("cut"),
+        mode=(request.args.get("mode") or "").strip()))
 
 
 @app.route("/api/winners")
@@ -2290,7 +2413,8 @@ def add_security_headers(response):
             response.headers["Cache-Control"] = "no-store"
     # Versioned static assets (?v=<content stamp>) can be cached forever: the
     # stamp changes with the files, so stale builds are unreachable.
-    elif request.path.startswith("/static/") and request.args.get("v"):
+    elif (request.path.startswith("/static/") and request.args.get("v")
+          and response.headers.get("Cache-Control") != "no-store"):
         response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
     return response
 

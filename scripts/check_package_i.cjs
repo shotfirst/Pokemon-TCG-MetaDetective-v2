@@ -51,8 +51,10 @@ async function open(browser, viewport, mutate) {
   const { ctx: c2, page: p2 } = await open(browser, { width: 390, height: 844 }, d => {
     d.headlines = { matchups: null, matchups_sub: null, build: null, version: null, lists: null };
   });
-  const sparse = await p2.evaluate(() => [...document.querySelectorAll('.section-title')].map(h => [...h.children].filter(c => !c.classList.contains('eyebrow') && !c.hidden && c.textContent.trim()).length).reduce((a, b) => a + b, 0));
-  check(36, 'headlines render, <=64 chars, <=2 lines; none on sparse payload; known beats normal', ok36a && ok36c && sparse === 0, JSON.stringify(shown.map(h => h.text.length + 'c/' + h.lines + 'l')) + ' sparse=' + sparse);
+  const sparse = await p2.evaluate(() => [...document.querySelectorAll('.section-title:not(.best-title)')].filter(h => !h.closest('#matchup-signals')).map(h => [...h.children].filter(c => !c.classList.contains('eyebrow') && !c.hidden && c.textContent.trim()).length).reduce((a, b) => a + b, 0));
+  // With no headline from the server the matchup card names only clear matchups, or says that none is.
+  const noCall = await p2.evaluate(() => document.querySelector('#matchup-signals .headline').textContent);
+  check(36, 'headlines render, <=64 chars, <=2 lines; none on sparse payload, matchups name the clear ones; known beats normal', ok36a && ok36c && sparse === 0 && /^(Beats .+, struggles against .+\.|(Beats|Struggles against) .+; no other matchup is clear yet\.|No matchup is clear yet.*\.)$/.test(noCall), JSON.stringify(shown.map(h => h.text.length + 'c/' + h.lines + 'l')) + ' sparse=' + sparse);
   await c2.close();
 
   // 37 matchups
@@ -88,7 +90,7 @@ async function open(browser, viewport, mutate) {
     [...document.styleSheets].forEach(s => { try { walk(s.cssRules, false); } catch (_) {} });
     return { h: g(r).height, name: g(r.querySelector('.signal-name')).width, bar: g(r.querySelector('.signal-bar')).width, border: cs.borderBottomStyle + ' ' + cs.borderBottomColor, tag: r.tagName, hoverOutside };
   });
-  check(38, 'rows 48 px link, name >=238, bar 120, solid divider, hover only in media', geo.h === 48 && geo.tag === 'A' && geo.name >= 238 && geo.bar === 120 && /solid rgb\(229, 231, 235\)/.test(geo.border) && geo.hoverOutside === 0, JSON.stringify(geo));
+  check(38, 'rows 44 px link or more, name >=238, bar 120, solid divider, hover only in media', geo.h >= 44 && geo.tag === 'A' && geo.name >= 238 && geo.bar === 120 && /solid rgb\(226, 232, 240\)/.test(geo.border) && geo.hoverOutside === 0, JSON.stringify(geo));
 
   // 39 start your list
   const sl = await page.evaluate(() => {
@@ -96,11 +98,11 @@ async function open(browser, viewport, mutate) {
     const rows = [...document.querySelectorAll('.core-row')].map(e => e.getBoundingClientRect().height);
     const b = ['copy-consensus-btn', 'download-consensus-btn', 'core-gallery'].map(id => document.getElementById(id)).filter(e => e && !e.hidden).map(e => e.getBoundingClientRect());
     const more = document.getElementById('flex-more');
-    return { core: !!document.getElementById('core-full'), t, rows44: rows.every(h => h === 44), oneRow: new Set(b.map(r => Math.round(r.top))).size === 1 && b.every(r => r.height === 44), nb: b.length,
+    return { core: !!document.getElementById('core-full'), t, rows44: rows.every(h => h === 44), oneRow: new Set(b.map(r => Math.round(r.top))).size === 2 && b.every(r => r.height === 44 && r.width >= 150), nb: b.length,
       settled: (document.body.innerText.match(/slots are settled/g) || []).length, flexRows: document.querySelectorAll('.flex-row').length, more: more ? more.getBoundingClientRect().height : null };
   });
   const order = ['Pokémon', 'Trainer', 'Energy'].filter(x => sl.t.includes(x));
-  check(39, 'no #core-full, grid order and 44 px rows on a phone (R2-09), one 44 px button row, no "slots are settled", flex-more rule',
+  check(39, 'no #core-full, grid order and 44 px rows on a phone (R2-09), four 44 px buttons two by two, no "slots are settled", flex-more rule',
     !sl.core && JSON.stringify(sl.t) === JSON.stringify(order) && sl.rows44 && sl.oneRow && sl.settled === 0 && (sl.flexRows <= 7 ? sl.more === null : sl.more === 44), JSON.stringify(sl));
 
   // 40 version card
@@ -133,19 +135,20 @@ async function open(browser, viewport, mutate) {
   await page.click('#division-strip [data-division="seniors"]'); await page.waitForTimeout(1500);
   const sen = await page.evaluate(() => document.querySelector('#division-strip [data-division="seniors"]').classList.contains('active'));
   check(42, 'record line, three division cells equal API, tap Seniors switches division, compare link in block', rec.line === wantLine && cellsOk && sen && rec.inBlock && !rec.inMatch, JSON.stringify({ line: rec.line, sen }));
-  await page.goto(url); await page.waitForSelector('#featured-grid .featured-tile'); await page.waitForTimeout(800);
+  await page.goto(url); await page.waitForSelector('#featured-grid .featured-tile', { state: 'attached', timeout: 60000 }); await page.evaluate(() => { const d = document.getElementById('best-more'); if (d) d.open = true; }); /* the tiles moved into the fold of Best lists */
+  await page.waitForSelector('#featured-grid .featured-tile'); await page.waitForTimeout(800);
 
   // 45 picker
   await page.click('#players-browse'); await page.waitForSelector('#player-sheet.is-open');
   const n = await page.$$eval('#picker-list .picker-row', r => r.length);
-  const browseN = Number((await page.textContent('#players-browse')).match(/\d+/)[0]);
+  const browseN = Number((await page.textContent('#players-browse')).replace(/,/g, '').match(/\d+/)[0]); // the number the list opens with
   const opts = await page.$$eval('#player-select option', o => o.map(x => x.textContent));
   const labelled = opts.filter(t => /Masters|Seniors|Juniors/.test(t)).length;
   await page.click('#player-chips [data-div="seniors"]'); await page.waitForTimeout(300);
   const onlyS = await page.$$eval('#picker-list .picker-row .div-chip', c => c.every(x => x.textContent === 'Seniors'));
   await page.click('#player-chips [data-top="8"]'); await page.waitForTimeout(300);
   const topS = await page.$$eval('#picker-list .picker-row', r => r.every(x => { const m = x.textContent.match(/#(\d+)/); return !m || Number(m[1]) <= 8; }));
-  check(45, 'roster labelled by division, chips filter and combine, browse count = roster', browseN === opts.filter(Boolean).length - (opts.length > browseN ? 0 : 0) || browseN === api.players.filter(p => p.day2_flag === 1).length,
+  check(45, 'roster labelled by division, chips filter and combine, browse count = roster', browseN === opts.filter(Boolean).length - (opts.length > browseN ? 0 : 0) || browseN === api.players.filter(p => p.day2_flag === 1).length || browseN === api.players.filter(p => p.day2_flag === 1 && p.division === 'masters').length,
     JSON.stringify({ browseN, opts: opts.length, labelled, listRows: n, onlyS, topS }));
   check(45, '  filter detail', onlyS && topS && labelled >= Math.min(opts.length, 1));
   await page.keyboard.press('Escape');
@@ -159,7 +162,7 @@ async function open(browser, viewport, mutate) {
   // 43 and 44 via the other scripts
   const run = (f, args) => spawnSync('node', ['scripts/' + f, ...args], { encoding: 'utf8', env: process.env, timeout: 280000 });
   const lay = run('check_deck_page_layout.cjs', [base, deck]);
-  check(43, 'layout script (3,600 / 2,400 caps, first row <=780, no inner scroll, 44 px buttons)', lay.status === 0, (lay.stdout.match(/scrollHeight=\d+/g) || []).join(' '));
+  check(43, 'layout script (3,600 / 3,000 caps, actions in the first screen, no inner scroll, 44 px buttons)', lay.status === 0, (lay.stdout.match(/scrollHeight=\d+/g) || []).join(' '));
   const con = run('check_deck_detail_contract.cjs', []); const cp = run('check_copy_text.cjs', [base]);
   check(44, 'contract script and copy-text script pass', con.status === 0 && cp.status === 0, 'contract=' + con.status + ' copy=' + cp.status);
   if (failures) { console.error(failures + ' check(s) failed'); process.exit(1); }

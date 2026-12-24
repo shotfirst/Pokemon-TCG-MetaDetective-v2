@@ -1,0 +1,94 @@
+/* Who made the cut at one event: layout only. Split A turned, 5 and 7. The table of the
+   best lists is page-deck-best.css. */
+body:has(#et) #filters-bar { display: none; } /* this page names its own event and division */
+.et-hero { align-items: center; margin-bottom: var(--s-4); }
+.et-hero :is(.page-title, .page-sub) { margin: 0; }
+.et-hero .page-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.et-event { flex: 0 1 240px; font-weight: var(--w-strong); }
+.et-pick .seg-toggle { flex: 0 0 auto; }
+@media (min-width: 1024px) and (max-width: 1279px) { .et-hero { gap: var(--s-4); } .et-event { flex-basis: 12rem; min-width: 10rem; } }
+/* Tablet: event beside the title, division and cut share the next line. */
+@media (min-width: 641px) and (max-width: 1023px) {
+  .et-hero { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-3) var(--gut); align-items: center; }
+  .et-pick { display: contents; } .et-pick .seg-toggle { display: flex; } .et-pick .seg-btn { flex: 1 1 0; }
+}
+@media (max-width: 640px) { .et-hero { align-items: stretch; margin-bottom: var(--s-3); } .et-pick > * { grid-column: 1 / -1; display: flex; } .et-pick .seg-btn { flex: 1 1 0; padding: 0 var(--s-1); } }
+
+/* Both headlines keep two lines from the first frame, so the rows under them never move. */
+.et-two:not([hidden]) { display: block; min-height: calc(2 * var(--lh-3)); } .et-wait { display: block; width: 72%; height: 1.25rem; margin-top: 2px; }
+@media (min-width: 1024px) { .et-two:not([hidden]) { min-height: calc(2 * var(--lh-4)); } }
+@media (min-width: 1024px) and (max-width: 1279px) { #et-decks-head:not([hidden]) { min-height: calc(3 * var(--lh-4)); } } /* beside the number the sentence takes three */
+
+/* The sentence is as high as the number's tile before the number is there. */
+@media (max-width: 1023px) { #et-decks-head:not([hidden]) { min-height: 3.5rem; align-content: center; } }
+/* The answer first: how many of the places, in the one dark tile a page has, as on the deck and player pages. */
+#et-decks-h { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s-1) var(--s-4); align-items: center; } #et-decks-h > .eyebrow { grid-column: 1 / -1; } #et-decks-h > .headline { grid-column: 2; } #et-decks-h > .et-lead[hidden] + .headline { grid-column: 1 / -1; }
+.et-lead { display: flex; flex-direction: column; align-items: center; justify-content: center; align-self: stretch; box-sizing: border-box; min-width: 6.5rem; padding: 0 var(--s-3); border-radius: var(--r-ctl); background: var(--g-900); color: var(--on-dark); font-variant-numeric: tabular-nums; } .et-lead[hidden] { display: none; }
+.et-lead b { font-size: var(--fs-5); line-height: var(--lh-5); font-weight: var(--w-num); letter-spacing: -.02em; } .et-lead small { font-size: var(--fs-1); line-height: var(--lh-1); font-weight: var(--w-mid); color: var(--g-300); white-space: nowrap; }
+@media (max-width: 640px) { #et-decks-h { column-gap: var(--s-3); } .et-lead { min-width: 5rem; padding: 0 var(--s-2); } }
+
+.et-main { display: flex; flex-direction: column; }
+.et-main > .card { flex: 1 1 auto; margin: 0; }
+.et-none { display: flex; } .et-none[hidden], .et-main > .best[hidden] { display: none; }
+.et-none .ds-empty { flex: 1 1 auto; align-items: flex-start; }
+.et-none p { margin: 0; }
+.et-note, .et-empty { margin: var(--s-3) 0 0; font-size: var(--fs-1); line-height: var(--lh-1); color: var(--ink-3); }
+.et-empty { font-size: var(--fs-2); line-height: var(--lh-2); }
+.sk-et-decks { --sk-h: 920px; margin-top: var(--s-3); }
+.et-picked { justify-content: space-between; width: 100%; margin-top: var(--s-2); font-weight: var(--w-text); }
+.et-picked[hidden] { display: none; }
+.et-change { color: var(--act); font-weight: var(--w-strong); }
+
+/* One deck: picture, name over players, bar over what its share gives, places. The rows light
+   up 8 px wider than the text, so the words stand on the card's own edge. */
+.et-decklist { margin: var(--s-3) calc(var(--s-2) * -1) 0; }
+.et-deck { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; column-gap: var(--s-3); row-gap: 0; align-content: center; min-height: 4.25rem; }
+.et-deck[disabled] { cursor: default; color: var(--ink-3); background: none; }
+.et-art { grid-row: 1 / span 3; align-self: center; overflow: hidden; }
+/* On a phone the number and the bars lead, the pictures only name. */
+@media (max-width: 640px) { .et-deck { grid-template-columns: 20px minmax(0, 1fr) auto; } .et-art { width: 20px; } }
+.et-art .arch-thumb { display: block; width: 100%; height: 100%; margin: 0; border-radius: 0; }
+.et-deck-name { min-width: 0; font-weight: var(--w-strong); overflow-wrap: anywhere; }
+.et-deck.is-selected .et-deck-name { font-weight: var(--w-head); color: var(--sel-ink); }
+.et-deck-n { white-space: nowrap; text-align: right; font-size: var(--fs-1); color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.et-deck-n b { font-size: var(--fs-3); line-height: var(--lh-2); color: var(--ink); }
+.et-track { grid-column: 2 / -1; margin: var(--s-1) 0; }
+.et-deck-sub, .et-deck-gives { font-size: var(--fs-1); line-height: var(--lh-1); color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.et-deck-gives { text-align: right; white-space: nowrap; }
+.et-deck.is-selected :is(.et-deck-sub, .et-deck-gives, .et-deck-n) { color: var(--ink-2); }
+.et-more { color: var(--fav-text); font-weight: var(--w-strong); }
+.et-all { margin-top: var(--s-3); }
+.et-run { min-height: 0; }
+/* The win rate as a bar, line at 50%, where the row has the room. */
+@media (min-width: 1280px) { .et-run .best-round { grid-template-columns: 1.25rem minmax(0, 7fr) minmax(0, 6fr) 3rem 2.5rem; } .et-run .best-odds { display: block; margin-right: var(--s-3); } }
+
+@media (min-width: 1280px) {
+  .et-deck { grid-template-columns: 28px minmax(0, 7fr) minmax(0, 8fr) 4.25rem; min-height: var(--row-h); padding-top: 6px; padding-bottom: 6px; }
+  .et-art { grid-row: 1 / span 2; }
+  .et-deck-name { grid-area: 1 / 2; } .et-deck-sub { grid-area: 2 / 2; }
+  .et-track { grid-area: 1 / 3; align-self: center; margin: 0; } .et-deck-gives { grid-area: 2 / 3; text-align: left; }
+  .et-deck-n { grid-area: 1 / 4 / span 2; align-self: center; }
+}
+@media (min-width: 1024px) {
+  /* The rounds take what the decks leave; with all decks open they step aside. */
+  .et-side > .et-decks { flex: 0 0 auto; }
+  /* With every deck open the lists keep their height: rows that were being read do not drift apart. */
+  .et-grid:has(.is-all) > .et-main { align-self: start; }
+  .et-side:has(.is-all) > .et-run, .et-side:not(:has(.et-run:not([hidden]))) > .et-run { display: none; }
+  .et-side:not(:has(.et-run:not([hidden]))) > .et-decks { flex: 1 1 auto; }
+  .et-grid.is-opening #best-lists { display: flex; }
+}
+@media (max-width: 1023px) {
+  .et-side { display: contents; } .et-main { order: 1; } .et-run { order: 2; } .et-grid > * { grid-column: 1 / -1; } .et-side > * { grid-column: 1 / -1; min-width: 0; margin: 0; }
+  .et-main:not(:has(> .card:not([hidden]))) { display: none; } .et-grid.is-opening .et-main { display: flex; }
+  /* Opening on a deck: the list is folded and the table has its place. */
+  .et-grid.is-opening #best-lists { display: block; }
+  .et-grid.is-opening :is(#et-deck-list, #et-decks-head) { display: none; }
+  .et-grid.is-opening #et-picked { display: flex; }
+}
+@media (min-width: 1280px) { .sk-et-decks { --sk-h: 706px; } }
+/* Under 1024 the headline takes 4 px more than its grey shape; the note under the list has its room. */
+@media (max-width: 640px) { .sk-et-decks { --sk-h: 932px; } }
+@media (max-width: 1023px) { #et-decks-h { min-height: 72px; } }
+/* Tablet: two columns, read down and then across. One bar of 640 px for 3 of 128 places is a hole with a track. */
+@media (min-width: 641px) and (max-width: 1023px) { .et-decklist { columns: 2; column-gap: var(--gut); } .et-decklist > li { break-inside: avoid; } .et-decklist > li:first-child { border-top: 1px solid var(--line); } .sk-et-decks { --sk-h: 460px; } }

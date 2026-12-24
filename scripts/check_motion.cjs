@@ -80,7 +80,7 @@ const watch = (p, sel, start, ms) => p.evaluate(async ([sel, start, ms]) => {
 
   const l = await open({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
   await l.goto(base + '/'); await l.waitForSelector('.insight-slide-content', { timeout: 60000 }); await l.waitForTimeout(600);
-  r = await l.evaluate(() => ({ bar: document.querySelector('.topbar').offsetHeight, chip: Math.round(document.getElementById('scope-chip').getBoundingClientRect().bottom), first: Math.round(document.querySelector('.page .card').getBoundingClientRect().top), wide: document.documentElement.scrollWidth }));
+  r = await l.evaluate(() => ({ bar: document.querySelector('.topbar').offsetHeight, chip: Math.round(document.getElementById('scope-chip').getBoundingClientRect().bottom), first: Math.round(document.querySelector('.insights-carousel-card').getBoundingClientRect().top), wide: document.documentElement.scrollWidth }));
   check('a phone on its side: one bar of 48 px', r.bar === 48 && r.chip <= 48 && r.first < 110 && r.wide === 844, r);
 
   // The matchup panel beside a live page (pairSheet.open with beside: true).

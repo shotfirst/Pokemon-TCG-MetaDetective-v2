@@ -3,54 +3,49 @@
 {% block content %}
 <section class="quiz-stage" id="quiz-stage" aria-live="polite">
   <!-- Intro card (shown first) -->
-  <div class="quiz-screen quiz-intro" id="quiz-intro">
-    <div class="quiz-sparkle" aria-hidden="true">
-      <span>✨</span><span>🎴</span><span>⚡</span>
-    </div>
+  <div class="card quiz-screen quiz-intro" id="quiz-intro">
+    <div class="quiz-mark" aria-hidden="true"><svg viewBox="0 0 48 44" width="72" height="66"><use href="#brand-logo" width="48" height="44"/></svg></div>
     <h1 class="quiz-title">What's your deck personality?</h1>
     <p class="quiz-lede">
       Answer 10 quick questions and we'll match you with a Pokémon TCG deck that fits your play style, based on real tournament data.
     </p>
     <ul class="quiz-bullets">
-      <li><span class="qb-emoji">⏱️</span> Takes about 2 minutes</li>
-      <li><span class="qb-emoji">🎮</span> Mixes TCG &amp; everyday gaming questions</li>
-      <li><span class="qb-emoji">📊</span> Real meta data, not guesses</li>
-      <li><span class="qb-emoji">🔗</span> Get a shareable link at the end</li>
+      <li><svg class="qb-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/></svg> Takes about 2 minutes</li>
+      <li><svg class="qb-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="12" height="14" rx="2" transform="rotate(-8 9 14)"/><path d="m13 4 5.4.9a2 2 0 0 1 1.7 2.3l-1.7 10"/></svg> Mixes TCG &amp; everyday gaming questions</li>
+      <li><svg class="qb-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20v-6M12 20V5M19 20v-9"/></svg> Real meta data, not guesses</li>
+      <li><svg class="qb-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 6 .4l3-3a4 4 0 0 0-5.700-5.600L12 7"/><path d="M14 10a4 4 0 0 0-6-.4l-3 3a4 4 0 0 0 5.700 5.600L12 17"/></svg> Get a shareable link at the end</li>
     </ul>
-    <button class="quiz-cta" id="quiz-start-btn" type="button">
-      <span>Start the quiz</span>
-      <span class="quiz-cta-arrow" aria-hidden="true">→</span>
+    <button class="btn btn-xl quiz-cta" id="quiz-start-btn" type="button">
+      <span>Start the quiz</span><svg class="quiz-cta-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
     </button>
     <div id="quiz-load-error"></div>
   </div>
 
   <!-- Question card (rendered dynamically) -->
-  <div class="quiz-screen quiz-question hidden" id="quiz-question" hidden>
+  <div class="card quiz-screen quiz-question hidden" id="quiz-question" hidden>
     <div class="quiz-progress">
-      <div class="quiz-progress-track">
-        <div class="quiz-progress-fill" id="quiz-progress-fill"></div>
-      </div>
       <div class="quiz-progress-text">
-        <span class="quiz-step-num" id="quiz-step-num">1</span>
-        <span class="quiz-step-of">of <span id="quiz-step-total">10</span></span>
+        <span>Question <span class="quiz-step-num" id="quiz-step-num">1</span> <span class="quiz-step-of">of <span id="quiz-step-total">10</span></span></span>
+        <span class="quiz-nav-hint" id="quiz-nav-hint">Pick an answer to continue</span>
       </div>
+      <div class="ds-track ds-progress quiz-progress-track"><i class="quiz-progress-fill" id="quiz-progress-fill"></i></div>
     </div>
-    <h2 class="quiz-prompt" id="quiz-prompt" tabindex="-1">Question text</h2>
-    <p class="quiz-sub" id="quiz-sub">Subtitle</p>
-    <div class="quiz-options" id="quiz-options"></div>
-    <div class="quiz-nav">
-      <button class="quiz-back-btn" id="quiz-back-btn" type="button">← Back</button>
-      <span class="quiz-nav-hint" id="quiz-nav-hint">Pick an answer to continue</span>
+    <div class="quiz-step" id="quiz-step">
+      <h2 class="quiz-prompt" id="quiz-prompt" tabindex="-1">Question text</h2>
+      <p class="quiz-sub" id="quiz-sub">Subtitle</p>
+      <div class="quiz-options" id="quiz-options" role="group" aria-labelledby="quiz-prompt"></div>
+    </div>
+    <div class="ds-actions quiz-nav">
+      <button class="btn quiz-back-btn" id="quiz-back-btn" type="button">Back</button>
+      <button class="btn quiz-cta" id="quiz-next-btn" type="button" disabled>Next</button>
     </div>
   </div>
 
   <!-- Loading screen while we compute the result -->
-  <div class="quiz-screen quiz-loading hidden" id="quiz-loading" hidden>
-    <div class="quiz-loading-spinner" aria-hidden="true">
-      <span>🎴</span><span>⚡</span><span>✨</span>
-    </div>
+  <div class="card quiz-screen quiz-loading hidden" id="quiz-loading" hidden>
+    <div class="quiz-mark is-busy" aria-hidden="true"><svg viewBox="0 0 48 44" width="72" height="66"><use href="#brand-logo" width="48" height="44"/></svg></div>
     <h2>Building your deck profile…</h2>
-    <p class="muted">Crunching meta data from Masters, Seniors &amp; Juniors.</p>
+    <p class="quiz-sub">Crunching meta data from Masters, Seniors &amp; Juniors.</p>
   </div>
 </section>
 

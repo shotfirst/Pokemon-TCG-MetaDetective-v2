@@ -2,54 +2,56 @@
 {% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/page-quiz.css') }}?v={{ static_v }}" />{% endblock %}
 {% block content %}
 <section class="quiz-result-stage" id="quiz-result-stage" data-token="{{ token }}">
-  <!-- Loading state -->
-  <div class="quiz-result-loading" id="quiz-result-loading">
-    <div class="quiz-loading-spinner" aria-hidden="true">
-      <span>🎴</span><span>⚡</span><span>✨</span>
+  <!-- Loading state: the final shape in grey -->
+  <div class="quiz-result-loading" id="quiz-result-loading" aria-busy="true">
+    <h1 class="sr-only" role="status">Loading your result…</h1>
+    <div class="ds-grid" aria-hidden="true">
+      <div class="card ds-c4 qr-sk-you"><span class="ds-skel"></span></div>
+      <div class="card ds-c8 qr-sk-deck"><span class="ds-skel"></span><span class="ds-skel"></span><span class="ds-skel"></span></div>
+      <div class="card ds-c4 qr-sk-alt"><span class="ds-skel"></span></div>
+      <div class="card ds-c4 qr-sk-alt"><span class="ds-skel"></span></div>
+      <div class="card ds-c4 qr-sk-alt"><span class="ds-skel"></span></div>
     </div>
-    <h2>Loading your result…</h2>
   </div>
 
   <!-- Error state -->
   <div class="quiz-result-error hidden" id="quiz-result-error" hidden>
-    <h1>We couldn't load that result</h1>
-    <p class="muted">The link may be invalid or expired. Try the quiz again.</p>
-    <a class="quiz-cta" href="/quiz"><span>Take the quiz</span><span class="quiz-cta-arrow">→</span></a>
-    <p class="qr-error-links"><a href="/decks?chip=all">All decks</a><a href="/">Dashboard</a></p>
+    <div class="card">
+      <h1 class="ds-h2">We couldn't load that result</h1>
+      <p class="quiz-sub">The link may be invalid or expired. Try the quiz again.</p>
+      <div class="ds-actions">
+        <a class="btn quiz-cta" href="/quiz">Take the quiz</a>
+        <a class="btn" href="/decks?chip=all">All decks</a><a class="btn" href="/">Dashboard</a>
+      </div>
+    </div>
   </div>
 
   <!-- Result content (rendered by JS) -->
-  <div class="quiz-result hidden" id="quiz-result-content" hidden>
-    <!-- Personality header -->
-    <header class="qr-personality" id="qr-personality"></header>
+  <div class="quiz-result ds-grid hidden" id="quiz-result-content" hidden>
+    <!-- Who you are: 4. The deck: 8 -->
+    <div class="ds-stack ds-c4 qr-side">
+    <header class="card qr-personality">
+      <div id="qr-personality"></div>
+    </header>
+    <!-- Answers panel: beside the deck on a wide screen, last on a phone -->
+    <section class="card qr-answers">
+      <details class="ds-acc">
+        <summary class="qr-answers-summary">Your quiz answers</summary>
+        <div class="ds-acc-body"><div class="qr-answers-grid" id="qr-answers-grid"></div></div>
+      </details>
+      <div class="qr-actions"><a class="btn" href="/quiz" id="qr-retake-btn">Try again</a></div>
+    </section>
+    </div>
+    <section class="card ds-c8 qr-hero" id="qr-hero"></section>
 
-    <!-- Hero deck recommendation -->
-    <section class="qr-hero" id="qr-hero"></section>
-
-    <!-- Performance across divisions -->
-    <section class="qr-divisions card" id="qr-divisions"></section>
+    <!-- The same deck in the three divisions -->
+    <section class="card ds-c12 qr-divisions" id="qr-divisions"></section>
 
     <!-- Alternatives -->
-    <section class="qr-alts">
-      <h2 class="qr-section-title">Other decks that fit you</h2>
-      <p class="qr-scope">All divisions, current meta</p>
+    <section class="card ds-c12 qr-alts">
+      <div class="card-head"><h2 class="qr-section-title">Other decks that fit you</h2><span class="ds-quiet qr-scope">All divisions, current meta</span></div>
       <div class="qr-alts-grid" id="qr-alts-grid"></div>
     </section>
-
-    <!-- Answers panel -->
-    <section class="qr-answers card">
-      <details>
-        <summary class="qr-answers-summary">Your quiz answers</summary>
-        <div class="qr-answers-grid" id="qr-answers-grid"></div>
-      </details>
-    </section>
-
-    <!-- Action footer -->
-    <div class="qr-actions">
-      <a class="quiz-cta quiz-cta-secondary" href="/quiz" id="qr-retake-btn">
-        <span>🔄 Try again</span>
-      </a>
-    </div>
   </div>
 </section>
 
@@ -58,28 +60,36 @@
   <div class="qr-modal-backdrop" id="qr-modal-backdrop"></div>
   <div class="qr-modal-card">
     <div class="qr-modal-head">
-      <h3 id="qr-modal-title">Decklist</h3>
+      <h2 class="sheet-title" id="qr-modal-title">Decklist</h2>
       <button class="qr-modal-close" id="qr-modal-close" type="button" aria-label="Close">×</button>
     </div>
     <div class="qr-modal-body" id="qr-modal-body">
       <div class="muted">Loading…</div>
     </div>
     <div class="qr-modal-foot">
-      <button class="quiz-cta quiz-cta-secondary" id="qr-modal-copy" type="button">📋 Copy PTCG Live text</button>
-      <button class="quiz-cta quiz-cta-secondary" id="qr-modal-download" type="button">⬇ Download .txt</button>
+      <button class="btn btn-primary" id="qr-modal-copy" type="button">Copy PTCG Live text</button>
+      <button class="btn" id="qr-modal-download" type="button">Download .txt</button>
     </div>
   </div>
 </div>
 
 <!-- Shown only when the browser will not copy -->
 <div class="sheet-backdrop" id="sheet-backdrop" hidden></div>
-<div class="sheet" id="qr-copy-sheet" role="dialog" aria-modal="true" aria-labelledby="qr-copy-title" data-scope="none" hidden>
+<!-- Wide screens: the ten answers open at the side, so the card beside the fold keeps its height -->
+<div class="sheet" id="qr-answers-sheet" role="dialog" aria-modal="true" aria-labelledby="qr-answers-title" data-scope="none" hidden>
+  <div class="sheet-head">
+    <h2 class="sheet-title" id="qr-answers-title" tabindex="-1">Your quiz answers</h2>
+    <button type="button" class="sheet-close" aria-label="Close">&times;</button>
+  </div>
+  <div class="sheet-body"></div>
+</div>
+<div class="sheet sheet--dialog" id="qr-copy-sheet" role="dialog" aria-modal="true" aria-labelledby="qr-copy-title" data-scope="none" hidden>
   <div class="sheet-head">
     <h2 class="sheet-title" id="qr-copy-title" tabindex="-1">Copy</h2>
     <button type="button" class="sheet-close" aria-label="Close">&times;</button>
   </div>
   <div class="sheet-body">
-    <p class="muted">Your browser did not copy it. The text is selected, so copy it from here.</p>
+    <p class="sheet-lead">Your browser did not copy it. The text is selected, so copy it from here.</p>
     <textarea id="qr-copy-text" class="input qr-copy-text" readonly aria-labelledby="qr-copy-title"></textarea>
   </div>
 </div>

@@ -2,18 +2,23 @@
 {% block title %}Not found · MetaDetective{% endblock %}
 {% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/page-settings.css') }}?v={{ static_v }}" />{% endblock %}
 {% block content %}
+<div class="tool-col error-page">
+<section class="ds-pagehead">
+  <div class="hero">
+    {% if deck_query %}
+    <h1 class="page-title">No deck called “{{ deck_query }}”</h1>
+    <p class="page-sub">{% if closest %}Did you mean {{ 'this' if closest | length == 1 else 'one of these' }}?{% elif popular %}Most played{% else %}Look for a deck by name, or start from the dashboard.{% endif %}</p>
+    {% else %}
+    <h1 class="page-title">404: page not found</h1>
+    <p class="page-sub">The link may be old or mistyped. Look for a deck by name, or start from the dashboard.</p>
+    {% endif %}
+  </div>
+</section>
 <section class="card center-card">
-  {% if deck_query %}
-  <h1>No deck called “{{ deck_query }}”</h1>
-  {% if closest or popular %}
-  <p class="muted">{% if closest %}Did you mean {{ 'this' if closest | length == 1 else 'one of these' }}?{% else %}Most played{% endif %}</p>
-  <div class="error-actions closest-decks">
+  {% if deck_query and (closest or popular) %}
+  <div class="ds-actions closest-decks">
     {% for d in closest or popular %}<a class="btn btn-ghost" href="/decks/{{ d.archetype | urlencode }}">{{ d.label }}</a>{% endfor %}
   </div>
-  {% endif %}
-  {% else %}
-  <h1>404: page not found</h1>
-  <p class="muted">The link may be old or mistyped. Look for a deck by name, or start from the dashboard.</p>
   {% endif %}
   <form class="find-deck" action="/decks" method="get" role="search">
     <label for="find-deck">Find a deck</label>
@@ -22,6 +27,17 @@
       <button class="btn btn-primary" type="submit">Find</button>
     </div>
   </form>
-  <p class="error-links"><a href="/decks?chip=all">All decks</a><a href="/">Dashboard</a></p>
+  {% if not popular %}
+  {# Filled in the browser from the deck list every page can ask for: a wrong address costs the server nothing. #}
+  <div class="most-played" id="most-played">
+    <h2 class="ds-label">Most played decks</h2>
+    <div class="most-played-list" id="most-played-list" aria-busy="true"><span class="ds-skel"></span><span class="ds-skel"></span><span class="ds-skel"></span><span class="ds-skel"></span></div>
+  </div>
+  {% endif %}
 </section>
+{% include "_places.html" %}
+</div>
+{% endblock %}
+{% block scripts %}
+{% if not popular %}<script>window.addEventListener('load', () => MetaScope.mostPlayed.fill('most-played'));</script>{% endif %}
 {% endblock %}

@@ -1,24 +1,41 @@
 <!doctype html>
 <html lang="en">
 <head>
+  {% set font_css = 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap' %}
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  {% include '_first_calls.html' %}
   <title>{% block title %}{% set pt = {'decks':'Decks','compare':'Compare divisions','players':'Players','matches':'Matches','quiz':'Deck Quiz','settings':'Settings'} %}{{ (pt[request.path.strip('/').split('/')[0]] ~ ' · MetaDetective') if request.path.strip('/').split('/')[0] in pt else 'MetaDetective, Pokémon TCG meta dashboard' }}{% endblock %}</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  {# The font style sheet is on another host. The first visit does not wait for it: text stands in the
+     system font and changes over, as display=swap did. After that it is in the browser's cache and
+     goes back in the usual way, so no page flashes. #}
+  <script>(function (u) {
+    var seen; try { seen = sessionStorage.getItem('mdFont'); } catch (e) { /* private mode */ }
+    if (seen) { document.write('<link rel="stylesheet" href="' + u + '">'); return; }
+    var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = u;
+    l.onload = function () { try { sessionStorage.setItem('mdFont', '1'); } catch (e) { /* private mode */ } };
+    document.head.appendChild(l);
+  })({{ font_css|tojson }});</script>
+  <noscript><link href="{{ font_css }}" rel="stylesheet"></noscript>
+  <link rel="preconnect" href="https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com">
   <link rel="preconnect" href="https://images.pokemontcg.io" crossorigin>
   <link rel="preconnect" href="https://images.scrydex.com" crossorigin>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 44'%3E%3Ccircle cx='22' cy='26' r='13' fill='%23fff' stroke='%23111827' stroke-width='1.6'/%3E%3Cpath d='M9 26a13 13 0 0 1 26 0Z' fill='%23EF4444' stroke='%23111827' stroke-width='1.6'/%3E%3Cline x1='9' y1='26' x2='35' y2='26' stroke='%23111827' stroke-width='1.6'/%3E%3Ccircle cx='22' cy='26' r='3.4' fill='%23fff' stroke='%23111827' stroke-width='1.6'/%3E%3Ccircle cx='22' cy='26' r='1.4' fill='%23111827'/%3E%3Cellipse cx='22' cy='13.5' rx='11' ry='3.2' fill='%233B82F6' stroke='%23111827' stroke-width='1.4'/%3E%3Cpath d='M13 13.5Q13 7 22 7Q31 7 31 13.5Z' fill='%233B82F6' stroke='%23111827' stroke-width='1.4'/%3E%3Ccircle cx='22' cy='8.6' r='1.1' fill='%23FBBF24' stroke='%23111827' stroke-width='0.9'/%3E%3Ccircle cx='36' cy='32' r='6.2' fill='%23DBEAFE' stroke='%23111827' stroke-width='1.6'/%3E%3Cline x1='40.7' y1='36.6' x2='46' y2='42' stroke='%23111827' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E" />
+  {# The page cross-fade. The browser asks for this rule before outside style sheets are read, so it stands here. #}
+  <style>@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }</style>
+  <script>['pageswap', 'pagereveal'].forEach(function (t) { addEventListener(t, function (e) { var v = e.viewTransition; if (v) [v.ready, v.finished, v.updateCallbackDone].forEach(function (p) { if (p) p.catch(function () {}); }); }); });</script>
+  {# In this order; one_css (app.py) turns them into one file per page. #}
+  {% set sheets %}
   <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}?v={{ static_v }}" />
   <link rel="stylesheet" href="{{ url_for('static', filename='css/ui.css') }}?v={{ static_v }}" />
   <link rel="stylesheet" href="{{ url_for('static', filename='css/motion.css') }}?v={{ static_v }}" />
   <link rel="stylesheet" href="{{ url_for('static', filename='css/finder.css') }}?v={{ static_v }}" />
-  {# The page cross-fade. The browser asks for this rule before outside style sheets are read, so it stands here. #}
-  <style>@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }</style>
-  <script>['pageswap', 'pagereveal'].forEach(function (t) { addEventListener(t, function (e) { var v = e.viewTransition; if (v) [v.ready, v.finished, v.updateCallbackDone].forEach(function (p) { if (p) p.catch(function () {}); }); }); });</script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/system.css') }}?v={{ static_v }}" />
   {% block styles %}{% endblock %}
   <link rel="stylesheet" href="{{ url_for('static', filename='css/loading.css') }}?v={{ static_v }}" />
+  {% endset %}{{ one_css(sheets) }}
 </head>
 <body data-page="{{ page or '' }}"{% if scope_off or page in ('settings', 'changelog', '') or not page %} data-scope="off"{% endif %}>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -28,7 +45,7 @@
         <span class="brand-mark" aria-hidden="true">
           {# mobile-topbar-title sits here structurally but is styled for mobile only #}
           {# Pokeball + deerstalker hat + tilted magnifying glass — "the detective". #}
-          <svg viewBox="0 0 48 44" width="40" height="36" role="img" aria-label="MetaDetective logo" class="brand-svg">
+          <svg viewBox="0 0 48 44" width="40" height="36" role="img" aria-label="MetaDetective logo" class="brand-svg" id="brand-logo">
             <defs>
               <linearGradient id="hatGrad" x1="0" y1="0" x2="1" y2="1">
                 <stop offset="0%" stop-color="#3B82F6"/>
@@ -75,7 +92,7 @@
       <a href="/matches" class="navlink {% if page == 'matches' %}active{% endif %}">Matches</a>
       <a href="/compare" class="navlink {% if page == 'compare' %}active{% endif %}">Compare</a>
       <a href="/quiz" class="navlink navlink-fun {% if page == 'quiz' %}active{% endif %}">
-        <span class="navlink-fun-emoji" aria-hidden="true">🎯</span> Deck Quiz
+        <svg class="navlink-fun-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg> Deck Quiz
       </a>
     </nav>
     <button type="button" class="topbar-find" data-finder-open aria-label="Find a deck or player" aria-haspopup="dialog">
@@ -89,7 +106,7 @@
         <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.8-3.8"/></svg><span class="ff-long" aria-hidden="true">Find a deck or player</span><kbd aria-hidden="true">/</kbd>
       </button>
       <a href="/settings" class="iconbtn settings-link {% if page == 'settings' %}active{% endif %}"
-         title="Settings" aria-label="Settings">⚙</a>
+         title="Settings" aria-label="Settings"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-2.8 1.17V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-2.81-1.16l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0-1.17-2.8H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.25 7.1l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9A1.65 1.65 0 0 0 10 3.09V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 2.8 1.17l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></a>
     </div>
   </header>
 
@@ -97,9 +114,9 @@
   <div class="filters-bar" id="filters-bar">
     <div class="tournament-multi" id="tournament-multi">
       <button type="button" class="tm-trigger" id="tm-trigger" aria-haspopup="listbox" aria-expanded="false">
-        <span class="tm-icon" aria-hidden="true">🏆</span>
+        <span class="tm-icon" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3"/></svg></span>
         <span class="tm-label" id="tm-label">Current Meta</span>
-        <span class="tm-caret" aria-hidden="true">▾</span>
+        <span class="tm-caret" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></span>
       </button>
       <div class="tm-popover" id="tm-popover" hidden role="listbox" aria-label="Tournaments">
         <div class="tm-options" id="tm-options"><p class="tm-wait">The event list is still loading.</p></div>
@@ -126,7 +143,7 @@
     <button type="button" class="scope-chip" id="scope-chip" aria-haspopup="dialog"
             aria-expanded="false" aria-controls="scope-sheet">
       <span class="scope-chip-text" id="scope-chip-text">Current Meta · Masters</span>
-      <span class="scope-chip-caret" aria-hidden="true">▾</span>
+      <span class="scope-chip-caret" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></span>
     </button>
   </div>
   <div class="scope-sheet-backdrop" id="scope-sheet-backdrop" hidden></div>
@@ -136,30 +153,30 @@
       <h2 class="sheet-title" id="scope-sheet-title" tabindex="-1">What to measure</h2>
       <button type="button" class="sheet-close" id="scope-close" aria-label="Close">&times;</button>
     </div>
-    <div class="scope-group">
-      <div class="scope-group-label">Division</div>
-      <div class="scope-seg" id="scope-divisions">
-        <button type="button" class="scope-btn" data-scope-division="all">All</button>
-        <button type="button" class="scope-btn" data-scope-division="masters">Masters</button>
-        <button type="button" class="scope-btn" data-scope-division="seniors">Seniors</button>
-        <button type="button" class="scope-btn" data-scope-division="juniors">Juniors</button>
+    {# Division and day stay in reach; only the list of events scrolls. #}
+    <div class="scope-fixed">
+      <div class="scope-group">
+        <div class="ds-label" id="scope-l-div">Division</div>
+        <div class="seg-toggle seg--fill" id="scope-divisions" role="group" aria-labelledby="scope-l-div">
+          <button type="button" class="seg-btn scope-btn" data-scope-division="all">All</button>
+          <button type="button" class="seg-btn scope-btn" data-scope-division="masters">Masters</button>
+          <button type="button" class="seg-btn scope-btn" data-scope-division="seniors">Seniors</button>
+          <button type="button" class="seg-btn scope-btn" data-scope-division="juniors">Juniors</button>
+        </div>
       </div>
-    </div>
-    {% if supports_day %}
-    <div class="scope-group">
-      <div class="scope-group-label">Day</div>
-      <div class="scope-seg" id="scope-days">
-        <button type="button" class="scope-btn" data-scope-day="all">All</button>
-        <button type="button" class="scope-btn" data-scope-day="1">Day 1</button>
-        <button type="button" class="scope-btn" data-scope-day="2">Day 2</button>
+      {% if supports_day %}
+      <div class="scope-group">
+        <div class="ds-label" id="scope-l-day">Day</div>
+        <div class="seg-toggle seg--fill" id="scope-days" role="group" aria-labelledby="scope-l-day">
+          <button type="button" class="seg-btn scope-btn" data-scope-day="all">All</button>
+          <button type="button" class="seg-btn scope-btn" data-scope-day="1">Day 1</button>
+          <button type="button" class="seg-btn scope-btn" data-scope-day="2">Day 2</button>
+        </div>
       </div>
+      {% endif %}
     </div>
-    {% endif %}
-    <div class="scope-group scope-group-fill">
-      <div class="scope-group-label">Tournament</div>
-      <div class="scope-options" id="scope-tournaments"></div>
-    </div>
-    <button type="button" class="btn btn-primary scope-apply" id="scope-apply">Apply</button>
+    <div class="sheet-body scope-options" id="scope-tournaments" role="group" aria-label="Tournament"></div>
+    <div class="sheet-footer"><button type="button" class="btn btn-primary scope-apply" id="scope-apply">Apply</button></div>
   </div>
   {% endif %}
 
@@ -199,8 +216,11 @@
   </nav>
 
   <script src="{{ url_for('static', filename='js/motion.js') }}?v={{ static_v }}"></script>
-  <script src="{{ url_for('static', filename='js/main.js') }}?v={{ static_v }}"></script>
-  <script src="{{ url_for('static', filename='js/charts.js') }}?v={{ static_v }}"></script>
+  {# The shared part of main.js and this page's own (app/js_parts.py), or the whole file. #}
+  {% set cut = main_js() %}{% set main_src = url_for('static', filename='js/main.js') ~ '?v=' ~ static_v %}
+  <script src="{{ main_src }}{% if cut %}&amp;part=shared" data-own="{{ cut.own|join(' ') }}" data-later="{{ cut.later|join(' ') }}"{% if cut.wide %} data-wide="1"{% endif %}{% else %}"{% endif %}></script>
+  {% if cut and cut.own %}<script src="{{ main_src }}&amp;part={{ cut.own|join('.') }}"></script>{% endif %}
+  {% if not cut or cut.charts %}<script src="{{ url_for('static', filename='js/charts.js') }}?v={{ static_v }}"></script>{% endif %}
   {% block scripts %}{% endblock %}
 </body>
 </html>

@@ -45,9 +45,12 @@ async function measure(browser, viewport, mobile, deck) {
   check(`${label}: <=8 rows per group`, closed.struggles <= 8 && closed.wins <= 8, closed.struggles + '/' + closed.wins);
   check(`${label}: no inner scroll areas`, closed.scrollers === 0, closed.scrollers);
   console.log(`[${label}] scrollHeight=${height} firstSignalRowBottom=${firstRow} scrollWidth=${scrollWidth} loadMs=${loadMs}`);
-  check(`${label}: page height`, height <= (mobile ? 3600 : 2400), height);
+  check(`${label}: page height`, height <= (mobile ? 3600 : 3000) /* 3,000 since Best lists stands on 12 columns, all cards in view */, height);
   if (mobile) {
-    check(`${label}: first .signal-row bottom <= 780`, firstRow !== null && firstRow <= 780, firstRow);
+    // The head answers first (ds/SYSTEM.md): the rate, the divisions and the three actions stand above the tab bar.
+    const acts = await page.evaluate(() => Math.round(document.getElementById('deck-actions').getBoundingClientRect().bottom + window.scrollY));
+    check(`${label}: actions in the first screen (bottom <= 783)`, acts <= 783, acts);
+    check(`${label}: first .signal-row bottom <= 1000`, firstRow !== null && firstRow <= 1000, firstRow);
     check(`${label}: scrollWidth == viewport`, scrollWidth === viewport.width, scrollWidth);
   }
   check(`${label}: no page errors`, errors.length === 0, errors.join(' | '));
@@ -60,7 +63,8 @@ async function measure(browser, viewport, mobile, deck) {
       if (!r.width || !r.height) return;
       const cs = getComputedStyle(el);
       if (cs.visibility === 'hidden' || cs.display === 'none') return;
-      if ((r.height < 43.5 || r.width < 43.5) && !el.closest('.sheet:not(.is-open)')) {
+      const least = el.matches('.chip') && innerWidth >= 1024 ? 31.5 : 43.5; // chips are 32 px under a mouse (ds/SYSTEM.md)
+      if ((r.height < least || r.width < least) && !el.closest('.sheet:not(.is-open)')) {
         out.push((el.id || el.className || el.tagName) + ':' + Math.round(r.height));
       }
     });
@@ -69,6 +73,8 @@ async function measure(browser, viewport, mobile, deck) {
   check(`${label}: tap targets >= 44 px`, small.length === 0, small.join(', '));
 
   // Opening a list must not change page height.
+  await page.waitForSelector('#featured-grid .featured-tile', { state: 'attached', timeout: 60000 }); await page.evaluate(() => { const d = document.getElementById('best-more'); if (d) d.open = true; }); /* the tiles moved into the fold of Best lists */
+  await page.waitForTimeout(600); /* the fold has landed before the page is measured */
   const before = await page.evaluate(() => document.documentElement.scrollHeight);
   const tile = page.locator('#featured-grid .featured-tile').first();
   if (await tile.count()) {

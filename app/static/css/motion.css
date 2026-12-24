@@ -9,15 +9,14 @@
   --t-hold: 1200ms;   /* how long "Copied" stays */
   --e-out: cubic-bezier(.2,.8,.2,1);   /* arriving */
   --e-in: cubic-bezier(.4,0,1,1);      /* leaving */
-  --e-move: cubic-bezier(.4,0,.2,1);   /* from A to B */
-  --press: #E3EBF7;   /* a pressed row */
-  --hover: #F1F5FB;   /* a row under the mouse */
+  --e-move: cubic-bezier(.4,0,.2,1);   /* a row under the mouse */
 }
-@keyframes m-tint { from { background-color: #BFDBFE; } }
+@keyframes m-tint { from { background-color: var(--blue-200); } }
 @keyframes m-fade { from { opacity: 0; } }
 @keyframes m-up { from { transform: translateY(100%); } }
 @keyframes m-right { from { transform: translateX(100%); } }
 @keyframes m-pop { from { opacity: 0; transform: translateY(12px) scale(.98); } }
+@keyframes m-drop { from { opacity: 0; transform: translateY(-6px) scale(.98); } }
 @keyframes m-deeper { from { opacity: 0; transform: translateX(24px); } }
 @keyframes m-back { from { opacity: 0; transform: translateX(-24px); } }
 @keyframes m-toast { from { opacity: 0; transform: translateY(16px); } }
@@ -26,15 +25,12 @@
    `scale` is its own property, so a control that is placed with transform keeps its place. */
 a, button, summary, select, label, [role=button], .cmp-row, .deck-row, .core-row, .flex-row, .bar-row, .cv-row, .signal-row, .card-row, .bd-cell { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 
-body :is(.btn, .btn-link, .chip, .iconbtn, .seg-btn, .div-tab, .day-tab, .scope-btn, .scope-chip, .pin-btn, .verdict-tile, .featured-tile, .core-row, .player-jump, .insight-open, .ic-flip, .ic-unflip, .field-all, .deck-nav-card, .mobile-nav-item, .navlink, .topbar-gear, .brand-link, .sheet-close, .sheet-back, .qr-modal-close, .cards-link, .m-sort, .rseg, .longtail-btn, .help-btn, .row-expand, .info-tip, .div-toggle-pill, .tm-trigger, .quiz-cta, .qr-alt-link, .callout-card, .matrix-cell, .mx-rowbtn, .dot, .toast-btn, .sheet-links a, .back-link, .dvh-chip, .run-cell, .gallery-thumb, .mx-colbtn, .bd-btn, .bd-link, .mx-line-opp, .decks-mine-sort, .cs-open, .ln-jump, .cmp-chev, .mine-pin, .sbs-list, .topbar-find, .finder-field, .finder-all, .deck-pick--detail, .follow-star, .player-follow, .beside) {
-  transition: scale var(--t-fast) var(--e-out), transform var(--t-fast) var(--e-out), background-color var(--t-fast) var(--e-out), color var(--t-fast) var(--e-out), border-color var(--t-fast) var(--e-out), box-shadow var(--t-fast) var(--e-out), opacity var(--t-fast) var(--e-out);
-}
 body :is(.btn, .chip, .scope-btn, .scope-chip, .pin-btn, .verdict-tile, .featured-tile, .core-row, .player-jump, .insight-open, .ic-flip, .ic-unflip, .field-all, .deck-nav-card, .navlink, .longtail-btn, .help-btn, .div-toggle-pill, .tm-trigger, .quiz-cta, .quiz-option, .finder-field, .finder-all, .deck-pick--detail, .beside, .callout-card, .matrix-cell, .mx-rowbtn, .toast-btn, .div-tab, .seg-btn, .dvh-chip, .run-cell, .gallery-thumb, .mx-colbtn):not(:disabled):active { scale: .97; opacity: 1; transition-duration: var(--t-press); }
-body :is(.iconbtn, .mobile-nav-item, .topbar-gear, .brand-link, .sheet-close, .sheet-back, .qr-modal-close, .cards-link, .m-sort, .row-expand, .info-tip, .dot, .qr-alt-link, .btn-link, .sheet-links a, .back-link, .bd-btn, .bd-link, .mx-line-opp, .decks-mine-sort, .cs-open, .ln-jump, .cmp-chev, .mine-pin, .sbs-list, .topbar-find, .follow-star, .player-follow):not(:disabled, [aria-disabled="true"]):active { scale: .92; opacity: .8; transition-duration: var(--t-press); }
+body :is(.iconbtn, .mobile-nav-item, .topbar-gear, .brand-link, .sheet-close, .sheet-back, .qr-modal-close, .cards-link, .m-sort, .row-expand, .dot, .qr-alt-link, .btn-link, .sheet-links a, .back-link, .bd-btn, .bd-link, .mx-line-opp, .decks-mine-sort, .cs-open, .ln-jump, .cmp-chev, .pin-invite, .sbs-list, .topbar-find, .follow-star, .player-follow):not(:disabled, [aria-disabled="true"]):active { scale: .92; opacity: .8; transition-duration: var(--t-press); }
 body .rseg:active { filter: brightness(.82); }
-body :is(.bar-row, .cv-row, .signal-row, .cmp-row, .deck-row, .version-row, .picker-row, .cmp-gaprow, .wins-line, .ver-row, .bd-cell, .card-row[role=button], .flex-row, .scope-opt:not(.selected), .tm-opt, .division-cell, .unknown-note, .sbs-card, .br-opp, .finder-row, .win-go, .win-p, .person-open, .also-row, .br-row > summary, .matrix-deck > summary, .callouts-summary, .archetype-summary, .amm-summary, .qr-answers-summary, .compare-help > summary, .cl-tech > summary, #main summary),
+body :is(.bar-row, .cv-row, .signal-row, .cmp-row, .deck-row, .version-row, .picker-row, .cmp-gaprow, .wins-line, .ver-row, .bd-cell, .card-row[role=button], .flex-row, .division-cell, .unknown-note, .sbs-card, .br-opp, .finder-row, .win-go, .win-p, .person-open, .also-row, .br-row > summary, .matrix-deck > summary, .callouts-summary, .archetype-summary, .amm-summary, .qr-answers-summary, .compare-help > summary, .cl-tech > summary, #main summary),
 body :is(#decks-table, #compare-table, #players-table, #rounds-table, #matchup-table, #archetype-table, #archetype-modal-table, #conversion-modal-table) tbody tr > td { transition: background-color var(--t-fast) var(--e-out); }
-body :is(.bar-row, .cv-row, .signal-row, .cmp-row, .deck-row, .version-row, .picker-row, .cmp-gaprow, .wins-line, .ver-row, .bd-cell, .card-row[role=button], .flex-row, .scope-opt:not(.selected), .tm-opt, .division-cell, .unknown-note, .sbs-card, .br-opp, .finder-row, .win-go, .win-p, .person-open, .also-row, .br-row > summary, .matrix-deck > summary, .callouts-summary, .archetype-summary, .amm-summary, .qr-answers-summary, .compare-help > summary, #main summary):active,
+body :is(.bar-row, .cv-row, .signal-row, .cmp-row, .deck-row, .version-row, .picker-row, .cmp-gaprow, .wins-line, .ver-row, .bd-cell, .card-row[role=button], .flex-row, .division-cell, .unknown-note, .sbs-card, .br-opp, .finder-row, .win-go, .win-p, .person-open, .also-row, .br-row > summary, .matrix-deck > summary, .callouts-summary, .archetype-summary, .amm-summary, .qr-answers-summary, .compare-help > summary, #main summary):active,
 body :is(#decks-table, #compare-table, #players-table, #rounds-table, #matchup-table, #archetype-table, #archetype-modal-table, #conversion-modal-table) tbody tr:not(.no-hover, .deck-row-detail):active > td { background-color: var(--press) !important; transition-duration: 0ms; }
 a:not([class]):active, .archetype-link:active, .player-link:active, .mrow-player:active, .mrow-deck a:active, .cv-link:active, .cmp-open:active, .footer a:active { color: var(--blue-700); text-decoration: underline; }
 
@@ -47,98 +43,56 @@ body :is(button, .btn, select, input):disabled { cursor: default; }
 
 @media (hover: hover) {
   body :is(#decks-table, #compare-table, #players-table, #rounds-table, #matchup-table, #archetype-table, #archetype-modal-table, #conversion-modal-table) tbody tr:not(.no-hover, .deck-row-detail):hover > td { background-color: var(--hover); }
-  body .chip:not(.is-active):not(:disabled):hover, body .player-jump:hover, body .div-toggle-pill:hover, body .featured-tile:hover, body .iconbtn:hover { background-color: var(--hover); border-color: #93C5FD; }
-  body .chip.is-active:hover { background-color: var(--blue-700); }
-  body .featured-tile:hover { box-shadow: 0 0 0 1px #93C5FD; }
-  body :is(th.sortable-th, th[data-sort]):hover { color: var(--ink); box-shadow: inset 0 -2px 0 #93C5FD; }
+  body .chip:not(.is-active):not(:disabled):hover, body .player-jump:hover, body .div-toggle-pill:hover, body .featured-tile:hover, body .iconbtn:hover { background-color: var(--hover); border-color: var(--blue-300); }
+
+  body .featured-tile:hover { box-shadow: 0 0 0 1px var(--blue-300); }
+  body :is(th.sortable-th, th[data-sort]):hover { color: var(--ink); box-shadow: var(--ring-sel); }
   body :is(.matrix-deck > summary, .callouts-summary, .archetype-summary, .amm-summary, .qr-answers-summary, .compare-help > summary, #main summary, .version-row, .picker-row):hover { background-color: var(--hover); }
-  body :is(select, .input):not(:focus):not(:disabled):hover { border-color: #9CA3AF; }
+  body :is(select, .input):not(:focus):not(:disabled):hover { border-color: var(--g-400); }
   body .rseg:hover { filter: brightness(.92); }
   body .matrix-cell:not(.diag):hover { box-shadow: 0 0 0 2px var(--ink); }
-  body .info-tip:hover, body .dot:hover { opacity: .7; }
+  body .dot:hover { opacity: .7; }
   body .brand-link:hover { opacity: .85; }
 }
 /* Heads have their own grounds, so the press is laid over them. */
-body :is(th.sortable-th, th[data-sort]):active { box-shadow: inset 0 0 0 99px rgba(59,130,246,.16) !important; }
-a.mrow-side:active { background-color: var(--press); border-radius: 8px; }
-@media (hover: hover) { a.mrow-side:hover { background-color: var(--hover); border-radius: 8px; } }
+body :is(th.sortable-th, th[data-sort]):active { box-shadow: inset 0 0 0 99px var(--blue-100) !important; }
+a.mrow-side:active { background-color: var(--press); border-radius: var(--r-ctl); }
+@media (hover: hover) { a.mrow-side:hover { background-color: var(--hover); border-radius: var(--r-ctl); } }
 body select:not(:disabled):active { border-color: var(--blue-600); }
 /* The shared ring (ui.css) is a shadow. Rows sit in boxes that cut shadows off, so
    theirs is drawn inside; the clear outline is what forced colours turn into a ring. */
-:focus-visible { outline: 2px solid transparent; outline-offset: 2px; }
-:is(.bar-row, .cv-row, .signal-row, .cmp-row, .version-row, .picker-row, .cmp-gaprow, .wins-line, .ver-row, .bd-cell, .card-row[role=button], .run-cell, .flex-row, .core-row, .sbs-card, .br-opp, .finder-row, .win-go, .win-p, .person-open, .also-row, .scope-opt, .tm-opt, .unknown-note, .matrix-cell, .rseg, th, summary, .insight-open, .ic-flip, .ic-unflip, .division-cell):focus-visible { outline: 2px solid var(--blue-600); outline-offset: -2px; box-shadow: inset 0 0 0 3px #fff; }
+
+:is(.bar-row, .cv-row, .signal-row, .cmp-row, .version-row, .picker-row, .cmp-gaprow, .wins-line, .ver-row, .bd-cell, .card-row[role=button], .run-cell, .flex-row, .core-row, .sbs-card, .br-opp, .finder-row, .win-go, .win-p, .person-open, .also-row, .scope-opt, .tm-opt, .unknown-note, .matrix-cell, .rseg, th, summary, .insight-open, .ic-flip, .ic-unflip, .division-cell):focus-visible { outline: 2px solid var(--blue-600); outline-offset: -2px; box-shadow: inset 0 0 0 3px var(--g-0); }
 
 /* ---------- 2 Select: one pill slides. motion.js sets --x --y --w --h ---------- */
 .seg-toggle, .division-tabs, .day-tabs { position: relative; isolation: isolate; }
-.has-thumb::before { content: ''; position: absolute; left: 0; top: 0; z-index: -1; width: var(--w); height: var(--h); transform: translate(var(--x), var(--y)); border-radius: 999px; background: #fff; box-shadow: 0 0 0 1px #9CA3AF; pointer-events: none; }
-.division-tabs.has-thumb::before, .day-tabs.has-thumb::before { background: var(--blue-600); box-shadow: none; }
+.has-thumb::before { content: ''; position: absolute; left: 0; top: 0; z-index: -1; width: var(--w); height: var(--h); transform: translate(var(--x), var(--y)); pointer-events: none; }
+
 .has-thumb.is-ready::before { transition: transform var(--t-base) var(--e-out), width var(--t-base) var(--e-out); }
 body .has-thumb > .seg-btn.is-active, body .has-thumb > .div-tab.active { background-color: transparent; box-shadow: none; }
 
 /* ---------- 3 Expand: the height is animated by motion.js; chevrons turn with it ---------- */
 .row-expand svg, details > summary::after, details > summary .chev { transition: transform var(--t-move) var(--e-move); }
-/* Closing: the chevron turns with the panel, not after it. */
-body .is-closing > :is(.callouts-summary, .archetype-summary, .amm-summary)::after, body #day2-delta > .is-closing > summary::after, body #deck-details > .is-closing > summary::after { margin-top: -5px; transform: rotate(45deg); }
 
-/* ---------- 4 Popups. One system ----------
-   Below 1024 px every popup is a sheet at the foot of the screen, dragged shut by
-   its head. From 1024 px .sheet is a panel at the right and .modal is a box in the
-   middle. Same head everywhere: title, scope, close. */
-.m-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; padding: 8px 8px 8px 16px; border-bottom: 1px solid var(--line); position: relative; flex: 0 0 auto; }
-.m-head .sheet-titles { flex: 1 1 0; min-width: 0; }
-.m-head .sheet-titles > :first-child { margin: 0; font-size: 16px; line-height: 20px; font-weight: 700; color: var(--ink); overflow-wrap: anywhere; letter-spacing: 0; }
-.m-head .sheet-scope { margin: 2px 0 0; font-size: 12px; line-height: 16px; color: var(--ink-3); }
-.m-head > .sheet-close, .m-head > [data-close], .m-head > .qr-modal-close { flex: 0 0 44px; width: 44px; height: 44px; min-width: 44px; min-height: 44px; padding: 0; border: 0; background: transparent; color: var(--ink); font-size: 28px; line-height: 44px; text-align: center; }
-.m-head > .modal-toolbar { flex: 1 1 100%; order: 5; padding: 8px 8px 0 0; }
-.modal > .modal-backdrop, .qr-modal > .qr-modal-backdrop { background: rgba(15,23,42,.5); -webkit-backdrop-filter: none; backdrop-filter: none; }
-.sheet-body, .modal-body, .qr-modal-body { overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
-
+/* ---------- 4 Popups: how they come and go. Their shape is in system.css part 6 ----------
+   In from where they live, 200 to 280 ms; out the same way, 160 ms (motion.js, leave). */
 .sheet.is-open, .scope-sheet.is-open { animation: m-up var(--t-move) var(--e-out); }
 .sheet-backdrop:not([hidden]), .scope-sheet-backdrop:not([hidden]), .modal:not(.hidden) > .modal-backdrop, .qr-modal:not([hidden]) > .qr-modal-backdrop { animation: m-fade var(--t-base) linear; }
-.modal:not(.hidden) > .modal-panel, .qr-modal:not([hidden]) > .qr-modal-card { animation: m-pop var(--t-base) var(--e-out); }
-.tm-popover:not([hidden]) { animation: m-pop var(--t-fast) var(--e-out); }
-/* From one sheet to the next: the content comes in from the side it lives on. */
+.modal:not(.hidden) > .modal-panel, .qr-modal:not([hidden]) > .qr-modal-card { animation: m-up var(--t-move) var(--e-out); }
+.tm-popover:not([hidden]), .deck-hover:not([hidden]), .ds-pop:not([hidden]) { transform-origin: 0 0; animation: m-drop var(--t-fast) var(--e-out); }
+#md-tip:not([hidden]) { animation: m-fade var(--t-fast) linear; }
+@media (min-width: 1024px) {
+  .sheet.is-open { animation-name: m-right; }
+  .sheet.sheet--dialog.is-open, .modal:not(.hidden) > .modal-panel, .qr-modal:not([hidden]) > .qr-modal-card { animation: m-pop var(--t-base) var(--e-out); }
+  /* The page beside it stays live, so it starts under the scope bar: division and day can still be changed. */
+  .sheet.is-beside { width: 380px; top: calc(var(--topbar-h, 64px) + var(--md-filters-h, 59px)); }
+}
+/* From one sheet to the next: the shell stays, the content comes in from the side it lives on. */
 .sheet.is-open[data-enter=deeper], .sheet.is-open[data-enter=back] { animation: none; }
 .sheet.is-open[data-enter=deeper] > * { animation: m-deeper var(--t-base) var(--e-out); }
 .sheet.is-open[data-enter=back] > * { animation: m-back var(--t-base) var(--e-out); }
 /* Rows that land in an open popup fade in where they stand. */
 .sheet .mrow, .modal .mrow { animation: m-fade var(--t-fast) linear; }
-
-@media (max-width: 1023px) {
-  .sheet { max-height: 92vh; max-height: 92dvh; }
-  /* A sheet with a list keeps one height, so its head and chips stay under the thumb. */
-  #pair-sheet, #matchup-sheet, #player-sheet, #round-sheet, #list-sheet, .sheet--tall { height: 92vh; height: 92dvh; }
-  .modal, .qr-modal { align-items: flex-end; padding: 0; z-index: 300; }
-  .modal > .modal-panel, .modal-fullscreen > .modal-panel-fs, .qr-modal > .qr-modal-card { width: 100%; max-width: none; height: 92vh; height: 92dvh; max-height: none; border-radius: 16px 16px 0 0; }
-  .modal:not(.hidden) > .modal-panel, .qr-modal:not([hidden]) > .qr-modal-card { animation: m-up var(--t-move) var(--e-out); }
-  .m-head { padding-top: 18px; touch-action: none; } /* 12 px between the grip and the title */
-  .m-head::before { content: ''; position: absolute; top: 5px; left: 50%; width: 36px; height: 4px; margin-left: -18px; border-radius: 2px; background: #D1D5DB; }
-}
-@media (min-width: 641px) and (max-width: 1023px) {
-  .sheet, .scope-sheet { left: 50%; right: auto; width: 100%; max-width: 720px; margin-left: -360px; }
-}
-@media (min-width: 641px) and (max-width: 720px) { .sheet, .scope-sheet { left: 0; margin-left: 0; } }
-@media (max-width: 640px), (max-width: 900px) and (pointer: coarse), (max-height: 500px) and (pointer: coarse) {
-  .scope-sheet { height: 85vh; height: 85dvh; padding-top: 0; }
-  .scope-sheet > .m-head { margin: 0 -16px 12px; position: sticky; top: 0; z-index: 2; background: #fff; border-radius: 16px 16px 0 0; }
-}
-@media (min-width: 1024px) {
-  .sheet.is-open { animation-name: m-right; }
-  /* The page beside it stays live, so it starts under the scope bar: division and
-     day can still be changed. */
-  .sheet.is-beside { width: 380px; top: calc(var(--topbar-h, 64px) + var(--md-filters-h, 59px)); border-left: 1px solid var(--line); }
-}
-/* A phone on its side: the popup gets the whole height, the head one line. */
-@media (orientation: landscape) and (max-height: 500px) {
-  .sheet, .scope-sheet, #pair-sheet, #matchup-sheet, #player-sheet, #round-sheet, #list-sheet, .sheet--tall, .modal > .modal-panel, .modal-fullscreen > .modal-panel-fs, .qr-modal > .qr-modal-card { height: calc(100vh - 6px); height: calc(100dvh - 6px); max-height: none; }
-  #card-sheet { height: auto; max-height: calc(100vh - 6px); max-height: calc(100dvh - 6px); }
-  .m-head { padding: 8px 8px 0 16px; }
-  .m-head .sheet-titles { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; }
-  .m-head .sheet-scope { margin: 0; }
-  .m-head > .modal-toolbar { flex: 0 1 auto; order: 0; padding: 0; flex-wrap: nowrap; }
-  .m-head > [data-close] { order: 6; }
-  .sheet-footer { padding-top: 4px; padding-bottom: 4px; }
-}
 .md-restoring .sheet, .md-restoring .sheet > *, .md-restoring .modal *, .md-restoring .sheet-backdrop { animation: none !important; }
 
 /* ---------- 5 Page change: header and tab bar hold still, the page cross-fades ---------- */
@@ -146,11 +100,11 @@ body .is-closing > :is(.callouts-summary, .archetype-summary, .amm-summary)::aft
 @media screen { .topbar { view-transition-name: topbar; } .mobile-nav { view-transition-name: tabbar; } }
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 140ms; animation-timing-function: cubic-bezier(.4,0,.2,1); }
 @media (max-width: 640px) {
-  .mobile-nav .mobile-nav-item.is-going { color: #93C5FD; }
-  .mobile-nav .mobile-nav-item.active.is-leaving { color: rgba(255,255,255,.72); }
+  .mobile-nav .mobile-nav-item.is-going { color: var(--on-dark); }
+  .mobile-nav .mobile-nav-item.active.is-leaving { color: var(--w-4); }
 }
 @media (min-width: 641px) {
-  .topnav .navlink.is-going { background-color: #DBEAFE; color: var(--blue-700); }
+  .topnav .navlink.is-going { background-color: var(--blue-100); color: var(--blue-700); }
 }
 #m-bar { position: fixed; z-index: 9999; top: 0; left: 0; right: 0; height: 3px; background: var(--primary); transform: scaleX(0); transform-origin: 0 50%; opacity: 0; pointer-events: none; }
 #m-bar.is-on { opacity: 1; transform: scaleX(.85); transition: transform 6s cubic-bezier(.1,.7,.2,1) 150ms, opacity 1ms linear 150ms; }
@@ -161,62 +115,49 @@ body .is-closing > :is(.callouts-summary, .archetype-summary, .amm-summary)::aft
 /* ---------- 9 Load to content: a picture fades in the first time only ---------- */
 img.m-seen, img.m-seen.loaded { opacity: 1 !important; transition: none !important; }
 
-/* ---------- 10 Toast: one place, one at a time ---------- */
+/* ---------- 10 Messages rise from the edge they stand on ---------- */
 .toast { animation: m-toast var(--t-base) var(--e-out); transition: opacity var(--t-fast) var(--e-in), transform var(--t-fast) var(--e-in); }
 .toast.is-leaving { opacity: 0; transform: translateY(8px); }
-.toast-host { z-index: 400; }
-@media (max-width: 640px) {
-  .toast-host { top: auto; left: 8px; right: 8px; bottom: calc(69px + env(safe-area-inset-bottom)); }
-  body:has(#md-reconnect-banner) .toast-host { bottom: calc(141px + env(safe-area-inset-bottom)); }
-}
 
-/* ---------- The scope: what each event holds, said before it is picked ---------- */
-.tm-opt { min-height: 44px; box-sizing: border-box; }
-.tm-opt-note { flex: 0 1 auto; max-width: 46%; margin-left: auto; text-align: right; font-size: 12px; line-height: 16px; color: var(--ink-3); }
-/* In the last 6 weeks: a dot at the right end, never a line on a rounded side. */
-.tm-opt.is-recent, .scope-opt.is-recent:not(.selected) { background-image: radial-gradient(circle, var(--blue-600) 0 3.5px, transparent 4px); background-size: 8px 8px; background-position: right 10px center; background-repeat: no-repeat; padding-right: 26px; } /* the last 6 weeks */
-.tm-opt.has-no-lists .tm-opt-name, .scope-opt.has-no-lists:not(.selected) { color: var(--ink-3); }
-.scope-opt.has-no-lists:not(.selected) { border-style: dashed; border-color: #9CA3AF; background-color: var(--fill); }
-.scope-opt small { line-height: 16px; font-size: 12px; }
 .footer a { display: inline-block; padding: 14px 0; margin: -14px 0; } /* 44 px to tap, no taller to look at */
 
 /* ---------- Touch screens up to 900 px, and phones on their side: targets of 44 px ---------- */
 @media (min-width: 641px) and (max-width: 900px) and (pointer: coarse), (max-height: 500px) and (pointer: coarse) {
-  body :is(.btn, .chip, .seg-btn, .pin-btn, .iconbtn, .navlink, .player-jump, .longtail-btn, .cards-link, .sheet-links a, select, .input) { min-height: 44px; }
+  body :is(.btn, .chip, .pin-btn, .iconbtn, .navlink, .player-jump, .longtail-btn, .cards-link, .sheet-links a, select, .input) { min-height: 44px; }
   .topbar .navlink { display: inline-flex; align-items: center; }
 }
 /* A phone on its side has 390 px of height: one bar of 48 px carries the mark, the
    scope and the pages, and hides as the page scrolls down. */
 @media (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
   .topbar { display: flex; align-items: center; height: 48px; min-height: 48px; padding: 0 8px 0 max(12px, env(safe-area-inset-left)); gap: 0; box-sizing: border-box; }
-  .topbar .brand-name, .topbar .mobile-topbar-title, .topbar .topnav a[href="/matches"], .topbar .navlink-fun-emoji, .topbar .topbar-actions, .mobile-nav { display: none; }
+  .topbar .brand-name, .topbar .mobile-topbar-title, .topbar .topnav a[href="/matches"], .topbar .navlink-fun-icon, .topbar .topbar-actions, .mobile-nav { display: none; }
   .topbar .brand-svg { width: 32px; height: 29px; }
   .topbar .topnav { display: flex; flex: 0 0 auto; width: auto; margin: 0 0 0 auto; padding: 0; gap: 0; overflow: visible; }
-  .topbar .topnav .navlink { display: inline-flex; align-items: center; min-height: 44px; padding: 0 9px; font-size: 13px; white-space: nowrap; }
+  .topbar .topnav .navlink { display: inline-flex; align-items: center; min-height: 44px; padding: 0 9px; font-size: var(--fs-2); white-space: nowrap; }
   .topbar .topbar-gear { display: inline-flex; align-items: center; justify-content: center; position: static; flex: 0 0 44px; width: 44px; height: 44px; transform: none; }
   .filters-bar { position: fixed; top: 0; left: calc(max(12px, env(safe-area-inset-left)) + 40px); right: auto; width: calc(100vw - 480px - env(safe-area-inset-left)); max-width: 380px; min-width: 150px; height: 48px; padding: 2px 0; border: 0; background: transparent; z-index: 101; }
-  .filters-bar .scope-chip { height: 44px; font-size: 12px; }
+  .filters-bar .scope-chip { height: 44px; font-size: var(--fs-1); }
   .scope-chip-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
   body { padding-bottom: 0; }
   .toast-host { bottom: calc(8px + env(safe-area-inset-bottom)); }
-  .page { padding-top: 4px; gap: 8px; }
+  .page { padding-top: 4px; }
   .page > .card, .page .card { padding-top: 12px; }
   .page .insights-carousel-track > .insight-slide, .page .insight-slide--skeleton { height: 236px; min-height: 0; }
   .page .insight-slide-content { padding: 12px 16px; gap: 2px; }
   .hero { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; margin: 0; padding-top: 0; padding-bottom: 0; }
-  .hero h1 { margin: 0; font-size: 20px; line-height: 28px; }
+  .hero h1 { margin: 0; font-size: var(--fs-4); line-height: var(--lh-4); }
   .hero .page-sub { display: none; }
   .hero .measured-line { margin: 0; min-height: 0; }
 }
 
 /* ---------- The colours of the name run once per visit, then rest. In the quiz they go on ---------- */
-.is-first .brand-name, .is-first .mobile-nav::before { animation: brand-rainbow-shift 2400ms var(--e-move) 1; }
-body[data-page=quiz] .brand-name, body[data-page=quiz] .mobile-nav::before { animation: brand-rainbow-shift 12s linear infinite; }
+.is-first .brand-name { animation: brand-rainbow-shift 2400ms var(--e-move) 1; }
+body[data-page=quiz] .brand-name { animation: brand-rainbow-shift 12s linear infinite; }
 
 /* ---------- Reduce motion: nothing travels, grows or counts. Short fades stay ---------- */
 @media (prefers-reduced-motion: reduce) {
-  .sheet.is-open, .sheet.is-open[data-enter] > *, .scope-sheet.is-open, .modal:not(.hidden) > .modal-panel, .qr-modal:not([hidden]) > .qr-modal-card, .toast, .tm-popover:not([hidden]) { animation: m-fade 100ms linear !important; }
+  .sheet.is-open, .sheet.is-open[data-enter] > *, .scope-sheet.is-open, .modal:not(.hidden) > .modal-panel, .qr-modal:not([hidden]) > .qr-modal-card, .toast, :is(.tm-popover, .deck-hover, .ds-pop, #md-tip):not([hidden]) { animation: m-fade 100ms linear !important; }
   .has-thumb.is-ready::before { transition: none !important; }
   body *:active { scale: none !important; }
-  .is-first .brand-name, .is-first .mobile-nav::before, body[data-page=quiz] .brand-name, body[data-page=quiz] .mobile-nav::before { animation: none !important; }
+  .is-first .brand-name, body[data-page=quiz] .brand-name { animation: none !important; }
 }

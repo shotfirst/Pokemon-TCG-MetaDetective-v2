@@ -1,67 +1,83 @@
 # MetaDetective v4.0.0: features and work done
 
-23 December 2026. Built from the live version 3.2.0 (commit 4615884).
+24 December 2026. Built from the live version 3.2.0.
 
-**TL;DR:** v4 makes the numbers agree with each other, makes every page work on a phone, and shows a player the rounds they will likely face. No feature was removed.
+**TL;DR:** A player can now go from a deck to a list for TCG Live, see who made the cut, and plan nine rounds. Several numbers moved because the rules behind them are stricter. Every page shares one design. Real card art, real phones, Safari and a paste into the real TCG Live are not tested.
 
-1. Players with no published list no longer count as a deck. Shares, ranks and trends moved because of it.
-2. Each deck page opens on your likely nine rounds and which of them you win.
-3. Matches, Compare, the quiz result and Settings were rebuilt for phones.
+## Features
 
-## What is new
-
-| Feature | Where | What it does |
+| Feature | Where | What it answers |
 |---|---|---|
-| Your 9 rounds | Deck page | One bar of the decks you will likely meet. Tap a piece to open that matchup |
-| Matchup sheet | Dashboard, deck page | The record, the likely range, the matches behind it, the cards that move it |
-| My deck | Deck page | Pin a deck. Its matchups lead the dashboard and the Decks page. Saved on your device only |
-| Families and Versions | Deck page, Compare | Families first, versions one tap away. Your choice is remembered |
-| Best into this field | Decks | Sorts decks by how they do against what people play now |
-| Row focus | Matchup grid | Tap a deck name to see its three best and three worst |
-| Three divisions on one scale | Compare | Masters, Seniors and Juniors side by side on a phone |
-| Match search | Matches | Searches every match by player or deck, 50 at a time |
-| Event health | Settings | Shows which events have their decklists in |
-| Saved view | Dashboard, Decks | Shows your last numbers, with the time, while new ones load |
-| Find a deck | Wrong deck name | Suggests the closest names |
+| Copy best list, Best 5 lists, Edit | Top of each deck page | Which 60 should I play? |
+| Best placed or Most alike | Best lists, deck page | What did the winners run, and what do lists agree on? |
+| Cards that differ, and real rounds | Best lists | Where do they differ, and who did that player beat? |
+| Top 8, 32, 64 or 128 | Top 128 page, linked from Players | Which decks made the cut? |
+| Start your list | Deck page | What goes in my own 60? |
+| Pin deck | Deck page | How does my deck stand on Dashboard, Decks, Players, Matches and Compare? |
+| Deck names and pictures | Across the site | Takes me to that deck. A name with a win rate opens the matchup |
+| Your 9 rounds | Your matchups, deck page | Who will I meet, and how many wins is usual? |
+| Latest winners | Top of Players | Who won, and with what? |
+| Answer first | Compare and Matches | What is the difference? What is this deck's record? |
+| Find a deck or player | Top bar, or press / | Where is it? |
+| Two decks side by side | Tick two on Decks | Which one is better? |
+| Lists side by side | Deck page, Lists from other events and divisions | How do Day 2 lists differ? |
 
-## What changed form
+## What changed in the numbers, and why
 
-| Before | Now | Why |
+| Number | Now | Why |
 |---|---|---|
-| Green and red matchups | Blue wins, orange loses, grey is 47 to 53% | Red and green look alike to some people |
-| Day 2 conversion flip cards | One ranked list with the average marked | You can compare decks. Every number from the cards is on the row |
-| Popularity chart, even spacing | Share of players on a true scale | Distance on the chart now means something |
-| Compare opened on versions | Opens on families | Fewer rows and bigger samples |
-| Division tabs on Compare | "All divisions" | The page shows all three at once, so the tabs did nothing |
-| Matches had no phone menu entry | Inside Players, beside Standings | One tap away without a sixth tab |
-| Settings showed every operator tool | Event health first, tools folded until unlocked | Visitors saw a wall of greyed out buttons |
+| Share, cut, trend | Players with no published list are left out | They had counted as one big deck |
+| Last 3 events | The same three events on every page | Pages disagreed |
+| Day 1 and Day 2 win rate | That day's rounds only | Day 2 had counted the whole record |
+| Trend arrow | At least 1 point and more than chance | Small swings drew arrows. In a simulation with no real change, false arrows fell from 2.22 to 0.12 per Juniors page |
+| Card effects | Shown only when clear | In the same kind of test, matchup sheets with a false card fell from about all to 7% or less |
+| Version winner | Named only when clear | The old rule named one even when chance explained it |
+| Off meta watch | Judged event by event, with a higher bar | The card showed in 60 of 60 random seasons. Now in 1 |
+| Lists with two prints of one card | Repaired in the background, over up to about 10 hours | Some lists did not add up to 60 |
+| Named best and worst matchups | One rule everywhere | Pages could name different decks |
+| Quiz match | A fixed scale | The top deck always read 100 |
 
-## Numbers that moved, and why
+## Design system in ten lines
 
-1. **Share, cut letter and trend.** Las Vegas has 2,876 Masters players with no published list. They are left out until lists arrive.
-2. **Last 3 events.** Every page now uses the same three events.
-3. **Day 1 and Day 2 win rates.** They count that day's rounds only. Day 2 used to count a player's whole record.
-4. **Against the field.** The score matches decks at the same level, so versions no longer hide.
-5. **Quiz match.** The score sits on a fixed scale. The top deck used to show 100 every time.
+1. One file holds the colours, type, spacing and shared parts.
+2. The grid has 12 columns on desktop, 8 on tablet and 4 on a phone.
+3. A page uses one split: 7 and 5, or 8 and 4.
+4. Cards in one row end together.
+5. Each screen has one answer first and one solid blue button.
+6. Blue means wins, orange means loses, grey means even. Hatching marks few games or possible chance.
+7. Selected looks the same everywhere: fill, weight and a full ring.
+8. There are five levels of shadow and fixed corner sizes.
+9. Controls are 44 px high on phones.
+10. A headline states the finding. A list that is cut says how many more there are.
 
-## Under the hood
+## Speed and stability
 
-1. Events that publish lists late are checked again, at most every 12 hours, until they are 60 days old.
-2. Failed decklists get another try each day.
-3. The server gives finished memory back before it turns a visitor away. In a test of 477 requests, 8 at a time, the old version refused 164 and v4 refused 4.
-4. The database structure did not change, so going back to 3.2.0 is safe.
+| Measure | Before | After |
+|---|---|---|
+| First call for a popular deck after a restart | 0.4 to 1.8 s | Under 0.1 s |
+| Dragapult deck data | 930 KB | 137 KB |
+| Script sent to a phone | 233 KB | 155 KB |
+| 25 minute test, 12 visitors | Not run | 1,569 pages, none failed. 14 of 27,688 requests refused, all recovered |
 
-## Checked
+## How it was tested
 
 | Check | Result |
 |---|---|
-| Unit tests | 164 pass |
-| Every page, phone and desktop | 24 of 24 load with no errors |
-| Feature ledger, old against new | 220 rows walked. None missing. 6 faults found and fixed. 5 rows not tested |
-| Page height on a phone | Dashboard 2,550 px (limit 2,600). Longest deck page tested 3,522 px (limit 3,600) |
+| Unit tests, 24 December | 291 pass |
+| Sideways scroll | None at 360, 390, 768, 1024 and 1440 wide on the pages measured |
+| Page scripts | All 14 pages in the last merge check opened at 1440 and 390 without script errors |
+| Deck page height, desktop | 2,486 to 2,694 px across 24 decks |
+| Data | A full size copy with invented player names |
 
 ## Known limits
 
-1. Tested on a full-size copy with invented player names. The first run on real data is the Replit preview.
-2. The card choice block on a deck page is 282 px tall against a 236 px target set in October. It was 292 px before.
-3. Save image from Card view, screen readers and real phones were not tested.
+| Limit | Detail |
+|---|---|
+| Not tested | Real card art, real phones, Safari, screen readers, a paste into the real TCG Live |
+| Speed targets missed | First dashboard numbers took 4.6 to 6.2 s on a simulated slow phone. The target is 2.5 s. Script size and longest pause also miss |
+| Checks after the redesign | Not every page check script finished. A whole page audit was still running |
+| Database | New columns only. If the live site runs PostgreSQL, someone must add them by hand first |
+| Real data | The first run on real data is the Replit preview |
+| Version pages | The tier uses the whole family's cut figure. This needs a decision |
+| Keyboard | The dots on the Decks map cannot be reached. The list has every deck |
+| Search | Short, broad player searches can feel slow |

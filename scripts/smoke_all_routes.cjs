@@ -23,7 +23,7 @@ async function visit(browser, size, name, url, rendered, act) {
     ok = true;
     if (act) note += ' | ' + await act(page);
     await page.waitForTimeout(600);
-  } catch (e) { note = 'ERROR ' + String(e.message).split('\n')[0].slice(0, 120); }
+  } catch (e) { ok = false; note = 'ERROR ' + String(e.message).split('\n')[0].slice(0, 120); }
   rows.push({ size: size.w, name, ok, consoleErr, failed, note });
   await ctx.close();
 }
@@ -77,6 +77,7 @@ const rowsOf = sel => async page => {
       await page.click('#copy-consensus-btn');
       await page.waitForFunction(() => window.__c.length > 0, null, { timeout: 5000 });
       const len = await page.evaluate(() => window.__c[0].split('\n').length);
+      await page.evaluate(() => { document.getElementById('best-more').open = true; }); // the lists of other events stand in a fold
       await page.click('#players-browse');
       await page.waitForSelector('.picker-row', { timeout: 10000 });
       await page.locator('.picker-row').first().click();
@@ -88,6 +89,7 @@ const rowsOf = sel => async page => {
       await page.evaluate(() => { window.__c = []; navigator.clipboard.writeText = async t => { window.__c.push(t); }; });
       await page.click('#copy-consensus-btn');
       await page.waitForFunction(() => window.__c.length > 0, null, { timeout: 5000 });
+      await page.evaluate(() => { document.getElementById('best-more').open = true; }); // the lists of other events stand in a fold
       await page.click('#players-browse');
       await page.waitForSelector('.picker-row', { timeout: 10000 });
       await page.locator('.picker-row').first().click();

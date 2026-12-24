@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{# Who made the cut at one event; a deck opens its best lists (the component of the deck page). #}
+{% block title %}Who made the top cut · MetaDetective{% endblock %}
+{% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/page-deck-cards.css') }}?v={{ static_v }}" /><link rel="stylesheet" href="{{ url_for('static', filename='css/page-deck-best.css') }}?v={{ static_v }}" /><link rel="stylesheet" href="{{ url_for('static', filename='css/page-top.css') }}?v={{ static_v }}" />{% endblock %}
+{% block content %}
+{% import '_skeleton.html' as sk %}
+<div class="et" id="et">
+<section class="ds-pagehead et-hero">
+  <div>
+    <h1 class="page-title" id="et-title">Who made the top cut</h1>
+    <p class="page-sub" id="et-sub">One event, deck by deck. Tap a deck for its best lists.</p>
+  </div>
+  <div class="ds-bar et-pick" role="group" aria-label="Event, division and cut">
+    <select id="et-event" class="select et-event" aria-label="Event"></select>
+    <div class="seg-toggle et-div" id="et-division" role="group" aria-label="Division">
+      <button class="seg-btn" type="button" data-division="masters">Masters</button>
+      <button class="seg-btn" type="button" data-division="seniors">Seniors</button>
+      <button class="seg-btn" type="button" data-division="juniors">Juniors</button>
+    </div>
+    <div class="seg-toggle et-cut" id="et-cut" role="group" aria-label="Cut">
+      <button class="seg-btn" type="button" data-cut="8">Top 8</button>
+      <button class="seg-btn" type="button" data-cut="32">32</button>
+      <button class="seg-btn" type="button" data-cut="64">64</button>
+      <button class="seg-btn" type="button" data-cut="128">128</button>
+    </div>
+  </div>
+</section>
+
+<div class="ds-grid et-grid{% if request.args.get('deck') %} is-opening{% endif %}" id="et-grid">
+{# A deck in the address, a pinned one, or a wide screen: the table has its place from the first frame. #}
+{% if not request.args.get('deck') %}<script>try { if (localStorage.getItem('mdMyDeck') || matchMedia('(min-width: 1024px)').matches) document.getElementById('et-grid').classList.add('is-opening'); } catch (e) {}</script>{% endif %}
+  <div class="ds-stack ds-c5 et-side">
+    <section class="card et-decks" id="et-decks" aria-labelledby="et-decks-h">
+      <h2 class="section-title" id="et-decks-h"><span class="ds-label eyebrow" id="et-decks-eyebrow">Who made the cut</span><span class="et-lead" id="et-lead" aria-hidden="true" hidden></span><span class="headline et-two" id="et-decks-head"><span class="skeleton et-wait"></span></span></h2>
+      <button type="button" class="btn et-picked" id="et-picked" hidden aria-expanded="false" aria-controls="et-deck-list"><span class="skeleton et-wait"></span></button>
+      <div id="et-deck-list">{{ sk.rows(12, 'sk-et-decks') }}</div>
+      <p class="et-note" id="et-decks-note" hidden></p>
+    </section>
+    {# The picked list, round by round. deck-best.js fills it; it takes the height that is left. #}
+    <section class="card ds-grow et-run" id="best-run" aria-label="Rounds of the picked list" hidden></section>
+  </div>
+
+  <div class="ds-c7 et-main">
+  <section class="card et-none" id="et-none" hidden></section>
+  <section class="card best" id="best-lists" data-page="top" hidden>
+    <div class="best-head">
+      <h2 class="section-title best-title"><span class="ds-label eyebrow" id="best-eyebrow">Best lists</span><span class="headline et-two" id="best-headline"><span class="skeleton et-wait"></span></span></h2>
+      <div class="best-controls">
+        <div class="seg-toggle best-size" id="best-size" role="group" aria-label="How many lists">
+          <button class="seg-btn" type="button" data-size="3" aria-pressed="false">3</button>
+          <button class="seg-btn is-active" type="button" data-size="5" aria-pressed="true">5</button>
+          <button class="seg-btn" type="button" data-size="8" aria-pressed="false">8</button>
+        </div>
+        <div class="best-modes" id="best-slot">
+          <div class="seg-toggle" role="group" aria-label="Which lists">
+            <button class="seg-btn is-active" type="button" data-mode="placed" aria-pressed="true">Best placed</button>
+            <button class="seg-btn" type="button" data-mode="alike" aria-pressed="false">Most alike</button>
+          </div>
+          <div class="seg-toggle" role="group" aria-label="Show">
+            <button class="seg-btn is-active" type="button" data-view="cards" aria-pressed="true">Cards</button>
+            <button class="seg-btn" type="button" data-view="rounds" aria-pressed="false">Matchups</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div id="best-body">{{ sk.rows(9, 'sk-best') }}</div>
+  </section>
+  </div>
+</div>
+<script>
+(function () {
+  var g = document.getElementById('et-grid');
+  if (!g.classList.contains('is-opening')) return;
+  document.getElementById('best-lists').hidden = false;
+  if (!matchMedia('(min-width: 1024px)').matches) document.getElementById('et-picked').hidden = false;
+})();
+</script>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/deck-best.js') }}?v={{ static_v }}"></script>
+<script src="{{ url_for('static', filename='js/event-top.js') }}?v={{ static_v }}"></script>
+<script>window.addEventListener('load', () => MetaScope.eventTop.init());</script>
+{% endblock %}

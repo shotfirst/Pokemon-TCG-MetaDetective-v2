@@ -9,6 +9,7 @@ try { ({ chromium } = require('playwright')); } catch (_) { ({ chromium } = requ
   const page = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
   await page.addInitScript(() => { window.__copied = []; navigator.clipboard.writeText = async t => { window.__copied.push(t); }; });
   await page.goto(base + '/decks/' + encodeURIComponent(deck) + '?division=masters', { waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('#featured-grid .featured-tile', { state: 'attached', timeout: 60000 }); await page.evaluate(() => { const d = document.getElementById('best-more'); if (d) d.open = true; }); /* the tiles moved into the fold of Best lists */
   await page.waitForSelector('#featured-grid .featured-tile', { timeout: 60000 });
   const api = await page.evaluate(async d => (await (await fetch('/api/decks/' + encodeURIComponent(d) + '?division=masters')).json()).data.featured_lists, deck);
   const n = Math.min(3, api.length);

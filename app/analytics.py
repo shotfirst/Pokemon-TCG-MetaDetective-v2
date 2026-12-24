@@ -413,6 +413,11 @@ def invalidate_analytics_cache() -> None:
     _invalidate_archetype_label_cache()
     invalidate_field_stats()
     try:
+        from . import deck_snapshots as _ds
+        _ds.drop()
+    except Exception:  # noqa: BLE001
+        _logging.getLogger(__name__).exception("Could not drop saved deck answers")
+    try:
         from . import deck_choices as _dc
         _dc.invalidate()
     except Exception:  # noqa: BLE001
@@ -1447,6 +1452,7 @@ def signal_cards(division: Optional[str], tournament_ids: Optional[list[int]],
 
 
 _WARMUP_BUDGET_S = 90.0
+_SNAPSHOT_BUDGET_S = 60.0  # saved deck answers; a later run does the rest
 _HINT_REFRESH_S = 6 * 3600.0
 _card_hints_warmed: Optional[tuple[int, float]] = None  # (cache generation, when)
 
@@ -1553,6 +1559,13 @@ def warmup_cache(logger=None) -> None:
             warm_card_hints("current", deadline=_deadline, logger=_log)
             if not _over_budget():
                 _card_hints_warmed = (generation, _time.monotonic())
+        try:
+            from . import deck_snapshots as _ds
+            _until = _time.monotonic() + _SNAPSHOT_BUDGET_S
+            _ds.warm(stop=lambda: _time.monotonic() > _until
+                     or (_proc_rss_mb() or 0) > _WARMUP_RSS_LIMIT_MB, logger=_log)
+        except Exception:  # noqa: BLE001
+            _log.exception("Saved deck answers failed (non-fatal)")
         try:
             from . import deck_choices as _dc
             _dc.spawn_warm(logger=_log)
@@ -2792,6 +2805,11 @@ def deck_display_name(label: str) -> str:
     """The version's full name when the family has one version, else the label."""
     names = _archetypes_for_label(label)
     return names[0] if len(names) == 1 else label
+
+
+def deck_has_versions(archetype: str) -> bool:
+    """True when the deck page will print a line of versions, so it can keep its place."""
+    return not _is_unknown(archetype) and len(_archetypes_for_label(_family_of(archetype))) > 1
 
 
 def _family_matchups(archetype, division, tournament_ids):

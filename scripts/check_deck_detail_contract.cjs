@@ -63,6 +63,7 @@ const context = {
   // The motion layer, standing still: every call just makes its change.
   motion: {swap: (host, render) => render(), bars: (el, change) => change(), size: (el, change) => change(),
     fold(box, open) { if (box) box.hidden = !open; }, number(el, text) { if (el) el.textContent = text; }, still: () => true, stay() {}, tint() {}, say() {}},
+  foldsShareRow() {}, // layout only: two folds of one row
   initSegToggle: (selector, mode, callback) => { toggles[selector] = callback; },
   makeSortable() {}, getDivision: () => 'masters', fadeInImages() {},
   toast: message => errors.push(message),

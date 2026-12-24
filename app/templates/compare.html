@@ -2,21 +2,22 @@
 {% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/page-compare.css') }}?v={{ static_v }}" />{% endblock %}
 {% block content %}
 {% import '_skeleton.html' as sk %}
-<section class="hero">
-  <h1 class="page-title">Compare divisions</h1>
-  <p class="measured-line" id="compare-field-summary" data-measured data-measured-division="all">&nbsp;</p>
-  <p class="page-sub">Masters, Seniors and Juniors side by side: usage, win rate and Day 2 rate per deck.</p>
+<section class="hero ds-pagehead cmp-pagehead">
+  <div>
+    <h1 class="page-title">Compare divisions</h1>
+    <p class="measured-line" id="compare-field-summary" data-measured data-measured-division="all">&nbsp;</p>
+  </div>
+  <div class="seg-toggle compare-pair" id="compare-pair" role="group" aria-label="Compare pair">
+    <button type="button" class="seg-btn is-active" data-pair="masters-juniors" aria-label="Masters, Juniors" aria-pressed="true"><span><i class="mk mk--masters" aria-hidden="true"></i>Masters,</span> <span><i class="mk mk--juniors" aria-hidden="true"></i>Juniors</span></button>
+    <button type="button" class="seg-btn" data-pair="masters-seniors" aria-label="Masters, Seniors" aria-pressed="false"><span><i class="mk mk--masters" aria-hidden="true"></i>Masters,</span> <span><i class="mk mk--seniors" aria-hidden="true"></i>Seniors</span></button>
+    <button type="button" class="seg-btn" data-pair="seniors-juniors" aria-label="Seniors, Juniors" aria-pressed="false"><span><i class="mk mk--seniors" aria-hidden="true"></i>Seniors,</span> <span><i class="mk mk--juniors" aria-hidden="true"></i>Juniors</span></button>
+  </div>
 </section>
 
-<section class="card" id="compare-card">
+<div class="ds-stack cmp-stack">
   {# The answer first: which pair, one sentence, the largest gaps. #}
-  <div class="cmp-answer" id="compare-answer">
-    <div class="seg-toggle compare-pair" id="compare-pair" role="group" aria-label="Compare pair">
-      <button type="button" class="seg-btn is-active" data-pair="masters-juniors" aria-label="Masters, Juniors" aria-pressed="true"><span><i class="mk mk--masters" aria-hidden="true"></i>Masters,</span> <span><i class="mk mk--juniors" aria-hidden="true"></i>Juniors</span></button>
-      <button type="button" class="seg-btn" data-pair="masters-seniors" aria-label="Masters, Seniors" aria-pressed="false"><span><i class="mk mk--masters" aria-hidden="true"></i>Masters,</span> <span><i class="mk mk--seniors" aria-hidden="true"></i>Seniors</span></button>
-      <button type="button" class="seg-btn" data-pair="seniors-juniors" aria-label="Seniors, Juniors" aria-pressed="false"><span><i class="mk mk--seniors" aria-hidden="true"></i>Seniors,</span> <span><i class="mk mk--juniors" aria-hidden="true"></i>Juniors</span></button>
-    </div>
-    <h2 class="cmp-sentence" id="compare-sentence" aria-live="polite"><span class="skeleton"></span><span class="skeleton"></span></h2>
+  <section class="card cmp-answer" id="compare-answer" aria-labelledby="compare-sentence">
+    <h2 class="cmp-sentence ds-h2" id="compare-sentence" aria-live="polite"><span class="skeleton"></span><span class="skeleton"></span></h2>
     <p class="cmp-mine" id="compare-mine" hidden></p>
     <div class="cmp-gaps" id="compare-gaps">
       <div class="cmp-gap-head">
@@ -29,46 +30,49 @@
       </div>
       <div id="compare-gap-rows">{{ sk.rows(6, 'sk-cmpgap') }}</div>
     </div>
-    <p class="cmp-gap-note" id="compare-gap-note">Share of players, in points. Hatched: could be chance.</p>
-  </div>
+    <p class="cmp-gap-note ds-quiet" id="compare-gap-note">Share of players, in points. Hatched: could be chance.</p>
+  </section>
 
   {# My deck in three divisions: only with a pin. #}
-  <details class="cmp-mine3" id="compare-mine3" hidden>
+  <details class="card ds-acc cmp-mine3" id="compare-mine3" hidden>
     <summary></summary>
-    <div class="m3-body"></div>
+    <div class="ds-acc-body m3-body"></div>
   </details>
   <script>/* Before the first frame, so nothing moves. */
   try { (function (pin) { if (!pin) return; var box = document.getElementById('compare-mine3'); box.hidden = false; box.querySelector('summary').textContent = pin.name + ' in three divisions'; })(JSON.parse(localStorage.getItem('mdMyDeck'))); } catch (e) { /* no pin */ }</script>
 
+  <section class="card" id="compare-card">
   <div class="card-head">
-    <div>
-      <h2>Deck share by division</h2>
-    </div>
+    <div><h2>Deck share by division</h2>
+    <p class="cmp-sub">Masters, Seniors and Juniors side by side: usage, win rate and Day 2 rate per deck.</p></div>
     <div class="seg-toggle cmp-mode" data-compare-mode role="group" aria-label="Deck grouping">
       <button type="button" data-mode="family" class="seg-btn is-active">Families</button>
       <button type="button" data-mode="variant" class="seg-btn">Versions</button>
     </div>
-    <div class="compare-controls row gap wrap">
-      <div class="row gap align-center compare-divs">
-        <span class="muted small">Divisions:</span>
-        <button type="button" class="div-toggle-pill" data-div="masters">Masters</button>
-        <button type="button" class="div-toggle-pill" data-div="seniors">Seniors</button>
-        <button type="button" class="div-toggle-pill" data-div="juniors">Juniors</button>
-      </div>
+  </div>
+  <div class="compare-controls ds-bar">
+    <div class="ds-search cmp-search">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></svg>
       <input type="search" id="compare-search" class="input" placeholder="Filter decks" aria-label="Filter decks" />
-      <button type="button" class="btn btn-ghost cmp-view" id="compare-view" aria-haspopup="dialog">Most played, top 25</button>
-      <label class="muted cmp-top">Show top
-        <select id="compare-top-n" class="select">
-          <option value="15">15</option>
-          <option value="25" selected>25</option>
-          <option value="40">40</option>
-          <option value="60">60</option>
-          <option value="0">All</option>
-        </select>
-        decks
-      </label>
-      <button type="button" class="btn btn-ghost cmp-more" id="compare-more" aria-pressed="false" title="vs all divisions: a division's share minus the share in all divisions. Biggest difference: highest division share minus lowest.">Show vs all divisions</button>
     </div>
+    <div class="compare-divs" role="group" aria-label="Divisions">
+      <span class="ds-label">Divisions:</span>
+      <button type="button" class="btn div-toggle-pill" data-div="masters"><i class="mk mk--masters" aria-hidden="true"></i>Masters</button>
+      <button type="button" class="btn div-toggle-pill" data-div="seniors"><i class="mk mk--seniors" aria-hidden="true"></i>Seniors</button>
+      <button type="button" class="btn div-toggle-pill" data-div="juniors"><i class="mk mk--juniors" aria-hidden="true"></i>Juniors</button>
+    </div>
+    <button type="button" class="btn cmp-view" id="compare-view" aria-haspopup="dialog">Most played, top 12</button>
+    <label class="cmp-top">Show top
+      <select id="compare-top-n" class="select">
+        <option value="12" selected>12</option>
+        <option value="25">25</option>
+        <option value="40">40</option>
+        <option value="60">60</option>
+        <option value="0">All</option>
+      </select>
+      decks
+    </label>
+    <button type="button" class="btn cmp-more" id="compare-more" aria-pressed="false" title="vs all divisions: a division's share minus the share in all divisions. Biggest difference: highest division share minus lowest.">Show vs all divisions</button>
   </div>
 
   <div class="table-wrap">
@@ -79,29 +83,29 @@
           <th rowspan="2" class="col-track">Share of players
             <span class="cmp-legend"><span><i class="mk mk--masters" aria-hidden="true"></i>M</span><span><i class="mk mk--seniors" aria-hidden="true"></i>S</span><span><i class="mk mk--juniors" aria-hidden="true"></i>J</span></span>
             <span class="cmp-scale" aria-hidden="true"></span></th>
-          <th rowspan="2" class="num sortable-th col-diff" data-sort="spread_pts" title="Masters share minus Juniors share, in points">Difference<small id="compare-diff-pair">Masters minus<br>Juniors</small></th>
+          <th rowspan="2" class="num sortable-th col-diff" data-sort="spread_pts" title="Masters share minus Juniors share, in points"><span class="th-l">Difference</span><small id="compare-diff-pair">Masters minus<br>Juniors</small></th>
           <th colspan="2" class="div-group div-overall">All divisions</th>
           <th colspan="2" class="div-group div-masters" data-div="masters"><i class="mk mk--masters" aria-hidden="true"></i>Masters</th>
           <th colspan="2" class="div-group div-seniors" data-div="seniors"><i class="mk mk--seniors" aria-hidden="true"></i>Seniors</th>
           <th colspan="2" class="div-group div-juniors" data-div="juniors"><i class="mk mk--juniors" aria-hidden="true"></i>Juniors</th>
-          <th rowspan="2" class="num sortable-th" data-sort="spread" title="Highest division share minus lowest, in points">Biggest<br>difference<small>points</small></th>
+          <th rowspan="2" class="num sortable-th" data-sort="spread" title="Highest division share minus lowest, in points">Biggest<br><span class="th-l">difference</span><small>points</small></th>
         </tr>
         <tr>
-          <th class="num sortable-th" data-sort="overall">Use %<small>players</small></th>
+          <th class="num sortable-th" data-sort="overall"><span class="th-l">Use %</span><small>players</small></th>
           <th class="num sortable-th" data-sort="overall_wr">Win %</th>
-          <th class="num sortable-th" data-sort="masters" data-div="masters">Use %<small>players</small></th>
+          <th class="num sortable-th" data-sort="masters" data-div="masters"><span class="th-l">Use %</span><small>players</small></th>
           <th class="num sortable-th" data-sort="masters_wr" data-div="masters">Win %</th>
-          <th class="num sortable-th" data-sort="masters_lift" data-div="masters" title="Share here minus share in all divisions, in points">vs all<small>divisions<br>points</small></th>
-          <th class="num sortable-th" data-sort="seniors" data-div="seniors">Use %<small>players</small></th>
+          <th class="num sortable-th" data-sort="masters_lift" data-div="masters" title="Share here minus share in all divisions, in points"><span class="th-l">vs all</span><small>divisions<br>points</small></th>
+          <th class="num sortable-th" data-sort="seniors" data-div="seniors"><span class="th-l">Use %</span><small>players</small></th>
           <th class="num sortable-th" data-sort="seniors_wr" data-div="seniors">Win %</th>
-          <th class="num sortable-th" data-sort="seniors_lift" data-div="seniors" title="Share here minus share in all divisions, in points">vs all<small>divisions<br>points</small></th>
-          <th class="num sortable-th" data-sort="juniors" data-div="juniors">Use %<small>players</small></th>
+          <th class="num sortable-th" data-sort="seniors_lift" data-div="seniors" title="Share here minus share in all divisions, in points"><span class="th-l">vs all</span><small>divisions<br>points</small></th>
+          <th class="num sortable-th" data-sort="juniors" data-div="juniors"><span class="th-l">Use %</span><small>players</small></th>
           <th class="num sortable-th" data-sort="juniors_wr" data-div="juniors">Win %</th>
-          <th class="num sortable-th" data-sort="juniors_lift" data-div="juniors" title="Share here minus share in all divisions, in points">vs all<small>divisions<br>points</small></th>
+          <th class="num sortable-th" data-sort="juniors_lift" data-div="juniors" title="Share here minus share in all divisions, in points"><span class="th-l">vs all</span><small>divisions<br>points</small></th>
         </tr>
       </thead>
       <tbody id="compare-tbody">
-        {{ sk.table_rows(25, 11, 'sk-cmp') }}
+        {{ sk.table_rows(12, 11, 'sk-cmp') }}
       </tbody>
     </table>
   </div>
@@ -111,11 +115,13 @@
       <p class="cmp-scale" aria-hidden="true"></p>
       <p class="cmp-scale cmp-scale--two" aria-hidden="true"></p>
     </div>
-    <div id="compare-m-body">{{ sk.rows(25, 'sk-cmpm') }}</div>
+    <div id="compare-m-body" class="ds-list">{{ sk.rows(12, 'sk-cmpm') }}</div>
   </div>
+  <button type="button" class="btn ds-more" id="compare-all" hidden></button>
   <div id="compare-unknown" class="compare-unknown"><span class="skel-row sk-note" aria-hidden="true"></span></div>
-  <details class="compare-help">
+  <details class="ds-acc compare-help">
     <summary>How to read this</summary>
+    <div class="ds-acc-body">
     <p class="muted">The bars show the largest gaps in share between two divisions. Solid is larger than chance, hatched could be chance. With about 100 decks compared at once, a gap counts from 1 point and three times its usual random swing. The sentence names a deck only when one division plays it a quarter more than the other.</p>
     <p class="muted">Each line shows one deck on one scale, stretched at the low end because most decks sit under 5%: a circle for Masters, a diamond for Seniors and a ring for Juniors. Further right means more of that division plays it.</p>
     <p class="muted compare-legend-phone">Tap a deck for players, share, win rate and Day 2 rate in all three divisions. Win rates from under 30 players are grey and marked few players.</p>
@@ -124,11 +130,13 @@
       <span>The small number under a share is its players.</span>
       <span>Stronger blue means a bigger share. Win rates of 55% or more are blue, 45% or less orange, and grey under 30 players.</span>
     </p>
+    </div>
   </details>
-</section>
+  </section>
+</div>
 
 <div class="sheet-backdrop" id="sheet-backdrop" hidden></div>
-<div class="sheet cmp-view-sheet" id="compare-view-sheet" role="dialog" aria-modal="true" aria-labelledby="compare-view-title" data-scope="none" hidden>
+<div class="sheet sheet--dialog cmp-view-sheet" id="compare-view-sheet" role="dialog" aria-modal="true" aria-labelledby="compare-view-title" data-scope="none" hidden>
   <div class="sheet-head"><h3 class="sheet-title" id="compare-view-title" tabindex="-1">Sort and show</h3><button type="button" class="sheet-close" aria-label="Close">&times;</button></div>
   <div class="sheet-body">
     <div class="seg-toggle cmp-wide-seg" id="compare-m-mode" data-compare-mode role="group" aria-label="Deck grouping">
@@ -139,8 +147,8 @@
     <div id="compare-m-sort" class="cmp-sortlist" role="group" aria-labelledby="compare-m-sort-label"></div>
     <p class="cmp-sheet-label" id="compare-m-top-label">Show top</p>
     <div class="seg-toggle cmp-wide-seg" id="compare-m-top" role="group" aria-labelledby="compare-m-top-label">
-      <button type="button" data-top="15" class="seg-btn">15</button>
-      <button type="button" data-top="25" class="seg-btn is-active">25</button>
+      <button type="button" data-top="12" class="seg-btn is-active">12</button>
+      <button type="button" data-top="25" class="seg-btn">25</button>
       <button type="button" data-top="40" class="seg-btn">40</button>
       <button type="button" data-top="60" class="seg-btn">60</button>
       <button type="button" data-top="0" class="seg-btn">All</button>
@@ -151,6 +159,6 @@
 
 {% block scripts %}
 <script>
-  window.addEventListener('load', () => MetaScope.compare.init());
+  document.addEventListener('DOMContentLoaded', () => MetaScope.compare.init());
 </script>
 {% endblock %}

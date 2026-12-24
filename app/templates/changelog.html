@@ -2,44 +2,43 @@
 {% block title %}Changelog · MetaDetective{% endblock %}
 {% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/page-settings.css') }}?v={{ static_v }}" />{% endblock %}
 {% block content %}
-<a class="back-link cl-back" href="/" onclick="if (document.referrer.indexOf(location.origin + '/') === 0 &amp;&amp; history.length > 1) { history.back(); return false; }">&larr; Back</a>
+<div class="tool-col">
+<a class="back-link" href="/" onclick="if (document.referrer.indexOf(location.origin + '/') === 0 &amp;&amp; history.length > 1) { history.back(); return false; }">&larr; Back</a>
+<div class="ds-pagehead">
 <section class="hero">
   <h1 class="page-title">Changelog</h1>
   <p class="page-sub">Version history, new features, and improvements to MetaDetective.</p>
 </section>
+</div>
 
-<div class="changelog-feed">
+<div class="changelog-feed card">
   <article class="changelog-entry">
     <div class="cl-version-pill">v4.0.0</div>
     <div class="cl-body">
       <div class="cl-meta">
-        <time class="cl-date">December 23, 2026</time>
-        <span class="badge badge-ready cl-badge">Major release</span>
+        <time class="cl-date">December 24, 2026</time>
+        <span class="badge cl-badge">Major release</span>
       </div>
-      <h2 class="cl-title">See your nine rounds, trust every number, and use all of it on a phone</h2>
+      <h2 class="cl-title">Copy a winning list, see who made the cut, and plan your nine rounds</h2>
       <ul class="cl-lead">
-        <li>Each <a href="/decks">deck page</a> shows the rounds you will likely face, and which ones you win.</li>
-        <li>Players with no published list no longer count as a deck, so <a href="/decks?chip=all">shares, ranks and trends</a> changed.</li>
-        <li>Pin your deck once and its matchups lead the <a href="/">dashboard</a> and the Decks page.</li>
+        <li><strong>Copy a list for TCG Live.</strong> On any <a href="/decks">deck page</a>, press Copy best list. It names whose list you get. Best 5 lists and Edit sit beside it.</li>
+        <li><strong>See who made the top 128.</strong> <a href="/top">Top 128</a> shows which decks took those places at an event. Pick top 8, 32, 64 or 128.</li>
+        <li><strong>Compare the best lists.</strong> On a <a href="/decks">deck page</a>, Best lists shows Best placed or Most alike, the cards that differ, and the rounds of the list you pick.</li>
       </ul>
       <details class="cl-tech">
-        <summary>Technical notes</summary>
+        <summary>More in this release</summary>
       <ul class="cl-list">
-        <li><strong>Unpublished lists are left out.</strong> They sit in one note on each page. Cut index, trends and win rates against the field use only lists we have.</li>
-        <li><strong>One rule for the last three events.</strong> The dashboard, Decks page and deck pages now use the same three events.</li>
-        <li><strong>Day 1 and Day 2 win rates count that day's rounds.</strong> Day 2 used to count a player's whole record, which read far too high.</li>
-        <li><strong>Matchup colours.</strong> Blue wins, orange loses, grey is even, 47 to 53%. The same scale runs on every page.</li>
-        <li><strong>Matchup sheet.</strong> Tap any matchup for the record, the likely range, the matches behind it and the cards that move it.</li>
-        <li><strong>Matchup grid.</strong> Tap a deck name to focus its row and see its three best and three worst.</li>
-        <li><strong>Day 2 conversion</strong> is one ranked list with the average marked, in place of flip cards. Every number on the old cards is on the row.</li>
-        <li><strong>Compare</strong> shows Masters, Seniors and Juniors on one scale, starts on families, and reloads when you change tournaments.</li>
-        <li><strong>Decks</strong> can sort by any column on a phone, and by how well a deck does into this field.</li>
-        <li><strong>Matches</strong> loads 50 at a time with search across every match, and sits beside Standings on a phone.</li>
-        <li><strong>Flex cards</strong> show how many copies lists run.</li>
-        <li><strong>Quiz match scores</strong> are measured on a fixed scale, so the top deck is no longer always 100.</li>
-        <li><strong>Settings</strong> opens on how fresh each event is. Operator tools fold away until unlocked.</li>
-        <li><strong>Late lists.</strong> Events that publish decklists late are checked again each day, and failed lists keep retrying.</li>
-        <li><strong>Faster first load.</strong> The dashboard and Decks page show the last numbers you saw, with their time, while new ones load.</li>
+        <li><strong>Build your 60.</strong> Start your list, on each <a href="/decks">deck page</a>, begins with the shared cards. Fill the open slots, then copy or share.</li>
+        <li><strong>Pin your deck once.</strong> Press Pin deck on its page. It is then marked on the <a href="/">Dashboard</a>, Decks, Players, <a href="/matches">Matches</a> and <a href="/compare">Compare</a>.</li>
+        <li><strong>Open a deck from its name.</strong> Deck names and pictures lead to the deck. On the <a href="/">matchup board</a>, press a number to see that matchup.</li>
+        <li><strong>Plan your nine rounds.</strong> Your matchups, on each <a href="/decks">deck page</a>, shows about how many wins to expect and the usual range.</li>
+        <li><strong>Find the latest winners.</strong> They lead the <a href="/players">Players page</a>, event by event.</li>
+        <li><strong>Read the answer first.</strong> <a href="/compare">Compare</a> opens with the biggest difference between two divisions. <a href="/matches">Matches</a> shows a deck's record above its matches.</li>
+        <li><strong>Search from any page.</strong> Find a deck or player sits in the top bar. Press / on a keyboard.</li>
+        <li><strong>Put two side by side.</strong> Tick two decks on <a href="/decks">Decks</a>. On a deck page, open Lists from other events and divisions to set lists side by side.</li>
+        <li><strong>Trust the numbers more.</strong> Lists with two prints of a card are being repaired over several hours. On <a href="/decks">deck pages</a>, trend arrows, card effects and version winners need stronger proof. Off meta picks do too.</li>
+        <li><strong>One design, steadier pages.</strong> Cards, buttons and tables now match on every page. A popular <a href="/decks">deck page</a> loads much faster after a restart.</li>
+        <li><strong>Earlier changes in v4.</strong> Players with no published list are not counted as a deck, so shares, ranks and trends moved. Day 1 and Day 2 win rates count only that day's rounds. <a href="/matches">Matches</a> searches every match, and <a href="/settings">Settings</a> shows how complete each event is.</li>
       </ul>
       </details>
     </div>
@@ -105,7 +104,7 @@
     <div class="cl-body">
       <div class="cl-meta">
         <time class="cl-date">October 2026</time>
-        <span class="badge success cl-badge">Major release</span>
+        <span class="badge cl-badge">Major release</span>
       </div>
       <h2 class="cl-title">Shorter deck pages, a players page that loads in pieces, and a five-item mobile bar</h2>
       <ul class="cl-lead">
@@ -132,7 +131,7 @@
     <div class="cl-body">
       <div class="cl-meta">
         <time class="cl-date">May 2026</time>
-        <span class="badge success cl-badge">Major release</span>
+        <span class="badge cl-badge">Major release</span>
       </div>
       <h2 class="cl-title">Day 1 vs Day 2 analytics, conversion module, and counter tabs</h2>
       <ul class="cl-lead">
@@ -214,7 +213,7 @@
     <div class="cl-body">
       <div class="cl-meta">
         <time class="cl-date">February 2026</time>
-        <span class="badge muted cl-badge">Initial release</span>
+        <span class="badge cl-badge">Initial release</span>
       </div>
       <h2 class="cl-title">Initial release: scraper, matchup matrix, and deck anatomy</h2>
       <ul class="cl-lead">
@@ -235,5 +234,6 @@
     </div>
   </article>
 
+</div>
 </div>
 {% endblock %}

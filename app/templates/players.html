@@ -1,29 +1,38 @@
 {% extends "base.html" %}
 {# Standings and Matches in one page. matches.html extends this and opens on Matches. #}
-{% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/page-people.css') }}?v={{ static_v }}" />{% endblock %}
+{% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/page-people.css') }}?v={{ static_v }}" />
+<link rel="stylesheet" href="{{ url_for('static', filename='css/page-matches.css') }}?v={{ static_v }}" />{% endblock %}
 {% block content %}
 {% import '_skeleton.html' as sk %}
 {% set bare_view = not (request.args.get('q') or request.args.get('archetype') or request.args.get('country') or request.args.get('tournament') or request.args.get('sort') or request.args.get('dir') or request.args.get('n')) %}
 {% set matches_first = people_view == 'matches' or request.args.get('view') == 'matches' %}
-<div class="people{% if bare_view and not matches_first %} is-opening{% endif %}" id="people" data-view="{{ people_view or '' }}" data-mode="{{ 'matches' if matches_first else 'standings' }}">
+<div class="people{% if bare_view and not matches_first %} is-opening{% endif %}{% if request.args.get('archetype') and request.args.get('archetype') != 'Unknown' %} has-against{% endif %}" id="people" data-view="{{ people_view or '' }}" data-mode="{{ 'matches' if matches_first else 'standings' }}">
 {% if bare_view and not matches_first %}<script>try { if (sessionStorage.getItem('mdPeopleAll') === '1') document.getElementById('people').classList.remove('is-opening'); } catch (e) {}</script>{% endif %}
-<section class="hero">
-  <h1 class="page-title" id="people-title">{{ 'Matches' if matches_first else 'Players' }}</h1>
-  <p class="page-sub" id="people-sub">{{ 'Every match, by deck, player or round.' if matches_first else 'Search, filter, and compare players across tournaments.' }}</p>
-</section>
-
-<section class="card people-card">
+<header class="hero ds-pagehead people-head">
+  <div>
+    <h1 class="page-title ds-h1" id="people-title">{{ 'Matches' if matches_first else 'Players' }}</h1>
+    <p class="page-sub" id="people-sub">{{ 'Every match, by deck, player or round.' if matches_first else 'Search, filter, and compare players across tournaments.' }}</p>
+  </div>
   <div class="people-bar">
     <div class="seg-toggle" id="players-mode" role="tablist" aria-label="Players view">
       <button class="seg-btn{% if not matches_first %} is-active{% endif %}" type="button" data-mode="standings" role="tab" aria-selected="{{ 'false' if matches_first else 'true' }}">Standings</button>
       <button class="seg-btn{% if matches_first %} is-active{% endif %}" type="button" data-mode="matches" role="tab" aria-selected="{{ 'true' if matches_first else 'false' }}">Matches</button>
     </div>
-    <input type="search" id="{{ search_id or 'players-search' }}" class="input people-search" placeholder="Player name" aria-label="Player name" />
+    <div class="ds-search people-search-box">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></svg>
+      <input type="search" id="{{ search_id or 'players-search' }}" class="input people-search" placeholder="{{ 'Player or deck' if matches_first else 'Player name' }}" aria-label="{{ 'Player or deck' if matches_first else 'Player name' }}" />
+    </div>
+    <button type="button" class="btn btn-ghost matches-more matches-only" id="matches-more" aria-expanded="false" aria-controls="people-filters">Filters</button>
     {# Phones, while the winners show: the winners come first, the filters one tap away. #}
     <button type="button" class="btn btn-ghost people-more" id="people-more" aria-expanded="false" aria-controls="people-filters">Filters</button>
   </div>
+</header>
+
+<section class="card people-card">
   <div class="people-filters" id="people-filters">
     <select id="filter-archetype" class="select" aria-label="Deck"><option value="">All decks</option></select>
+    {# A deck in the address: the second question has its place from the first frame. #}
+    <select id="filter-against" class="select matches-only" aria-label="Against which deck"{% if not (request.args.get('archetype') and request.args.get('archetype') != 'Unknown') %} hidden{% endif %}><option value="">vs all decks</option></select>
     <select id="filter-tournament" class="select" aria-label="Tournament"><option value="">All tournaments</option></select>
     <select id="filter-country" class="select standings-only" aria-label="Country"><option value="">All countries</option></select>
     <div class="people-sort standings-only">
@@ -44,7 +53,13 @@
     </select>
   </div>
   <p class="people-hint" id="tournament-hint" hidden>Tournament is set by scope.</p>
-  <div class="people-notice" id="matches-notice" role="status"{% if note %}><span class="ln-text" aria-hidden="true"><span class="skeleton sk-line"></span></span><span class="ln-acts" aria-hidden="true"><span class="btn">&nbsp;</span></span>{% else %} hidden>{% endif %}</div>
+  {# The filters stand in one place on Standings and Matches, so the switch moves nothing.
+     Then the answer: the chosen deck's record, or who won last. Their places are kept while asked for. #}
+  {% set one_deck = matches_first and request.args.get('archetype') and request.args.get('archetype') != 'Unknown' %}
+  <div class="people-total matches-only{% if one_deck %} is-waiting{% endif %}" id="matches-total"{% if not one_deck %} hidden{% endif %}></div>
+  {% set no_deck = matches_first and not request.args.get('archetype') and not request.args.get('q') %}
+  <div class="matches-pick matches-only{% if no_deck %} is-waiting{% endif %}" id="matches-pick"{% if not no_deck %} hidden{% endif %}></div>
+  <div class="people-notice ds-note" id="matches-notice" role="status"{% if note %}><span class="ln-text" aria-hidden="true"><span class="skeleton sk-line"></span></span><span class="ln-acts" aria-hidden="true"><span class="btn">&nbsp;</span></span>{% else %} hidden>{% endif %}</div>
   {# Kept at the height they will have, so nothing below them moves. #}
   {% set bare = bare_view and not matches_first %}
   <section class="follow standings-only" id="players-follow" aria-labelledby="follow-h" hidden>
@@ -52,7 +67,7 @@
     <ul class="follow-list" id="follow-list"></ul>
     <button type="button" class="btn btn-ghost btn-block" id="follow-more" hidden></button>
   </section>
-  {% if bare %}<script>try { const n = (JSON.parse(localStorage.getItem('mdFollow:v1')) || []).length; if (n) { const b = document.getElementById('players-follow'); b.hidden = false; document.getElementById('follow-list').style.minHeight = Math.ceil(Math.min(6, n) / (innerWidth >= 900 ? 3 : 1)) * 53 + 'px'; document.getElementById('follow-more').hidden = n <= 6; } } catch (e) {}</script>{% endif %}
+  {% if bare %}<script>try { const n = (JSON.parse(localStorage.getItem('mdFollow:v1')) || []).length; if (n) { const b = document.getElementById('players-follow'); b.hidden = false; document.getElementById('follow-list').style.minHeight = Math.ceil(Math.min(6, n) / (innerWidth >= 900 ? 3 : 1)) * 49 + 'px'; document.getElementById('follow-more').hidden = n <= 6; } } catch (e) {}</script>{% endif %}
   <div class="people-countrow">
     <button type="button" class="people-back standings-only" id="winners-back" hidden>← Latest winners</button>
     <p class="people-count" id="people-count" aria-live="polite"{% if bare %} hidden{% endif %}>&nbsp;</p>
@@ -61,13 +76,14 @@
       <button class="seg-btn" type="button" data-mode="each">One row per finish</button>
     </div>
   </div>
-  <div id="people-state">{% if bare %}{{ sk.rows(12, 'sk-winners') }}{% else %}{{ sk.rows(50, 'sk-people') }}{% endif %}</div>
+  <div id="people-state">{% if bare %}{{ sk.rows(12, 'sk-winners') }}{% else %}{{ sk.rows(20 if matches_first else 50, 'sk-people') }}{% endif %}</div>
   <template id="sk-winners-t">{{ sk.rows(12, 'sk-winners') }}</template>
   <template id="sk-people-t">{{ sk.rows(50, 'sk-people') }}</template>
 
   <div id="players-winners" class="standings-only" hidden>
-    <h2 class="people-h">Latest winners</h2>
+    <h2 class="people-h ds-h2">Latest winners</h2>
     <ul class="win-list" id="winners-list"></ul>
+    <button type="button" class="btn btn-ghost btn-block" id="winners-earlier" hidden>Show earlier events</button>
     <button type="button" class="btn btn-ghost btn-block" id="winners-all">All finishes</button>
   </div>
 
@@ -89,7 +105,6 @@
     </table>
   </div>
   <div id="players-matches" hidden>
-    <div class="people-total" id="matches-total" hidden></div>
     <div class="table-wrap" id="matches-tablewrap">
       <table class="data-table" id="matches-table">
         <thead>
@@ -110,5 +125,5 @@
 {% endblock %}
 
 {% block scripts %}
-<script>window.addEventListener('load', () => MetaScope.players.init());</script>
+<script>document.addEventListener('DOMContentLoaded', () => MetaScope.players.init());</script>
 {% endblock %}

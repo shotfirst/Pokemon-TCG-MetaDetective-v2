@@ -108,7 +108,7 @@
     opts = opts || {};
     const host = document.getElementById(divId);
     if (!host) return;
-    const rec = _scatter[divId] = { stats, opts, width: host.clientWidth };
+    const rec = _scatter[divId] = { stats, opts, width: host.clientWidth, height: host.clientHeight };
     if (!window.Plotly) {
       // Only the newest request may draw once Plotly arrives.
       setTimeout(() => { if (_scatter[divId] === rec) scatter(divId, stats, opts); }, 200);
@@ -137,13 +137,13 @@
     const minShare = Math.max(0.01, rows[n - 1].usage_share || 0.01);
 
     const width = host.clientWidth;
-    const height = fullscreen ? 520 : 420;
+    const height = fullscreen ? 520 : Math.max(320, host.clientHeight || 420);   // the box fills its card
     const m = { l: 46, r: 16, t: 8, b: 44 };
     const plotW = width - m.l - m.r, plotH = height - m.t - m.b;
     const lo = Math.log10(Math.min(0.1, minShare) * 0.85);
     const hi = Math.log10(Math.max(30, maxShare * 1.35));
     // Scale 35 to 65, with headroom above and below for the quadrant names.
-    const yLo = 35, yHi = 65, yMin = 32.5, yMax = 67.5;
+    const yLo = 35, yHi = 65, yMin = plotW < 460 ? 31 : 32.5, yMax = plotW < 460 ? 69 : 67.5;
     const clampY = v => Math.max(yLo, Math.min(yHi, v));
     const size = s => 8 + Math.sqrt((s.usage_share || 0) / maxShare) * 16;
 
@@ -200,22 +200,25 @@
         bold: !!word, px: px(s), py: py(s), r: size(s) / 2 + (ringed(s) ? 5 : 0) };
     };
 
-    const corner = (x, y, xa, ya, text) => ({ xref: 'paper', yref: 'paper', x, y, xanchor: xa, yanchor: ya,
+    const corner = (x, y, xa, ya, text) => ({ xref: 'paper', yref: 'paper', x, y, xanchor: xa, yanchor: ya, align: xa,
       text, showarrow: false, font: { size: 12, color: PALETTE.muted } });
+    // A narrow plot has no room for two of them side by side on one line.
+    const brk = plotW < 460 ? ':<br>' : ': ';
     const corners = [
-      corner(0.008, 0.99, 'left', 'top', 'Sleeper: rarely played, winning'),
-      corner(0.992, 0.99, 'right', 'top', 'Meta Staple: popular, winning'),
-      corner(0.008, 0.01, 'left', 'bottom', 'Fringe: rarely played, losing'),
-      corner(0.992, 0.01, 'right', 'bottom', 'Overplayed: popular, losing'),
+      corner(0.008, 0.99, 'left', 'top', 'Sleeper' + brk + 'rarely played, winning'),
+      corner(0.992, 0.99, 'right', 'top', 'Meta Staple' + brk + 'popular, winning'),
+      corner(0.008, 0.01, 'left', 'bottom', 'Fringe' + brk + 'rarely played, losing'),
+      corner(0.992, 0.01, 'right', 'bottom', 'Overplayed' + brk + 'popular, losing'),
     ];
     // Deck names keep clear of the corner names.
     const blocked = corners.map(c => {
-      const w = _measure(c.text) + 8, x = c.x * plotW, y = (1 - c.y) * plotH;
+      const lines = c.text.split('<br>'), w = Math.max(...lines.map(l => _measure(l))) + 8, h = 2 + 16 * lines.length, x = c.x * plotW, y = (1 - c.y) * plotH;
       return { x0: c.xanchor === 'left' ? x : x - w, x1: c.xanchor === 'left' ? x + w : x,
-        y0: c.yanchor === 'top' ? y : y - 18, y1: c.yanchor === 'top' ? y + 18 : y };
+        y0: c.yanchor === 'top' ? y : y - h, y1: c.yanchor === 'top' ? y + h : y };
     });
     const placed = _placeLabels(labelled.map(dot), rows.filter(s => !labelled.includes(s)).map(dot), plotW, plotH, blocked);
     const annotations = corners.concat(placed.map(l => ({
+      captureevents: true,
       x: Math.log10(Math.max(0.01, l.p.s.usage_share)), y: clampY(l.p.s.win_rate), text: l.p.html,
       ax: l.dx, ay: l.dy, showarrow: true, arrowhead: 0, arrowwidth: 1, arrowcolor: '#9CA3AF',
       standoff: l.p.r + 1, font: { size: 12, color: PALETTE.text }, borderpad: 1,
@@ -261,6 +264,12 @@
         window.MetaScope.go('/decks/' + encodeURIComponent(pt.customdata));
       }
     });
+    // A deck's name on the chart opens it too.
+    if (host.removeAllListeners) host.removeAllListeners('plotly_clickannotation');
+    host.on && host.on('plotly_clickannotation', (ev) => {
+      const l = placed[ev.index - corners.length];
+      if (l) window.MetaScope.go('/decks/' + encodeURIComponent(l.p.s.archetype));
+    });
   }
 
   // Label positions depend on the width, so redraw when it changes.
@@ -270,7 +279,7 @@
     _scatterResize = setTimeout(() => {
       Object.keys(_scatter).forEach(id => {
         const el = document.getElementById(id), r = _scatter[id];
-        if (el && r && el.clientWidth && el.clientWidth !== r.width) scatter(id, r.stats, r.opts);
+        if (el && r && el.clientWidth && (el.clientWidth !== r.width || (!r.opts.fullscreen && Math.abs(el.clientHeight - r.height) > 8))) scatter(id, r.stats, r.opts);
       });
     }, 160);
   }, { passive: true });
@@ -285,7 +294,7 @@
   const MX_RATE = 10, MX_BAND = 20;
   // From this width the grid is the field board: the field list and the matrix
   // in one table. Under it the grid is the matrix alone.
-  const MX_WIDE = window.matchMedia('(min-width: 1100px)');
+  const MX_WIDE = window.matchMedia('(min-width: 1024px)');
   let _mxRow = null;       // deck whose line is open under its row, kept across repaints
   let _mxData = null, _mxId = '';
 
@@ -333,6 +342,7 @@
     if (a.card_image_url) {
       el = mxEl('img', 'arch-thumb ' + cls);
       el.alt = '';
+      el.width = 245; el.height = 342;   // the card's shape; the CSS sizes it
       el.loading = 'lazy';
       el.onload = () => el.classList.add('loaded');
       el.onerror = () => el.classList.add('loaded');
@@ -504,13 +514,19 @@
       wrap.dataset.name = a.name;
       wrap.title = label(a);
       if (board) {
-        const b = mxEl('button', 'mx-colbtn');
+        // The picture and the name open the deck; the mark under them sorts.
+        const go = mxEl('a', 'mx-collink');
+        go.href = MetaScope.deck.url(a.name);
+        go.appendChild(matrixThumb(a, 'matrix-col-thumb'));
+        go.appendChild(mxEl('span', 'mx-colname', label(a)));
+        const b = mxEl('button', 'mx-colbtn mx-colsort');
         b.type = 'button';
-        b.appendChild(matrixThumb(a, 'matrix-col-thumb'));
-        b.appendChild(mxEl('span', 'mx-colname', label(a)));
+        b.appendChild(mxEl('span', 'mx-sortmark', '\u25BE'));
+        b.lastChild.setAttribute('aria-hidden', 'true');
+        b.title = 'Sort by win rate against ' + label(a);
         b.setAttribute('aria-label', 'Sort decks by win rate against ' + label(a));
         b.addEventListener('click', () => sortBy(j));
-        wrap.appendChild(b);
+        wrap.append(go, b);
       } else {
         wrap.appendChild(matrixThumb(a, 'matrix-col-thumb'));
         wrap.appendChild(mxEl('span', 'matrix-col-text', label(a)));
@@ -543,19 +559,25 @@
       const head = mxEl('div', 'matrix-axis-label');
       head.setAttribute('role', 'rowheader');
       head.dataset.row = i;
-      const btn = mxEl('button', 'mx-rowbtn');
+      // The picture and the name open the deck; the arrow opens the row's own line.
+      const go = mxEl('a', 'mx-rowlink');
+      go.href = MetaScope.deck.url(a.name);
+      const btn = mxEl('button', 'mx-rowbtn mx-rowmore');
       btn.type = 'button';
       btn.title = 'Focus ' + label(a);
       btn.setAttribute('aria-pressed', 'false');
-      btn.appendChild(matrixThumb(a, 'mx-row-thumb'));
+      btn.setAttribute('aria-label', 'What ' + label(a) + ' beats and loses to');
+      btn.appendChild(mxEl('span', 'mx-rowmark', '\u25B8'));
+      btn.lastChild.setAttribute('aria-hidden', 'true');
+      go.appendChild(matrixThumb(a, 'mx-row-thumb'));
       const names = mxEl('span', 'mx-row-names');
       names.appendChild(mxEl('span', 'matrix-row-text', label(a)));
       if (pinned(a)) names.appendChild(mxEl('span', 'my-deck-tag', 'My deck'));
       const badge = matrixCatBadge(a.card_category);
       if (badge) names.appendChild(badge);
-      btn.appendChild(names);
+      go.appendChild(names);
       btn.addEventListener('click', () => setFocus(focused === i ? -1 : i, true));
-      head.appendChild(btn);
+      head.append(go, btn);
       r.appendChild(head);
 
       if (board) {
@@ -712,11 +734,13 @@
       });
       if (!calls.some(c => c[1].length)) text.append(NO_CALL);
       const open = mxEl('a', 'btn btn-ghost', 'Open deck');
-      open.href = '/decks/' + encodeURIComponent(a.name);
+      open.href = MetaScope.deck.url(a.name);
       const clear = mxEl('button', 'btn btn-ghost', 'Clear');
       clear.type = 'button';
       clear.addEventListener('click', () => clearFocus(i));
-      box.append(text, open, clear);
+      const acts = mxEl('span', 'mx-line-acts');
+      acts.innerHTML = MetaScope.deck.actions(a.name);
+      box.append(text, acts, open, clear);
       return box;
     }
 
@@ -727,7 +751,7 @@
       top.appendChild(mxEl('h3', null, label(a)));
       top.appendChild(mxEl('span', 'mx-focus-meta', facts(a)));
       const open = mxEl('a', 'btn btn-ghost', 'Open deck');
-      open.href = '/decks/' + encodeURIComponent(a.name);
+      open.href = MetaScope.deck.url(a.name);
       const clear = mxEl('button', 'btn btn-ghost', 'Clear focus');
       clear.type = 'button';
       clear.addEventListener('click', () => clearFocus(i));
@@ -835,7 +859,7 @@
       const foot = mxEl('div', 'mx-foot');
       const words = mxEl('div', 'mx-foot-words');
       words.appendChild(mxEl('p', 'mx-howto', 'Row deck’s win rate against the column deck. Colour starts at ' + MX_BAND +
-        ' games; dashed cells have under ' + ui.THIN_GAMES + '. Press a cell for its matches, a deck name for what it beats and loses to, a column to sort.'));
+        ' games; dashed cells have under ' + ui.THIN_GAMES + '. Press a cell for its matches, a deck name or picture to open the deck, the arrow beside a name for what it beats and loses to, the mark under a column to sort.'));
       // Said only once a tick is drawn: some scopes have no trend to mark.
       const tickWord = mxEl('span', 'mx-howtick', ' Share tick: the last 3 events.');
       tickWord.hidden = true;

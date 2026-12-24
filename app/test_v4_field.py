@@ -729,7 +729,9 @@ class WarmupTests(SyntheticDatabase):
 
     def test_snapshots_cover_four_divisions(self):
         analytics.warmup_cache()
-        self.assertEqual(self.one("SELECT COUNT(*) FROM dashboard_snapshots"), 16)
+        # The dashboard's sixteen; the saved deck answers have rows of their own.
+        self.assertEqual(self.one("SELECT COUNT(*) FROM dashboard_snapshots "
+                                  "WHERE cache_key NOT LIKE 'deck-light|%'"), 16)
 
     def _client(self):
         from . import app as web_app

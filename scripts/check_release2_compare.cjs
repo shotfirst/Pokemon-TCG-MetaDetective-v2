@@ -13,7 +13,7 @@ const check = (n, ok, v) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (v !== 
     return {
       cols: getComputedStyle(document.querySelector('.cmp-row')).gridTemplateColumns,
       pair: !!document.getElementById('compare-pair'),
-      pairH: document.querySelector('#compare-pair .seg-btn').getBoundingClientRect().height,
+      pairH: document.querySelector('#compare-pair').getBoundingClientRect().height /* design system: the track is the 44 px target, its buttons reach over the 2 px edge */,
       pills: [...document.querySelectorAll('.div-toggle-pill')].some(vis),
       help: (() => { const d = document.querySelector('details.compare-help'); const t = document.querySelector('.compare-m').getBoundingClientRect().bottom; return { open: d.open, below: d.getBoundingClientRect().top >= t - 1 }; })(),
       sw: document.documentElement.scrollWidth,
@@ -48,7 +48,7 @@ const check = (n, ok, v) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (v !== 
   const diffs = await d.$$eval('#compare-tbody td.diff-cell', e => e.slice(0, 25).map(x => x.textContent.trim()));
   const okSym = diffs.every(t => /^(▲ \+|▼ -|▶ )/.test(t));
   check('desktop Difference column symbols', okSym, diffs.slice(0, 4).join(' | '));
-  const sub = await d.$eval('.hero .page-sub', e => ({ t: e.textContent.trim().length, one: e.getBoundingClientRect().height < 30 }));
+  const sub = await d.$eval('#compare-card .cmp-sub', e => ({ t: e.textContent.trim().length, one: e.getBoundingClientRect().height < 30 }));
   check('desktop page-sub one line <= 90 chars', sub.t <= 90 && sub.one, JSON.stringify(sub));
   await d.click('th[data-sort="spread_pts"]');
   const vals = await d.$$eval('#compare-tbody td.diff-cell', e => e.map(x => parseFloat(x.textContent.replace(/[^\d.+-]/g, ''))));

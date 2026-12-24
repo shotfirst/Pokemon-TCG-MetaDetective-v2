@@ -120,7 +120,7 @@
   const NUM = /^([^\d]*)(\d[\d,]*)(\.\d+)?([^\d]*)$/;
   function countNode(node, before, after_) {
     const p = NUM.exec(before), q = NUM.exec(after_);
-    if (!p || !q || still() || p[4].trim() !== q[4].trim()) return;
+    if (!p || !q || still() || p[4].trim() !== q[4].trim() || /^\s*of\s/.test(after_)) return; // "of 128" is the size of the field, not a value on its way
     const v = m => parseFloat((m[2] + (m[3] || '')).replace(/,/g, '')) * (/[-\u2212]/.test(m[1]) ? -1 : 1);
     const a = v(p), b = v(q), dp = q[3] ? q[3].length - 1 : 0, comma = /,/.test(q[2] + p[2]), ms = T('data');
     // A number that changes sign says so at once.
@@ -231,26 +231,40 @@
 
   /* ---------- 2 Select ---------- */
   const GROUPS = '.seg-toggle, .division-tabs, .day-tabs', ON = ':scope > .seg-btn.is-active, :scope > .div-tab.active';
-  const ro = window.ResizeObserver && new ResizeObserver(l => l.forEach(x => thumb(x.target)));
-  function thumb(seg) {
-    let on = null;
-    try { on = seg.querySelector(ON); } catch (e) { return; }
-    if (ro && !seg._seen) { seg._seen = true; ro.observe(seg); }
-    if (!on) { seg.classList.remove('has-thumb', 'is-ready'); return; }
-    if (!on.offsetWidth) return;
-    const s = seg.style;
-    s.setProperty('--x', on.offsetLeft + 'px'); s.setProperty('--y', on.offsetTop + 'px');
-    s.setProperty('--w', on.offsetWidth + 'px'); s.setProperty('--h', on.offsetHeight + 'px');
-    if (!seg.classList.contains('has-thumb')) { seg.classList.add('has-thumb'); requestAnimationFrame(() => requestAnimationFrame(() => seg.classList.add('is-ready'))); }
+  const ro = window.ResizeObserver && new ResizeObserver(l => thumbs(l.map(x => x.target)));
+  // Every group is measured first and written after, so the page is laid out once.
+  // A group seen for the first time waits for the observer: it answers after the
+  // layout the page does anyway, and before that frame is painted.
+  function thumbs(segs) {
+    const todo = [];
+    segs.forEach(seg => {
+      if (ro && !seg._seen) { seg._seen = true; ro.observe(seg); return; }
+      let on = null;
+      try { on = seg.querySelector(ON); } catch (e) { return; }
+      if (!on) todo.push([seg]);
+      else if (on.offsetWidth) todo.push([seg, on.offsetLeft, on.offsetTop, on.offsetWidth, on.offsetHeight]);
+    });
+    todo.forEach(([seg, x, y, w, h]) => {
+      if (w == null) { seg.classList.remove('has-thumb', 'is-ready'); return; }
+      const s = seg.style;
+      s.setProperty('--x', x + 'px'); s.setProperty('--y', y + 'px');
+      s.setProperty('--w', w + 'px'); s.setProperty('--h', h + 'px');
+      if (!seg.classList.contains('has-thumb')) { seg.classList.add('has-thumb'); requestAnimationFrame(() => requestAnimationFrame(() => seg.classList.add('is-ready'))); }
+    });
   }
-  const look = n => { if (n.nodeType !== 1) return; if (n.matches(GROUPS)) thumb(n); if (n.firstElementChild) n.querySelectorAll(GROUPS).forEach(thumb); };
+  const thumb = seg => thumbs([seg]);
+  const groupsIn = n => n.nodeType !== 1 ? [] : (n.matches(GROUPS) ? [n] : []).concat(n.firstElementChild ? Array.from(n.querySelectorAll(GROUPS)) : []);
   const watch = () => {
-    look(document.body);
-    new MutationObserver(l => l.forEach(m => {
-      if (m.type === 'childList') { m.addedNodes.forEach(look); return; }
-      const c = m.target.classList;
-      if (c.contains('seg-btn') || c.contains('div-tab')) { const p = m.target.closest(GROUPS); if (p) thumb(p); }
-    })).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
+    thumbs(groupsIn(document.body));
+    new MutationObserver(l => {
+      const hit = new Set();
+      l.forEach(m => {
+        if (m.type === 'childList') { m.addedNodes.forEach(n => groupsIn(n).forEach(g => hit.add(g))); return; }
+        const c = m.target.classList;
+        if (c.contains('seg-btn') || c.contains('div-tab')) { const p = m.target.closest(GROUPS); if (p) hit.add(p); }
+      });
+      if (hit.size) thumbs(Array.from(hit));
+    }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
   };
   if (window.MutationObserver && document.body) watch();
 
@@ -261,7 +275,7 @@
     if (!el) { done(); return; }
     if (el._leave) return;
     if (still()) { done(); return; }
-    const card = el.querySelector(':scope > .modal-panel, :scope > .qr-modal-card'), veil = /backdrop/.test(el.className) || opts.dir === 'fade', dir = opts.dir || (!wide() ? 'down' : card ? 'pop' : 'right');
+    const card = el.querySelector(':scope > .modal-panel, :scope > .qr-modal-card'), veil = /backdrop/.test(el.className) || opts.dir === 'fade', dir = opts.dir || (!wide() ? 'down' : card || el.matches('.sheet--dialog, .card-view') ? 'pop' : 'right');
     const ms = Math.round(T('base') * .8), box = card || el, dy = opts.from || el._dragged || 0;
     const to = veil ? { opacity: 0 } : dir === 'down' ? { transform: 'translateY(100%)' }
       : dir === 'pop' ? { opacity: 0, transform: 'scale(.98)' } : { transform: 'translateX(100%)' };
@@ -365,10 +379,21 @@
   }
   function refuse(el) { if (el && el.animate && !still()) el.animate([0, -4, 4, -3, 0].map(x => ({ transform: 'translateX(' + x + 'px)' })), { duration: 160, easing: 'linear' }); }
 
+  /* ---------- A list that fills its card (.ds-fill--rows, system.css): rows that do not fit are out of reach too ---------- */
+  function fit(host) {
+    const rows = host ? [...host.children] : []; if (!rows.length) return;
+    const x = rows[0].offsetLeft;
+    rows.forEach(r => { const out = r.offsetLeft > x + 4; if (r.inert !== out) r.inert = out; });
+  }
+  document.addEventListener('DOMContentLoaded', () => {
+    if (!window.ResizeObserver) return;
+    document.querySelectorAll('.ds-fill--rows').forEach(h => { new ResizeObserver(() => fit(h)).observe(h); new MutationObserver(() => fit(h)).observe(h, { childList: true }); });
+  });
+
   /* iOS Safari only shows :active when somebody listens for touches. */
   document.addEventListener('touchstart', () => {}, { passive: true });
   try { if (!sessionStorage.getItem('mdHello')) { sessionStorage.setItem('mdHello', '1'); root.classList.add('is-first'); } } catch (e) { /* ignore */ }
 
   MS.go = go;
-  MS.motion = { swap, fold, show, size, number, bars, flip, land, say, unsay, tint, refuse, count, wrap, leave, stay, grow, drag, thumb, going, still };
+  MS.motion = { swap, fold, show, size, number, bars, flip, land, say, unsay, tint, refuse, count, wrap, leave, stay, grow, drag, thumb, going, still, fit };
 })();

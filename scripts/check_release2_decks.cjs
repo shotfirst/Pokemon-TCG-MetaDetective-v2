@@ -54,7 +54,8 @@ const check = (n, ok, v) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (v !== 
   });
   // v4: the detail also holds Into field and Versions.
   // Loop 3 package Q: below them, the tick that picks a deck for side by side.
-  check('detail row 96 to 112 px above the tick', open !== null && open.rest >= 95.5 && open.rest <= 112, open && open.rest);
+  // Loop 4: one more line of 44 px, Copy list and Best 5 lists.
+  check('detail row 140 to 156 px above the tick', open !== null && open.rest >= 139.5 && open.rest <= 156, open && open.rest);
   check('the tick is a 44 px target', open !== null && open.tick >= 44, open && open.tick);
   await m.click('tr.deck-row:nth-of-type(3) .row-expand').catch(() => {});
   const openCount = await m.$$eval('.row-expand[aria-expanded="true"]', e => e.length);
@@ -71,6 +72,9 @@ const check = (n, ok, v) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (v !== 
   await m.click('[data-chip="under2"]');
   const u2 = await m.$$eval('tr.deck-row[data-archetype] .deck-sub', e => e.map(x => parseFloat(x.textContent)));
   check('Under 2% chip: every row under 2', u2.every(v => v < 2), u2.length + ' rows');
+  const shown = await m.evaluate(() => MetaScope.decksList.state.stats.filter(r => r.usage_share < 2 && r.cut_slots >= 3 && r.cut_events >= 2).length);
+  const chipName = await m.$eval('[data-chip="under2"]', e => e.offsetParent ? e.textContent.trim() : 'hidden');
+  check('the chip keeps its name and its rule', u2.length === shown && /^Under 2% share/.test(chipName), chipName + ', rule gives ' + shown);
   // v4: phone sort covers hidden columns, state sits in the address
   await m.click('[data-chip="all"]');
   await m.selectOption('#decks-sort', 'day2_conversion');
@@ -79,6 +83,13 @@ const check = (n, ok, v) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (v !== 
   check('phone head names the sorted value', (await m.$eval('#decks-table .th-lead', e => e.textContent)) === 'Day 2');
   check('sort kept in the address', /sort=day2_conversion/.test(m.url()), m.url());
   check('Unknown is never a ranked row', await m.$$eval('tr.deck-row[data-archetype="Unknown"]', e => e.length === 0));
+  // Every fold of a deck page open: the page stays as wide as the phone.
+  const ph = await (await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })).newPage();
+  await ph.goto(base + '/decks/Slowking', { waitUntil: 'networkidle' });
+  await ph.$$eval('main details', d => d.forEach(e => { e.open = true; }));
+  await ph.waitForTimeout(1200);
+  const wide = await ph.evaluate(() => Math.max(innerWidth, document.documentElement.scrollWidth));
+  check('open folds do not widen the deck page', wide === 390, wide);
   // desktop
   const dsk = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
   await dsk.goto(base + '/decks', { waitUntil: 'networkidle' });

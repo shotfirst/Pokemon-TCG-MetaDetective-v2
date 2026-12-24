@@ -6,35 +6,42 @@
 {% import '_skeleton.html' as sk %}
 {# No such player: the grey shapes would only be taken away again. #}
 <div class="player-page{% if not known.name %} is-failed{% endif %}" id="player-page">
-<div class="player-head">
-<section class="hero">
-  <a class="back-link" href="/players">← All players</a>
-  <div class="player-follow-slot" id="player-follow-slot"></div>
-  <div class="player-hero-identity">
-    <div class="player-cover-frame" id="player-cover-frame"{% if not known.name %} hidden{% endif %}>
-      <img class="player-cover-card img-loading" id="player-cover-img" alt="" />
-    </div>
-    <div>
-      <h1 class="page-title" id="player-name">{{ known.name or 'Player' }}</h1>
-      <p class="page-sub" id="player-meta"><span class="skeleton sk-line"></span></p>
-    </div>
+<a class="back-link" href="/players">← All players</a>
+<div class="player-head ds-grid ds-ent">
+<section class="card ds-ent-id" aria-labelledby="player-name">
+  <div class="player-cover-frame" id="player-cover-frame"{% if not known.name %} hidden{% endif %}>
+    <img class="player-cover-card img-loading" id="player-cover-img" width="245" height="342" fetchpriority="high" alt="" />
   </div>
-  <div class="player-jumps">
-    <button type="button" class="player-jump" data-jump="rounds-card">Rounds</button>
-    <button type="button" class="player-jump" data-jump="decklist-card" id="jump-decklist"{% if not known.cards %} hidden{% endif %}>Decklist</button>
+  <div class="ds-ent-text">
+    <h1 class="page-title ds-h1" id="player-name">{{ known.name or 'Player' }}</h1>
+    <p class="page-sub" id="player-meta"><span class="skeleton sk-line"></span></p>
+  </div>
+  {# Follow, the place above, the two jumps (phones and tablets), the place below. #}
+  <nav class="ds-ent-nav player-beside" id="player-beside" aria-label="This page, and the places either side in this event">
+    <div class="player-follow-slot" id="player-follow-slot"></div>
+    <div class="player-jumps">
+      <button type="button" class="btn player-jump" data-jump="rounds-card">Rounds</button>
+      <button type="button" class="btn player-jump" data-jump="decklist-card" id="jump-decklist"{% if not known.cards %} hidden{% endif %}>Decklist</button>
+    </div>
+  </nav>
+</section>
+<section class="card ds-ent-say" aria-label="Result at this event">
+  <div class="ds-verdict" id="player-stat-grid">
+    <div class="ds-stat ds-lead"><span class="skeleton sk-stat"></span></div>
+    <div class="ds-quietstats"><div class="ds-stat"><span class="skeleton sk-line"></span></div><div class="ds-stat"><span class="skeleton sk-line"></span></div></div>
   </div>
 </section>
-<section class="grid-3 stat-grid" id="player-stat-grid">{% for _ in range(3) %}<div class="stat-card"><span class="skeleton sk-stat"></span></div>{% endfor %}</section>
 </div>
-<nav class="player-beside" id="player-beside" aria-label="The places either side in this event"></nav>
 <div id="player-state"></div>
 
+{# Three shapes on a wide screen, set again by playerDetail.load():
+   a long day (run across, then rounds 7 and list 5), a short day (run, rounds and core 7, list 5 beside all three),
+   no list (run 7 and the reason 5, then the rounds across). #}
+<div class="player-columns ds-grid{% if not known.cards %} is-bare{% elif (known.rounds or 0) < 12 %} is-short{% endif %}" id="player-columns">
 <section class="card" id="run-card" aria-label="Results round by round">
   <div id="run-strip">{{ sk.rows(1, 'sk-strip' if (known.rounds or 0) > 9 else 'sk-strip sk-strip--one') }}</div>
 </section>
-
-<div class="player-columns">
-<section class="card" id="rounds-card">
+<section class="card ds-c7" id="rounds-card">
   <div class="card-head">
     <h2>Round-by-Round Results</h2>
   </div>
@@ -54,27 +61,30 @@
   </div>
 </section>
 
-<section class="card{% if not known.cards %} is-empty{% endif %}" id="decklist-card">
-  <div class="card-head between">
+{# Holds the core line and "Same 60" on a short day; empty and away otherwise. #}
+<section class="card" id="core-card" aria-label="Against the core list"></section>
+
+<section class="card ds-c5{% if not known.cards %} is-empty{% endif %}" id="decklist-card">
+  <div class="card-head">
     <div class="decklist-head-controls">
       <h2>Decklist</h2>
       <div class="seg-toggle" id="decklist-view-toggle">
-        <button class="seg-btn is-active" data-mode="list">☰ List</button>
-        <button class="seg-btn" data-mode="gallery">⊞ Gallery</button>
+        <button class="seg-btn is-active" data-mode="list">List</button>
+        <button class="seg-btn" data-mode="gallery">Gallery</button>
       </div>
     </div>
-    <div class="decklist-head-actions">
-      <button class="btn btn-sm btn-ghost" id="copy-decklist-btn" type="button">Copy list</button>
-      <button class="btn btn-sm btn-ghost" id="download-gallery-btn" type="button">Save image</button>
+    <div class="decklist-head-actions ds-actions">
+      <button class="btn btn-primary" id="copy-decklist-btn" type="button">Copy list</button>
+      <button class="btn" id="download-gallery-btn" type="button">Save image</button>
     </div>
   </div>
   <div id="player-same"></div>
   <div id="player-decklist">{{ sk.rows(12, 'sk-list') if known.cards else '&nbsp;'|safe }}</div>
 </section>
 
-<section class="card" id="also-card" aria-labelledby="also-h" hidden>
-  <h2 id="also-h">Same name, other events</h2>
-  <p class="also-note">Same name and country. It may not be the same person.</p>
+<section class="card ds-c12" id="also-card" aria-labelledby="also-h" hidden>
+  <div class="also-head"><h2 id="also-h">Same name, other events</h2>
+  <p class="also-note">Same name and country. It may not be the same person.</p></div>
   <ul class="also-list" id="also-list"></ul>
   <button type="button" class="btn btn-ghost btn-block" id="also-more" hidden></button>
 </section>
