@@ -47,7 +47,7 @@
       // The best lists do not wait for the event list: they go with the stored events.
       var best = json(S.getItem('mdBest:v1')), num = /^\d+$/, size = 5, ev = '';
       [String(best.size), q.get('best_size')].forEach(function (n) { if (/^[358]$/.test(n)) size = n; });
-      [String(best.event || ''), q.get('t') || q.get('best_event') || ''].forEach(function (n) { if (num.test(n) && Number(n)) ev = Number(n); });
+      [String(best.event || ''), q.get('best_event') || q.get('t') || ''].forEach(function (n) { if (num.test(n) && Number(n)) ev = Number(n); });
       ask(name + '/best?division=' + (div === 'all' ? 'masters' : div) + '&size=' + size + (ev ? '&t=' + ev : ''), stored);
       scoped(name + '/neighbors' + by);
     }

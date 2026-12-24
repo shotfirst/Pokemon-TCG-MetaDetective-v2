@@ -19,7 +19,7 @@ const get = async url => (await (await fetch(base + url)).json()).data;
     if (size) await page.addInitScript(s => document.addEventListener('DOMContentLoaded', () => { document.documentElement.style.fontSize = s; }), size);
     await page.goto(base + '/decks/' + encodeURIComponent(deck) + '?division=' + division, { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('#consensus-list .core-grid', { timeout: 60000 });
-    await page.waitForSelector('#best-side .best-actions', { timeout: 60000 });
+    await page.waitForSelector('#ref-lists [data-copy]', { timeout: 60000 }); // the picked list is a card with its own Copy
     await page.waitForTimeout(700);
     return page;
   };
@@ -82,7 +82,7 @@ const get = async url => (await (await fetch(base + url)).json()).data;
   check('a message does not jump over an opening sheet', toast.moved < 12 && toast.left === 0, toast);
   check('phone: three columns of core cards at 100%', await page.evaluate(() => getComputedStyle(document.querySelector('.core-grid')).gridTemplateColumns.split(' ').length) === 3);
   // Rounds of a list stay on this page.
-  await page.evaluate(() => document.querySelector('#best-side [data-rounds]').click());
+  await page.evaluate(() => document.querySelector('#ref-lists [data-rounds]').click());
   await page.waitForSelector('#best-rounds-sheet.is-open');
   const rounds = await page.evaluate(() => ({ at: location.pathname, n: document.querySelectorAll('#best-rounds-sheet .best-round').length, to: document.getElementById('best-rounds-player').getAttribute('href') }));
   check('phone: Rounds opens over the deck and leads on to the player', rounds.at === '/decks/Slowking' && rounds.n > 3 && /^\/players\/\d+$/.test(rounds.to), rounds);

@@ -3,7 +3,7 @@
    Motion is transform and opacity only, 120 to 400 ms, ease out. Reduce motion: still pictures. */
 
 /* ---------- deck colour: --deck is "r g b", set by data-art-tint or MetaScope.art.tint() ---------- */
-:root { --deck: 100 116 139; --art-step: 45ms; }
+:root { --deck: 100 116 139; --art-step: 40ms; }
 
 /* ---------- card: <span class="art-card"><img></span> ---------- */
 .art-card { --glow: rgb(var(--deck)); position: relative; display: block; flex: 0 0 auto; width: var(--art-w, 72px); aspect-ratio: 245 / 342; border-radius: var(--r-art); background: rgb(var(--deck) / .28); box-shadow: var(--el-1); isolation: isolate;
@@ -42,7 +42,8 @@
 .art-card[data-art-stack="4"] { --stk: 4; box-shadow: 2px 2px 0 -0.5px var(--card), 2px 2px 0 0 var(--line-2), 4px 4px 0 -0.5px var(--card), 4px 4px 0 0 var(--line-2), 6px 6px 0 -0.5px var(--card), 6px 6px 0 0 var(--line-2), var(--el-1); } /* ds-ok: the edges of the cards under it */
 
 /* ---------- deal in: children of .art-deal arrive one after the other (set --i; art.js does) ---------- */
-.art-deal > * { animation: art-deal 320ms var(--e-out) backwards; animation-delay: calc(var(--i, 0) * var(--art-step)); }
+/* The whole deal is over inside 800 ms: 320 for a card, and the eleventh and later cards come with the eleventh (10 steps of 40 = 400). */
+.art-deal > * { animation: art-deal 320ms var(--e-out) backwards; animation-delay: min(calc(var(--i, 0) * var(--art-step)), 400ms); }
 @keyframes art-deal { from { opacity: 0; transform: translate3d(0, 14px, 0) rotate(-4deg) scale(.94); } }
 
 /* ---------- fan: .art-fan > .art-card (art.js sets --art-rot, --art-y) ---------- */

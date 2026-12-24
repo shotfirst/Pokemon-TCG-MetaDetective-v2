@@ -6,7 +6,7 @@ import math
 import json as _json
 import logging as _logging
 import sqlite3 as _sqlite3
-from collections import defaultdict
+from collections import Counter, defaultdict
 from typing import Optional
 import random as _random
 import time as _time
@@ -3546,6 +3546,38 @@ def player_headline_cards(player_ids: list[int]) -> dict[int, dict | None]:
     }
 
 
+def player_own_cards(player_ids: list[int]) -> dict[int, dict | None]:
+    """The Pokemon that sets each list apart: the one the fewest of these lists run.
+
+    None when a list runs nothing that at least half of the others leave out."""
+    unique_ids = list(dict.fromkeys(player_ids))
+    if len(unique_ids) < 2:
+        return {}
+    lists: dict[int, dict[str, dict]] = {}
+    with db.db_cursor() as cur:
+        for start in range(0, len(unique_ids), 500):  # a database limits how many names one question may hold
+            some = unique_ids[start:start + 500]
+            cur.execute(
+                "SELECT player_id, card_name, set_code, card_number FROM decklists "
+                f"WHERE player_id IN ({','.join('?' * len(some))}) AND card_type = 'Pokemon'",
+                tuple(some),
+            )
+            for row in cur.fetchall():
+                name = (row["card_name"] or "").strip()
+                if name and row["set_code"] and row["card_number"]:
+                    lists.setdefault(int(row["player_id"]), {}).setdefault(name, {
+                        "card_name": name,
+                        "card_set": str(row["set_code"]).strip(),
+                        "card_number": str(row["card_number"]).strip(),
+                    })
+    runs = Counter(name for cards in lists.values() for name in cards)
+    out: dict[int, dict | None] = {}
+    for player_id, cards in lists.items():
+        name = min(cards, key=lambda n: (runs[n], n.casefold()))
+        out[player_id] = cards[name] if runs[name] * 2 < len(lists) else None
+    return out
+
+
 def _players_for_archetype_uncached(archetype: str,
                           division: Optional[str] = None,
                           tournament_ids: Optional[list[int]] = None) -> list[dict]:
@@ -3590,6 +3622,13 @@ def _players_for_archetype_uncached(archetype: str,
     ):
         player["card_hint"] = hint
         player["card_image_url"] = url
+    # The picture of a row in "Every list": what this list runs and most others do not.
+    own = player_own_cards([player["id"] for player in players])
+    own_urls = _card_image.resolve_hints_parallel(
+        [own.get(player["id"]) for player in players], cache_only=True)
+    for player, url in zip(players, own_urls):
+        player["own_card"] = own.get(player["id"])
+        player["own_card_image_url"] = url
     return players
 
 
@@ -3891,11 +3930,28 @@ def _partial_event_ids_uncached(_name, _division, ids):
                 "WHERE p.tournament_id = ? LIMIT 1", (tid,))
             if cur.fetchone() is None:
                 out.add(tid)
+        # Day 2 on file but no final yet: the last round of a finished division is one match.
+        # Asked of an event of the last days only; an old one whose final was never scraped stays as it is.
+        since = (_datetime.date.today() - _datetime.timedelta(days=_FINAL_DUE_DAYS)).isoformat()
+        cur.execute(f"SELECT id FROM tournaments WHERE id IN ({marks}) AND date >= ?", (*ids, since))
+        for tid in [r["id"] for r in cur.fetchall() if r["id"] not in out]:
+            cur.execute(
+                "SELECT p.division AS div, r.round_number AS rnd, COUNT(*) AS n FROM rounds r "
+                "JOIN players p ON p.id = r.player1_id WHERE r.tournament_id = ? "
+                "GROUP BY p.division, r.round_number", (tid,))
+            last: dict = {}
+            for r in cur.fetchall():
+                last[r["div"]] = max(last.get(r["div"], (0, 0)), (r["rnd"], r["n"]))
+            if any(n > 1 for _, n in last.values()):
+                out.add(tid)
     return out
 
 
+_FINAL_DUE_DAYS = 7
+
+
 def partial_event_ids(tournament_ids) -> set[int]:
-    """Events with no Day 2 player and no decklist: standings stop mid event."""
+    """Events whose standings stop mid event: no Day 2 player and no decklist, or no final yet."""
     ids = sorted(set(tournament_ids))
     return _cached_deck_call("partial_event_ids", _partial_event_ids_uncached,
                              None, None, ids) if ids else set()

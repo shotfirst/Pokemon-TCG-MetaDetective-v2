@@ -45,12 +45,18 @@
       }, 250);
     },
     _img(hint, url) { return hint && hint.card_name ? '<img class="arch-thumb arch-thumb-ph" width="245" height="342" alt="" loading="lazy"' + MS.utils.cardImageAttrs(hint, url || null) + '>' : ''; },
-    // One row: art, the player, one Label line, the place as the one number. The row opens the list.
+    // One row: the card that sets the list apart with the place on it, the player, one Label line. The row opens the list.
     _row(o) {
       return '<li><button class="item row-m lv-row" type="button" data-does="over" aria-haspopup="dialog" data-player-id="' + esc(o.id) + '" data-object="list:' + esc(o.id) + '" aria-label="' + esc(o.say) + '">' +
-        '<span class="item-media art">' + o.art + '</span>' +
+        '<span class="item-media art">' + o.art + MS.ui.rowPlace(esc(o.place)) + '</span>' +
         '<span class="item-content"><span class="item-title">' + esc(o.name) + '</span><span class="item-desc">' + esc(o.line) + '</span></span>' +
-        '<span class="item-actions"><span class="row-num">' + esc(o.place) + '</span><i class="row-chev row-chev--go" aria-hidden="true"></i></span></button></li>';
+        '<span class="item-actions"><i class="row-chev row-chev--go" aria-hidden="true"></i></span></button></li>';
+    },
+    // The picture of a list: the card that sets it apart (own_card from the server, or the first card one of the eight adds), else its headline card.
+    _own(p) {
+      const f = (MS.deckDetail._featuredById || {})[String(p.id)], a = f && ((f.diff || {}).added || [])[0];
+      if (p.own_card) return this._img(p.own_card, p.own_card_image_url);
+      return a ? this._img({ card_name: a.card_name, card_set: a.set_code, card_number: a.card_number }) : this._img(p.card_hint, p.card_image_url);
     },
     _after(host) { MS.utils.fadeInImages(host); },
     // The lists that differ: what each one adds stands in its line, and its picture is the card it adds.
@@ -115,7 +121,7 @@
       }
       const rec = p => (p.record_wins == null ? '' : ', ' + p.record_wins + '-' + p.record_losses + (Number(p.record_ties) ? '-' + p.record_ties : ''));
       host.innerHTML = '<ul class="item-group rows rows--m lv-rows">' + rows.slice(0, shown).map(p => this._row({
-        id: p.id, name: p.name || 'Unknown player', place: p.final_standing ? '#' + p.final_standing : '', art: this._img(p.card_hint, p.card_image_url),
+        id: p.id, name: p.name || 'Unknown player', place: p.final_standing ? '#' + p.final_standing : '', art: this._own(p),
         line: cap(p.division) + ', ' + dd._shortEvent(p.tournament_name) + rec(p),
         say: (p.name || 'Unknown player') + ', ' + (p.final_standing ? 'place ' + p.final_standing + ', ' : '') + cap(p.division) + ', ' + dd._shortEvent(p.tournament_name) + '. Open the list',
       })).join('') + '</ul>' +

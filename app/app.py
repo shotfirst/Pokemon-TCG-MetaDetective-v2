@@ -74,7 +74,26 @@ def inject_static_version():
         return js_parts.for_page(Path(app.static_folder) / "js", _STATIC_VERSION, endpoint)
     return {"static_v": _STATIC_VERSION, "main_js": main_js, "one_css": _one_css, "offline_on": offline.on(),
             "page_art": lambda: deck_art.for_page(request.endpoint if request else None),
-            "card_faces": card_faces.SCRIPT, "face_style": card_faces.style}
+            "card_faces": card_faces.SCRIPT, "face_style": card_faces.style, "top_decks": _top_decks}
+
+
+_TOP_DECKS: dict = {"at": 0.0, "names": {}}
+
+
+def _top_decks() -> dict:
+    """{division: the most played deck}: whose art a page without a deck of its own wears (Settings, a wrong address, Compare).
+    Kept five minutes; a failed read leaves the name out and the head keeps the world's colour."""
+    import time
+    if time.time() - _TOP_DECKS["at"] > 300:
+        names = {}
+        for division in ("masters", "seniors", "juniors"):
+            try:
+                rows = analytics.archetype_stats(division=division, merge_families=True)
+                names[division] = next((r["archetype"] for r in rows if not r.get("is_unknown")), "")
+            except Exception:  # noqa: BLE001  the page works without the picture
+                names[division] = ""
+        _TOP_DECKS.update(at=time.time(), names=names)
+    return _TOP_DECKS["names"]
 
 
 _SHEET = re.compile(r'<link rel="stylesheet" href="/static/css/((?:pages/)?[\w-]+)\.css\?v=(\w+)" />')
@@ -265,6 +284,25 @@ def decks_index():
     return render_template("decks_list.html", page="decks", supports_day=False)
 
 
+# From about this many players on a deck has a matchup that is clear, so its page keeps the
+# room of "Beats, Loses to" from the first frame. Only the room: the numbers decide what stands there.
+_CALLS_FROM = 75
+
+
+def _has_calls(archetype: str) -> bool:
+    if archetype == "Unknown":
+        return False
+    try:
+        names = analytics._archetypes_for_label(archetype)
+        with db.db_cursor() as cur:
+            cur.execute(f"SELECT 1 AS one FROM players WHERE deck_archetype IN ({','.join('?' * len(names))}) "
+                        "LIMIT 1 OFFSET ?", (*names, _CALLS_FROM - 1))
+            return cur.fetchone() is not None
+    except Exception:  # noqa: BLE001  the page stands without the kept room
+        app.logger.exception("deck size check failed")
+        return False
+
+
 @app.route("/decks/<path:archetype>")
 def deck_detail(archetype: str):
     try:
@@ -301,7 +339,8 @@ def deck_detail(archetype: str):
     except Exception:  # noqa: BLE001  the page loads the picture itself, as before
         app.logger.exception("deck scene picture failed")
     return render_template("deck_detail.html", page="decks", archetype=archetype, has_versions=versions,
-                           display_name=shown, supports_day=False, scene_art=scene_art)
+                           display_name=shown, supports_day=False, scene_art=scene_art,
+                           has_calls=_has_calls(archetype))
 
 
 @app.route("/players")
@@ -974,6 +1013,21 @@ def api_player_events(player_id: int):
     return api_response(found)
 
 
+def _player_pictures(rows: list[dict]) -> None:
+    """One picture per deck name: a player shows the card of their deck, as every
+    other row of that deck does. Only a list without a known deck shows its own card."""
+    named = [r for r in rows if not analytics._is_unknown(r.get("deck_archetype"))]
+    try:
+        analytics._fill_card_fields(named, "deck_archetype", None, None)
+    except Exception:  # a picture is an extra: the rows stand without it
+        app.logger.exception("players: card fields")
+    own = [r for r in rows if not r.get("card_hint")]
+    hints = analytics.player_headline_cards([r["id"] for r in own]) if own else {}
+    urls = card_image.resolve_hints_parallel([hints.get(r["id"]) for r in own], cache_only=True) if own else []
+    for r, url in zip(own, urls):
+        r["card_hint"], r["card_image_url"] = hints.get(r["id"]), url
+
+
 def _players_grouped():
     """/api/players?group=1: the same filters as the list, one entry per name."""
     div = _division()
@@ -1002,12 +1056,7 @@ def _players_grouped():
         args.append(country)
     groups = page_answers.grouped_players(sql, args)
     rows = [row for group in groups for row in group["rows"]]
-    hints = analytics.player_headline_cards([row["id"] for row in rows])
-    urls = card_image.resolve_hints_parallel(
-        [hints.get(row["id"]) for row in rows], cache_only=True)
-    for row, url in zip(rows, urls):
-        row["card_hint"] = hints.get(row["id"])
-        row["card_image_url"] = url
+    _player_pictures(rows)
     return api_response(groups)
 
 
@@ -1140,15 +1189,9 @@ def api_players():
     with db.db_cursor() as cur:
         cur.execute(sql, args)
         rows = [dict(r) for r in cur.fetchall()]
-    player_hints = analytics.player_headline_cards([row["id"] for row in rows])
-    player_urls = card_image.resolve_hints_parallel(
-        [player_hints.get(row["id"]) for row in rows],
-        cache_only=True,
-    )
+    _player_pictures(rows)
     partial = analytics.partial_event_ids(row["tournament_id"] for row in rows)
-    for row, hint, url in zip(rows, [player_hints.get(row["id"]) for row in rows], player_urls):
-        row["card_hint"] = hint
-        row["card_image_url"] = url
+    for row in rows:
         if row["tournament_id"] in partial:
             row["partial"] = True
     return api_response(rows)
@@ -1249,15 +1292,16 @@ def api_player_detail(player_id: int):
             1 if r["round_number"] <= day1_last else 2)
 
     decklist = analytics.player_decklist(player_id)
-    player_hint = analytics.player_headline_card(player_id, decklist)
+    face = {"id": player_id, "deck_archetype": player.get("deck_archetype")}
+    _player_pictures([face])
     return api_response({
         "player": player,
         "rounds": rounds,
         # Last round of Day 1 at this event, in this division.
         "day1_rounds": day1_last,
         "decklist": decklist,
-        "card_hint": player_hint,
-        "card_image_url": card_image.resolve_hint(player_hint, cache_only=True),
+        "card_hint": face.get("card_hint"),
+        "card_image_url": face.get("card_image_url"),
     })
 
 

@@ -78,9 +78,9 @@ const check = (n, ok, v) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (ok || 
     } });
     await o.p.click('#division-bar [data-division="juniors"]');
     await o.p.waitForTimeout(1500);
-    const now = await o.p.evaluate(() => document.querySelector('#decks-table tbody').innerText);
+    const now = await o.p.evaluate(() => document.querySelector('#decks-table').innerText);
     await o.p.waitForTimeout(3500);
-    const later = await o.p.evaluate(() => document.querySelector('#decks-table tbody').innerText);
+    const later = await o.p.evaluate(() => document.querySelector('#decks-table').innerText);
     check('another division drops the first call', stopped === 1 && /\d%/.test(now) && now === later, { stopped, same: now === later });
     await o.end();
   }

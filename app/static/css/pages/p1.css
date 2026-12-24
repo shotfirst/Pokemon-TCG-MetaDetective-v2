@@ -20,7 +20,7 @@
 .p1-head > .t-heading { margin: 0; min-width: 0; }
 .p1-head > .btn { flex: none; }
 #ref-matchups > .p1-seg + #signals-body { margin-top: var(--gap-head); }
-#signals-body { display: block; }
+#signals-body { display: block; padding-bottom: var(--s-1); }   /* the raised edge of its last button */
 .p1-col { display: flex; flex-direction: column; min-width: 0; }
 .p1-none { margin: 0; }
 
@@ -47,7 +47,7 @@
 
 /* Full views: the page steps aside, the view stands alone under the shell. */
 #main[data-p1-view] > :not(.p1-view):not(.sheet):not(.sheet-backdrop):not(script):not(link) { display: none !important; }
-.p1-view { display: grid; grid-template-columns: minmax(0, 1fr); row-gap: var(--gap-head); padding-top: var(--s-2); }
+.p1-view { display: grid; grid-template-columns: minmax(0, 1fr); row-gap: var(--gap-head); padding-top: 0; }   /* the bar stands where it stands on every sub view */
 .p1-view[hidden] { display: none; }
 .p1-view-bar { display: flex; }
 .p1-tools { display: grid; grid-template-columns: minmax(0, 1fr); row-gap: var(--s-3); }
@@ -68,7 +68,6 @@
 /* ---------- Wide: 12 columns, filled by pairs with one top and one bottom edge ---------- */
 @media (min-width: 1024px) {
   .p1-wide { display: block !important; } ul.p1-wide, li.p1-wide { display: list-item !important; } dl.p1-wide { display: grid !important; } dl.p1-wide[hidden] { display: none !important; }
-  .p1-level { align-items: stretch; }
 
   /* 4 Four tiles in one row: what it beats at the left, what beats it at the right. */
   .p1-pairs { grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: var(--gutter); }
@@ -76,15 +75,17 @@
 
   /* The head's foot: whose list, then Copy (360 at most) and the three tiles in one line. From 1280 the three facts stand beside it (5 + 7). */
   .ref-head > .ref-facts3 { max-width: 588px; }
-  .ref-head > .ref-actions { max-width: 792px; grid-template-columns: minmax(0, 360px) minmax(288px, 1fr); align-items: center; }
-  .ref-head > .ref-actions > .ref-best-line { grid-column: 1 / -1; }
-  /* The deck's own cards stand in the scene at the left of the art: whole cards, sharp. */
-  .ref-scene > .ref-scene-cards { display: block; position: absolute; right: 38%; bottom: var(--s-6); z-index: 1; }
+  .ref-head > .ref-actions { max-width: 792px; grid-template-columns: minmax(160px, 360px) max-content; column-gap: var(--s-3); justify-content: start; align-items: center; }
+  /* whose list: the label stands on its button, 4 above it, on the button's own left edge and no wider than it */
+  .ref-head > .ref-actions { row-gap: var(--s-1); } .ref-head > .ref-actions > .ref-best-line { grid-column: 1; grid-row: 1; } .ref-head > .ref-actions > .btn { grid-column: 1; grid-row: 2; } .ref-head > .ref-actions > .act-tiles { grid-column: 2; grid-row: 2; }
+  /* The deck's own cards stand at the right end of the scene, clear of the face (art.css, M): whole cards, sharp. */
+  .ref-scene > .ref-scene-cards { display: block; position: absolute; right: var(--s-7); bottom: var(--s-6); z-index: 1; }
 
   /* 5 The rounds bar, its three facts and the way on (8) beside the decks met most (4). Both columns end on one line. */
-  #matchup-signals .p1-col { justify-content: space-between; row-gap: var(--s-5); }
-  #matchup-signals .p1-col > .see-all { max-width: 360px; margin-top: 0; }
-  #p1-meet { display: flex !important; }
+  /* 6 + 6: the bar, its three facts and the way on | the four decks met most, two by two. Both run from the top; they end level by what they hold. */
+  #matchup-signals .p1-level > .p1-col { grid-column: span 6; }
+  #matchup-signals .p1-col > .see-all { max-width: 360px; width: 100%; margin-top: 0; }
+  #p1-meet { display: flex !important; row-gap: var(--s-2); }
 
   /* 6 Two columns: good for it at the left, hard for it at the right. The way on stands at the left edge, 360 at most. */
   .p1-sides { row-gap: 0; align-items: start; }
@@ -96,11 +97,11 @@
   /* 7 The wall (8) with the list's foot in a side column (4): the count, Copy, the tiles. */
   #build-section:not(.is-building) .listcard { display: grid; grid-template-columns: minmax(0, 8fr) minmax(0, 4fr); column-gap: var(--gutter); row-gap: var(--s-4); align-items: start; padding: var(--s-5); }
   #build-section:not(.is-building) .listcard > .card-content, #build-section:not(.is-building) #consensus-list { display: contents; }
-  #build-section:not(.is-building) .listcard { grid-template-rows: auto 1fr auto; }
+  #build-section:not(.is-building) .listcard { grid-template-rows: auto auto auto; align-content: start; }
   #build-section:not(.is-building) .core-grid { grid-column: 1; grid-row: 1 / span 2; column-gap: var(--s-3); padding-bottom: 0; }
-  #build-section:not(.is-building) #ref-wall-more { grid-column: 1; grid-row: 3; justify-self: start; align-self: end; max-width: 360px; margin: 0; }
+  #build-section:not(.is-building) #ref-wall-more { grid-column: 1; grid-row: 3; justify-self: start; align-self: start; max-width: 360px; margin: 0; }
   #build-section:not(.is-building) .bd-bar { grid-column: 2; grid-row: 1; align-self: start; }
-  #build-section:not(.is-building) .listcard > .card-footer { grid-column: 2; grid-row: 2 / span 2; padding: 0; align-self: end; }
+  #build-section:not(.is-building) .listcard > .card-footer { grid-column: 2; grid-row: 2 / span 2; padding: 0; align-self: start; }
   #build-section:not(.is-building) .listcard > .card-footer .acts { width: 100%; }
   #build-section:not(.is-building) .p7-slots { grid-column: 1 / -1; grid-row: 4; margin: 0; }
 
@@ -115,7 +116,7 @@
   /* Day 2 with one sentence is no column of its own (wave 3, law 2): the sentence stays in The numbers, the versions take the row, their rows in two columns. */
   .p1-pair.is-lone > #p1-day2-slot { display: none !important; }
   .p1-pair.is-lone > #version-section { grid-column: 1 / -1; }
-  .p1-pair.is-lone #version-body :is(.rows, .item-group) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--gutter); }
+  .p1-pair.is-lone #version-body :is(.rows, .item-group):has(> :nth-child(even):last-child) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--gutter); }   /* an odd count stays one column: no orphan cell */
   body:has(.p1-pair.is-lone) .p1-proof > #p1-day2-back { display: block; }
 
   /* 10 The numbers: three columns of facts; divisions and where it finishes side by side. */
@@ -135,7 +136,11 @@
   .p1-view .p1-more { max-width: 360px; }
 }
 @media (min-width: 1280px) {
+  /* two by two where a name and its rate fit beside the number; narrower: one column */
+  #p1-meet > .rows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--gutter); }
+  #p1-meet > .rows > li:nth-child(2) { border-top: 0; }
   .ref-head { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); column-gap: var(--gutter); align-items: end; }
+  .ref-head > .ref-actions { justify-content: end; }
   .ref-head > .ref-scene { grid-column: 1 / -1; }
   .ref-head > .ref-facts3, .ref-head > .ref-actions { max-width: none; }
 }

@@ -44,11 +44,13 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='css/space.css') }}?v={{ static_v }}" />
   <link rel="stylesheet" href="{{ url_for('static', filename='css/controls.css') }}?v={{ static_v }}" />
   <link rel="stylesheet" href="{{ url_for('static', filename='css/list.css') }}?v={{ static_v }}" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/life.css') }}?v={{ static_v }}" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/world.css') }}?v={{ static_v }}" />
   <link rel="stylesheet" href="{{ url_for('static', filename='css/pages/p6.css') }}?v={{ static_v }}" />
   <link rel="stylesheet" href="{{ url_for('static', filename='css/pages/shell.css') }}?v={{ static_v }}" />
   {% endset %}{{ one_css(sheets) }}
 </head>
-<body data-page="{{ page or '' }}"{% if scope_off or page in ('settings', 'changelog', '') or not page %} data-scope="off"{% endif %}{% if offline_on %} data-offline="1"{% endif %}>
+<body data-page="{{ page or '' }}"{% if scope_own %} data-scope="own"{% elif scope_off or page in ('settings', 'changelog', '') or not page %} data-scope="off"{% endif %}{% if offline_on %} data-offline="1"{% endif %}>
   <a class="skip-link" href="#main">Skip to content</a>
   <header class="topbar">
     <div class="brand">
@@ -148,6 +150,8 @@
       <span class="scope-chip-lines"><span class="scope-chip-text" id="scope-chip-text">Current Meta · Masters</span>{% if not supports_day %}<span class="scope-day-note" hidden></span>{% endif %}</span>
       <span class="scope-chip-caret" aria-hidden="true">{{ icon('chevron-down') }}</span>
     </button>
+    {# The frame never moves: a page whose scope is its own (Top cut, a player) says it here, in the same bar, as its own control or as fixed text (.scope-own). #}
+    {% block scope_own %}{% endblock %}
   </div>
   <div class="scope-sheet-backdrop" id="scope-sheet-backdrop" hidden></div>
   <div class="scope-sheet" id="scope-sheet" role="dialog" aria-modal="true"
@@ -222,6 +226,7 @@
   <script src="{{ url_for('static', filename='js/motion.js') }}?v={{ static_v }}"></script>
   <script src="{{ url_for('static', filename='js/icons.js') }}?v={{ static_v }}"></script>
   <script src="{{ url_for('static', filename='js/art.js') }}?v={{ static_v }}" defer></script>
+  <script src="{{ url_for('static', filename='js/life.js') }}?v={{ static_v }}" defer></script>
   <script src="{{ url_for('static', filename='js/art-cards.js') }}?v={{ static_v }}" defer></script>
   <script src="{{ url_for('static', filename='js/vt.js') }}?v={{ static_v }}" defer></script>
   {# The shared part of main.js and this page's own (app/js_parts.py), or the whole file. #}

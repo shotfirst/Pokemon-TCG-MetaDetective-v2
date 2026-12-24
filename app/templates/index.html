@@ -41,6 +41,19 @@
     </div>
     <script>/* Before the first frame: a pinned deck adds its own, taller card. */
     try { if (localStorage.getItem('mdMyDeck')) document.getElementById('insights-carousel').classList.add('is-pinned'); } catch (e) { /* private mode */ }</script>
+    <script>/* Pin your deck has its home in the lead scene's action row on a desk: the third of its acts (fault 9). The slides are written by script, so it is set in each time they are. */
+    (function () {
+      var track = document.getElementById('insights-carousel'), src = document.querySelector('.ic-head .pin-invite');
+      if (!track || !src || !window.MutationObserver) return;
+      var place = function () {
+        var acts = track.querySelector('.insight-slide:first-child > .slide-acts'), has = false;
+        if (!acts || acts.querySelector('.pin-invite')) return;
+        try { has = !!localStorage.getItem('mdMyDeck'); } catch (e) { /* private mode */ }
+        var a = src.cloneNode(true); a.classList.remove('only-wide', 'btn-lg'); a.classList.add('btn-xl', 'pin-in-lead'); a.hidden = has;
+        acts.appendChild(a);
+      };
+      new MutationObserver(place).observe(track, { childList: true, subtree: true }); place();
+    })();</script>
   </div>
 </section>
 
@@ -53,7 +66,7 @@
     <div class="card-head">
       <div>
         <h2 class="t-heading" data-copy="dashboard.field">What you will face</h2>
-        <a class="btn btn-secondary btn-xl btn-block pin-invite only-phone" href="/decks?chip=all" data-finder-pick data-does="over" aria-haspopup="dialog">Pin your deck</a>
+        <a class="btn btn-link btn-lg pin-invite only-phone" href="/decks?chip=all" data-finder-pick data-does="over" aria-haspopup="dialog">Pin your deck</a>
         <script>try { if (localStorage.getItem('mdMyDeck')) document.querySelectorAll('.pin-invite').forEach(e => { e.hidden = true; }); } catch (e) {}</script>
       </div>
       <a class="btn btn-secondary btn-xl btn-block see-all field-all" data-does="go" href="/decks?chip=all">All decks</a>
@@ -207,7 +220,7 @@
   <div class="sheet-body help-body">
     <section data-why-part="board"><h4>The matchup board</h4><p>Each cell is the win rate of the deck in its row against the deck in its column. Blue wins, orange loses, grey is even.</p><p>Colour starts at 20 games. A dashed cell has under 100 games.</p><p>Press a cell for its matches. Press a deck's name to see what it beats and loses to. Press a picture above a column to sort by that deck.</p><p>Share: the bar is as long as the deck's share of players, its number at the end. The arrow beside it says how many points that share went up or down in the last 3 events.</p><p>Win rate: the small bar under the number starts at the 50% mark. Blue to the right is above 50%, orange to the left is below.</p></section>
     <section data-why-part="day2"><h4>Who makes Day 2</h4><p>The share of each deck's Day 1 players who reached Day 2, for decks with 30 or more Day 1 players.</p><p id="why-day2-line"></p><p>Blue is above the average, orange below, grey within 1.5 points. Under 100 players, the gap could be chance.</p></section>
-    <section data-why-part="map"><h4>Share against win rate</h4><p>Further right: more players, on a scale that doubles. Further up: wins more. Above the dashed line a deck wins more than half.</p><p>The rate is the deck's win rate against this field, weighted by what you will face: the same number as on its tile and its page. A deck without that number shows its plain win rate.</p><p>The decks in the heading are lit and named: over 2% of players, and clearly above 50%. Other popular decks are grey pictures, the rest grey dots. Point at one, or tap it, for its name and numbers. A picture opens its deck.</p><p>Every picture stands at its own share and rate. Where two would cover each other, one steps aside a little: a short line and a dot show its true place.</p><p>This map starts at 1% of players. The full chart has every deck.</p></section>
+    <section data-why-part="map"><h4>Share against win rate</h4><p>Further right: more players, on a scale that doubles. Further up: wins more. Above the dashed line a deck wins more than half.</p><p>The rate is the deck's win rate against this field, weighted by what you will face: the same number as on its tile and its page. A deck without that number shows its plain win rate.</p><p>The heading counts decks with over 2% of players that are clearly above 50%. They have a picture, and so do a few of the other most played. Every other deck is a dot. Blue is clearly above 50%, orange clearly below, grey is not clear. Point at one, or tap it, for its name and numbers. A picture or a dot opens its deck.</p><p>Every picture stands at its own share and rate. Where two would cover each other, one steps aside: a thin line and a dot show its true place.</p><p>This map starts at 1% of players. The full chart has every deck.</p></section>
     <section data-why-part="picks"><h4>Decks worth a look</h4><p>Sleeper: few players, strong results. Overplayed: many players, under 50%. Sweet Spot: many players and winning.</p><p>The rate is weighted by what you will face. A deck needs 30 players and 100 games.</p></section>
   </div>
 </div>
@@ -231,7 +244,7 @@
       <h3 id="conv-title">How decks did on Day 2</h3>
       <div class="modal-toolbar">
         <div class="seg-toggle" id="conv-modal-seg" role="tablist" aria-label="Group by">
-          <button type="button" class="seg-btn is-active" data-mode="family">Families</button>
+          <button type="button" class="seg-btn is-active" data-mode="family">Decks</button>
           <button type="button" class="seg-btn" data-mode="variant">Versions</button>
         </div>
         <input type="text" id="conversion-modal-search" class="input" placeholder="Filter decks" aria-label="Filter decks" />
@@ -265,10 +278,10 @@
       <h3 id="mc-title">Share against win rate</h3>
       <div class="modal-toolbar">
         <div class="seg-toggle" role="group" aria-label="Variant grouping">
-          <button type="button" data-mode="family" class="seg-btn is-active">Families</button>
+          <button type="button" data-mode="family" class="seg-btn is-active">Decks</button>
           <button type="button" data-mode="variant" class="seg-btn">Versions</button>
         </div>
-        <input type="search" id="meta-chart-search" class="input" placeholder="Highlight a deck…" aria-label="Highlight a deck" />
+        <input type="search" id="meta-chart-search" class="input" placeholder="Find a deck" aria-label="Highlight a deck" />
         <span class="chart-count" id="meta-chart-count" role="status"></span>
         <button class="btn btn-ghost chart-toggle" id="chart-color-btn" type="button" aria-pressed="false">Colour by steady results</button>
         <button class="btn btn-ghost chart-toggle" id="chart-all-btn" type="button" aria-pressed="false">Show all</button>
@@ -292,7 +305,7 @@
       <h3 id="am-title">All decks</h3>
       <div class="modal-toolbar">
         <div class="seg-toggle" role="group" aria-label="Variant grouping">
-          <button type="button" data-mode="family" class="seg-btn is-active">Families</button>
+          <button type="button" data-mode="family" class="seg-btn is-active">Decks</button>
           <button type="button" data-mode="variant" class="seg-btn">Versions</button>
         </div>
         <input type="search" id="archetype-modal-search" class="input" placeholder="Filter decks" aria-label="Filter decks" />

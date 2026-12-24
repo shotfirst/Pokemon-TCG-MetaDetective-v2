@@ -53,7 +53,7 @@
 <div class="ref-actions acts acts--1" id="deck-actions" role="group" aria-label="A list of this deck in hand">
   <p class="ref-best-line">Best list: <span class="da-whose">&nbsp;</span></p>
   <button class="btn btn-primary btn-xl btn-block" id="da-copy" type="button" data-does="copy" disabled><span class="da-label" data-text>Copy best list</span></button>
-  <div class="act-tiles">
+  <div class="act-tiles act-tiles--lead">
     <a class="act-tile" id="da-best" data-does="go" href="#best-lists"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6h.01M4 12h.01M4 18h.01"/></svg><span data-label>Best 5 lists</span></a>
     <a class="act-tile" id="da-edit" data-does="edit" href="?view=edit"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg><span data-label>Edit</span></a>
     <button class="act-tile" id="deck-pin" type="button" data-does="pin" aria-pressed="false">
@@ -66,10 +66,10 @@
 </section>
 
 <!-- 4 What it beats and what beats it: one heading that says it, two tiles a side (ground: tiles-2). deck-p1.js draws them. -->
-<section class="ref-mod" id="ref-beats" data-object="module:beats" aria-labelledby="ref-beats-h" hidden>
+<section class="ref-mod" id="ref-beats" data-object="module:beats" aria-labelledby="ref-beats-h"{% if not has_calls %} hidden{% endif %}>
   <h2 class="t-heading" id="ref-beats-h">Best and worst matchups</h2>
   <p class="deck-beats is-waiting" id="deck-beats" hidden>&nbsp;</p>
-  <div class="tiles-2 p1-pairs" id="ref-pairs"></div>
+  <div class="tiles-2 p1-pairs" id="ref-pairs">{% if has_calls %}{% for _ in range(4) %}<span class="tile is-wait" aria-hidden="true"><span class="art"></span><span class="tile-text"><span class="t-label">&nbsp;</span><span class="tile-name"><span class="t-clip">&nbsp;</span></span><span class="tile-num">&nbsp;</span></span></span>{% endfor %}{% endif %}</div>
 </section>
 <div class="ds-grid" id="unknown-deck-note" role="note" hidden></div>
 <div id="deck-error" hidden></div>
@@ -94,14 +94,14 @@
 <section class="ref-mod" id="ref-matchups" data-object="module:matchups" aria-labelledby="ref-matchups-h">
   <h2 class="t-heading" id="ref-matchups-h">Matchups</h2>
   <div class="seg seg--lg seg--fill seg-toggle grain-toggle p1-seg" role="group" aria-label="Group opponents by">
-    <button class="seg-item seg-btn is-active" type="button" data-does="pick" data-grain="family" aria-pressed="true">Families</button>
+    <button class="seg-item seg-btn is-active" type="button" data-does="pick" data-grain="family" aria-pressed="true">Decks</button>
     <button class="seg-item seg-btn" type="button" data-does="pick" data-grain="variant" aria-pressed="false">Versions</button>
   </div>
   <div id="signals-body">{{ sk.rows(5, 'sk-signals') }}</div>
 </section>
 
 <section class="ref-mod" id="build-section">
-  <nav class="p7-viewbar" aria-label="Your list"><a class="btn btn-secondary btn-lg" id="p7-back" data-does="back" href="/decks/{{ archetype | urlencode }}"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4L6 8l4 4"/></svg><span data-text>{{ display_name or archetype }}</span></a><span class="t-label p7-viewbar-what">Your list</span></nav>
+  <nav class="p7-viewbar" aria-label="Your list" data-art-scene="{{ display_name or archetype }}" data-art-fixed><a class="btn btn-secondary btn-lg" id="p7-back" data-does="back" href="/decks/{{ archetype | urlencode }}"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4L6 8l4 4"/></svg><span data-text>{{ display_name or archetype }}</span></a><span class="t-label p7-viewbar-what">Your list</span></nav>
 {% if request.args.get('view') == 'edit' %}
   {# ?view=edit, the editor: the list is the page itself. Phone: title, cards, the counter as the fixed foot. Desktop: cards in 8 columns, and in 4 the list's own column that stays in view: title, counter with Fill and Copy, what was done with its way back, the tiles, Reset apart. #}
   <div class="p7-edit">
@@ -136,7 +136,7 @@
     </div>
     <div class="card-footer" data-slot="card-footer">
       <div class="acts acts--1 build-actions" role="group" aria-label="Your list">
-        <button class="btn btn-primary btn-xl btn-block" id="copy-consensus-btn" type="button" data-does="copy" disabled>Copy list</button>
+        <button class="btn btn-secondary btn-xl btn-block" id="copy-consensus-btn" type="button" data-does="copy" disabled>Copy list</button>
         <div class="act-tiles">
           <a class="act-tile" id="p7-edit" data-does="edit" href="?view=edit"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg><span data-label>Edit</span></a>
           <button class="act-tile" id="share-build-btn" type="button" data-does="share" disabled><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4M8 8l4-4 4 4"/><path d="M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/></svg><span data-label>Share</span></button>
@@ -248,27 +248,27 @@
 
 <!-- Full views with an address (?view=matchups, ?view=rounds). The page bar names where Back goes. deck-p1.js draws the rows. -->
 <section class="ref-mod p1-view" id="view-matchups" data-object="module:all-matchups" aria-labelledby="vm-h" hidden>
-  <nav class="p1-view-bar" aria-label="Back"><a class="btn btn-secondary btn-lg" data-does="back" data-p1-back href="/decks/{{ archetype | urlencode }}"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4L6 8l4 4"/></svg><span data-text>{{ display_name or archetype }}</span></a></nav>
+  <nav class="p1-view-bar" aria-label="Back" data-art-scene="{{ display_name or archetype }}" data-art-fixed><a class="btn btn-secondary btn-lg" data-does="back" data-p1-back href="/decks/{{ archetype | urlencode }}"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4L6 8l4 4"/></svg><span data-text>{{ display_name or archetype }}</span></a><span class="t-label world-bar-name">All matchups</span></nav>
   <h1 class="t-heading" id="vm-h">All matchups</h1>
   <div class="p1-tools">
     <input type="search" id="matchup-search" class="input input-lg" data-does="filter" placeholder="Find a deck" aria-label="Find a deck" />
     <div class="p1-halves">
       <select class="select" id="vm-filter" data-does="pick" aria-label="Show"></select>
       <select class="select" id="matchup-sort-one" data-does="sort" aria-label="Sort matchups">
-        <option value="faced">Sort: Most faced</option>
-        <option value="rate">Sort: Win rate</option>
-        <option value="swing">Sort: Matters most</option>
-        <option value="games:desc">Sort: Most games</option>
-        <option value="games:asc">Sort: Fewest games</option>
-        <option value="win_rate:desc">Sort: Rate, high first</option>
-        <option value="win_rate:asc">Sort: Rate, low first</option>
-        <option value="rounds_of_9:asc">Sort: Least faced</option>
-        <option value="opponent:asc">Sort: Name A to Z</option>
-        <option value="opponent:desc">Sort: Name Z to A</option>
+        <option value="faced">Most faced</option>
+        <option value="rate">Win rate</option>
+        <option value="swing">Matters most</option>
+        <option value="games:desc">Most games</option>
+        <option value="games:asc">Fewest games</option>
+        <option value="win_rate:desc">Rate, high first</option>
+        <option value="win_rate:asc">Rate, low first</option>
+        <option value="rounds_of_9:asc">Least faced</option>
+        <option value="opponent:asc">Name A to Z</option>
+        <option value="opponent:desc">Name Z to A</option>
       </select>
     </div>
     <div class="seg seg--lg seg--fill seg-toggle grain-toggle" id="matchup-grain" role="group" aria-label="Group opponents by">
-      <button class="seg-item seg-btn is-active" type="button" data-does="pick" data-grain="family" aria-pressed="true">Families</button>
+      <button class="seg-item seg-btn is-active" type="button" data-does="pick" data-grain="family" aria-pressed="true">Decks</button>
       <button class="seg-item seg-btn" type="button" data-does="pick" data-grain="variant" aria-pressed="false">Versions</button>
     </div>
   </div>
@@ -277,7 +277,7 @@
 </section>
 
 <section class="ref-mod p1-view" id="view-rounds" data-object="module:who-you-meet" aria-labelledby="vr-h" hidden>
-  <nav class="p1-view-bar" aria-label="Back"><a class="btn btn-secondary btn-lg" data-does="back" data-p1-back href="/decks/{{ archetype | urlencode }}"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4L6 8l4 4"/></svg><span data-text>{{ display_name or archetype }}</span></a></nav>
+  <nav class="p1-view-bar" aria-label="Back" data-art-scene="{{ display_name or archetype }}" data-art-fixed><a class="btn btn-secondary btn-lg" data-does="back" data-p1-back href="/decks/{{ archetype | urlencode }}"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4L6 8l4 4"/></svg><span data-text>{{ display_name or archetype }}</span></a><span class="t-label world-bar-name">Who you will meet</span></nav>
   <h1 class="t-heading" id="vr-h">Who you will meet</h1>
   <div class="p1-tools">
     <div class="seg seg--lg seg--fill seg-toggle" id="round-tabs" role="group" aria-label="View">
@@ -402,7 +402,7 @@
 <input type="hidden" id="archetype-data" value="{{ archetype }}" />
 <!-- View: lists from other events and divisions (P4, js/lists-view.js). Its own address, ?view=lists; the bar leads back to the deck. -->
 <section class="pg-view" id="view-lists" data-object="module:lists" aria-labelledby="view-lists-head" hidden>
-  <nav class="view-bar" aria-label="Back"><a class="btn btn-secondary btn-lg" data-does="back" href="/decks/{{ archetype|urlencode }}#best-lists">{{ icon('arrow-left', 20, 'leading') }}<span data-text>{{ display_name or archetype }}</span></a></nav>
+  <nav class="view-bar" aria-label="Back" data-art-scene="{{ display_name or archetype }}" data-art-fixed><a class="btn btn-secondary btn-lg" data-does="back" href="/decks/{{ archetype|urlencode }}#best-lists"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4L6 8l4 4"/></svg><span data-text>{{ display_name or archetype }}</span></a><span class="t-label world-bar-name">Lists from other events</span></nav>
   <section class="mod mod--first" aria-labelledby="view-lists-head">
     <h1 class="t-heading" id="view-lists-head"><span class="skeleton best-wait"></span></h1>
     <p class="t-label mod-line" id="view-lists-line" hidden></p>

@@ -10,6 +10,9 @@
 #md-status { opacity: 0; visibility: hidden; transform: translateY(8px); transition: opacity var(--t-fast) linear, transform var(--t-base) var(--e-out), visibility 0s var(--t-base); pointer-events: none; }
 #md-status.is-on { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
 #load-card { margin: 0 0 16px; }
+/* The ground of a picture box: the type's own tint until the picture comes, and for good where a player has no list.
+   (The kit clears every .item-media; a box with .art keeps its ground, as art.css means it.) */
+:root .item-media.art { background-color: var(--tint); }
 /* Blocks behind the page card: grey shapes that stand still. */
 .is-waiting .skel-row, .is-waiting .skeleton, .is-waiting .insight-slide--skeleton { animation: none; }
 
@@ -38,6 +41,16 @@ tr.sk-arch > td { height: 60px; }
 .div-cell-skel { width: 64px; height: 10px; }
 .dnc-thumb:not([src]) { display: none; }
 .sk-signals { --sk-h: 468px; } .sk-version { --sk-h: 186px; } .sk-core { --sk-h: 816px; } .sk-lists { --sk-h: 460px; }
+/* The bar holds the pictures of the decks on both sides from the start; the number has its width, the four matchup tiles their room. */
+#deck-prev-btn, #deck-next-btn { min-height: 48px; }
+#ref-num { display: inline-block; min-width: 2.22em; }
+#ref-pairs > .is-wait { box-shadow: none; }
+@media (max-width: 640px) { #ref-beats:has(.is-wait) #ref-beats-h { min-height: calc(2 * var(--lh-heading)); } }
+/* Top cut: the podium, the way to its players and the rows stand in their final size */
+#et-podium > .et-step { height: auto; margin-bottom: calc(var(--s-2) + var(--lh-body) + var(--lh-label)); }
+#et-title:has(.et-wait), #et-decks-head:has(.et-wait) { min-height: calc(2 * var(--lh-heading)); min-height: 2lh; }
+#et-win:has(.et-wait) #et-people { display: flex !important; visibility: hidden; }
+#et-decks > .et-head { min-height: 44px; } #et-deck-list > .sk-et-decks { --sk-h: 793px; margin-top: 40px; }   /* 40: the line that says what the mark is */ #et-deck-list > .sk-et-decks > .skel-row { min-height: 0; }
 /* Players and matches */
 .sk-people { --sk-h: 3000px; gap: 12px; }
 .sk-winners { --sk-h: 904px; gap: 1px; }
@@ -56,6 +69,13 @@ tr.sk-round > td { height: 69px; }
 /* Compare */
 .sk-cmpm { --sk-h: 912px; gap: 0; } .sk-cmpm .skel-row { border-radius: 0; border-bottom: 1px solid var(--g-0); }
 tr.sk-cmp > td { height: 3.5rem; }
+#compare-sentence:has(.skeleton) { min-height: calc(3 * var(--lh-heading)); }
+#compare-sentence:has(.skeleton) + #compare-sub { min-height: calc(2 * var(--lh-body)); }
+#compare-cols3 > .cmp-col--skel > .skeleton { height: 722px; }
+#compare-list-sub { min-height: calc(2 * var(--lh-label)); }
+@media (min-width: 768px) { #compare-sentence:has(.skeleton) { min-height: calc(2 * var(--lh-heading)); } #compare-list-sub { min-height: 0; } #et-deck-list > .sk-et-decks { --sk-h: 647px; } }
+@media (min-width: 1024px) { #compare-sentence:has(.skeleton) { min-height: var(--lh-heading); } #compare-cols3 > .cmp-col--skel > .skeleton { height: 750px; } }
+@media (min-width: 1280px) { #compare-cols3 > .cmp-col--skel > .skeleton { height: 731px; } #et-title:has(.et-wait), #et-decks-head:has(.et-wait) { min-height: 0; min-height: 1lh; } }
 
 @media (min-width: 641px) {
   .measured-line { min-height: 20px; }

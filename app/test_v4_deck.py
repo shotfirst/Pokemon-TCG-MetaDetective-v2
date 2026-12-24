@@ -6,6 +6,7 @@ published. Every expected number is worked out by hand here from the raw rows.
 import json
 import random
 import sqlite3
+import threading
 import unittest
 from collections import Counter, defaultdict
 from contextlib import contextmanager
@@ -116,15 +117,20 @@ def build_season(conn, seed=11):
 
 
 def _cursor_factory(conn):
+    """The app gives every thread its own connection; these tests share one in memory. So the
+    threads take turns: two at once on one connection mix up answers and can crash SQLite."""
+    turn = threading.RLock()
+
     @contextmanager
     def cursor(commit=False):
-        cur = conn.cursor()
-        try:
-            yield cur
-            if commit:
-                conn.commit()
-        finally:
-            cur.close()
+        with turn:
+            cur = conn.cursor()
+            try:
+                yield cur
+                if commit:
+                    conn.commit()
+            finally:
+                cur.close()
     return cursor
 
 

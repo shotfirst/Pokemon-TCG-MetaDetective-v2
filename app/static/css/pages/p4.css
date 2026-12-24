@@ -7,14 +7,14 @@
    way on to the players > who made the cut: rows M with art, a bar with the mark of the deck's share, ONE number; a row opens in place with
    four facts and three tiles > best lists of the picked deck: the list object.
    Desktop: 6 + 6 with one top and one bottom edge (podium and its three players | the cut, eight rows); the lists on 12 below. */
-body:has(#et) #filters-bar { display: none; }                    /* this page names its own event and division */
+/* this page names its own event, division and size: its one line stands in the scope bar's place (base.html block scope_own, shell.css section 2) */
 body[data-page="top"] .page { padding: var(--s-4) var(--edge) var(--s-7); }   /* the one left edge: 20 on the phone */
 
-#et .et-mode { margin: 0 0 var(--s-4); }
-@media (min-width: 768px) { #et .et-mode { display: none; } }   /* wider, the top bar has the three views */
-.et-bar { display: flex; margin: 0; }
-:root .et-pick { flex: 1 1 auto; min-width: 0; justify-content: space-between; }
-.et-grid { margin-top: var(--s-6); }
+#et .et-top { display: grid; grid-template-columns: minmax(0, 1fr); row-gap: var(--s-4); margin: 0 0 var(--s-4); }   /* title, then the one tab part, left (wave 5) */
+.et-grid { margin-top: var(--s-4); }
+/* the scene: who won, on the winner's art; the three cards stand on it. Its look is world.css section 4b. Phone: edge to edge. */
+#et .et-scene { margin-inline: calc(-1 * var(--edge)); padding: var(--s-5) var(--edge); }
+#et .et-scene > .et-podium { width: 100%; margin-inline: auto; }
 .et-wait { display: block; width: 72%; height: var(--lh-heading); }
 
 /* The podium: three whole cards across the page, the winner in the middle and a step higher. */
@@ -37,17 +37,16 @@ body[data-page="top"] .page { padding: var(--s-4) var(--edge) var(--s-7); }   /*
 .et-why-body { display: grid; gap: var(--gap-sib); }
 
 @media (min-width: 768px) {
-  .et-bar { justify-content: flex-start; }
-  :root .et-pick { flex: 0 1 auto; gap: var(--s-4); }
+  #et .et-scene { margin-inline: 0; padding: var(--s-5); }
   /* 6 + 6 from the tablet up: both columns start and end on one line. The last thing of each (its way on, its Show all) stands on the bottom edge. */
-  #et .et-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--s-5); margin-top: var(--s-6); align-items: stretch; }
+  #et .et-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--s-5); margin-top: var(--s-5); align-items: start; }
   #et .et-grid > .mod { display: flex; flex-direction: column; grid-column: auto; margin-top: 0; }
   #et .et-podium { max-width: none; }
   #et .et-winners { display: flex; margin: var(--s-5) 0 var(--s-4); }
-  #et .et-win > .see-all { margin-top: auto; align-self: flex-start; width: auto; }
-  #et-deck-list { display: flex; flex: 1 1 auto; flex-direction: column; }
+  #et .et-win > .see-all { margin-top: var(--s-5); align-self: flex-start; width: auto; }
+  #et-deck-list { display: flex; flex: 0 1 auto; flex-direction: column; }
   #et .et-decklist { margin-bottom: var(--s-4); }
-  #et .et-all { width: auto; margin-top: auto; align-self: flex-start; }
+  #et .et-all { width: auto; margin-top: 0; align-self: flex-start; }
   #et .et-acts { max-width: var(--text-max); }
 }
 @media (min-width: 768px) and (max-width: 1023px) {
@@ -78,16 +77,25 @@ body[data-page="top"] .page { padding: var(--s-4) var(--edge) var(--s-7); }   /*
   #best-lists .listcard--mini > .card-header { flex: 1 1 auto; min-width: 0; }
   #best-lists .listcard--mini > .listcard-two { flex: none; }
   /* 8 + 4 with one top and one bottom edge: the others share the height of the picked list, or it takes theirs. More than four others: 6 + 3 + 3. */
-  #best-lists .listgroup { grid-template-rows: repeat(var(--mini-rows, 4), minmax(min-content, 1fr)); }
-  #best-lists .listgroup > .card { align-self: stretch; }
-  #best-lists .listgroup > .card.is-selected { grid-row: 1 / -1; display: flex; flex-direction: column; }
-  #best-lists .listcard.is-selected > .card-content { flex: 1 1 auto; align-content: center; }
-  #best-lists .is-many > .listgroup { grid-template-columns: minmax(0, 6fr) minmax(0, 3fr) minmax(0, 3fr); }
-  #best-lists .is-many > .listgroup > .listcard--mini { grid-column: auto; }
+  /* Wave 4: the picked list takes the row and is as high as what it holds; the others stand under it as one row of equal cards. Nothing is stretched. */
+  #best-lists .listgroup { display: flex; flex-wrap: wrap; align-items: stretch; gap: var(--s-3) var(--gutter); }
+  #best-lists .listgroup > .card.is-selected { order: -1; flex: 0 0 100%; width: 100%; display: grid; grid-template-rows: auto auto auto; row-gap: var(--s-5); align-content: start; }
+  #best-lists .listgroup > .listcard--mini { flex: 1 1 calc(25% - var(--gutter)); width: auto; min-width: 0; }
+  #best-lists .listcard.is-selected > .card-content { align-content: start; }
+  #best-lists .listcard.is-selected .listcard-cards { max-width: 560px; }
+  /* what belongs to all of them: Start from, Compare and Lists from other events as one row of three over the 12 columns */
+  #best-lists[data-page="deck"]:not(.is-comparing):not([hidden]) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: var(--gutter); align-items: center; }
+  #best-lists[data-page="deck"]:not(.is-comparing) > *, #best-lists[data-page="deck"]:not(.is-comparing) > #ref-lists > * { grid-column: 1 / -1; min-width: 0; }
+  #best-lists[data-page="deck"]:not(.is-comparing) > #ref-lists { display: contents; }
+  #best-lists[data-page="deck"]:not(.is-comparing) > #ref-lists > .listgroup { margin-top: var(--gap-head); }
+  #best-lists[data-page="deck"]:not(.is-comparing) > #ref-lists > .listgroup-all { grid-column: span 2; max-width: none; margin-top: var(--s-5); }
+  #best-lists[data-page="deck"]:not(.is-comparing) > .best-other { grid-column: span 1; max-width: none; margin-top: var(--s-5); }
+  #best-lists[data-page="deck"]:not(.is-comparing) > :is(.best-view, #best-body) { order: 2; }
+  #best-lists[data-page="deck"]:not(.is-comparing) > .best-other { order: 1; }
+  #best-lists .listcard--mini > .listcard-two > :nth-child(n+2) { display: none; }   /* four in a row: one key card each, so place and name keep one line */
   #best-lists .is-many .listcard--mini > .listcard-two { display: none; }
   /* The picked list's foot: its primary at the left edge of the card, 360 at most, its tiles beside it in one line. */
   #best-lists .listcard.is-selected .acts { grid-template-columns: minmax(0, 360px) minmax(0, 1fr); align-items: stretch; }
-  #best-lists .best-other { max-width: var(--text-max); }
 }
 @media (min-width: 641px) and (max-width: 1023px) {
   /* Tablet: the picked list is wide: fan beside its cards, the primary beside its tiles, as on the desktop. */

@@ -4,7 +4,8 @@
 .map .map-grid { position: absolute; inset: 0; pointer-events: none; }
 .map .map-grid .map-rule { stroke: var(--fill); stroke-width: 1; }
 .map .map-grid .map-split { stroke: var(--line); stroke-width: 1; stroke-dasharray: 2 4; }
-.map .map-grid .map-join { stroke: var(--line-2); stroke-width: 1; }
+.map .map-grid .map-join { stroke: var(--ink-3); stroke-width: 1; }
+.map .map-grid .map-zone { rx: 12px; } .map .map-grid .map-zone--win { fill: rgb(37 99 235 / .045); } .map .map-grid .map-zone--lose { fill: rgb(234 88 12 / .045); }
 .map .map-grid .map-half { stroke: var(--ink-off); stroke-width: 1; stroke-dasharray: 6 4; }
 .map .map-end, .map .map-area, .map .map-tick { position: absolute; white-space: nowrap; pointer-events: none; }
 .map .map-end { color: var(--ink-2); font-weight: var(--w-semi); }
@@ -18,35 +19,30 @@
 .map .map-tick--x { transform: translateX(-50%); }
 .map .map-tick--half { color: var(--ink-2); }
 
+.map :is(.map-mark, .map-dot, .map-true) { --lean: var(--even); } .map .is-win { --lean: var(--fav); } .map .is-lose { --lean: var(--unfav); }   /* clearly over half, clearly under, grey: not clear */
 /* a dot: a deck with a smaller share. 8 px or more to see, 32 to touch */
-.map .map-dot { position: absolute; z-index: 3; width: var(--d); height: var(--d); margin: calc(var(--d) / -2) 0 0 calc(var(--d) / -2); border-radius: var(--r-full); background: var(--dot, var(--ink-off)); box-shadow: 0 0 0 1.5px var(--card); transition: transform var(--t-release) var(--e-out), background-color var(--t-release) var(--e-out); }
+.map .map-dot { position: absolute; z-index: 3; width: var(--d); height: var(--d); margin: calc(var(--d) / -2) 0 0 calc(var(--d) / -2); border-radius: var(--r-full); background: var(--dot, var(--lean)); box-shadow: 0 0 0 1.5px var(--card); transition: transform var(--t-release) var(--e-out), background-color var(--t-release) var(--e-out); }
 .map .map-dot::after { content: ''; position: absolute; inset: 50%; width: 32px; height: 32px; margin: -16px 0 0 -16px; border-radius: var(--r-full); }
 .map .map-dot.is-up, .map .map-dot.is-down { border-radius: 0; box-shadow: none; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
 .map .map-dot.is-down { clip-path: polygon(0 0, 100% 0, 50% 100%); }
 .map .map-dot:hover, .map .map-dot:focus-visible { background: var(--ink); transform: scale(1.4); z-index: 6; outline: 0; }
 
-/* a picture: a deck that many play, its centre at its own share and rate. Lit: the decks the heading counts. Quiet: the others */
-.map .map-mark { position: absolute; display: block; color: inherit; text-decoration: none; transition: transform var(--t-release) var(--e-out); }
-.map .map-mark > .art { width: 100%; box-shadow: var(--depth-1); transition: box-shadow var(--t-release) var(--e-out), filter var(--t-release) var(--e-out), opacity var(--t-release) var(--e-out); }
-.map .map-mark.is-lit { z-index: 2; }
-.map .map-mark.is-lit > .art { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--ring, var(--type, var(--ink))), var(--shadow-lg); }
+/* a picture: a deck that matters, in full colour, its centre at its own share and rate or joined to it. The ring says over or under half */
+.map .map-mark { position: absolute; z-index: 2; display: block; color: inherit; text-decoration: none; transition: transform var(--t-release) var(--e-out); }
+.map .map-mark > .art { width: 100%; box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--ring, var(--lean)), var(--shadow-lg); transition: box-shadow var(--t-release) var(--e-out); }
 .map .map-mark.is-mine > .art { --ring: var(--secondary); }
-.map .map-mark.is-quiet > .art, .map .map-mark.is-named > .art { filter: grayscale(1); opacity: .6; }
 .map .map-mark:hover, .map .map-mark:focus-visible { z-index: 4; outline: 0; }
-.map .map-mark:hover > .art, .map .map-mark:focus-visible > .art { filter: none; opacity: 1; box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--primary), var(--shadow-lg); }
-.map .map-mark:active { transform: translateY(var(--press)); }
+.map .map-mark:hover > .art, .map .map-mark:focus-visible > .art { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--primary), var(--shadow-lg); }
+.map .map-mark:active { transform: translateY(var(--press-y)); }
 /* its name and rate, beside it where there is room */
 .map .map-says { position: absolute; display: flex; flex-direction: column; align-items: center; justify-content: center; white-space: nowrap; }
 .map .map-says--right { align-items: flex-start; } .map .map-says--left { align-items: flex-end; }
-.map .map-says--line { flex-direction: row; align-items: center; justify-content: center; gap: var(--s-1); }
 .map .map-mark-name { color: var(--ink); font-weight: var(--w-semi); }
-.map .map-mark.is-named .map-mark-name { color: var(--ink-2); }
-.map .map-mark-num { font-variant-numeric: tabular-nums; }
-.map .map-mark.is-lit .map-mark-num { font-weight: var(--w-semi); }
+.map .map-says { text-shadow: 0 0 3px var(--card), 0 0 3px var(--card), 0 0 5px var(--card); }   /* a line of the map never strikes through a word */
+.map .map-mark-num { font-weight: var(--w-semi); font-variant-numeric: tabular-nums; }
 /* the true place of a picture that stepped aside: over everything */
 .map .map-trues { position: absolute; inset: 0; z-index: 5; pointer-events: none; }
-.map .map-trues .map-lead { stroke: var(--ink); stroke-width: 1; }
-.map .map-trues .map-true { fill: var(--ink); stroke: var(--card); stroke-width: 1.5; }
+.map .map-trues .map-true { fill: var(--lean); stroke: var(--card); stroke-width: 1.5; }
 .map .map-more { position: absolute; left: 4px; color: var(--ink-3); white-space: nowrap; }
 
 /* the answer of a dot: name, numbers, and for a finger the way on */
@@ -57,7 +53,6 @@
 /* under a finger a dot and a small picture answer on 44 */
 @media (hover: none) {
   .map .map-dot::after { width: 44px; height: 44px; margin: -22px 0 0 -22px; }
-  .map .map-mark.is-quiet::after { content: ''; position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; margin: -22px 0 0 -22px; }
 }
 @media (prefers-reduced-motion: reduce) { .map .map-dot, .map .map-mark, .map .map-mark > .art { transition: none; } }
 
@@ -66,3 +61,5 @@
 .tick-says .tick-says-at { position: absolute; top: 0; display: inline-flex; align-items: flex-end; gap: var(--s-1); margin-left: -1px; white-space: nowrap; }
 .tick-says .tick-says-at > i { width: 2px; height: 12px; margin-bottom: 2px; border-radius: 1px; background: var(--ink); }
 .tick-says .tick-says-at.is-left { flex-direction: row-reverse; transform: translateX(-100%); margin-left: 1px; }
+/* the full map on a small phone: the switch takes the width of its two words, the finder the rest */
+@media (max-width: 379px) { :root #meta-chart-modal .modal-toolbar { grid-template-columns: max-content minmax(0, 1fr); } }

@@ -228,3 +228,46 @@ Each lesson: the mistake, how to see it, the rule, the fix, one example from her
 - **See it:** after each round, compare with the old version again, not with the round before.
 - **Rule:** a bigger target may not swallow another target. Check every feature once more at the end.
 - **Example:** larger rows on Matches turned the deck name into a link to the player. The feature check found it; two reviewers had praised the rows.
+
+## 44. The disease, not the symptom
+- **See it:** the same complaint on a second page. One far number is a fault; three are a missing rule.
+- **Rule:** name the shared part that allows it, change that part, then count the fault on every page.
+- **Fix:** a page file only loses rules. If it gains one, ask which shared part should have had it.
+- **Example:** "Games" stood far from "266" in the matchup sheet. The count found 2,175 such pairs across the site. One part, value over label, brought 14 main pages to 0.
+
+## 45. A value lives with its label
+- **Rule:** at most 24 px between a number and the word that explains it. In a list, name and number share one row, and a number without a bar carries its unit.
+- **Example:** "2.6" beside a deck name is now "2.6 rounds".
+
+## 46. Art on top of a white sheet is a banner
+- **See it:** scroll one screen down and squint. If the page turns white, the world ended.
+- **Rule:** one colour, taken from the deck in hand, tints the ground, the lines and the bar that stays. Inner views keep a slim strip of the same art.
+- **Example:** the first art round scored 6 of 10 because everything under the first screen was a white sheet again.
+
+## 47. A character has a face, and the face is in the frame
+- **See it:** look at every crop with real cards, not with one example.
+- **Rule:** mark the face on each card once. Every crop, wide or square, reads that mark. An unknown card falls back to the middle of its picture.
+- **Example:** Rayquaza showed only its back in a wide frame.
+
+## 48. Use the real component, then theme it
+- **See it:** count the looks one job has. "Open more" had 19, "go to a page" had 23.
+- **Rule:** write down which component does which job and why, before the first page. Take it from the library as it is; change colour, corner and type only.
+- **Example:** 57% of the pressable things on the phone had no sign that they could be pressed.
+
+## 49. A flat button is a rectangle with words
+- **Rule:** what you press has an edge and goes down 2 px. What you type in is sunk. What you only read has neither.
+- **Fix:** both looks come from the shared kit, so no page can forget them.
+
+## 50. "Columns end together" is met by choosing the split, not by stretching
+- **See it:** search the CSS for space-between, margin-top auto and stretch on stacks.
+- **Rule:** columns start on one line and stacks run from the top. Pick the split so they end level. Stretch only where the free place holds something.
+- **Example:** 100 px of nothing inside "About 4.6 wins"; and the other way round, the fan of cards that fell on the buttons when its place lost its height.
+
+## 51. A colour for a group may not be a colour for a result
+- **Rule:** blue wins, orange loses, everywhere. Groups take other hues.
+- **Example:** Juniors were orange in Compare. Now Masters are violet, Seniors teal, Juniors pink.
+
+## 52. The number of nobody
+- **See it:** open an event that is still being played.
+- **Rule:** "won" needs a finished event. Before that the page says who leads, after how many rounds.
+- **Example:** Las Vegas had a winner after 6 rounds.

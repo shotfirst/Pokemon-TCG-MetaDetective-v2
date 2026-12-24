@@ -107,14 +107,14 @@ const STATE = () => {
 
   // Another scope that fails leaves nothing of the old one; offline says so.
   page = await open('/decks/Dragapult', 1440); await settle(page); await page.waitForTimeout(500);
-  const before = await page.innerText('.dvh-center');
+  const before = await page.innerText('#deck-vitals-hero');
   await page.context().setOffline(true); await page.waitForTimeout(300);
   s = await page.evaluate(STATE);
   check('offline: the foot line says so', /You are offline/.test(s.foot), s);
   await page.click('#division-bar [data-division="juniors"]');
   await page.waitForFunction(() => document.querySelector('.state-card--error'), null, { timeout: 20000 });
   s = await page.evaluate(STATE);
-  const slab = await page.innerText('.dvh-center');
+  const slab = await page.innerText('#deck-vitals-hero');
   check('no Masters number under Juniors', /[\d,]+ players/.test(before) && !/players/.test(slab) && s.cards.length === 1 && /Juniors/.test(s.cards[0]) && /offline/.test(s.cards[0]), { slab, s });
   await page.context().setOffline(false); await settle(page); await page.waitForTimeout(1500);
   s = await page.evaluate(STATE);

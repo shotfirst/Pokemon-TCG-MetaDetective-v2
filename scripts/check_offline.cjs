@@ -100,7 +100,7 @@ const SAID = /^(No connection|Still loading)\. Saved \d{1,2}:\d\d [AP]M\.$/;
 
   // 4. No network at all
   await cut(ctx, true);
-  for (const [path, seen] of [['/', '#scatter-bar-list'], ['/decks', '#decks-table tbody tr'], ['/decks/Dragapult', '.dvh-center'], ['/compare', '#compare-m-body']]) {
+  for (const [path, seen] of [['/', '#scatter-bar-list'], ['/decks', '#decks-table .deck-row'], ['/decks/Dragapult', '#ref-answer'], ['/compare', '#compare-m-body']]) {
     await go(page, path); await page.waitForTimeout(700);
     const s = await page.evaluate(q => ({ text: (document.querySelector(q) || {}).innerText || '', cards: [...document.querySelectorAll('.state-card--error')].filter(e => e.offsetHeight).map(e => e.innerText) }), seen);
     const said = await line(page);

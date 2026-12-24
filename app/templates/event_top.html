@@ -9,22 +9,27 @@
 {% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/page-deck-cards.css') }}?v={{ static_v }}" /><link rel="stylesheet" href="{{ url_for('static', filename='css/page-deck-best.css') }}?v={{ static_v }}" />
 <link rel="stylesheet" href="{{ url_for('static', filename='css/pages/p4.css') }}?v={{ static_v }}" />
 <link rel="stylesheet" href="{{ url_for('static', filename='css/pages/r5.css') }}?v={{ static_v }}" />{% endblock %}
+{# One line for event, division and size, in the scope bar's own place (fault 31): the frame is the same on every page and the line stays in reach while the page scrolls. It opens the one sheet. #}
+{% set scope_own = true %}
+{% block scope_own %}<button class="btn btn-secondary btn-md scope-own et-pick" id="et-pick" type="button" data-does="over" aria-haspopup="dialog" aria-controls="et-sheet"><span class="t-clip" id="et-sub" data-text>Newest event</span>{{ icon('chevron-down', 20, 'trailing') }}</button>{% endblock %}
 {% block content %}
 <div class="et" id="et">
-  {# Phones: the three views of Players, once, under the bar. Wider, the top bar has them. #}
+  {# The title of the page and the three views of Players under it, left, the same part and place as on /players and /matches (AD-3 fault 5). #}
+  <header class="pg-head et-top"><h1 class="t-title">Top cut</h1>
   <nav class="tabs et-mode" aria-label="Players view">
     <a class="tab" data-does="pick" data-people="/players" href="/players">Standings</a>
     <a class="tab" data-does="pick" data-people="/matches" href="/matches">Matches</a>
     <a class="tab" data-does="pick" href="/top" aria-selected="true" aria-current="page">Top cut</a>
-  </nav>
-  {# One line for event, division and size. It opens the one sheet. #}
-  <div class="et-bar"><button class="btn btn-secondary btn-lg et-pick" id="et-pick" type="button" data-does="over" aria-haspopup="dialog" aria-controls="et-sheet"><span class="t-clip" id="et-sub" data-text>Newest event</span>{{ icon('chevron-down', 20, 'trailing') }}</button></div>
+  </nav></header>
 
   {# Desktop: 6 + 6 with one top and one bottom edge. Left: who won, the podium and its three players. Right: who made the cut. #}
   <div class="g12 et-grid" id="et-grid">
     <section class="mod mod--first c6 et-win" id="et-win" data-object="module:podium" aria-labelledby="et-title">
-      <h1 class="t-heading" id="et-title"><span class="skeleton et-wait"></span></h1>
+      {# The scene: the winner's art behind who won, the three cards standing on it (fault 3). art.js stands the picture and the deck's ground here. #}
+      <div class="et-scene" id="et-scene" data-art-fixed>
+      <h2 class="t-heading" id="et-title"><span class="skeleton et-wait"></span></h2>
       <div class="podium et-podium" id="et-podium"><span class="skeleton et-step"></span><span class="skeleton et-step et-step--1"></span><span class="skeleton et-step"></span></div>
+      </div>
       <div class="item-group rows rows--m et-winners" id="et-winners" hidden></div>
       <a class="btn btn-secondary btn-xl btn-block see-all" id="et-people" data-does="go" href="/players" hidden><span data-text>See the players</span></a>
     </section>

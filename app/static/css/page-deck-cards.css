@@ -33,7 +33,13 @@
 .gallery-thumb--add .diff-badge { box-shadow: 0 0 0 1px var(--g-0); }
 
 /* ---------- Text rows of a list ---------- */
-.sheet .card-row { grid-template-columns: 44px minmax(0, 1fr) auto; min-height: 36px; }
+.sheet .card-row { grid-template-columns: 32px minmax(0, 1fr) auto; align-items: center; min-height: 36px; }
+.sheet .card-row > .qty { padding: 0; text-align: left; }   /* the counts stand on the title's own left edge */
+/* a kind of card is a group: its title with its count on a quiet ground from edge to edge, 24 above, and it stays while its cards pass */
+.sheet .deck-section { margin-top: var(--s-5); }
+.sheet .deck-section:first-child { margin-top: var(--s-3); }
+.sheet .deck-section > h3 { display: flex; align-items: baseline; gap: var(--s-2); position: static; margin: 0 calc(-1 * var(--sh-x)); padding: var(--s-2) var(--sh-x); border: 0; background: var(--color-neutral-100); color: var(--ink); font-size: var(--fs-body); line-height: var(--lh-body); font-weight: var(--w-bold); letter-spacing: 0; text-transform: none; }
+.sheet .deck-section > h3 > .count { color: var(--ink-2); font-size: inherit; font-weight: var(--w-semi); }
 #individual-list .card-row[role="button"], #player-decklist .card-row[role="button"] { cursor: pointer; }
 @media (hover: hover) { #individual-list .card-row:hover, #player-decklist .card-row:hover { box-shadow: none; background: var(--fill-2); } }
 #individual-list .card-row:focus-visible, #player-decklist .card-row:focus-visible { outline: 2px solid var(--blue-600); outline-offset: -2px; box-shadow: none; }

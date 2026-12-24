@@ -8,6 +8,9 @@
 
 | Feature | Where | What it answers |
 |---|---|---|
+| Card art first | Every main page | Which deck is this about? The page takes that deck's colour. Faces stay in the frame |
+| The deck bar that stays | Deck page, once the big picture has scrolled away | Which deck am I reading, how good is it, and where is Copy? |
+| Light on the cards | Big pictures and whole cards | Nothing to answer: it is there to enjoy. Off with Reduce motion |
 | Copy best list, Best 5 lists, Edit | Top of each deck page | Which 60 should I play? |
 | Best placed or Most alike | Best lists, deck page | What did the winners run, and what do lists agree on? |
 | Cards that differ, and real rounds | Best lists | Where do they differ, and who did that player beat? |
@@ -43,16 +46,16 @@
 
 ## Design system in ten lines
 
-1. One file holds the colours, type, spacing and shared parts.
-2. The grid has 12 columns on desktop, 8 on tablet and 4 on a phone.
-3. A page uses one split: 7 and 5, or 8 and 4.
-4. Cards in one row end together.
-5. Each screen has one answer first and one solid blue button.
-6. Blue means wins, orange means loses, grey means even. Hatching marks few games or possible chance.
-7. Selected looks the same everywhere: fill, weight and a full ring.
-8. There are five levels of shadow and fixed corner sizes.
-9. Controls are 44 px high on phones.
-10. A headline states the finding. A list that is cut says how many more there are.
+1. Buttons, fields, tabs, badges, menus and cards are the real Untitled UI and shadcn parts, in our colours.
+2. One page says which part does which job, and why. A checker reads the code against it.
+3. The deck in hand gives the page its colour: ground, lines, bar and glow.
+4. Every crop of a card reads one marked face point. 101 cards are marked.
+5. One row for every list: picture, name, fact, bar, value with its unit, chevron.
+6. A number stands within 24 px of its label.
+7. What you press has a raised edge and goes down 2 px. A field is sunk.
+8. Blue means wins, orange means loses. Masters are violet, Seniors teal, Juniors pink.
+9. Columns start on one line and nothing is stretched to fill air.
+10. Reduce motion shows the end state of everything.
 
 ## Speed and stability
 

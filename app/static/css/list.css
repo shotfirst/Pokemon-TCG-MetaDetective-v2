@@ -1,4 +1,5 @@
-/* list.css: COMPOSITION ONLY. A list is an object, not a row plus loose buttons (study/COMPONENT-LOGIC.md 4, study/PLAN-v3-ADDENDUM.md C). Script: js/list.js.
+/* list.css: every list of the app. Part 1: the one row. Part 2: a decklist as an object.
+   COMPOSITION ONLY. A list is an object, not a row plus loose buttons (study/COMPONENT-LOGIC.md 4, study/PLAN-v3-ADDENDUM.md C). Script: js/list.js.
    Anatomy and look are shadcn's card (ui/card.tsx: header, title, description, content, footer), buttons and tiles Untitled UI's, through css/ui-kit.css.
    Nothing here sets a colour, shadow, radius or font size.
    .listcard            the picked list: head (place and player, record and event), body (a fan of its key cards, the cards that set it apart, each with its name),
@@ -15,11 +16,11 @@
 .listcard-own { display: grid; gap: 12px; min-width: 0; }
 /* The cards that set it apart: whole cards, count inside, name under each. Four across. */
 .listcard-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; --art-y: 0px; --art-x: 0px; }   /* art.css sets --art-y to a percentage for scenes; a whole card stands where its box is */
-.listcard-cards > li { display: grid; gap: 4px; min-width: 0; }
+.listcard-cards > li { display: grid; align-content: start; gap: 4px; min-width: 0; }
 .listcard-cards .wall-card, .listcard-two .wall-card { display: block; aspect-ratio: 245 / 342; }
 .listcard-cards .wall-card > .art-card, .listcard-two .wall-card > .art-card { width: 100%; height: 100%; aspect-ratio: auto; }
 .listcard-cards > li.is-none .art-card { opacity: .4; }
-.listcard-cap { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:root .listcard-cap { font-size: 12px; line-height: 16px; min-height: 32px; overflow-wrap: break-word; text-wrap: balance; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }   /* two lines: Fire Energy, Psychic Energy stand whole */
 @media (max-width: 1023px) { .listcard-cards > li:nth-child(n+4) { display: none; } }   /* three across on the phone so a name stands whole; the rest is in Cards */
 :root .listcard--mini { display: flex; width: 100%; cursor: pointer; text-align: left; --art-y: 0px; --art-x: 0px; }
 :root .listcard--mini > .card-header { display: grid; }
@@ -42,3 +43,58 @@
   .listcard-cards { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .listgroup-all { max-width: 588px; margin-top: 24px; }
 }
+
+
+/* ================= THE ONE ROW (wave 4, AD-2 faults 11 to 18) =================
+   picture | name over its fact or bar | value | chevron. Same order in every list, so the number is always in the same place.
+   Value and label: in a row with a bar the bar joins name and number, and the list's head line names the column;
+   in a row without a bar the number carries its unit right under it (.row-unit, 0 px away). A place is no value: it is a badge on the picture (.row-place).
+   Only a decklist as text keeps the count first, "4 Dreepy" (.rows--counts). Script: MetaScope.ui.rowPlace, rowUnit, tickSays (main.js).
+   space.css still draws height, picture, type and the hover bleed. */
+.rows:not(.rows--counts) .item > .item-content:not(:has(> .bar)) + .item-actions:has(> .row-num) { display: flex; }
+.rows:not(.rows--counts) .item > .item-content:not(:has(> .bar)) + .item-actions > .row-num { order: 0; min-width: 0; text-align: right; }
+.rows:not(.rows--counts) .item > .item-content:not(:has(> .bar)):has(+ .item-actions > .row-num) { order: 0; }
+:root .rows:not(.rows--counts) .item > .item-content:not(:has(> .bar)) + .item-actions:has(> .row-num) > :not(.row-num) { order: 0; margin-left: 0; }
+.rows .item-actions > .row-num { min-width: 3.25rem; }                       /* one column: bars end on one line, whatever the number */
+.rows .row-m .item-actions > .row-num, .rows .item.row-m > .item-actions > .row-num { font-weight: var(--w-bold); }
+.row-unit { display: block; font-size: var(--fs-label); line-height: var(--lh-label); font-weight: 400; color: var(--grey); }
+/* A name, a fact and a bar. Phone: name over fact, the number is near. Wide: the fact follows the name on its line and the bar under both runs up to the number. */
+@media (max-width: 1023px) { .rows .item-content--fact > .bar { display: none; } }
+@media (min-width: 1024px) and (max-width: 1279px) { #p1-meet .item-content--fact > .bar { display: none; } #p1-meet .rows .item > .item-content--fact { display: flex; } }   /* a column too narrow for name and fact on one line */
+@media (min-width: 1024px) {
+  .rows .item > .item-content--fact { display: grid; grid-template-columns: minmax(0, max-content) minmax(0, 1fr); column-gap: var(--s-2); row-gap: var(--s-2); align-content: center; align-items: baseline; }
+  .rows .item-content--fact > .item-desc { margin: 0; }
+  .rows .item-content--fact > .bar { grid-column: 1 / -1; }
+}
+/* the place: white on its own dark ground, in the picture's corner */
+.item-media.art { position: relative; }
+.row-place { position: absolute; z-index: 2; top: 0; left: 0; display: grid; place-items: center; min-width: 28px; height: 22px; padding: 0 6px; border-bottom-right-radius: 6px; background: rgba(17, 17, 17, .84); color: #fff; font-size: 12px; line-height: 1; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.row-place--win { background: var(--fav-text); } .row-place--loss { background: var(--unfav-text); }
+.item-media.art:has(> .row-place:only-child) { background: var(--tint, var(--color-bg-tertiary)); }   /* no list, so no picture: the place keeps its box */
+/* the head line of a list: what the rows are, the tick with its words over the bars, the value column. One line. */
+.row-key { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.row-key > i { flex: none; width: 2px; height: 12px; border-radius: 1px; background: var(--ink); }
+.row-heads--own { display: flex; align-items: center; gap: var(--s-3); margin: var(--s-3) 0 var(--s-2); padding-right: var(--after-num, 28px); white-space: nowrap; }
+.row-heads--own > .row-heads-name { flex: 1 1 0; min-width: 0; overflow: hidden; }
+.row-heads--own > .row-heads-value { flex: none; width: calc(var(--after-bar, 100px) - var(--after-num, 28px) - var(--s-3)); text-align: right; }
+.row-heads--own > .row-heads-value:empty { display: none; }
+.row-heads > span:has(> .row-key) { display: flex; justify-content: space-between; align-items: center; gap: var(--s-3); }
+:root .row-heads--own + *, :root .row-heads--own + #et-deck-list, :root .row-heads--own + * > .rows:first-child { margin-top: 0; }
+/* a note under a list keeps its distance from the last row */
+.rows + .mod-line, .rows + .t-label { margin-top: var(--s-4); }
+@media (min-width: 1024px) {
+  .rows .row-m .item-actions > .row-num, .rows .item.row-m > .item-actions > .row-num { min-width: 4rem; }
+  /* Decks: the picked deck stands beside the list, so its rows have no chevron and its heads stand right over their numbers. */
+  :root .p3 .p3-cols.row-heads { grid-template-columns: minmax(0, 1fr) calc(var(--s-9) + var(--s-5)) calc(var(--s-9) + var(--s-5)); }
+}
+/* ---- One voice for numbers: a number in a column is set tabular; a number that stands alone (a tile, a fact) is set as text, so "14-0-4" and "55,051" look like every other figure ---- */
+:root :is(.tile-num, .fact-num, .podium-place, .row-facts dd, .numbers dd) { font-variant-numeric: proportional-nums; }
+/* ---- Room for words and numbers. A name stands whole, on two lines when it must; a line that holds a number wraps, it never ends in dots (a cut number is a wrong number). ---- */
+:root .rows :is(.item-title, .item-desc, .item-description) { overflow: visible; text-overflow: clip; white-space: normal; overflow-wrap: break-word; }
+:root .rows .item-title { hyphens: manual; }
+@media (min-width: 1024px) {   /* name and fact share a line where both fit, else the fact takes the next one; the bar is under both */
+  .rows .item > .item-content--fact { display: flex; flex-flow: row wrap; align-items: baseline; align-content: center; justify-content: flex-start; gap: 0 var(--s-2); }
+  .rows .item-content--fact > :is(.item-title, .item-desc) { flex: 0 1 auto; max-width: 100%; }
+  .rows .item-content--fact > .bar { flex: 1 0 100%; margin-top: var(--s-2); }
+}
+@media (max-width: 640px) { .row-l .row-num { font-size: min(var(--fs-heading), 7vw); } }   /* larger text: the number leaves the name its room */

@@ -15,7 +15,8 @@
   function paint(el, h, s) { el.style.setProperty('--deck-h', String(Math.round(h))); el.style.setProperty('--deck-s', Math.round(s) + '%'); }
   // The deck's colour is its energy type. The card site lets no script read a picture (no CORS), so never from pixels.
   // Order of trust: data-art-type on the element (the server should send it), then this short list, then a hue from the name.
-  const TYPES = { grass: [98, 48], fire: [14, 72], water: [205, 68], lightning: [47, 80], psychic: [286, 44], fighting: [24, 54], darkness: [205, 46], metal: [210, 24], dragon: [38, 78], fairy: [326, 58], colorless: [222, 16] };
+  // Hue and saturation of each type: the same hues as the grounds of art.css section A, so a scene, its strips and the page's world agree.
+  const TYPES = { grass: [146, 56], fire: [8, 74], water: [206, 78], lightning: [46, 90], psychic: [284, 56], fighting: [18, 70], darkness: [196, 54], metal: [214, 26], dragon: [186, 70], fairy: [330, 68], colorless: [224, 24] };
   const DECKS = [[/dragapult|rayquaza|dragonite|regidrago|raging bolt|garchomp|dialga/i, 'dragon'], [/alakazam|slowking|gardevoir|mew\b|mewtwo|espathra|dusknoir|starmie|chandelure|clefairy|dhelmise/i, 'psychic'], [/zoroark|absol|grimmsnarl|roaring moon|tyranitar|honchkrow/i, 'darkness'], [/ogerpon|crustle|festival|meganium|venusaur|beedrill|dipplin|hydrapple|sceptile/i, 'grass'], [/lucario|hariyama|annihilape|excadrill|gallade|marshadow/i, 'fighting'], [/blaziken|ceruledge|charizard|flareon|typhlosion|magmortar|emboar/i, 'fire'], [/greninja|palkia|kyogre|milotic|kingdra|feraligatr|baxcalibur/i, 'water'], [/pikachu|raichu|miraidon|joltik|electivire|magneton|zeraora/i, 'lightning'], [/gholdengo|archaludon|metagross|scizor|bronzong/i, 'metal'], [/lopunny|kangaskhan|snorlax|pidgeot|toucannon|basic box|dudunsparce|noctowl/i, 'colorless']];
   function typeOf(name) { for (const [re, t] of DECKS) if (re.test(name)) return t; return ''; }
   function colour(el, name, type) {
@@ -186,6 +187,55 @@
     if (f.url) show(f.url); else f.wait.then(show);
   }
 
+  /* ---------- The world: one scene colour for the whole page (css/world.css) ----------
+     The page's deck decides: 4 the deck of a deck page, 3 the lead scene, 2 the first deck in sight, 1 what this address showed last time
+     (or the most played deck's, kept by the dashboard). A higher rank may take over, a lower one never does. */
+  const lstore = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* closed */ } } };
+  let worldRank = 0;
+  function world(type, rank, name) {
+    if (rank <= worldRank) return;
+    let hs = TYPES[type];
+    if (!hs || type === 'colorless') { if (rank < 4) return; hs = name && !TYPES[type] ? [hueOf(name), 38] : TYPES.colorless; type = TYPES[type] ? type : 'own'; }
+    worldRank = rank; root.style.setProperty('--world-h', hs[0]); root.style.setProperty('--world-s', hs[1] + '%'); root.dataset.world = type;
+    if (rank > 1) { lstore.set('mdWorld:' + location.pathname, type); if (rank === 3 && location.pathname === '/') lstore.set('mdWorldTop', type); }
+  }
+  world(lstore.get('mdWorld:' + location.pathname) || lstore.get('mdWorldTop') || '', 1);
+  function findWorld() {
+    if (worldRank >= 4) return;
+    const main = document.getElementById('main') || document.body;
+    const deck = main.querySelector('.ref-scene[data-art-name]');
+    if (deck) return world(typeOf(deck.getAttribute('data-art-name')), 4, deck.getAttribute('data-art-name'));
+    const lead = worldRank < 3 && main.querySelector('.scene[data-type]:not([data-type="colorless"])');
+    if (lead) return world(lead.getAttribute('data-type'), 3);
+    const any = worldRank < 2 && main.querySelector('[data-type]:not([data-type="colorless"])');
+    if (any) world(any.getAttribute('data-type'), 2);
+  }
+
+  /* ---------- The bar that stays: the deck in hand once its picture has scrolled away ---------- */
+  function stick() {
+    const hero = document.querySelector('.ref-scene[data-art-name]'), copy = document.getElementById('da-copy');
+    if (!hero || !copy || hero._stick || !window.IntersectionObserver) return; hero._stick = true;
+    const name = hero.getAttribute('data-art-name'), num = document.getElementById('ref-num'), lab = document.getElementById('ref-num-lab'), pic = document.getElementById('dvh-card-img');
+    const bar = document.createElement('div'); bar.className = 'world-stick'; bar.setAttribute('role', 'group'); bar.setAttribute('aria-label', name + ', in hand'); bar.setAttribute('data-object', 'deck:' + name);
+    bar.innerHTML = '<span class="art" aria-hidden="true"><img alt="" decoding="async"></span><span class="world-stick-name"></span><span class="world-stick-num"><b></b> <span></span></span><button type="button" class="btn btn-primary btn-lg" data-does="copy"><span data-text>Copy best list</span></button>';
+    const img = bar.querySelector('img'), nameEl = bar.children[1], numEl = bar.querySelector('b'), labEl = numEl.nextElementSibling, btn = bar.lastChild;
+    colour(bar.firstChild, name); nameEl.textContent = name;
+    const fill = () => {
+      const u = srcOf(pic); if (u && img.getAttribute('src') !== u) { img.src = u; img.classList.add('is-in'); }
+      numEl.textContent = num ? num.textContent : ''; labEl.textContent = lab ? lab.textContent : '';
+      btn.disabled = copy.disabled; const t = copy.querySelector('[data-text]'); if (t) btn.firstChild.textContent = t.textContent;
+    };
+    btn.addEventListener('click', () => { copy.click(); setTimeout(fill, 60); setTimeout(fill, 2200); });
+    document.body.appendChild(bar);
+    // the page's own bars above it: the top bar tells its height itself (it hides and comes back); the scope bar counts where it stays
+    const under = () => { const f = document.getElementById('filters-bar'); bar.style.setProperty('--under', (f && /sticky|fixed/.test(getComputedStyle(f).position) ? f.offsetHeight : 0) + 'px'); };
+    addEventListener('resize', under, { passive: true });
+    const set = on => { if (on) { fill(); under(); } bar.classList.toggle('is-stuck', on); bar.toggleAttribute('inert', !on); };
+    set(false);
+    // gone above the bars and still part of the page (a sub view hides the head: then the slim scene of the view leads)
+    new IntersectionObserver(es => { const e = es[es.length - 1]; set(!e.isIntersecting && e.boundingClientRect.bottom < 140 && hero.getClientRects().length > 0); }, { rootMargin: '-124px 0px 0px 0px' }).observe(hero);
+  }
+
   /* ---------- Glow: once on arriving ---------- */
   function arrive(el) { if (still()) return; el.classList.add('is-arriving'); setTimeout(() => el.classList.remove('is-arriving'), 900); }
 
@@ -210,6 +260,7 @@
     node.querySelectorAll('[data-art-thumb]').forEach(thumb);
     node.querySelectorAll('[data-art-colour]').forEach(el => colour(el, el.getAttribute('data-art-colour')));
     for (const [sel, fn] of WIRED) node.querySelectorAll(sel).forEach(fn);
+    findWorld(); stick();
   }
 
   /* ---------- The next room ---------- */
@@ -230,5 +281,5 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 
-  Object.assign(MetaArt, { scan, scene, strip, thumb, colour, arrive, artUrl, typeOf });
+  Object.assign(MetaArt, { world, scan, scene, strip, thumb, colour, arrive, artUrl, typeOf });
 })();

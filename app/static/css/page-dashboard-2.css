@@ -116,14 +116,12 @@
 
 /* ---------- Phone matchup list ---------- */
 .matrix-deck > summary { min-height: 44px; height: 44px; justify-content: flex-start; }
-.md-art { width: 24px; height: 33px; flex: 0 0 auto; border-radius: var(--r-mark); }
+.md-art.art { display: block; width: var(--art-m-w); height: var(--art-m-h); aspect-ratio: auto; }   /* the picture window of every row */
 .md-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .md-meta { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .md-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; padding: 4px 0; }
 .md-hint { font-size: var(--fs-1); color: var(--ink-3); }
 .matrix-deck-body { padding-bottom: 8px; }
-.matrix-deck-body .signal-row { grid-template-columns: minmax(0, 1fr) 68px 20px; }
-.matrix-deck-body .signal-bar { flex: 0 1 112px; width: 112px; min-width: 72px; }
 .md-all { width: 100%; margin-top: 4px; }
 
 /* ---------- Conversion ---------- */
@@ -255,7 +253,11 @@
   /* The page makes room in one step, so it comes back up from pale while the panel slides in. */
   body:has(#pair-sheet.is-beside.is-open) .page > :is(.hero, .card, section) { animation: beside-room var(--t-move) var(--e-out); }
   #pair-sheet.is-beside :is(.pair-side, .pair-side > span:last-child) { min-width: min-content; overflow-wrap: normal; word-break: normal; }
-  body:has(#pair-sheet.is-beside.is-open) #matchup-matrix .matrix-grid.mx-board { grid-template-columns: 136px 56px 60px repeat(var(--mx-n), minmax(52px, 1fr)); }
+  body:has(#pair-sheet.is-beside.is-open) #matchup-matrix .matrix-grid.mx-board { grid-template-columns: 192px 64px 60px repeat(var(--mx-n), minmax(0, 1fr)); }   /* the name keeps its words; the cells give the room */
+  body:has(#pair-sheet.is-beside.is-open) #matchup-matrix .mx-board .mx-rowbtn { gap: 8px; }
+  body:has(#pair-sheet.is-beside.is-open) #matchup-matrix .mx-board .mx-rowbtn > .art { width: 48px; height: 36px; }
+  body:has(#pair-sheet.is-beside.is-open) #matchup-matrix .mx-board .mx-stat { padding-right: 8px; }
+  body:has(#pair-sheet.is-beside.is-open) #matchup-matrix .mx-board .matrix-cell .wr { font-size: var(--fs-1); }
   body:has(#pair-sheet.is-beside.is-open) :is(.mx-board .mx-share > i, .mx-board .mx-trend, .mx-board .mx-head-move, .mx-board .mx-row-thumb) { display: none !important; }
   /* The board's corner is too narrow for the colour key now: it stands over the grid, as at 1024. */
   body:has(#pair-sheet.is-beside.is-open) #matchup-matrix-section .mx-legend { position: static; display: flex; width: auto; }

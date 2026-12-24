@@ -32,8 +32,8 @@
   --m-l1: var(--orange-200); --m-l2: var(--orange-400); --m-l3: var(--orange-700);
   --move: var(--g-700); --track: var(--g-200); --track-2: var(--g-300);
   --div-masters-bg: var(--purple-100); --div-masters-fg: var(--purple-800); --div-masters-accent: var(--purple-600);
-  --div-seniors-bg: var(--sky-100); --div-seniors-fg: var(--sky-800); --div-seniors-accent: var(--sky-600);
-  --div-juniors-bg: var(--amber-100); --div-juniors-fg: var(--amber-800); --div-juniors-accent: var(--amber-600);
+  --div-seniors-bg: #CCFBF1; --div-seniors-fg: #115E59; --div-seniors-accent: #0D9488;   /* teal and pink: blue and orange mean win and lose */
+  --div-juniors-bg: #FCE7F3; --div-juniors-fg: #9D174D; --div-juniors-accent: #DB2777;
   --hatch: repeating-linear-gradient(135deg, currentColor 0 2px, transparent 2px 4px);               /* few games */
   --band-even: linear-gradient(90deg, var(--track) 0 45%, var(--track-2) 45% 55%, var(--track) 55%); /* 45 to 55 on a 0 to 100 track */
   /* White on a dark or coloured ground, slate over a light one. For words and glass over pictures only. */
@@ -47,9 +47,11 @@
   --fs-1: .75rem; --lh-1: 1rem;   /* labels, notes, table heads */
   --fs-2: .875rem; --lh-2: 1.25rem;   /* body, controls, rows */
   --fs-3: 1rem; --lh-3: 1.5rem;   /* card title, sheet title, small number */
-  --fs-4: 1.25rem; --lh-4: 1.75rem;   /* headline of a module, number in a tile */
-  --fs-5: 1.75rem; --lh-5: 2.25rem;   /* page title, name of a deck or player */
-  --fs-6: 2.5rem; --lh-6: 2.75rem;   /* the one answer of a page */
+  /* Wave 5 (AD-3 fault 14): the tokens are the sizes that render. One scale: 12 (only notes), 14 Label, 16 Body, 24 Heading (28 from 1024), 30 Title (36 from 1024), 60 Number (72 from 1024).
+     space.css names the roles (--fs-label, body, heading, title, number) and points --fs-4 to --fs-6 at them; these are the same values for a sheet that loads without it. */
+  --fs-4: 1.5rem; --lh-4: 2rem;   /* Heading: section title */
+  --fs-5: 1.875rem; --lh-5: 2.375rem;   /* Title: page title, name of a deck or player */
+  --fs-6: 3.75rem; --lh-6: 4.5rem;   /* Number: the one answer of a page */
   --w-text: 400; --w-mid: 500; --w-strong: 600; --w-head: 700; --w-num: 800;
 
   /* Space: 4 8 12 16 24 32 48 */
@@ -97,6 +99,7 @@
 @media (max-width: 640px)  { :root { --cols: 4; --gut: 12px; --edge: 12px; --pad: 12px; --h-sm: 2.75rem; --h-md: 2.75rem; } }
 
 /* ==================== 2 BASE ==================== */
+:where(button, input, select, textarea) { font: inherit; }   /* wave 5 (AD-3 fault 15): no control falls back to the browser's 13.33 px */
 body { background: var(--page); color: var(--ink); font: var(--w-text) var(--fs-2)/1.5 var(--sans); -webkit-font-smoothing: antialiased; }
 a { color: var(--act); }
 :where(h1) { font-size: var(--fs-5); line-height: var(--lh-5); } :where(h2) { font-size: var(--fs-4); line-height: var(--lh-4); } :where(h3, h4) { font-size: var(--fs-3); line-height: var(--lh-3); }

@@ -1,0 +1,42 @@
+/* life.css: light and depth on card art, one layer for every page. Loaded after art.css and list.css.
+   Three things, and no more: (1) a scene takes a sweep of foil light once when its picture arrives, then its art drifts a few px with
+   the pointer or the scroll; (2) a whole card tilts under the pointer and catches light; under a finger the light runs over it once;
+   (3) a tile's or row's picture comes closer and its colour glows while it is pressed or pointed at.
+   Only transform, translate, scale and opacity move. Nothing loops. Reduce motion: no travel, the light stays off.
+   Source of the look: Pokémon TCG Pocket's foil and simeydotme/pokemon-cards-css (one gradient band, no copied code). */
+
+/* ---------- 1 Scene ---------- */
+.scene-foil { position: absolute; inset: 0; z-index: 1; overflow: hidden; pointer-events: none; border-radius: inherit; }
+.scene-foil::before { content: ''; position: absolute; top: -30%; bottom: -30%; left: 0; width: 46%; opacity: 0; translate: -130% 0; rotate: 14deg;
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / .10) 22%, hsl(190 95% 78% / .20) 38%, rgb(255 255 255 / .42) 50%, hsl(318 95% 80% / .20) 62%, rgb(255 255 255 / .10) 78%, transparent); }
+.scene-foil.is-run::before { animation: foil-run 1400ms cubic-bezier(.45, .05, .55, .95) 200ms both; }
+@keyframes foil-run { 0% { translate: -130% 0; opacity: 0; } 18% { opacity: 1; } 82% { opacity: 1; } 100% { translate: 250% 0; opacity: 0; } }
+.scene-art > img, .art-scene-img { translate: calc(var(--lx, 0) * 1px) calc(var(--ly, 0) * 1px); }
+@media (hover: hover) { .scene-art > img { transition: opacity var(--t-move, 280ms) var(--e-out), translate 420ms var(--e-out); } }
+
+/* ---------- 2 Whole cards: podium, fan, wall, lists, sheet ---------- */
+.card-light { position: absolute; inset: 0; z-index: 3; overflow: hidden; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity 180ms var(--e-out);
+  background: radial-gradient(circle at calc(var(--mx, .5) * 100%) calc(var(--my, .3) * 100%), rgb(255 255 255 / .46), rgb(255 255 255 / .10) 34%, transparent 62%),
+    linear-gradient(calc(105deg + (var(--mx, .5) - .5) * 40deg), transparent calc(var(--mx, .5) * 70% - 6%), hsl(190 95% 74% / .26) calc(var(--mx, .5) * 70% + 8%), hsl(52 98% 78% / .24) calc(var(--mx, .5) * 70% + 16%), hsl(318 95% 78% / .26) calc(var(--mx, .5) * 70% + 24%), transparent calc(var(--mx, .5) * 70% + 38%)); }
+.is-lifted > .card-light { opacity: 1; }
+@media (hover: hover) {
+  .card-pic.is-lifted, .podium-step:hover > .card-pic.is-lifted { transform: perspective(640px) translateY(-6px) rotateX(calc((.5 - var(--my, .5)) * 16deg)) rotateY(calc((var(--mx, .5) - .5) * 18deg)) scale(1.03); transition: transform 90ms linear, box-shadow 180ms var(--e-out); z-index: 4; }
+}
+.card-pic.is-swept > .card-light { opacity: 1; animation: card-sweep 620ms var(--e-out) both; }
+@keyframes card-sweep { 0% { opacity: 0; --mx: 0; } 25% { opacity: 1; } 100% { opacity: 0; --mx: 1; } }
+@property --mx { syntax: '<number>'; inherits: true; initial-value: .5; }
+@property --my { syntax: '<number>'; inherits: true; initial-value: .5; }
+
+/* ---------- 3 Tiles and rows: the picture comes closer ---------- */
+.art > img { transition: opacity var(--t-move, 280ms) var(--e-out), scale 320ms var(--e-out); }
+@media (hover: hover) { :is(a.tile, .item, .insight-slide, .listcard--mini):hover .art > img { scale: 1.06; } }
+:is(a.tile, .rows:not(.rows--flat) .item):active .art > img { scale: 1.08; transition-duration: 80ms; }
+.rows:not(.rows--flat) .item:is(:hover, :active, :focus-visible) > .item-media.art { box-shadow: 0 0 0 1px rgb(255 255 255 / .6), 0 0 18px 0 var(--glow); }
+.item > .item-media.art { transition: box-shadow 180ms var(--e-out); }
+
+@media (prefers-reduced-motion: reduce) {
+  .scene-foil, .card-light { display: none; }
+  .scene-art > img, .art-scene-img { translate: none; }
+  .art > img, .card-pic.is-lifted { scale: none !important; transform: none !important; }
+}
+@media print { .scene-foil, .card-light { display: none; } }

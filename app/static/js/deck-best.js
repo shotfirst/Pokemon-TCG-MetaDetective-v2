@@ -55,8 +55,8 @@
       const div = (MS.utils.getDivision() || '').toLowerCase();
       s.division = DIV[div] ? div : 'masters';
       if (/^\d+$/.test(String(k.event || ''))) s.event = Number(k.event);
-      // One address for every door: /decks/<deck>?division=..&t=<event>#best-lists
-      if (/^\d+$/.test(q.get('t') || q.get('best_event') || '')) this.asked = s.event = Number(q.get('t') || q.get('best_event'));
+      // One address for every door: /decks/<deck>?division=..&best_event=<event>#best-lists. best_event is the event of the lists alone; t is the scope of the page
+      if (/^\d+$/.test(q.get('best_event') || q.get('t') || '')) this.asked = s.event = Number(q.get('best_event') || q.get('t'));
       if (['3', '5', '8'].includes(q.get('best_size'))) s.size = Number(q.get('best_size'));
       this._pills();
       document.getElementById('best-event').addEventListener('change', e => {
@@ -278,6 +278,8 @@
       // What sets it apart: a count no other list here runs. A card it alone runs or alone leaves out comes first.
       const own = m < 2 ? [] : d.cards.filter(c => c.kind !== 'same').map(c => { const n = c.counts[s.pick], rest = c.counts.filter((x, i) => i !== s.pick); return { name: c.name, set: c.set_code, number: c.card_number, n, alone: rest.every(x => x !== n), edge: (n > 0) !== rest.some(x => x > 0) || rest.every(x => (x > 0) !== (n > 0)) }; })
         .filter(c => c.alone).sort((a, b) => (b.edge - a.edge) || b.n - a.n);
+      // Three across on the phone, four from 1024 on (css/list.css): the line says so when there are more.
+      const atMost = window.matchMedia('(min-width: 1024px)').matches ? 4 : 3;
       const rounds = this._roundsAway() ? { icon: 'rounds', label: 'Rounds', does: 'over', attrs: ' data-rounds aria-haspopup="dialog"' } : { icon: 'rounds', label: 'Rounds', does: 'go', href: '/players/' + l.player_id };
       const canShare = m > 1 && d.shared < 60, open = this.box.classList.contains('is-comparing');
       const keysOf = x => x.cards.filter(c => /^pok/i.test(c.card_type || '')).map(c => ({ name: c.card_name, set: c.set_code, number: c.card_number, n: c.quantity }))
@@ -287,15 +289,15 @@
         lists: d.columns.map((c, ci) => { const x = d.lists[c.players[0]]; return { i: ci, place: this._place(x), name: x.name + (c.players.length > 1 ? ' +' + (c.players.length - 1) : ''), record: x.record.join('-'), picked: ci === s.pick, keys: keysOf(x).slice(0, 2) }; }),
         picked: {
           id: 'best-picked', event: [this._city(), day].filter(Boolean).join(', '), keys,
-          ownHead: m < 2 ? 'The only list of this deck here' : own.length ? (own.length === 1 ? '1 card sets' : own.length + ' cards set') + ' it apart from the other ' + (m === 2 ? 'list' : word(m - 1)) : 'No card sets it apart from the other ' + (m === 2 ? 'list' : word(m - 1)),
-          own: own.slice(0, 4),
-          lead: '<button class="btn btn-primary btn-xl btn-block best-copy" type="button" data-does="copy" data-copy><span data-text>Copy list</span></button>',
+          ownHead: m < 2 ? 'The only list of this deck here' : own.length ? (own.length === 1 ? '1 card sets' : own.length + ' cards set') + ' it apart from the other ' + (m === 2 ? 'list' : word(m - 1)) + (own.length > atMost ? ', ' + atMost + ' shown' : '') : 'No card sets it apart from the other ' + (m === 2 ? 'list' : word(m - 1)),
+          own: own.slice(0, atMost),
+          lead: '<button class="btn ' + (document.getElementById('da-copy') ? 'btn-secondary' : 'btn-primary') + ' btn-xl btn-block best-copy" type="button" data-does="copy" data-copy><span data-text>Copy list</span></button>',
           tiles: [{ icon: 'edit', label: 'Edit', does: 'edit', attrs: ' data-start="pick" aria-label="Edit ' + esc(who + ' ' + l.name) + ' as your list"' }, { icon: 'cards', label: 'Cards', does: 'over', attrs: ' data-cardview aria-haspopup="dialog"' }, rounds],
         },
         allN: canShare ? 2 : 1,
         all: m < 2 ? '' : (canShare ? '<button class="btn btn-secondary btn-xl best-from" type="button" data-does="edit" data-acts-on="group:lists" data-start="shared" aria-label="Start your list from the ' + d.shared + ' cards ' + (m === 2 ? 'both' : 'all ' + word(m)) + ' share"><span data-text>Start from ' + d.shared + '</span></button>' : '') +
           // Compare cards is a view with its own address (P7 builds it): /decks/<deck>?view=compare, at this event and division.
-          '<a class="btn btn-secondary btn-xl" data-does="go" data-acts-on="group:lists" data-compare-view href="/decks/' + encodeURIComponent(this.deck) + '?view=compare&division=' + d.division + '&t=' + ev.id + '"><span data-text>Compare cards</span></a>',
+          '<a class="btn btn-secondary btn-xl" data-does="go" data-acts-on="group:lists" data-compare-view href="/decks/' + encodeURIComponent(this.deck) + '?view=compare&division=' + d.division + '&best_event=' + ev.id + '"><span data-text>Compare cards</span></a>',
       });
       // Desktop: the picked list and the others end on one line. Up to four others stand in one column, more in two (css/pages/p4.css).
       const minis = Math.max(1, m - 1);

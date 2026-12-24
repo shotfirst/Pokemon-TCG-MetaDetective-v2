@@ -27,12 +27,13 @@
   // One drawing for the dashboard module, the full view and the fold on Decks. Plain HTML over one SVG, no chart library.
   // Left to right: share of players on a scale that doubles. Bottom to top: the rate against this field where a deck has
   // it (as its tile and its page say), else its plain win rate. The question it answers: "Which decks that many people
-  // play also win more than half?" Those decks are lit: full colour, named, their rate written at the mark.
-  // The law of places: the centre of every picture stands at its own share and rate. To clear another mark it may step
-  // aside by at most MAP_NUDGE px, and then a hairline with a dot shows the true place, on top of everything.
-  // Lit decks are placed first and largest (44 to 72 wide by share); a quiet one shrinks, down to 28, or becomes a dot.
+  // play also win more than half?"
+  // Two marks, no third: a picture with its name and rate for the decks that matter (the ones the heading counts, the picks beside the map, then the
+  // most played, MAP_PICS in all), a small dot for every other deck. Colour is the app's own: blue clearly wins more than half, orange clearly less, grey is not clear.
+  // The law of places: every deck's true place is its picture's centre or its dot. In a crowd the picture steps aside with its words, to the nearest place where
+  // it covers no picture, no word, no dot and no true place, and a hairline joins it to a dot at the true place.
   const _scatter = {};          // divId -> {stats, opts, width}
-  const MAP_NUDGE = 28;
+  const MAP_PICS = 7;
   const _CONSIST = ['#93C5FD', '#3B82F6', '#1E3A8A'];
   const _consistColor = v => (v == null ? '#9CA3AF' : v > 70 ? _CONSIST[2] : v >= 45 ? _CONSIST[1] : _CONSIST[0]);
   const _measure = (() => {
@@ -99,12 +100,16 @@
     const lo = from1 ? Math.log10(0.9) : Math.log10(Math.min(0.1, minShare) * 0.85);
     const hi = lo + (Math.log10(maxShare) - lo) * pw / (pw - 42);
     const xOf = v => m.l + (Math.log10(Math.max(0.01, v)) - lo) / (hi - lo) * pw;
-    // Who stands how. 3: lit, named, its rate at the mark. 2: named but quiet (a highlighted deck). 1: a quiet picture. 0: a dot.
-    const tier = s => (isMine(s) || isMatch(s) || lit.includes(s)) ? 3 : (!q && wordOf.has(s.archetype)) ? 2 : s.usage_share > 2 ? 1 : 0;
-    // The height runs over every picture's rate, 42 to 58 at least (38 to 62 in the full view); a dot outside stands on the edge as an arrow.
+    // Who stands how. 3: lit, a picture the heading counts. 2: another picture. 0: a dot.
+    const first = new Set(lit.concat(q ? [] : drawn.filter(r => wordOf.has(r.archetype))).concat(q ? [] : drawn).slice(0, 60).reduce((out, r) => (out.includes(r) || out.length >= Math.max(narrow ? MAP_PICS - 1 : MAP_PICS, lit.length) ? out : out.concat(r)), []));
+    const tier = s => (isMine(s) || isMatch(s) || lit.includes(s)) ? 3 : first.has(s) ? 2 : 0;
+    // Clearly over or under a half, or not clear: the same likely range as in the heading.
+    const lean = s => { const ui = window.MetaScope && MetaScope.ui, r = ui && ui.interval(mapRate(s), s.games || 0); return !r ? '' : r.lo > 50 ? ' is-win' : r.hi < 50 ? ' is-lose' : ''; };
+    // The height runs over every picture's rate and the dots near them; a dot far outside stands on the edge as an arrow.
     const pics = drawn.filter(s => tier(s) > 0).map(mapRate);
-    const wide = fullscreen && !narrow;
-    const yLo = Math.min(wide ? 38 : 42, Math.floor(Math.min(...pics, 99) - 0.5)), yHi = Math.max(wide ? 62 : 58, Math.ceil(Math.max(...pics, 0) + 0.5));
+    const wide = fullscreen && !narrow, floor = wide ? 38 : 43, ceil = 100 - floor;
+    const near = pics.concat(drawn.map(s => Math.max(floor, Math.min(ceil, mapRate(s)))));
+    const yLo = Math.min(46, Math.floor(Math.min(...near) - 0.5)), yHi = Math.max(54, Math.ceil(Math.max(...near) + 0.5));
     const clampY = v => Math.max(yLo, Math.min(yHi, v));
     const areaW = (narrow ? 84 : 150) * fz, areaH = (narrow ? 22 : 42) * fz, band = areaH + 10;
     const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -112,95 +117,66 @@
     const said = s => name(s) + ': ' + s.usage_share.toFixed(1) + '% of players, ' + mapRate(s).toFixed(1) + '% ' + what(s);
     const halfSays = narrow ? '50%: wins half' : '50%: wins half its games', halfW = tw(halfSays);
     const offs = [[0, 0]];
-    [10, 19, MAP_NUDGE].forEach(r => { for (let a = 0; a < 8; a++) offs.push([Math.round(Math.cos(a * Math.PI / 4) * r), Math.round(Math.sin(a * Math.PI / 4) * r)]); });
+    for (let r = 12; r <= 132; r += 12) for (let a = 0; a < 16; a++) offs.push([Math.round(Math.cos(a * Math.PI / 8) * r), Math.round(Math.sin(a * Math.PI / 8) * r)]);
     const hit = (a, b, g) => Math.abs(a.x - b.x) < (a.w + b.w) / 2 + g && Math.abs(a.y - b.y) < (a.h + b.h) / 2 + g;
+    const lineHits = (k, b, g) => { for (let t = 0.1; t < 0.75; t += 0.1) if (hit({ x: k.ax + (k.x - k.ax) * t, y: k.ay + (k.y - k.ay) * t, w: 0, h: 0 }, b, g)) return true; return false; };
 
-    // One try at a height: every picture at its true place or within the nudge, or the answer that the lit ones do not fit.
+    // One try at a height: all pictures with their words placed, or the answer how many found no place.
     const build = H => {
       const ph = H - m.t - m.b;
       const yOf = v => m.t + band + (yHi - v) / (yHi - yLo) * (ph - 2 * band);
       const at = s => ({ ax: xOf(s.usage_share), ay: yOf(clampY(mapRate(s))) });
-      const mk = (s, t, w) => Object.assign({ s, t, w, h: Math.round(w * 0.75) }, at(s));
-      const dots = drawn.filter(s => tier(s) === 0).map(s => Object.assign({ s, d: Math.round(8 + k0(s) * 14) }, at(s)));
-      const dotBox = d => ({ x: d.ax, y: d.ay, w: d.d + 2, h: d.d + 2 });
+      const dots = drawn.filter(s => tier(s) === 0).map(s => Object.assign({ s, d: Math.round(8 + k0(s) * 8) }, at(s)));
+      const dotBox = d => ({ x: d.ax, y: d.ay, w: d.d + 4, h: d.d + 4 });
       const walls = [
         { x: m.l + areaW / 2, y: m.t + areaH / 2, w: areaW, h: areaH }, { x: W - m.r - areaW / 2, y: m.t + areaH / 2, w: areaW, h: areaH },
         { x: m.l + areaW / 2, y: m.t + ph - areaH / 2, w: areaW, h: areaH }, { x: W - m.r - areaW / 2, y: m.t + ph - areaH / 2, w: areaW, h: areaH },
         { x: m.l + 2 + halfW / 2, y: yOf(50), w: halfW + 6, h: 20 * fz },
       ];
       const inside = k => k.x - k.w / 2 >= m.l && k.x + k.w / 2 <= W - m.r && k.y - k.h / 2 >= m.t && k.y + k.h / 2 <= m.t + ph;
-      const placed = [];
-      // The true places of the quiet decks: a picture keeps off them while it can, so no dot ends up on a picture.
-      const spots0 = drawn.filter(s => tier(s) === 1 || tier(s) === 2).map(s => Object.assign({ s, w: 12, h: 12, seated: false }, at(s))).map(a => Object.assign(a, { x: a.ax, y: a.ay }));
-      const clearOf = (k, g, words, soft) => inside(k) && !placed.some(p => hit(k, p, g)) && !dots.some(d => hit(k, dotBox(d), 1)) && !(words && walls.some(f => hit(k, f, 0))) &&
-        !(soft && spots0.some(a => a.s !== k.s && !a.seated && hit(k, a, 0)));   // a lit deck may stand on words of the map: they give way
-      // The lit ones together, largest first: the first set of places, nearest first, in which none covers another. Sizes step down to 44 if they must.
-      const top = drawn.filter(s => tier(s) === 3);
-      let ok = !top.length, budget = 0;
-      const seat = (list, i, soft) => {
-        if (i === list.length) return true;
-        const k = list[i];
-        for (const [dx, dy] of offs) {
-          if (++budget > 40000) return false;
-          k.x = k.ax + dx; k.y = k.ay + dy;
-          if (!clearOf(k, 5, false, soft)) continue;
-          placed.push(k);
-          if (seat(list, i + 1, soft)) return true;
-          placed.pop();
-        }
-        return false;
-      };
-      let marks = [];
-      for (const [f, soft] of [[1, true], [0.6, true], [1, false], [0.6, false], [0.3, true], [0, true], [0.3, false], [0, false]]) {
-        if (ok) break;
-        placed.length = 0; budget = 0;
-        marks = top.map(s => mk(s, 3, Math.round(44 + k0(s) * 28 * f)));
-        ok = seat(marks, 0, soft);
-      }
-      if (!ok) { marks.forEach(k => { k.x = k.ax; k.y = k.ay; }); placed.length = 0; marks.forEach(k => placed.push(k)); }
-      // The quiet ones after them, by share: its size by share, then smaller, then 28; none of them fits: a dot.
-      drawn.filter(s => tier(s) === 1 || tier(s) === 2).forEach(s => {
-        const t = tier(s), by = Math.round(36 + k0(s) * 20), own = spots0.find(a => a.s === s);
-        for (const soft of [true, false]) for (const w of [by, 32, 28]) {
-          const k = mk(s, t, w);
+      const chosen = drawn.filter(s => tier(s) > 0), dotBoxes = dots.map(dotBox);
+      const spots = chosen.map(s => { const a = at(s); return { s, x: a.ax, y: a.ay, w: 12, h: 12 }; });
+      // Every picture with its words is one piece: words under, over, right or left of it. It stays on its own side of the half line if it can. The nearest free place wins; the words of the map and a longer line cost a little.
+      const seat = order => {
+        const marks = []; let cost = 0;
+        order.forEach(s => {
+          const w = Math.round((narrow ? 36 : 46) + k0(s) * (narrow ? 20 : 26)), k = Object.assign({ s, t: tier(s), w, h: Math.round(w * 0.75) }, at(s));
+          const nm = name(s), rt = mapRate(s).toFixed(1) + '%', w2 = Math.ceil(Math.max(tw(nm, true), tw(rt, true))) + 4, hh = 40 * fz;
+          let best = null;
           for (const [dx, dy] of offs) {
+            const far = Math.hypot(dx, dy);
+            if (best && far >= best.c) break;
             k.x = k.ax + dx; k.y = k.ay + dy;
-            if (clearOf(k, 5, true, soft)) { placed.push(k); marks.push(k); own.seated = true; return; }
+            if (!inside(k)) continue;
+            const others = spots.filter(a => a.s !== s), own = far ? [{ x: k.ax, y: k.ay, w: 12, h: 12 }] : [];
+            const free = b => !marks.some(p => hit(b, p, 6) || hit(b, p.say, 4)) && !dotBoxes.some(d => hit(b, d, 6)) && !others.some(a => hit(b, a, 2)) && !own.some(a => hit(b, a, 2)) && !marks.some(p => (p.x !== p.ax || p.y !== p.ay) && lineHits(p, b, 2));
+            if (!free(k)) continue;
+            if (far && (marks.some(p => lineHits(k, p, 2) || lineHits(k, p.say, 0)) || dotBoxes.some(d => lineHits(k, d, -2)) || others.some(a => lineHits(k, a, 0)))) continue;
+            for (const [side, sx, sy, extra] of [['below', 0, k.h / 2 + 5 + hh / 2, 0], ['right', k.w / 2 + 8 + w2 / 2, 0, 2], ['left', -(k.w / 2 + 8 + w2 / 2), 0, 4], ['above', 0, -(k.h / 2 + 5 + hh / 2), 6]]) {
+              const b = { x: k.x + sx, y: k.y + sy, w: w2, h: hh, side, lines: 2, nm, rt };
+              if (!inside(b) || !free(b)) continue;
+              const c = far + extra + ((k.y - yOf(50)) * (k.ay - yOf(50)) < 0 ? 60 : 0) + 14 * walls.filter(f => hit(k, f, 0) || hit(b, f, 0)).length;
+              if (!best || c < best.c) best = { c, x: k.x, y: k.y, say: b };
+            }
           }
-        }
-        own.seated = true;
-        dots.push(Object.assign({ s, d: Math.round(8 + k0(s) * 14), was: true }, at(s)));
-      });
-      // Name and rate of the decks that matter: beside the picture, in the first free place round it.
-      const says = [];
-      marks.filter(k => k.t > 1).forEach(k => {
-        const nm = name(k.s), rt = mapRate(k.s).toFixed(1) + '%';
-        const w2 = Math.ceil(Math.max(tw(nm, true), tw(rt, true))) + 4, w1 = Math.ceil(tw(nm, true) + tw(rt, true)) + 10;
-        const spots = [];
-        // Round the picture, nearest first: under, over, right, left, then the same a step up or down, then further out (from 22 px a hairline joins them).
-        [0, 10, 22, 36, 50].forEach(e => [2, 1].forEach(n => {
-          const w = n === 2 ? w2 : w1, hh = (n === 2 ? 20 : 10) * fz, sx = k.w / 2 + 6 + e + w / 2, sy = k.h / 2 + 4 + e + hh;
-          spots.push(['below', n, 0, sy, e], ['above', n, 0, -sy, e], ['right', n, sx, 0, e], ['left', n, -sx, 0, e],
-            ['right', n, sx, k.h / 2, e], ['left', n, -sx, k.h / 2, e], ['right', n, sx, -k.h / 2, e], ['left', n, -sx, -k.h / 2, e],
-            ['below', n, k.w / 2, sy, e], ['below', n, -k.w / 2, sy, e], ['above', n, k.w / 2, -sy, e], ['above', n, -k.w / 2, -sy, e]);
-        }));
-        for (const [side, lines, dx, dy, far] of spots) {
-          const b = { x: k.x + dx, y: k.y + dy, w: lines === 2 ? w2 : w1, h: (lines === 2 ? 40 : 20) * fz };
-          if (b.x - b.w / 2 < 0 || b.x + b.w / 2 > W || b.y - b.h / 2 < m.t || b.y + b.h / 2 > m.t + ph) continue;
-          if (marks.some(p => hit(b, p, 2)) || dots.some(d => hit(b, dotBox(d), 1)) || says.some(p => hit(b, p, 3)) || walls.some(f => hit(b, f, 0))) continue;
-          // the true place of a nudged deck stays free of words too
-          if (marks.some(p => (p.x !== p.ax || p.y !== p.ay) && hit(b, { x: p.ax, y: p.ay, w: 8, h: 8 }, 0))) continue;
-          k.say = Object.assign(b, { side, lines, nm, rt, far: far >= 22 }); says.push(b);
-          break;
-        }
-      });
-      // What is still missing at this height: lit decks that do not fit or have no room for their name weigh most, a picture that became a dot less.
-      const lack = (ok ? 0 : 100) + marks.filter(k => k.t === 3 && !k.say).length * 10 + dots.filter(d => d.was).length;
-      return { ok, lack, H, ph, yOf, marks, dots, walls };
+          if (best) { k.x = best.x; k.y = best.y; k.say = best.say; cost += best.c; marks.push(k); }
+          else { cost += 1000; dots.push(Object.assign({ s, d: Math.round(8 + k0(s) * 8), was: true }, at(s))); }
+        });
+        const lost = dots.filter(d => d.was).map(d => d.s);
+        for (let i = dots.length - 1; i >= 0; i--) if (dots[i].was) dots.splice(i, 1);
+        return { marks, cost, lost };
+      };
+      // A few orders, the one with the shortest ways wins.
+      const by = f => chosen.slice().sort((a, b) => f(b) - f(a));
+      const tries = [chosen, by(mapRate), by(s => -mapRate(s)), by(s => -s.usage_share), by(s => Math.abs(mapRate(s) - 50)), by(s => -Math.abs(mapRate(s) - 50))].map(seat);
+      const top = tries.reduce((a, b) => (b.cost < a.cost ? b : a));
+      top.lost.forEach(s => dots.push(Object.assign({ s, d: Math.round(8 + k0(s) * 8), was: true }, at(s))));
+      const marks = chosen.map(s => top.marks.find(k => k.s === s)).filter(Boolean);
+      return { ok: !top.lost.length, lack: top.lost.length, H, ph, yOf, marks, dots, walls };
     };
     // Height as needed: the first height at which nothing is missing, else the one with the least missing.
     let L = null;
-    for (const more of [0, 60, 120, 180]) { const t = build(H0 + more); if (!L || t.lack < L.lack) L = t; if (!L.lack) break; }
+    for (const more of [0, 60, 120]) { const t = build(H0 + more); if (!L || t.lack < L.lack) L = t; if (!L.lack) break; }
     const H = L.H, ph = L.ph, yOf = L.yOf, marks = L.marks, dots = L.dots;
     host.style.height = own || H !== H0 ? H + 'px' : '';
     if (row3 && H !== H0) row3.style.setProperty('--map-h', H + 'px');   // the decks beside the map keep its height
@@ -212,29 +188,30 @@
     const ln = (x1, y1, x2, y2, cls) => '<line class="' + cls + '" x1="' + x1.toFixed(1) + '" y1="' + y1.toFixed(1) + '" x2="' + x2.toFixed(1) + '" y2="' + y2.toFixed(1) + '"/>';
     const grid = ticksX.map(t => ln(xOf(t), m.t, xOf(t), m.t + ph, t === 2 ? 'map-split' : 'map-rule')).join('') +
       ticksY.map(v => ln(v === 50 ? m.l + halfW + 10 : m.l, yOf(v), W - m.r, yOf(v), v === 50 ? 'map-half' : 'map-rule')).join('');
-    // The true place of a deck that stepped aside: a hairline and a dot, over the pictures, so it always shows.
-    const joins = marks.filter(k => k.say && k.say.far).map(k => ln(k.x, k.y, k.say.x, k.say.y, 'map-join')).join('');
+    // Over the half line a breath of blue, under it a breath of orange. The hairlines run under the pictures, the true places over everything.
+    const zones = '<rect class="map-zone map-zone--win" x="0" y="' + m.t + '" width="' + W + '" height="' + (yOf(50) - m.t).toFixed(1) + '"/><rect class="map-zone map-zone--lose" x="0" y="' + yOf(50).toFixed(1) + '" width="' + W + '" height="' + (m.t + ph - yOf(50)).toFixed(1) + '"/>';
     const moved = marks.filter(k => k.x !== k.ax || k.y !== k.ay);
-    const trues = moved.map(k => ln(k.ax, k.ay, k.x, k.y, 'map-lead') + '<circle class="map-true" cx="' + k.ax.toFixed(1) + '" cy="' + k.ay.toFixed(1) + '" r="3.5"/>').join('');
+    const joins = moved.map(k => ln(k.ax, k.ay, k.x, k.y, 'map-join')).join('');
+    const trues = moved.map(k => '<circle class="map-true' + lean(k.s) + '" cx="' + k.ax.toFixed(1) + '" cy="' + k.ay.toFixed(1) + '" r="4.5"/>').join('');
     const areas = [['tl', 'Sleeper', 'few play it, it wins'], ['tr', 'Sweet Spot', 'many play it, it wins'], ['bl', 'Fringe', 'few play it, it loses'], ['br', 'Overplayed', 'many play it, it loses']];
     const pos = (x, y) => 'left:' + x.toFixed(1) + 'px;top:' + y.toFixed(1) + 'px';
     const covered = f => marks.some(k => hit(k, f, 0) || (k.say && hit(k.say, f, 0))) || dots.some(d => hit({ x: d.ax, y: d.ay, w: d.d, h: d.d }, f, 0));
     const rest = all.length - drawn.length;
-    const html = '<svg class="map-grid" width="' + W + '" height="' + H + '" aria-hidden="true">' + grid + joins + '</svg>' +
+    const html = '<svg class="map-grid" width="' + W + '" height="' + H + '" aria-hidden="true">' + zones + grid + joins + '</svg>' +
       '<span class="map-end map-end--y t-label" aria-hidden="true">\u2191 wins more</span><span class="map-end map-end--x t-label" aria-hidden="true" style="top:' + (H - 22 * fz) + 'px">played more \u2192</span>' +
       (from1 && rest > 0 ? '<span class="map-more t-label" style="top:' + (H - 22 * fz) + 'px">' + rest + (narrow ? ' smaller' + (module ? ': full chart' : fullscreen ? ': Show all' : ' in the list') : (rest === 1 ? ' smaller deck is' : ' smaller decks are') + ' in the full chart') + '</span>' : '') +
       areas.filter((a, i) => !covered(L.walls[i])).map(a => '<span class="map-area map-area--' + a[0] + ' t-label" aria-hidden="true" style="top:' + (a[0][0] === 't' ? m.t + 2 : m.t + ph - areaH - 2) + 'px"><b>' + a[1] + '</b>' + (narrow ? '' : '<span>' + a[2] + '</span>') + '</span>').join('') +
       ticksX.map(t => '<span class="map-tick map-tick--x t-label" aria-hidden="true" style="' + pos(xOf(t), m.t + ph + 6) + '">' + t + '%</span>').join('') +
       ticksY.filter(v => v === 50 ? !covered(L.walls[4]) : !covered({ x: m.l + 22 * fz, y: yOf(v) - 11 * fz, w: 44 * fz, h: 20 * fz })).map(v => '<span class="map-tick map-tick--y t-label' + (v === 50 ? ' map-tick--half' : '') + '" aria-hidden="true" style="' + pos(m.l + 2, yOf(v) - (v === 50 ? 10 : 21) * fz) + '">' + (v === 50 ? halfSays : v + '%') + '</span>').join('') +
       marks.map((k, i) => {
-        const cls = k.t === 3 ? ' is-lit' + (isMine(k.s) || isMatch(k.s) ? ' is-mine' : '') : k.t === 2 ? ' is-named' : ' is-quiet';
+        const cls = (k.t === 3 ? ' is-lit' + (isMine(k.s) || isMatch(k.s) ? ' is-mine' : '') : ' is-named') + lean(k.s);
         const y = k.say;
         return '<a class="map-mark lit' + cls + '" data-m="' + i + '" href="/decks/' + encodeURIComponent(k.s.archetype) + '" data-vt="deck" data-does="go" data-art-colour="' + esc(k.s.archetype) + '" aria-label="' + esc(said(k.s)) + '" style="' + pos(k.x - k.w / 2, k.y - k.h / 2) + ';width:' + k.w + 'px;height:' + k.h + 'px' +
           (opts.colorBy ? ';--ring:' + _consistColor(k.s.consistency_score) : '') + '">' +
           '<span class="art">' + (k.s.card_image_url ? '<img alt="" loading="lazy">' : '<span class="art-name">' + esc(name(k.s)) + '</span>') + '</span>' +
-          (y ? '<span class="map-says map-says--' + y.side + (y.lines === 1 ? ' map-says--line' : '') + ' t-label" style="' + pos(y.x - y.w / 2 - (k.x - k.w / 2), y.y - y.h / 2 - (k.y - k.h / 2)) + ';width:' + y.w + 'px;height:' + y.h + 'px"><span class="map-mark-name">' + esc(y.nm) + '</span><span class="map-mark-num ' + (k.t === 3 ? (mapRate(k.s) >= 50 ? 't-win' : 't-lose') : '') + '">' + y.rt + '</span></span>' : '') + '</a>';
+          (y ? '<span class="map-says map-says--' + y.side + (y.lines === 1 ? ' map-says--line' : '') + ' t-label" style="' + pos(y.x - y.w / 2 - (k.x - k.w / 2), y.y - y.h / 2 - (k.y - k.h / 2)) + ';width:' + y.w + 'px;height:' + y.h + 'px"><span class="map-mark-name">' + esc(y.nm) + '</span><span class="map-mark-num ' + ({ ' is-win': 't-win', ' is-lose': 't-lose' }[lean(k.s)] || '') + '">' + y.rt + '</span></span>' : '') + '</a>';
       }).join('') +
-      dots.map((d, i) => { const r = mapRate(d.s); return '<a class="map-dot' + (r > yHi ? ' is-up' : r < yLo ? ' is-down' : '') + '" data-i="' + i + '" data-does="go" href="/decks/' + encodeURIComponent(d.s.archetype) + '" aria-label="' + esc(said(d.s)) + '" style="' + pos(d.ax, d.ay) + ';--d:' + d.d + 'px' +
+      dots.map((d, i) => { const r = mapRate(d.s); return '<a class="map-dot' + lean(d.s) + (r > yHi ? ' is-up' : r < yLo ? ' is-down' : '') + '" data-i="' + i + '" data-does="go" href="/decks/' + encodeURIComponent(d.s.archetype) + '" aria-label="' + esc(said(d.s)) + '" style="' + pos(d.ax, d.ay) + ';--d:' + d.d + 'px' +
         (opts.colorBy ? ';--dot:' + _consistColor(d.s.consistency_score) : '') + (q ? ';opacity:.4' : '') + '"></a>'; }).join('') +
       '<svg class="map-trues" width="' + W + '" height="' + H + '" aria-hidden="true">' + trues + '</svg><div class="map-tip" hidden></div>';
     host.classList.remove('is-empty'); host.classList.add('map');
@@ -556,7 +533,10 @@
         const b = mxEl('button', 'btn btn-tertiary mx-colbtn mx-colsort lit');
         b.type = 'button';
         b.dataset.does = 'sort';
-        b.appendChild(mxArt(a, 'mx-col-art', 274));
+        const pic = mxArt(a, 'mx-col-art', 274), face = pic.querySelector('img');
+        pic.title = label(a);                       // a picture alone does not name its deck
+        if (face) face.alt = label(a);
+        b.appendChild(pic);
         const mark = mxEl('span', 'mx-sortmark');
         mark.setAttribute('aria-hidden', 'true');
         mark.innerHTML = MetaScope.icon ? MetaScope.icon('arrow-down', 16) : '\u2193';

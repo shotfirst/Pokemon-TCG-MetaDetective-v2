@@ -1,4 +1,5 @@
-/* Check 21: copied text of each featured list equals its stored decklist, line by line. */
+/* Check 21: copied text of each featured list equals its stored decklist, line by line.
+   The lists are the rows of the view ?view=lists. */
 const path = require('node:path');
 const base = process.argv[2] || 'http://localhost:5000';
 const deck = process.argv[3] || 'Basic';
@@ -9,12 +10,12 @@ try { ({ chromium } = require('playwright')); } catch (_) { ({ chromium } = requ
   const page = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
   await page.addInitScript(() => { window.__copied = []; navigator.clipboard.writeText = async t => { window.__copied.push(t); }; });
   await page.goto(base + '/decks/' + encodeURIComponent(deck) + '?division=masters&view=lists', { waitUntil: 'domcontentloaded' }); // wave 2: the lists stand in their own view
-  await page.waitForSelector('#featured-grid .featured-tile', { timeout: 60000 });
+  await page.waitForSelector('#lv-featured [data-player-id]', { timeout: 60000 });
   const api = await page.evaluate(async d => (await (await fetch('/api/decks/' + encodeURIComponent(d) + '?division=masters')).json()).data.featured_lists, deck);
   const n = Math.min(3, api.length);
   let total = 0, diffs = 0;
   for (let i = 0; i < n; i++) {
-    await page.locator('#featured-grid .featured-tile').nth(i).click();
+    await page.locator('#lv-featured [data-player-id]').nth(i).click();
     await page.waitForSelector('#list-sheet.is-open #individual-list .card-row', { timeout: 15000 });
     await page.click('#copy-individual-btn');
     await page.waitForFunction(k => window.__copied.length > k, i, { timeout: 5000 });

@@ -37,10 +37,10 @@
 .ref-scene-cards { display: none; }
 
 /* 2 Three facts: plain numbers on the ground, no face. One i (kit icon button) at the right end explains all three. */
-.ref-facts3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; align-items: center; column-gap: 12px; margin: 0; }
+.ref-facts3 { display: grid; grid-template-columns: repeat(3, minmax(min-content, 1fr)) auto; align-items: start; column-gap: 12px; margin: 0; }
 .ref-fact { display: grid; margin: 0; min-width: 0; }
 .ref-fact > b { color: var(--ink); font-size: var(--fs-4); line-height: var(--lh-4); font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.ref-fact > span { color: var(--ink-3); font-size: var(--fs-1); line-height: var(--lh-1); white-space: nowrap; }
+.ref-fact > span { color: var(--ink-3); font-size: var(--fs-1); line-height: var(--lh-1); text-wrap: balance; }
 
 /* 3 The deck's foot: whose list as a line, the primary, three equal tiles (controls.css .acts, kit .act-tiles). */
 .ref-actions { margin: 0; }

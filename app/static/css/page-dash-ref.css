@@ -16,6 +16,10 @@ body[data-page="dashboard"] #pairs-list > .seg { display: flex; width: 100%; mar
 body[data-page="dashboard"] #pairs-list > .pair-panel { margin-top: var(--gap-sib); }
 body[data-page="dashboard"] .podium { margin-top: var(--gap-head); }
 /* the slide: a scene; its picture is a background the older loader sets. Order in the words: label, NAME, NUMBER, what the number is. */
+/* the back: the deck's own deep ground, its facts share the whole height, so no empty band stands between them and the foot */
+body[data-page="dashboard"] #insights-carousel .insight-slide:not(.mine-card) .insight-face-back { background: hsl(var(--deck-h, 224) max(var(--deck-s, 36%), 50%) 16%); color: #fff; }
+body[data-page="dashboard"] #insights-carousel .insight-slide:not(.mine-card) .ic-fact { max-height: none; }
+body[data-page="dashboard"] #insights-carousel .insight-slide:not(.mine-card) .ic-fact dd { font-size: var(--fs-heading); line-height: var(--lh-heading); }
 body[data-page="dashboard"] #insights-carousel .insight-face-front.scene { height: 100%; border: 0; border-radius: 0; box-shadow: none; background: var(--ground); color: #fff; }
 body[data-page="dashboard"] #insights-carousel .insight-face-front > .card-glow, body[data-page="dashboard"] #insights-carousel .insight-face-front .insight-slide-overlay { display: none; }
 body[data-page="dashboard"] #insights-carousel .insight-face-front .insight-slide-bg.scene-art { inset: 0; width: auto; height: auto; aspect-ratio: auto; border-radius: 0; box-shadow: none; transform: none; scale: none; z-index: 0; background-color: transparent; }
@@ -49,6 +53,7 @@ body[data-page="dashboard"] .slide-acts > .btn:only-child { grid-column: 1 / -1;
   body[data-page="dashboard"] .insights-carousel-card .ic-pos { display: block; pointer-events: auto; }
   body[data-page="dashboard"] .insights-carousel-viewport { margin: 0; overflow: hidden; }
   body[data-page="dashboard"] #insights-carousel { display: flex; gap: 0; padding: 0; margin: 0; scroll-padding: 0; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; align-items: flex-start; }
+  body[data-page="dashboard"] #insights-carousel { padding-bottom: var(--s-1); }   /* the raised edge of the two buttons */
   body[data-page="dashboard"] #insights-carousel > :is(.insight-slide, .insight-slide--skeleton) { flex: 0 0 100%; width: 100%; height: auto; min-height: 0; border-radius: 0; scroll-snap-align: start; display: block; margin: 0; }
   body[data-page="dashboard"] #insights-carousel > .insight-slide--skeleton { height: calc(var(--slide-h) + var(--s-4) + 48px); }
   body[data-page="dashboard"] #insights-carousel .insight-slide-inner { position: relative; height: var(--slide-h); }
@@ -117,18 +122,8 @@ body[data-page="dashboard"] .slide-acts > .btn:only-child { grid-column: 1 / -1;
   /* the other insights: tiles. One can press them: level 1, and the chevron after the name says so. */
   body[data-page="dashboard"] #insights-carousel > .insight-slide:not(:first-child) { background: var(--color-bg-primary); box-shadow: var(--depth-1); transition: box-shadow var(--t-release) var(--e-out), transform var(--t-release) var(--e-out); }
   body[data-page="dashboard"] #insights-carousel > .insight-slide:not(:first-child):hover { box-shadow: var(--depth-2); transform: translateY(-2px); }
-  body[data-page="dashboard"] #insights-carousel > .insight-slide:not(:first-child):active { transform: translateY(var(--press)); box-shadow: var(--depth-1); }
-  body[data-page="dashboard"] #insights-carousel > .insight-slide:not(:first-child) .insight-face-front.scene { background: none; color: var(--ink); --fade-a: 100%; --fade-b: 100%; }
-  body[data-page="dashboard"] #insights-carousel > .insight-slide:not(:first-child) .insight-face-front.scene::after { display: none; }
-  body[data-page="dashboard"] #insights-carousel > .insight-slide:not(:first-child) .insight-face-front .insight-slide-bg.scene-art { inset: 0 auto 0 0; width: 160px; height: auto; -webkit-mask-image: none; mask-image: none; --face-x: 50; --face-y: 46; background-color: var(--tint); border-radius: var(--r-tile) 0 0 var(--r-tile); }
-  body[data-page="dashboard"] #insights-carousel > .insight-slide:not(:first-child) .insight-face-front .insight-slide-content { inset: 0 var(--s-4) 0 calc(160px + var(--s-4)); display: flex; flex-direction: column; justify-content: center; }
-  body[data-page="dashboard"] #insights-carousel > .insight-slide:not(:first-child) .insight-face-front .ic-text.scene-text { position: static; }
-  body[data-page="dashboard"] #insights-carousel > .insight-slide:not(:first-child) .insight-face-front .ic-tags { margin-bottom: var(--s-1); }
-  body[data-page="dashboard"] #insights-carousel > .insight-slide:not(:first-child) .insight-face-front .ic-arch { font-size: var(--fs-body); line-height: var(--lh-body); font-weight: var(--w-semi); color: var(--ink); }
-  body[data-page="dashboard"] #insights-carousel > .insight-slide:not(:first-child) .insight-face-front .ic-arch > .row-chev { color: var(--grey); width: 16px; height: 16px; -webkit-mask-size: 16px 16px; mask-size: 16px 16px; }
-  body[data-page="dashboard"] #insights-carousel > .insight-slide:not(:first-child) .insight-face-front .ic-num { flex-direction: row; flex-wrap: wrap; align-items: baseline; column-gap: var(--s-2); }
-  body[data-page="dashboard"] #insights-carousel > .insight-slide:not(:first-child) .insight-face-front .ic-stat { font-size: var(--fs-heading); line-height: var(--lh-heading); letter-spacing: 0; color: var(--ink); }
-  body[data-page="dashboard"] #insights-carousel > .insight-slide:not(:first-child) .insight-face-front .ic-unit { font-size: var(--fs-label); line-height: var(--lh-label); color: var(--grey); }
+  body[data-page="dashboard"] #insights-carousel > .insight-slide:not(:first-child):active { transform: translateY(var(--press-y)); box-shadow: var(--depth-1); }
+  /* Wave 4 (fault 22): the side cards are small scenes like the lead, not white forms. Their look is art.css section N; the white-card rules that stood here are gone. */
   body[data-page="dashboard"] #insights-carousel > .insight-slide:not(:first-child) > .slide-acts { display: none; }
   body[data-page="dashboard"] .page > #matchup-matrix-section { margin-top: var(--s-8); }   /* 64 after the lead, so the next heading shows */
 
@@ -139,7 +134,7 @@ body[data-page="dashboard"] .slide-acts > .btn:only-child { grid-column: 1 / -1;
 body[data-page="dashboard"] .ic-pos { position: static; display: block; width: auto; height: auto; margin: 0; padding: var(--s-3) 0; background: none; }
 body[data-page="dashboard"] .ic-pos > .ic-count { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 body[data-page="dashboard"] #insights-dots { display: flex; width: 100%; min-height: 44px; } body[data-page="dashboard"] #insights-dots:empty { visibility: hidden; }
-body[data-page="dashboard"] #insights-dots > .seg-item { flex: 1 1 0; min-width: 0; justify-content: center; }
+body[data-page="dashboard"] #insights-dots > .seg-item { justify-content: center; } body[data-page="dashboard"] #insights-dots:has(> :nth-child(4)) > .seg-item { font-size: var(--fs-label); line-height: var(--lh-label); } :root body[data-page="dashboard"] #insights-dots:has(> :nth-child(4)) > .seg-item:nth-child(n) { padding-inline: 4px; }
 @media (min-width: 1024px) { body[data-page="dashboard"] .ic-pos { display: none; } }
 @media (max-width: 1023px) { body[data-page="dashboard"] #insights-carousel .insight-face-front .ic-badge:not(.ic-days) { display: none; } }   /* the segment above says it */
 body[data-page="dashboard"] .hero .page-why { display: none; }
@@ -175,4 +170,22 @@ body[data-page="dashboard"] .btn.see-all { margin-top: var(--s-4); }
   body[data-page="dashboard"] #insights-carousel .insight-slide-inner { position: relative; height: var(--slide-h); border-radius: var(--r-tile); overflow: hidden; }
   body[data-page="dashboard"] #insights-carousel .insight-face { border-radius: var(--r-tile); border: 0; box-shadow: none; overflow: hidden; }
   body[data-page="dashboard"] #insights-carousel .insight-face-front .ic-text.scene-text { inset: auto var(--s-5) var(--s-5) var(--s-5); }
+}
+
+/* My deck: the same slide; its own are only the bar of the rounds under the number and the i that turns the card. */
+body[data-page="dashboard"] #insights-carousel .mine-card .ic-text.scene-text > .mine-barbox { align-self: stretch; height: 8px; max-width: 360px; margin-top: var(--s-3); }
+:root body[data-page="dashboard"] #insights-carousel .mine-card .mine-i { position: absolute; z-index: 3; top: var(--s-4); right: var(--edge); left: auto; }
+@media (min-width: 1024px) { :root body[data-page="dashboard"] #insights-carousel .mine-card .mine-i { right: var(--s-4); } body[data-page="dashboard"] #insights-carousel > .mine-card:not(:first-child) .mine-i { display: none; } }
+body[data-page="dashboard"] #insights-carousel .mine-card .mine-thin { margin: 0; color: #fff; }
+/* the back of it: two groups of three, each value beside its name (law 1), on the scene's own edge */
+body[data-page="dashboard"] #insights-carousel .mine-card .insight-back-content { padding: var(--s-4) var(--edge) var(--s-5); gap: var(--s-4); }
+body[data-page="dashboard"] #insights-carousel .mine-card .ic-arch-back { font-size: var(--fs-heading); line-height: var(--lh-heading); }
+body[data-page="dashboard"] #insights-carousel .mine-card .mine-lists { flex: none; justify-content: flex-start; gap: var(--s-2); }
+body[data-page="dashboard"] #insights-carousel .mine-card .mine-list + .mine-list-head { margin-top: var(--s-4); }
+body[data-page="dashboard"] #insights-carousel .mine-card .mine-list-head { font-size: var(--fs-body); line-height: var(--lh-body); }
+body[data-page="dashboard"] #insights-carousel .mine-card .mine-list li { justify-content: flex-start; gap: var(--s-3); padding: var(--s-1) 0; font-size: var(--fs-label); line-height: var(--lh-label); }
+body[data-page="dashboard"] #insights-carousel .mine-card .mine-list li > span { flex: 0 0 10rem; white-space: normal; }
+@media (min-width: 1024px) {
+  body[data-page="dashboard"] #insights-carousel .mine-card .insight-back-content { padding: var(--s-6) var(--s-7); gap: var(--s-6); }
+  body[data-page="dashboard"] #insights-carousel .mine-card:first-child .mine-list li { padding: var(--s-1) 0; font-size: var(--fs-body); line-height: var(--lh-body); }
 }

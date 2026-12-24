@@ -4,7 +4,7 @@
 {% block content %}
 <div class="tools">
 {# Opens on the health of the data (owner's rule): are the lists in, how much is counted, which events wait. #}
-<h1 class="t-title">Settings</h1>
+{% set top = top_decks() %}<header class="pg-head"><h1 class="t-title">Settings</h1></header>
 <section class="mod tools-lead" id="data-summary-card" aria-label="Health of the data">
   <div class="health-verdict" id="health-verdict" role="status"><span class="ds-skel health-wait" aria-hidden="true"></span></div>
   <dl class="tools-facts" id="data-summary">{% for _ in range(3) %}<div class="fact"><span class="ds-skel"></span></div>{% endfor %}</dl>

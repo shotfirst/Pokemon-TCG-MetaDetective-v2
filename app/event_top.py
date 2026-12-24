@@ -75,6 +75,9 @@ def answer(tournament: Optional[int], division: Optional[str], cut: Optional[int
     out["cut_size"] = len(in_cut)
     out["has_places"] = bool(placed)
     out["has_lists"] = bool(event["lists"])
+    # Results still coming in: these are places so far, nobody has won. `rounds`: how many the leaders have played.
+    out["partial"] = bool(placed) and event["id"] in analytics.partial_event_ids([event["id"]])
+    out["rounds"] = max((p["w"] or 0) + (p["l"] or 0) + (p["t"] or 0) for p in placed) if placed else 0
 
     # ---- 1. who made the cut, by deck, against its share of the field ----
     # Shares are of the players whose deck is known, as on every page, and so are the

@@ -1,0 +1,28 @@
+const U = 'shadcn/apps/v4/registry/new-york-v4/ui/';
+export default [
+  { lib: 'shadcn', part: 'item group', src: U + 'item.tsx:13', sel: '.item-group', slot: 'item-group', cls: 'group/item-group flex flex-col' },
+  { lib: 'shadcn', part: 'item', src: U + 'item.tsx:34,38,43', sel: '.item', slot: 'item',
+    cls: 'group/item flex flex-wrap items-center rounded-md border border-transparent text-sm transition-colors duration-100 outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 [a]:transition-colors [a]:hover:bg-accent/50 bg-transparent gap-4 p-4' },
+  { lib: 'shadcn', part: 'item outline', src: U + 'item.tsx:39', sel: '.item.item-outline', cls: 'border-border' },
+  { lib: 'shadcn', part: 'item muted', src: U + 'item.tsx:40', sel: '.item.item-muted', cls: 'bg-muted/50' },
+  { lib: 'shadcn', part: 'item sm', src: U + 'item.tsx:44', sel: '.item.item-sm', cls: 'gap-2.5 px-4 py-3' },
+  { lib: 'shadcn', part: 'item media', src: U + 'item.tsx:75,79', sel: '.item-media', slot: 'item-media',
+    cls: 'flex shrink-0 items-center justify-center gap-2 group-has-[[data-slot=item-description]]/item:translate-y-0.5 group-has-[[data-slot=item-description]]/item:self-start [&_svg]:pointer-events-none bg-transparent' },
+  { lib: 'shadcn', part: 'item media icon', src: U + 'item.tsx:80', sel: '.item-media.item-media-icon', cls: "size-8 rounded-sm border bg-muted [&_svg:not([class*='size-'])]:size-4" },
+  { lib: 'shadcn', part: 'item media image', src: U + 'item.tsx:82', sel: '.item-media.item-media-image', cls: 'size-10 overflow-hidden rounded-sm [&_img]:size-full [&_img]:object-cover' },
+  { lib: 'shadcn', part: 'item content', src: U + 'item.tsx:111', sel: '.item-content', slot: 'item-content', cls: 'flex flex-1 flex-col gap-1 [&+[data-slot=item-content]]:flex-none' },
+  { lib: 'shadcn', part: 'item title', src: U + 'item.tsx:124', sel: '.item-title', slot: 'item-title', cls: 'flex w-fit items-center gap-2 text-sm leading-snug font-medium' },
+  { lib: 'shadcn', part: 'item description', src: U + 'item.tsx:137-138', sel: '.item-desc', slot: 'item-description', cls: 'line-clamp-2 text-sm leading-normal font-normal text-balance text-muted-foreground [&>a]:underline [&>a]:underline-offset-4 [&>a:hover]:text-primary' },
+  { lib: 'shadcn', part: 'item actions', src: U + 'item.tsx:150', sel: '.item-actions', slot: 'item-actions', cls: 'flex items-center gap-2' },
+  { lib: 'shadcn', part: 'item header', src: U + 'item.tsx:161', sel: '.item-header', slot: 'item-header', cls: 'flex basis-full items-center justify-between gap-2' },
+  { lib: 'shadcn', part: 'item footer', src: U + 'item.tsx:174', sel: '.item-footer', slot: 'item-footer', cls: 'flex basis-full items-center justify-between gap-2' },
+  // card
+  { lib: 'shadcn', part: 'card', src: U + 'card.tsx:9', sel: '.card', slot: 'card', cls: 'flex flex-col gap-6 rounded-xl border bg-card py-6 text-card-foreground shadow-sm' },
+  { lib: 'shadcn', part: 'card header', src: U + 'card.tsx:22', sel: '.card > .card-header', alias: ['.card > .card-head'], slot: 'card-header',
+    cls: '@container/card-header grid auto-rows-min grid-rows-[auto_auto] items-start gap-2 px-6 has-data-[slot=card-action]:grid-cols-[1fr_auto] [.border-b]:pb-6' },
+  { lib: 'shadcn', part: 'card title', src: U + 'card.tsx:34', sel: '.card .card-title', alias: ['.card > .card-head > :is(h2, h3)'], slot: 'card-title', cls: 'leading-none font-semibold' },
+  { lib: 'shadcn', part: 'card description', src: U + 'card.tsx:44', sel: '.card .card-desc', slot: 'card-description', cls: 'text-sm text-muted-foreground' },
+  { lib: 'shadcn', part: 'card action', src: U + 'card.tsx:55', sel: '.card .card-action', slot: 'card-action', cls: 'col-start-2 row-span-2 row-start-1 self-start justify-self-end' },
+  { lib: 'shadcn', part: 'card content (every other child of a card)', src: U + 'card.tsx:67', sel: '.card > .card-content', alias: ['.card > .card-body', '.card > :not(.card-header):not(.card-head):not(.card-footer):not(.card-foot):not(.card-content):not(.card-body)'], slot: 'card-content', cls: 'px-6' },
+  { lib: 'shadcn', part: 'card footer', src: U + 'card.tsx:77', sel: '.card > .card-footer', alias: ['.card > .card-foot'], slot: 'card-footer', cls: 'flex items-center px-6 [.border-t]:pt-6' },
+];

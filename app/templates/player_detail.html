@@ -1,5 +1,7 @@
 {% extends "base.html" %}
-{% set scope_off = true %}
+{% set scope_own = true %}
+{% from "_icons.html" import icon %}
+{% block scope_own %}<p class="scope-own scope-says">{{ icon('calendar') }}<span class="t-clip">{{ (known.event or 'One event') | replace('Regional Championship ', '') | replace('International Championship ', '') }} · this run</span></p>{% endblock %}
 {% block title %}{{ known.name ~ " · " if known.name else "" }}MetaDetective{% endblock %}
 {% block content %}
 {# After every shared sheet, so this page's composition is the last word. #}
@@ -36,7 +38,7 @@
     <!-- 3 The player's own acts: one primary, three equal tiles right under it. -->
     <div class="acts acts--1" id="player-actions" role="group" aria-label="This player's list">
       <button class="btn btn-primary btn-xl btn-block" id="copy-decklist-btn" type="button" data-does="copy"{% if not known.cards %} hidden{% endif %}><span data-text>Copy list</span></button>
-      <div class="act-tiles">
+      <div class="act-tiles act-tiles--lead">
         <a class="act-tile" id="jump-decklist" data-does="go" href="#decklist-card"{% if not known.cards %} hidden{% endif %}><svg {{ ic|safe }}><rect x="3" y="6" width="11" height="15" rx="2"/><path d="M8 3h9a2 2 0 0 1 2 2v12"/></svg><span data-label>Cards</span></a>
         <button class="act-tile" id="download-gallery-btn" type="button" data-does="save"{% if not known.cards %} hidden{% endif %}><svg {{ ic|safe }}><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.5"/><path d="M21 16l-5-5-8 8"/></svg><span data-label>Save image</span></button>
         <button class="act-tile player-follow" id="player-follow-slot" type="button" data-does="pin" aria-pressed="false" disabled><svg {{ ic|safe }}><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1.1 5.8-5.3-2.8-5.3 2.8 1.1-5.8-4.3-4.1 5.9.8z"/></svg><span data-label>Follow</span></button>

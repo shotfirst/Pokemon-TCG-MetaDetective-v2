@@ -4373,3 +4373,447 @@
   }
 }
 
+/* ==== wave 4: depth, from kit/parts/95-depth.mjs and kit/brand.css (kit/ship.mjs) ==== */
+:root {
+  --uk-color-black: #000;
+  --uk-blur-sm: 8px;
+  --uk-shadow-raised: 0px 0px 0px 1px #0000002e inset, 0px -2px 0px 0px #0000000d inset, 0px 2px 0px 0px #c3c8d1, 0px 8px 14px -8px #10182852;
+  --uk-shadow-raised-brand: 0px 0px 0px 1px #0000002e inset, 0px -2px 0px 0px #0000000d inset, 0px 2px 0px 0px #1e40af, 0px 8px 16px -8px #1e40af8c;
+  --uk-shadow-raised-error: 0px 0px 0px 1px #0000002e inset, 0px -2px 0px 0px #0000000d inset, 0px 2px 0px 0px #912018, 0px 8px 16px -8px #91201880;
+  --uk-shadow-pressed: 0px 0px 0px 1px #0000002e inset, 0px 1px 2px 0px #0000001f inset;
+  --uk-shadow-field: 0px 2px 3px 0px #1018281a inset;
+}
+
+:root .btn.btn-secondary, :root .btn:not(.btn-primary):not(.btn-tertiary):not(.btn-quiet):not(.btn-link):not(.btn-danger), :root .iconbtn:not(.iconbtn--quiet) {
+  --uk-tw-shadow: 0px 0px 0px 1px var(--uk-tw-shadow-color, #0000002e) inset, 0px -2px 0px 0px var(--uk-tw-shadow-color, #0000000d) inset, 0px 2px 0px 0px var(--uk-tw-shadow-color, #c3c8d1), 0px 8px 14px -8px var(--uk-tw-shadow-color, #10182852);
+  box-shadow: var(--uk-tw-inset-shadow), var(--uk-tw-inset-ring-shadow), var(--uk-tw-ring-offset-shadow), var(--uk-tw-ring-shadow), var(--uk-tw-shadow);
+}
+
+:root .btn.btn-primary {
+  --uk-tw-shadow: 0px 0px 0px 1px var(--uk-tw-shadow-color, #0000002e) inset, 0px -2px 0px 0px var(--uk-tw-shadow-color, #0000000d) inset, 0px 2px 0px 0px var(--uk-tw-shadow-color, #1e40af), 0px 8px 16px -8px var(--uk-tw-shadow-color, #1e40af8c);
+  box-shadow: var(--uk-tw-inset-shadow), var(--uk-tw-inset-ring-shadow), var(--uk-tw-ring-offset-shadow), var(--uk-tw-ring-shadow), var(--uk-tw-shadow);
+}
+
+:root .btn.btn-danger:not(.btn-secondary) {
+  --uk-tw-shadow: 0px 0px 0px 1px var(--uk-tw-shadow-color, #0000002e) inset, 0px -2px 0px 0px var(--uk-tw-shadow-color, #0000000d) inset, 0px 2px 0px 0px var(--uk-tw-shadow-color, #912018), 0px 8px 16px -8px var(--uk-tw-shadow-color, #91201880);
+  box-shadow: var(--uk-tw-inset-shadow), var(--uk-tw-inset-ring-shadow), var(--uk-tw-ring-offset-shadow), var(--uk-tw-ring-shadow), var(--uk-tw-shadow);
+}
+
+:root :is(.btn, .iconbtn, .act-tile):not(.btn-link):not(.wall-step > *):not(:disabled):not([aria-disabled="true"]):active {
+  --uk-tw-translate-y: calc(var(--uk-spacing) * .5) !important;
+  translate: var(--uk-tw-translate-x) var(--uk-tw-translate-y) !important;
+  --uk-tw-shadow: 0px 0px 0px 1px var(--uk-tw-shadow-color, #0000002e) inset, 0px 1px 2px 0px var(--uk-tw-shadow-color, #0000001f) inset !important;
+  box-shadow: var(--uk-tw-inset-shadow), var(--uk-tw-inset-ring-shadow), var(--uk-tw-ring-offset-shadow), var(--uk-tw-ring-shadow), var(--uk-tw-shadow) !important;
+  transform: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root :is(.btn, .iconbtn, .act-tile):not(.btn-link):not(.wall-step > *):not(:disabled):not([aria-disabled="true"]):active {
+    --uk-tw-translate-y: 0px !important;
+    translate: var(--uk-tw-translate-x) var(--uk-tw-translate-y) !important;
+  }
+}
+
+:root :is(.btn, .iconbtn, .act-tile):not(.btn-link):not(.wall-step > *):is(:disabled, [aria-disabled="true"]) {
+  --uk-tw-shadow: 0 0 #0000 !important;
+  box-shadow: var(--uk-tw-inset-shadow), var(--uk-tw-inset-ring-shadow), var(--uk-tw-ring-offset-shadow), var(--uk-tw-ring-shadow), var(--uk-tw-shadow) !important;
+}
+
+:root :is(.input-wrap, .ds-search), :root input.input, :root textarea.input, :root select.select, :root :is(.input-wrap, .ds-search) > input, :root :is(.input-wrap, .ds-search) > input.input {
+  --uk-tw-shadow: 0 0 #0000;
+  box-shadow: var(--uk-tw-inset-shadow), var(--uk-tw-inset-ring-shadow), var(--uk-tw-ring-offset-shadow), var(--uk-tw-ring-shadow), var(--uk-tw-shadow);
+}
+
+:root .act-tiles > .act-tile {
+  height: auto;
+}
+
+@media (pointer: coarse) {
+  :root .btn:not(.btn-link), :root .iconbtn, :root .seg-item, :root .seg-btn {
+    min-height: calc(var(--uk-spacing) * 11);
+  }
+}
+
+:root .wall-step {
+  isolation: isolate;
+  color: var(--uk-color-white);
+  align-items: center;
+  position: relative;
+}
+
+:root .wall-step:before {
+  content: var(--uk-tw-content);
+  content: var(--uk-tw-content);
+  content: var(--uk-tw-content);
+  inset-inline: 0;
+  inset-block: calc(var(--uk-spacing) * 1.5);
+  content: var(--uk-tw-content);
+  z-index: calc(1 * -1);
+  content: var(--uk-tw-content);
+  content: var(--uk-tw-content);
+  background-color: #000000c7;
+  border-radius: 2147483647px;
+  position: absolute;
+}
+
+@supports (color: color-mix(in lab, red, red)) {
+  :root .wall-step:before {
+    background-color: color-mix(in oklab, var(--uk-color-black) 78%, transparent);
+  }
+}
+
+:root .wall-step:before {
+  content: var(--uk-tw-content);
+  --uk-tw-backdrop-blur: blur(var(--uk-blur-sm));
+  -webkit-backdrop-filter: var(--uk-tw-backdrop-blur, ) var(--uk-tw-backdrop-brightness, ) var(--uk-tw-backdrop-contrast, ) var(--uk-tw-backdrop-grayscale, ) var(--uk-tw-backdrop-hue-rotate, ) var(--uk-tw-backdrop-invert, ) var(--uk-tw-backdrop-opacity, ) var(--uk-tw-backdrop-saturate, ) var(--uk-tw-backdrop-sepia, );
+  backdrop-filter: var(--uk-tw-backdrop-blur, ) var(--uk-tw-backdrop-brightness, ) var(--uk-tw-backdrop-contrast, ) var(--uk-tw-backdrop-grayscale, ) var(--uk-tw-backdrop-hue-rotate, ) var(--uk-tw-backdrop-invert, ) var(--uk-tw-backdrop-opacity, ) var(--uk-tw-backdrop-saturate, ) var(--uk-tw-backdrop-sepia, );
+  content: var(--uk-tw-content);
+  --uk-tw-content: "";
+  content: var(--uk-tw-content);
+}
+
+:root .wall-step > .btn {
+  height: calc(var(--uk-spacing) * 11);
+  border-radius: 2147483647px;
+  width: 100%;
+  min-width: 0;
+  color: var(--uk-color-white) !important;
+  --uk-tw-shadow: 0 0 #0000 !important;
+  --uk-tw-ring-shadow: var(--uk-tw-ring-inset, ) 0 0 0 calc(0px + var(--uk-tw-ring-offset-width)) var(--uk-tw-ring-color, currentcolor) !important;
+  box-shadow: var(--uk-tw-inset-shadow), var(--uk-tw-inset-ring-shadow), var(--uk-tw-ring-offset-shadow), var(--uk-tw-ring-shadow), var(--uk-tw-shadow) !important;
+  background-color: #0000 !important;
+  padding: 0 !important;
+}
+
+@media (hover: hover) {
+  :root .wall-step > .btn:is(:where([data-rac])[data-hovered], :where(:not([data-rac])):hover) {
+    background-color: #ffffff29 !important;
+  }
+
+  @supports (color: color-mix(in lab, red, red)) {
+    :root .wall-step > .btn:is(:where([data-rac])[data-hovered], :where(:not([data-rac])):hover) {
+      background-color: color-mix(in oklab, var(--uk-color-white) 16%, transparent) !important;
+    }
+  }
+}
+
+:root .wall-step > .btn > svg {
+  width: calc(var(--uk-spacing) * 6);
+  height: calc(var(--uk-spacing) * 6);
+  background-color: var(--uk-color-white);
+  padding: var(--uk-spacing);
+  color: var(--uk-color-neutral-900);
+  --uk-tw-shadow: 0px 1px 2px var(--uk-tw-shadow-color, #0000000d);
+  box-shadow: var(--uk-tw-inset-shadow), var(--uk-tw-inset-ring-shadow), var(--uk-tw-ring-offset-shadow), var(--uk-tw-ring-shadow), var(--uk-tw-shadow);
+  border-radius: 2147483647px;
+}
+
+:root .wall-step > .bd-count {
+  pointer-events: none;
+  font-size: var(--uk-text-md);
+  line-height: var(--uk-tw-leading, var(--uk-text-md--line-height));
+  --uk-tw-font-weight: var(--uk-font-weight-semibold);
+  font-weight: var(--uk-font-weight-semibold);
+  --uk-tw-numeric-spacing: tabular-nums;
+  font-variant-numeric: var(--uk-tw-ordinal, ) var(--uk-tw-slashed-zero, ) var(--uk-tw-numeric-figure, ) var(--uk-tw-numeric-spacing, ) var(--uk-tw-numeric-fraction, );
+}
+
+:root .wall-step > .btn:active {
+  background-color: #ffffff47 !important;
+  scale: none !important;
+}
+
+@supports (color: color-mix(in lab, red, red)) {
+  :root .wall-step > .btn:active {
+    background-color: color-mix(in oklab, var(--uk-color-white) 28%, transparent) !important;
+  }
+}
+
+:root .act-tile, :root .act-tiles > .act-tile {
+  height: calc(var(--uk-spacing) * 10);
+  min-height: calc(var(--uk-spacing) * 10);
+  justify-content: center;
+  gap: calc(var(--uk-spacing) * 2);
+  border-radius: var(--uk-radius-lg);
+  background-color: #0000000d;
+  flex-direction: row;
+  flex: none;
+  width: auto;
+}
+
+@supports (color: color-mix(in lab, red, red)) {
+  :root .act-tile, :root .act-tiles > .act-tile {
+    background-color: color-mix(in oklab, var(--uk-color-black) 5%, transparent);
+  }
+}
+
+:root .act-tile, :root .act-tiles > .act-tile {
+  padding-inline: calc(var(--uk-spacing) * 3);
+  text-align: left;
+  font-size: var(--uk-text-sm);
+  line-height: var(--uk-tw-leading, var(--uk-text-sm--line-height));
+  --uk-tw-font-weight: var(--uk-font-weight-semibold);
+  font-weight: var(--uk-font-weight-semibold);
+  white-space: nowrap;
+  color: var(--uk-text-color-secondary);
+  --uk-tw-shadow: 0 0 #0000;
+  --uk-tw-ring-shadow: var(--uk-tw-ring-inset, ) 0 0 0 calc(0px + var(--uk-tw-ring-offset-width)) var(--uk-tw-ring-color, currentcolor);
+  box-shadow: var(--uk-tw-inset-shadow), var(--uk-tw-inset-ring-shadow), var(--uk-tw-ring-offset-shadow), var(--uk-tw-ring-shadow), var(--uk-tw-shadow);
+  padding-block: 0;
+}
+
+@media (hover: hover) {
+  :is(:root .act-tile, :root .act-tiles > .act-tile):is(:where([data-rac])[data-hovered], :where(:not([data-rac])):hover) {
+    background-color: #00000014;
+  }
+
+  @supports (color: color-mix(in lab, red, red)) {
+    :is(:root .act-tile, :root .act-tiles > .act-tile):is(:where([data-rac])[data-hovered], :where(:not([data-rac])):hover) {
+      background-color: color-mix(in oklab, var(--uk-color-black) 8%, transparent);
+    }
+  }
+
+  :is(:root .act-tile, :root .act-tiles > .act-tile):is(:where([data-rac])[data-hovered], :where(:not([data-rac])):hover) {
+    color: var(--uk-text-color-secondary_hover);
+  }
+}
+
+:is(:root .act-tile, :root .act-tiles > .act-tile):is(:where([data-rac])[data-active], :where(:not([data-rac])):active) {
+  background-color: #0000001f;
+}
+
+@supports (color: color-mix(in lab, red, red)) {
+  :is(:root .act-tile, :root .act-tiles > .act-tile):is(:where([data-rac])[data-active], :where(:not([data-rac])):active) {
+    background-color: color-mix(in oklab, var(--uk-color-black) 12%, transparent);
+  }
+}
+
+@media (pointer: coarse) {
+  :root .act-tile, :root .act-tiles > .act-tile {
+    height: calc(var(--uk-spacing) * 11);
+    min-height: calc(var(--uk-spacing) * 11);
+  }
+}
+
+:root .act-tile > .feat-icon {
+  width: calc(var(--uk-spacing) * 5);
+  height: calc(var(--uk-spacing) * 5);
+  color: var(--uk-color-fg-secondary);
+  flex-shrink: 0;
+}
+
+:is(:root .act-tile > .feat-icon > *) {
+  width: calc(var(--uk-spacing) * 5);
+  height: calc(var(--uk-spacing) * 5);
+}
+
+:root .act-tile > svg {
+  width: calc(var(--uk-spacing) * 5);
+  height: calc(var(--uk-spacing) * 5);
+  flex-shrink: 0;
+}
+
+:root .act-tile[aria-pressed="true"] {
+  background-color: var(--uk-background-color-brand-primary_alt);
+  color: var(--uk-text-color-brand-secondary);
+  --uk-tw-shadow: 0 0 #0000;
+  box-shadow: var(--uk-tw-inset-shadow), var(--uk-tw-inset-ring-shadow), var(--uk-tw-ring-offset-shadow), var(--uk-tw-ring-shadow), var(--uk-tw-shadow);
+}
+
+:root .act-tiles, :root .act-tiles:has( > :nth-child(4):last-child) {
+  column-gap: calc(var(--uk-spacing) * 2);
+  row-gap: calc(var(--uk-spacing) * 2);
+  flex-flow: wrap;
+  display: flex;
+}
+
+:root .act-tiles--lead > .act-tile {
+  gap: var(--uk-spacing);
+  background-color: var(--uk-background-color-primary);
+  padding-inline: calc(var(--uk-spacing) * 2);
+  --uk-tw-shadow: 0px 0px 0px 1px var(--uk-tw-shadow-color, #0000002e) inset, 0px -2px 0px 0px var(--uk-tw-shadow-color, #0000000d) inset, 0px 2px 0px 0px var(--uk-tw-shadow-color, #c3c8d1), 0px 8px 14px -8px var(--uk-tw-shadow-color, #10182852);
+  --uk-tw-ring-shadow: var(--uk-tw-ring-inset, ) 0 0 0 calc(1px + var(--uk-tw-ring-offset-width)) var(--uk-tw-ring-color, currentcolor);
+  box-shadow: var(--uk-tw-inset-shadow), var(--uk-tw-inset-ring-shadow), var(--uk-tw-ring-offset-shadow), var(--uk-tw-ring-shadow), var(--uk-tw-shadow);
+  --uk-tw-ring-color: var(--uk-ring-color-primary);
+  --uk-tw-ring-inset: inset;
+  flex-direction: column;
+  flex: 1;
+  height: calc(var(--uk-spacing) * 16) !important;
+  min-height: calc(var(--uk-spacing) * 16) !important;
+}
+
+@media (hover: hover) {
+  :root .act-tiles--lead > .act-tile:is(:where([data-rac])[data-hovered], :where(:not([data-rac])):hover) {
+    background-color: var(--uk-background-color-primary_hover);
+  }
+}
+
+:root .act-tiles--lead > .act-tile:is(:where([data-rac])[data-active], :where(:not([data-rac])):active) {
+  --uk-tw-translate-y: calc(var(--uk-spacing) * .5);
+  translate: var(--uk-tw-translate-x) var(--uk-tw-translate-y);
+  --uk-tw-shadow: 0 0 #0000;
+  box-shadow: var(--uk-tw-inset-shadow), var(--uk-tw-inset-ring-shadow), var(--uk-tw-ring-offset-shadow), var(--uk-tw-ring-shadow), var(--uk-tw-shadow);
+}
+
+@media (min-width: 64rem) {
+  :root .act-tiles--lead > .act-tile {
+    gap: calc(var(--uk-spacing) * 2);
+    padding-inline: calc(var(--uk-spacing) * 4);
+    flex-direction: row;
+    flex: none;
+    height: calc(var(--uk-spacing) * 12) !important;
+    min-height: calc(var(--uk-spacing) * 12) !important;
+  }
+}
+
+:root .act-tiles--lead {
+  gap: calc(var(--uk-spacing) * 3);
+  flex-wrap: nowrap;
+}
+
+:root :is(.scene, .tile.lit, [data-ground="dark"]) .act-tile {
+  color: var(--uk-color-white);
+}
+
+@media (hover: hover) {
+  :root :is(.scene, .tile.lit, [data-ground="dark"]) .act-tile:is(:where([data-rac])[data-hovered], :where(:not([data-rac])):hover) {
+    background-color: #ffffff29;
+  }
+
+  @supports (color: color-mix(in lab, red, red)) {
+    :root :is(.scene, .tile.lit, [data-ground="dark"]) .act-tile:is(:where([data-rac])[data-hovered], :where(:not([data-rac])):hover) {
+      background-color: color-mix(in oklab, var(--uk-color-white) 16%, transparent);
+    }
+  }
+
+  :root :is(.scene, .tile.lit, [data-ground="dark"]) .act-tile:is(:where([data-rac])[data-hovered], :where(:not([data-rac])):hover) {
+    color: var(--uk-color-white);
+  }
+}
+
+:root :is(.scene, .tile.lit, [data-ground="dark"]) .act-tile > .feat-icon {
+  color: var(--uk-color-white);
+}
+
+:root .btn.btn-icon[data-does="why"] {
+  border-radius: var(--uk-radius-md);
+  color: var(--uk-color-fg-quaternary);
+  flex: none;
+  position: relative;
+  width: calc(var(--uk-spacing) * 8) !important;
+  height: calc(var(--uk-spacing) * 8) !important;
+  min-height: calc(var(--uk-spacing) * 8) !important;
+  min-width: calc(var(--uk-spacing) * 8) !important;
+  padding: calc(var(--uk-spacing) * 1.5) !important;
+  --uk-tw-shadow: 0 0 #0000 !important;
+  --uk-tw-ring-shadow: var(--uk-tw-ring-inset, ) 0 0 0 calc(0px + var(--uk-tw-ring-offset-width)) var(--uk-tw-ring-color, currentcolor) !important;
+  box-shadow: var(--uk-tw-inset-shadow), var(--uk-tw-inset-ring-shadow), var(--uk-tw-ring-offset-shadow), var(--uk-tw-ring-shadow), var(--uk-tw-shadow) !important;
+  background-color: #0000 !important;
+}
+
+:root .btn.btn-icon[data-does="why"]:after {
+  content: var(--uk-tw-content);
+  content: var(--uk-tw-content);
+  inset: calc(var(--uk-spacing) * -1.5);
+  content: var(--uk-tw-content);
+  --uk-tw-content: "";
+  content: var(--uk-tw-content);
+  position: absolute;
+}
+
+@media (hover: hover) {
+  :root .btn.btn-icon[data-does="why"]:is(:where([data-rac])[data-hovered], :where(:not([data-rac])):hover) {
+    color: var(--uk-color-fg-quaternary_hover);
+    background-color: var(--uk-background-color-primary_hover) !important;
+  }
+}
+
+:root .btn.btn-icon[data-does="why"] > svg {
+  width: calc(var(--uk-spacing) * 5);
+  height: calc(var(--uk-spacing) * 5);
+}
+
+:root .btn.btn-secondary:is(.tm-trigger, .scope-own), :root .finder-field {
+  background-color: var(--uk-background-color-primary);
+  --uk-tw-ring-shadow: var(--uk-tw-ring-inset, ) 0 0 0 calc(1px + var(--uk-tw-ring-offset-width)) var(--uk-tw-ring-color, currentcolor);
+  box-shadow: var(--uk-tw-inset-shadow), var(--uk-tw-inset-ring-shadow), var(--uk-tw-ring-offset-shadow), var(--uk-tw-ring-shadow), var(--uk-tw-shadow);
+  --uk-tw-ring-color: var(--uk-ring-color-primary);
+  --uk-tw-ring-inset: inset;
+  --uk-tw-shadow: 0 0 #0000 !important;
+  box-shadow: var(--uk-tw-inset-shadow), var(--uk-tw-inset-ring-shadow), var(--uk-tw-ring-offset-shadow), var(--uk-tw-ring-shadow), var(--uk-tw-shadow) !important;
+}
+
+:root :is(.scene, .has-scene, .tile.lit) .btn.btn-icon[data-does="why"] {
+  color: var(--uk-color-white) !important;
+}
+
+@media (hover: hover) {
+  :root :is(.scene, .has-scene, .tile.lit) .btn.btn-icon[data-does="why"]:is(:where([data-rac])[data-hovered], :where(:not([data-rac])):hover) {
+    background-color: #ffffff29 !important;
+  }
+
+  @supports (color: color-mix(in lab, red, red)) {
+    :root :is(.scene, .has-scene, .tile.lit) .btn.btn-icon[data-does="why"]:is(:where([data-rac])[data-hovered], :where(:not([data-rac])):hover) {
+      background-color: color-mix(in oklab, var(--uk-color-white) 16%, transparent) !important;
+    }
+  }
+}
+
+:root .btn.btn-secondary, :root .btn:not(.btn-primary):not(.btn-link):not(.btn-danger), :root .seg-item, :root .seg-btn, :root .seg--lg > .seg-item, :root .seg--lg > .seg-btn {
+  font-size: var(--uk-text-sm);
+  line-height: var(--uk-tw-leading, var(--uk-text-sm--line-height));
+}
+
+:root .tabs > .tab, :root .tabs--md > .tab {
+  height: calc(var(--uk-spacing) * 11);
+  min-height: calc(var(--uk-spacing) * 11);
+  min-width: calc(var(--uk-spacing) * 11);
+  padding-inline: calc(var(--uk-spacing) * .5);
+  font-size: var(--uk-text-sm);
+  line-height: var(--uk-tw-leading, var(--uk-text-sm--line-height));
+  --uk-tw-font-weight: var(--uk-font-weight-semibold);
+  font-weight: var(--uk-font-weight-semibold);
+  padding-block: 0;
+}
+
+@media (min-width: 64rem) {
+  :root .tabs > .tab, :root .tabs--md > .tab {
+    height: calc(var(--uk-spacing) * 10);
+    min-height: calc(var(--uk-spacing) * 10);
+  }
+}
+
+:root .tabs {
+  justify-content: flex-start;
+  gap: calc(var(--uk-spacing) * 6);
+}
+
+:root .seg-item, :root .seg-btn, :root .seg--sm > .seg-item, :root .seg--lg > .seg-item, :root .seg--lg > .seg-btn {
+  height: calc(var(--uk-spacing) * 10);
+  min-height: calc(var(--uk-spacing) * 10);
+  padding-block: 0;
+}
+
+@media (pointer: coarse) {
+  :root .seg-item, :root .seg-btn, :root .seg--sm > .seg-item, :root .seg--lg > .seg-item, :root .seg--lg > .seg-btn {
+    height: calc(var(--uk-spacing) * 11);
+  }
+}
+
+:root .card {
+  gap: calc(var(--sk-spacing) * 6);
+  border-style: var(--sk-tw-border-style);
+  background-color: var(--sk-card);
+  padding-block: calc(var(--sk-spacing) * 6);
+  color: var(--sk-card-foreground);
+  --sk-tw-shadow: 0 1px 3px 0 var(--sk-tw-shadow-color, #0000001a), 0 1px 2px -1px var(--sk-tw-shadow-color, #0000001a);
+  box-shadow: var(--sk-tw-inset-shadow), var(--sk-tw-inset-ring-shadow), var(--sk-tw-ring-offset-shadow), var(--sk-tw-ring-shadow), var(--sk-tw-shadow);
+  border-width: 1px;
+  border-radius: .75rem;
+  flex-direction: column;
+  display: flex;
+}
+
+:root :where(a, button).tile, :root .card:where(a, button, [role="radio"]):where(:not(.wall-open):not(.is-selected)) {
+  box-shadow: 0 0 0 1px var(--uk-color-border-secondary), var(--uk-shadow-raised);
+}

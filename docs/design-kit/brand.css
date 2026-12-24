@@ -1,0 +1,17 @@
+/* The first change to Untitled UI's theme: the brand ramp is MetaDetective's blue (system.css --blue-50 to --blue-900; 25 and 950 from Untitled UI's own blue). */
+@theme {
+  --color-brand-25: rgb(245 250 255);
+  --color-brand-50: #EFF6FF; --color-brand-100: #DBEAFE; --color-brand-200: #BFDBFE; --color-brand-300: #93C5FD; --color-brand-400: #60A5FA;
+  --color-brand-500: #3B82F6; --color-brand-600: #2563EB; --color-brand-700: #1D4ED8; --color-brand-800: #1E40AF; --color-brand-900: #1E3A8A;
+  --color-brand-950: rgb(16 42 86);
+}
+/* Depth, one step more than the source (wave 4, AD-2 fault 23, owner: "make buttons more like buttons"). The source's own skeuomorphic inset stays the first layer.
+   raised = a thing you press: a solid lower edge 2 high and a soft pool under it. pressed = the edge is gone, the thing is 2 lower. field = a thing you fill: the shadow falls into it.
+   Any sheet of the app may use them: var(--uk-shadow-raised), var(--uk-shadow-raised-brand), var(--uk-shadow-pressed), var(--uk-shadow-field). */
+@theme static {
+  --shadow-raised: 0px 0px 0px 1px rgba(0, 0, 0, 0.18) inset, 0px -2px 0px 0px rgba(0, 0, 0, 0.05) inset, 0px 2px 0px 0px #C3C8D1, 0px 8px 14px -8px rgba(16, 24, 40, 0.32);
+  --shadow-raised-brand: 0px 0px 0px 1px rgba(0, 0, 0, 0.18) inset, 0px -2px 0px 0px rgba(0, 0, 0, 0.05) inset, 0px 2px 0px 0px #1E40AF, 0px 8px 16px -8px rgba(30, 64, 175, 0.55);
+  --shadow-raised-error: 0px 0px 0px 1px rgba(0, 0, 0, 0.18) inset, 0px -2px 0px 0px rgba(0, 0, 0, 0.05) inset, 0px 2px 0px 0px #912018, 0px 8px 16px -8px rgba(145, 32, 24, 0.5);
+  --shadow-pressed: 0px 0px 0px 1px rgba(0, 0, 0, 0.18) inset, 0px 1px 2px 0px rgba(0, 0, 0, 0.12) inset;
+  --shadow-field: 0px 2px 3px 0px rgba(16, 24, 40, 0.1) inset;
+}

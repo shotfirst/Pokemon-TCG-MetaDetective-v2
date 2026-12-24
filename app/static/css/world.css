@@ -1,0 +1,93 @@
+/* world.css: the deck's world carries down the whole page and into every sub view. Loaded last of the shared sheets.
+   ONE colour per page: art.js writes --world-h (hue) and --world-s (saturation) on <html> and sets data-world="type".
+   It is the deck of a deck page, the lead scene of a page that has one, else the first deck in sight, else the last world seen
+   (the most played deck's). Everything below is worked out from those two numbers, so a new look is a change here and nowhere else.
+   Parts: 1 the colour, 2 the air (page ground), 3 surfaces, 4 the slim scene of a sub view, 5 the bar that stays, 6 glow.
+   Rules kept: no thin accent bands, no dark text on a picture, nothing loops, only opacity and transform move, Reduce motion = end state. */
+
+/* ---------- 1 The colour ---------- */
+:root {
+  --world-h: 224; --world-s: 28%;
+  --scene: hsl(var(--world-h) var(--world-s) 46%);
+  --scene-deep: hsl(var(--world-h) min(var(--world-s), 72%) 15%);
+  --scene-mid: hsl(var(--world-h) min(var(--world-s), 66%) 24%);
+  --scene-glow: hsl(var(--world-h) max(var(--world-s), 40%) 58% / .5);
+  --scene-ink: hsl(var(--world-h) min(var(--world-s), 60%) 22%);
+}
+
+/* ---------- 2 The air: the page stands in the deck's light from the first px to the last ----------
+   One fixed layer behind everything: light from the scene's corner, a second, weaker light low at the other side, and an even wash,
+   so the last screen of a long page is as much the deck's as the first. It arrives by opacity only. */
+html[data-world] { --page: color-mix(in oklch, var(--scene) 4%, #f8f9fb); }
+body::before { content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: 0; transition: opacity 400ms var(--e-out, ease-out);
+  background:
+    radial-gradient(1200px 620px at 72% -8%, hsl(var(--world-h) var(--world-s) 52% / .11), transparent 62%),
+    radial-gradient(900px 720px at -6% 104%, hsl(var(--world-h) var(--world-s) 52% / .10), transparent 60%),
+    linear-gradient(180deg, hsl(var(--world-h) var(--world-s) 52% / .03), hsl(var(--world-h) var(--world-s) 52% / .05)); }
+html[data-world] body::before { opacity: 1; }
+@media (max-width: 640px) { body::before { background:
+    radial-gradient(520px 420px at 80% -4%, hsl(var(--world-h) var(--world-s) 52% / .16), transparent 64%),
+    radial-gradient(480px 460px at -10% 102%, hsl(var(--world-h) var(--world-s) 52% / .11), transparent 62%),
+    linear-gradient(180deg, hsl(var(--world-h) var(--world-s) 52% / .03), hsl(var(--world-h) var(--world-s) 52% / .05)); } }
+
+/* ---------- 3 Surfaces: white takes 3 percent of the world; lines take its hue. Raised controls stay pure white, so they read as raised. ---------- */
+html[data-world] { --card: color-mix(in oklch, var(--scene) 3%, #fff); --line: color-mix(in oklch, var(--scene) 14%, #e4e7ec); --line-2: color-mix(in oklch, var(--scene) 12%, #eaecf0); --tint: hsl(var(--world-h) var(--world-s) 92%); }
+html[data-world] :is(.sheet-panel, .modal-panel) { background: color-mix(in oklch, var(--scene) 3%, #fff); }
+html[data-world] .footer { background: transparent; }
+
+/* ---------- 4 Sub views: the bar that leads back is a slim scene of the same deck ----------
+   <nav class="view-bar | p1-view-bar | p7-viewbar" data-art-scene="Deck name" data-art-fixed>: art.js stands the deck's art and colour behind it.
+   96 high on a desk, 72 on a phone. The back control keeps its raised white face; other words on it are white. */
+:is(.view-bar, .p1-view-bar, .p7-viewbar, .head-scene).has-scene { position: relative; isolation: isolate; align-items: center; gap: 16px; min-height: 96px; margin-top: 16px; padding: 0 24px; border-radius: 16px; color: #fff; box-shadow: 0 18px 40px -26px var(--scene-glow); }
+:is(.view-bar, .p1-view-bar, .p7-viewbar, .head-scene).has-scene > .art-scene { background: var(--scene-deep); }
+:is(.view-bar, .p1-view-bar, .p7-viewbar, .head-scene).has-scene .art-scene-img { --w: max(64cqw, 520cqh); left: calc(100cqw - var(--w) * .96); top: calc(50cqh - var(--w) * 1.395 * var(--fy, .28)); -webkit-mask-image: linear-gradient(90deg, transparent 0, rgb(0 0 0 / .5) 22%, #000 44%); mask-image: linear-gradient(90deg, transparent 0, rgb(0 0 0 / .5) 22%, #000 44%); }
+:is(.view-bar, .p1-view-bar, .p7-viewbar, .head-scene).has-scene .art-scene-scrim { background: linear-gradient(90deg, hsl(var(--world-h) min(var(--world-s), 72%) 13% / .90) 0, hsl(var(--world-h) min(var(--world-s), 72%) 13% / .88) 55%, hsl(var(--world-h) min(var(--world-s), 72%) 13% / .78) 100%); }   /* wave 5 (AD-3 fault 7): the band names its view in white; the ground holds 4.5 to 1 under it to the right end */
+:is(.view-bar, .p1-view-bar, .p7-viewbar, .head-scene).has-scene .art-scene-glow { display: none; }
+:is(.view-bar, .p1-view-bar, .p7-viewbar, .head-scene).has-scene > :is(.t-label, .world-bar-name) { color: #fff; font-size: 20px; line-height: 28px; font-weight: 700; letter-spacing: -.01em; text-shadow: 0 1px 2px hsl(var(--world-h) 40% 6% / .6); }
+@media (max-width: 1023px) {
+  :is(.view-bar, .p1-view-bar, .p7-viewbar, .head-scene).has-scene { min-height: 72px; margin-top: 0; padding: 0 var(--edge, 20px); margin-inline: calc(-1 * var(--edge, 20px)); border-radius: 0; box-shadow: none; }
+  :is(.view-bar, .p1-view-bar, .p7-viewbar, .head-scene).has-scene .art-scene-img { --w: max(118cqw, 520cqh); left: calc(100cqw - var(--w) * .9); }
+  :is(.view-bar, .p1-view-bar, .p7-viewbar, .head-scene).has-scene .art-scene-scrim { background: linear-gradient(90deg, hsl(var(--world-h) min(var(--world-s), 72%) 13% / .90) 0, hsl(var(--world-h) min(var(--world-s), 72%) 13% / .86) 60%, hsl(var(--world-h) min(var(--world-s), 72%) 13% / .80) 100%); }
+  :is(.view-bar, .p1-view-bar, .p7-viewbar, .head-scene).has-scene > :is(.t-label, .world-bar-name) { font-size: 16px; line-height: 24px; }
+}
+
+/* ---------- 4b Heads of pages without a deck of their own (wave 4, fault 3) ----------
+   .head-scene: the same slim scene with the page's title on it (Settings, a wrong address): <header class="head-scene" data-art-scene="Most played deck" data-art-fixed><h1 class="world-bar-name">.
+   .et-scene: Top cut. The winner's art behind who won; the three cards stand on it. Ground 80 to 88 percent where words stand, the picture shows through. */
+.head-scene { display: flex; }
+.head-scene:not(.has-scene) { min-height: 0; }
+:root #main .head-scene.has-scene { margin-bottom: var(--s-6, 32px); }
+/* shell.css section 11 sets the bar's margin and takes its padding away; a bar that is a scene keeps room inside: 24 on a desk, the page's edge on a phone, where it runs edge to edge like the deck head */
+:root #main :is(.view-bar, .p1-view-bar, .p7-viewbar, .head-scene).has-scene { padding-inline: var(--s-5, 24px); }
+@media (max-width: 1023px) { :root #main :is(.view-bar, .p1-view-bar, .p7-viewbar, .head-scene).has-scene { margin-inline: calc(-1 * var(--edge, 20px)); padding-inline: var(--edge, 20px); border-radius: 0; } :root #main .head-scene.has-scene { padding-block: var(--s-3, 12px); } }
+.et-scene { position: relative; isolation: isolate; min-height: 280px; box-sizing: border-box; color: #fff; background: var(--scene-deep); }
+.et-scene > .art-scene { z-index: -1; }
+.et-scene .art-scene-img { --w: max(124cqw, 212cqh); top: calc(50cqh - var(--w) * .405); }   /* the card's picture window fills the scene: no name bar, no text box */
+.et-scene .art-scene-scrim { background: linear-gradient(180deg, hsl(var(--deck-h) min(var(--deck-s), 58%) 11% / .88) 0, hsl(var(--deck-h) min(var(--deck-s), 58%) 11% / .80) 30%, hsl(var(--deck-h) min(var(--deck-s), 58%) 11% / .52) 46%, hsl(var(--deck-h) min(var(--deck-s), 58%) 11% / .52) 64%, hsl(var(--deck-h) min(var(--deck-s), 58%) 11% / .80) 80%, hsl(var(--deck-h) min(var(--deck-s), 58%) 11% / .88) 100%); }
+.et-scene .art-scene-glow { background: radial-gradient(60% 46% at 50% 56%, var(--deck-glow), transparent 72%); }
+:root .et-scene > .t-heading, :root .et-scene .podium-place { color: #fff; text-shadow: 0 1px 2px rgb(0 0 0 / .45); }
+:root .et-scene .podium-name { color: rgb(255 255 255 / .88); }
+.et-scene .card-pic { box-shadow: 0 0 0 1px rgb(255 255 255 / .34), 0 18px 30px -16px rgb(0 0 0 / .7); }
+.et-scene .podium-step--1 > .card-pic { box-shadow: 0 0 0 1px rgb(255 255 255 / .5), 0 18px 30px -16px rgb(0 0 0 / .7), 0 0 44px -6px var(--deck-glow, var(--scene-glow)); }
+.et-scene .skeleton { opacity: .28; }
+@media (min-width: 768px) { .et-scene { border-radius: 16px; box-shadow: 0 28px 64px -34px var(--scene-glow); } }
+
+/* ---------- 5 The bar that stays: once the big picture has scrolled away, the deck stays in hand ----------
+   art.js builds it from the deck head: art 40, name, the headline number, the one main action. Under the page bars, 56 high.
+   It comes by opacity and 8 px; Reduce motion: it is simply there. */
+.world-stick { position: fixed; left: 0; right: 0; top: calc(var(--topbar-h, 64px) + var(--under, 57px)); z-index: 29; height: 56px; display: flex; align-items: center; gap: 12px; padding: 0 max(var(--edge, 20px), calc((100% - 1200px) / 2)); background: var(--scene-deep); color: #fff; box-shadow: 0 10px 28px -12px var(--scene-glow), 0 1px 0 rgb(0 0 0 / .2); opacity: 0; transform: translateY(-8px); visibility: hidden; transition: top var(--t-move, 280ms) var(--e-move, ease), opacity 180ms var(--e-out, ease-out), transform 180ms var(--e-out, ease-out), visibility 0s 180ms; }
+.world-stick.is-stuck { opacity: 1; transform: none; visibility: visible; transition-delay: 0s; }
+.world-stick > .art { flex: none; width: 54px; height: 40px; aspect-ratio: auto; border-radius: 8px; box-shadow: 0 0 0 1px rgb(255 255 255 / .28); }
+.world-stick-name { flex: 0 1 auto; min-width: 0; font-size: 16px; line-height: 24px; font-weight: 700; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.world-stick-num { flex: 1 1 auto; min-width: 0; font-size: 16px; line-height: 24px; font-weight: 700; font-variant-numeric: tabular-nums; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.world-stick-num > span { font-weight: 400; color: rgb(255 255 255 / .86); }
+:root .world-stick > .btn { flex: none; min-height: 44px; }
+@media (max-width: 640px) { .world-stick-num > span { display: none; } .world-stick { gap: 10px; } }
+@media (prefers-reduced-motion: reduce) { .world-stick { transform: none; transition: none; } body::before { transition: none; } }
+@media print { .world-stick, body::before { display: none; } }
+
+/* ---------- 6 Glow: light in the world's colour under the things that lead. Static, so it stays under Reduce motion. ---------- */
+@media (min-width: 1024px) { :is(.scene--split, .ref-scene > .art-scene) { box-shadow: 0 28px 64px -34px var(--scene-glow); } }
+.ref-actions > .btn-primary, .world-stick > .btn-primary { filter: drop-shadow(0 8px 12px hsl(var(--world-h) var(--world-s) 46% / .34)); }
+.ref-scene-cards, .art-fan { filter: drop-shadow(0 14px 22px hsl(var(--world-h) max(var(--world-s), 40%) 58% / .38)); }
+@media (max-width: 767px) { body:has(.topbar.topbar-hidden) .world-stick { top: 0; } }   /* on a phone the scope bar leaves with the top bar */

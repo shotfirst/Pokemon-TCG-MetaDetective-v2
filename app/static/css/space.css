@@ -37,7 +37,7 @@
   --fs-label: var(--text-sm); --lh-label: var(--text-sm--line-height);                     /* 14/20 */
   --fs-body: var(--text-md); --lh-body: var(--text-md--line-height);                       /* 16/24 */
   --fs-heading: var(--text-display-xs); --lh-heading: var(--text-display-xs--line-height); /* 24/32 */
-  --fs-title: var(--text-display-md); --lh-title: var(--text-display-md--line-height); --ls-title: var(--text-display-md--letter-spacing);       /* 36/44 */
+  --fs-title: var(--text-display-sm); --lh-title: var(--text-display-sm--line-height); --ls-title: 0;       /* 30/38 */
   --fs-number: var(--text-display-xl); --lh-number: var(--text-display-xl--line-height); --ls-number: var(--text-display-xl--letter-spacing);   /* 60/72 */
   --w-regular: 400; --w-semi: 600; --w-bold: 700;
   --ink: var(--color-text-primary); --grey: var(--color-text-tertiary);
@@ -56,7 +56,7 @@
   --gap-strip: 16px;       /* scene to strip */
   --gut: var(--gap-mod); --pad: 0px;
   --row-m: 72px; --row-l: 96px;
-  --art-m-w: 64px; --art-m-h: 48px; --art-l-w: 96px; --art-l-h: 72px;
+  --art-m-w: 64px; --art-m-h: 48px; --art-l-w: clamp(64px, calc(96px - (1rem - 16px) * 5), 96px); --art-l-h: calc(var(--art-l-w) * .75);   /* 96 by 72; larger text takes its room from the picture, not from the name */
   --text-max: 588px;
 
   /* shape, from the radius scale above */
@@ -71,7 +71,7 @@
      2 lifted (in the hand: hovered card, sheet, toast): shadow-lg, ring-1 ring-secondary. */
   --depth-1: inset 0 0 0 1px var(--color-border-primary), var(--shadow-xs-skeuomorphic);
   --depth-2: 0 0 0 1px var(--color-border-secondary), var(--shadow-lg);
-  --press: 1px;
+  --press-y: 2px;
 
   /* motion (study/8-motion-flow.md); t-press 80, t-fast 140, t-base 200, t-move 280, t-data 420 come from motion.css */
   --t-release: 140ms; --t-fold: 280ms; --t-sheet-in: 280ms; --t-sheet-out: 160ms; --t-hero: 360ms; --t-art: 420ms; --t-light: 700ms; --t-stagger: 40ms;
@@ -82,8 +82,9 @@
   /* Wide screens (wave 3, law 2): modules 64 apart, not 96; a scene is 400 high, not 520; the gap under a filter bar and under a page title is 32.
      One place for all pages: no empty box over 280 by 160 between two contents. Tool: tools/holes.py. */
   :root { --edge: 48px; --gap-mod: 64px; --gap-head: 24px; --pad: 32px; --content: 1200px; --gutter: 24px; --scene-wide: 400px; --gap-bar: 32px; --gap-foot: 32px;
-    --fs-heading: var(--text-display-sm); --lh-heading: var(--text-display-sm--line-height);                                                              /* 30/38 */
-    --fs-title: var(--text-display-lg); --lh-title: var(--text-display-lg--line-height); --ls-title: var(--text-display-lg--letter-spacing);             /* 48/60 */
+    /* Wave 4, one scale: page title 36/44, section title 24/32, body 16/24, small 14/20. A section title never outgrows the page title. */
+    --fs-heading: 1.75rem; --lh-heading: 2.25rem;   /* wave 5 (AD-3 fault 14): a section title is 28/36 bold from 1024 up, so it holds under a 72 number */
+    --fs-title: var(--text-display-md); --lh-title: var(--text-display-md--line-height); --ls-title: var(--text-display-md--letter-spacing);             /* 36/44 */
     --fs-number: var(--text-display-2xl); --lh-number: var(--text-display-2xl--line-height); --ls-number: var(--text-display-2xl--letter-spacing); }     /* 72/90 */
 }
 
@@ -97,6 +98,9 @@
 .t-label { font-size: var(--fs-label); line-height: var(--lh-label); font-weight: 400; letter-spacing: 0; color: var(--grey); }
 .t-num { font-variant-numeric: tabular-nums; }
 .t-win { color: var(--fav-text); } .t-lose { color: var(--unfav-text); }   /* blue wins, orange loses: win rates and results only, never on a scene */
+/* The page title is one thing on every page and every view: an h1 is the Title, whatever role its markup names. A section title runs the width it has. */
+h1:is(.t-heading, .page-title), body[data-page] .hero h1.page-title { font-size: var(--fs-title); line-height: var(--lh-title); font-weight: 700; letter-spacing: var(--ls-title); max-width: none; }
+@media (min-width: 1024px) { .t-heading { max-width: none; } }
 .t-clip { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* ---------- 3 Page, module, grid recipes ---------- */
@@ -134,7 +138,7 @@
   .mod > .t-heading + .mod-line { margin-top: var(--s-1); }          /* the one Label line stands at its heading, not a heading gap under it */
   /* the page's title block: the title and the views of the page (.tabs) on one line; the bar that filters the list under them on the whole width; --gap-bar (32) under it */
   header.pg-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--gutter); row-gap: var(--s-4); align-items: end; }
-  header.pg-head > * { grid-column: 1 / -1; } header.pg-head > .t-title { grid-column: 1; } header.pg-head > .tabs { grid-column: 2; }
+  header.pg-head > * { grid-column: 1 / -1; }   /* wave 5: the views stand left under the title on every page, never at the right end */
   /* heads of two columns on one line: a heading (and its line) left, its one control at the right end */
   .mod-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--gutter); row-gap: var(--s-1); align-items: end; }
   .mod-head > :not(.t-heading):not(.mod-line):not(.t-label) { grid-column: 2; grid-row: 1 / span 2; }
@@ -260,8 +264,8 @@ details[open] > .item .row-chev { transform: rotate(180deg); }
 .tile-name > .row-chev { width: 16px; height: 16px; -webkit-mask-size: 16px 16px; mask-size: 16px 16px; }
 .tile-num { font-size: var(--fs-heading); line-height: var(--lh-heading); font-weight: 700; font-variant-numeric: tabular-nums; color: var(--ink); }
 .tile-num.t-win { color: var(--fav-text); } .tile-num.t-lose { color: var(--unfav-text); }
-.tile:active { transform: translateY(var(--press)); box-shadow: var(--depth-1); background: var(--color-bg-primary_hover); transition-duration: var(--t-press); }
-@media (hover: hover) { a.tile:hover, button.tile:hover { transform: translateY(-2px); box-shadow: var(--depth-2); } a.tile:hover:active { transform: translateY(var(--press)); box-shadow: var(--depth-1); background: var(--color-bg-primary_hover); } }
+.tile:active { transform: translateY(var(--press-y)); box-shadow: var(--depth-1); background: var(--color-bg-primary_hover); transition-duration: var(--t-press); }
+@media (hover: hover) { a.tile:hover, button.tile:hover { transform: translateY(-2px); box-shadow: var(--depth-2); } a.tile:hover:active { transform: translateY(var(--press-y)); box-shadow: var(--depth-1); background: var(--color-bg-primary_hover); } }
 .tile:focus-visible { outline: 2px solid var(--primary, #2457E6); outline-offset: 2px; }
 .tile.is-none { background: none; box-shadow: none; }               /* nothing to press: ground */
 .tile.is-none > .art { border-radius: var(--r-tile); }
@@ -276,13 +280,13 @@ details[open] > .item .row-chev { transform: rotate(180deg); }
 
 /* ---------- 6 Fact strip: three cells, hairlines, number over Label. Facts are not pressable (ruling 8): use .facts.facts--flat;
    one i button in the section's head explains all three. The raised variant is kept only for a strip whose cells go somewhere. ---------- */
-.facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; padding: 0; min-height: 64px; border-radius: var(--r-tile); background: var(--color-bg-primary); box-shadow: var(--depth-1); }
-.fact { display: flex; flex-direction: column; justify-content: center; min-width: 0; min-height: 64px; margin: 0; padding: var(--s-2) var(--s-4); border: 0; background: none; color: inherit; font: inherit; text-align: left; text-decoration: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.facts { display: grid; grid-template-columns: repeat(3, minmax(min-content, 1fr)); margin: 0; padding: 0; min-height: 64px; border-radius: var(--r-tile); background: var(--color-bg-primary); box-shadow: var(--depth-1); }
+.fact { display: flex; flex-direction: column; justify-content: flex-start; min-width: 0; min-height: 64px; margin: 0; padding: var(--s-2) var(--s-4); border: 0; background: none; color: inherit; font: inherit; text-align: left; text-decoration: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .fact + .fact { border-left: 1px solid var(--hair); }
 .fact:first-child { border-radius: var(--r-tile) 0 0 var(--r-tile); } .fact:last-child { border-radius: 0 var(--r-tile) var(--r-tile) 0; }
 .fact-num, .fact-lab { margin: 0; text-align: left; }
 .fact-num { font-size: var(--fs-heading); line-height: var(--lh-heading); font-weight: 700; font-variant-numeric: tabular-nums; color: var(--ink); white-space: nowrap; }
-.fact-lab { font-size: var(--fs-label); line-height: var(--lh-label); font-weight: 400; color: var(--grey); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fact-lab { font-size: var(--fs-label); line-height: var(--lh-label); font-weight: 400; color: var(--grey); text-wrap: balance; }   /* the label takes two lines before it is cut */
 .fact:active { background: var(--color-bg-primary_hover); }
 .fact:focus-visible { outline: 2px solid var(--primary, #2457E6); outline-offset: -2px; }
 .facts--flat { background: none; box-shadow: none; border-radius: 0; } .facts--flat > .fact { cursor: default; padding-left: 0; } .facts--flat > .fact + .fact { padding-left: var(--s-4); }
@@ -309,7 +313,7 @@ details[open] > .item .row-chev { transform: rotate(180deg); }
    (--type, from the table in art.css through [data-type] on the row); blue and orange only against a marker (win, lose). ---------- */
 .bar { position: relative; display: block; width: 100%; height: 4px; border-radius: 2px; background: var(--color-border-secondary); }
 .bar > i { position: absolute; inset: 0 auto 0 0; min-width: 4px; border-radius: inherit; background: var(--type, var(--color-neutral-500)); transform-origin: 0 50%; }
-.bar > u { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--ink); text-decoration: none; }
+.bar > u { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; border-radius: 0; background: var(--ink); text-decoration: none; }
 .bar--win > i { background: var(--fav); } .bar--lose > i { background: var(--unfav); } .bar--even > i { background: var(--even); }
 @media (prefers-reduced-motion: no-preference) { .is-arriving .bar > i { animation: bar-in var(--t-data) var(--e-out) both; } }
 @keyframes bar-in { from { transform: scaleX(0); } }
@@ -327,7 +331,7 @@ details[open] > .item .row-chev { transform: rotate(180deg); }
 
 /* ---------- A finger needs 44 (WCAG 2.5.5, Apple HIG): on the phone every kit control that is lower than that grows; the kit's look stays ---------- */
 @media (max-width: 767px) {
-  :root :is(.tabs, .ds-tabs) > :is(.tab, .ds-tab) { min-height: 44px; align-items: center; padding-block: 2px 0; }
+  :root .ds-tabs > .ds-tab { min-height: 44px; align-items: center; padding-block: 2px 0; }   /* .tab has its one spec in the kit (parts/96-ranks.mjs) */
   :root :is(select.select, input.input, .select-trigger, .input-wrap) { min-height: 44px; }
   :root .btn-icon, :root .iconbtn { min-width: 44px; }
 }
@@ -335,3 +339,17 @@ details[open] > .item .row-chev { transform: rotate(180deg); }
 
 /* A glow or a sheen may run past the page; the page never scrolls sideways for it. */
 #main { overflow-x: clip; }
+
+/* ---------- Wave 4 (T3 Frame): columns never stretch ----------
+   The old recipe "two columns, one top and one bottom edge" was met by stretching: align-items stretch, space-between in a vertical stack,
+   margin-top auto or align-self end on the last thing. That is where the dead bands came from. The rule now, for every pair of columns:
+   both start on one line, each stack runs from the top with one gap, nothing is pushed to the foot. Columns end level because the split
+   of the 12 columns is picked for what they hold (pages/p1, p2, p4), never because air was put in. Tool: tools/holes.py. */
+@media (min-width: 1024px) {
+  .g12, .scene-pair { align-items: start; }
+  .scene-pair:has(> .scene-side > .scene-fill) { align-items: stretch; }   /* here the free place holds something: the fan or the run needs the scene's height */
+  .g12 > * { align-self: start; }
+  .g12 > [class*="-col"] { justify-content: flex-start; row-gap: var(--s-5); }
+}
+/* a note after a list never touches its last row */
+.rows + :is(.t-label, .mod-line) { margin-top: var(--s-4); }

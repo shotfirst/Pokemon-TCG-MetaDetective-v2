@@ -40,8 +40,8 @@ const check = (n, ok, v) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (v !== 
     let lost = 0;
     await p.route(/part=decks/, r => (lost++ ? r.continue() : r.abort()));
   });
-  await o.p.waitForSelector('#decks-table tbody tr a', { timeout: 15000 }).catch(() => {});
-  check('a lost part is asked for again', await o.p.evaluate(() => document.querySelectorAll('#decks-table tbody tr a').length > 5) && !o.errors.length, { late: o.late, errors: o.errors });
+  await o.p.waitForSelector('#decks-table .deck-row', { timeout: 15000 }).catch(() => {});
+  check('a lost part is asked for again', await o.p.evaluate(() => document.querySelectorAll('#decks-table .deck-row').length > 5) && !o.errors.length, { late: o.late, errors: o.errors });
   await o.close();
 
   // 4. No connection: a sentence, never silence.

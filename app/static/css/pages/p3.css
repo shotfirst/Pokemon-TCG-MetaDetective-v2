@@ -42,8 +42,9 @@ body[data-page="decks"] .page:has(> .p3), body[data-page="compare"] .page:has(> 
 .pick-btns > #pick-go { flex: 1 1 auto; }
 .pick-inner > .pick-names { margin: 0; }
 
-/* The strip's picture fills its slice at every width: a wide slice (the most played deck on a wide screen) is cropped to the art window,
-   never letterboxed on its ground. For the keeper: this belongs in art.css with the part. */
+/* The rest of the field is a fact, not a missing picture: a quiet solid slice that says what it is (AD-2 fault 21). The words are the slice's own title ("other 31.1%"). */
+.p3-field > .field-strip > .is-other { display: grid; place-items: center; background: var(--color-border-secondary); }
+.p3-field > .field-strip > .is-other::after { content: "All " attr(title); padding: 0 var(--s-2); text-align: center; text-wrap: balance; font-size: var(--fs-label); line-height: var(--lh-label); font-weight: var(--w-semi); color: var(--ink-2); }
 
 /* ---------- Compare ---------- */
 .p3-pair { margin-top: var(--gap-head); }
@@ -54,7 +55,7 @@ body[data-page="decks"] .page:has(> .p3), body[data-page="compare"] .page:has(> 
 @media (min-width: 1024px) {
   :root .p3 .p3-wide { display: revert; }
   :root .p3 .p3-narrow { display: none; }
-  .p3-tools { grid-template-columns: minmax(0, 1fr) auto minmax(0, calc(2 * var(--s-9))) auto; align-items: center; column-gap: var(--s-4); }   /* one line: search, filter, sort, Decks or Versions */
+  .p3-tools { grid-template-columns: minmax(11rem, 1fr) auto minmax(0, calc(2 * var(--s-9))) auto; align-items: center; column-gap: var(--s-4); }   /* one line: search, filter, sort, Decks or Versions */
   .p3-field > .field-strip.bleed { margin-inline: 0; border-radius: var(--r-tile); }
   .p3-tools > .p3-find { grid-column: auto; }
   :root .p3 .p3-tools > .p3-filters { display: none; }
@@ -100,5 +101,3 @@ body[data-page="decks"] .page:has(> .p3), body[data-page="compare"] .page:has(> 
 .p3-rest > .fold-body { padding-inline: 0; }
 .p3-acts { margin-top: var(--s-2); }
 @media (min-width: 1024px) { .p3-headline > .btn { flex: 0 0 auto; } }
-/* a deck's name stands whole, on two lines when it must (large text, 360) */
-:root .p3 .rows .item-title { white-space: normal; overflow: visible; overflow-wrap: break-word; hyphens: auto; }

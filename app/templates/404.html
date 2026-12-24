@@ -4,7 +4,7 @@
 {% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/pages/tools.css') }}?v={{ static_v }}" />{% endblock %}
 {% block content %}
 <div class="tools">
-<h1 class="t-title">{% if deck_query %}No deck called “{{ deck_query }}”{% else %}This page does not exist{% endif %}</h1>
+{% set top = top_decks() %}<header class="head-scene"{% if top.masters %} data-art-scene="{{ top.masters }}" data-art-fixed{% endif %}><h1 class="t-title world-bar-name">{% if deck_query %}No deck called “{{ deck_query }}”{% else %}This page does not exist{% endif %}</h1></header>
 <form class="find-deck" action="/decks" method="get" role="search">
   <span class="input-wrap">{{ icon('search') }}<input type="search" id="find-deck" name="q" data-does="filter" aria-label="Look for a deck by name" placeholder="Deck name" autocomplete="off" required /></span>
   <button class="btn btn-primary btn-lg" data-does="commit" type="submit">Find</button>

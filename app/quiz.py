@@ -139,9 +139,12 @@ MAX_OPTIONS = max(len(q["options"]) for q in QUESTIONS)
 # ---------- 2. Personality types ----------
 # Each type has an "anchor" point in (a, c, r, x) space. We pick the type
 # nearest the player's vector (Euclidean distance with axis weights).
+# "deck" is a deck of that style (see its profile below): its art stands for
+# the type on the start page.
 PERSONALITY_TYPES: list[dict] = [
     {
         "id": "blitzer",
+        "deck": "Mega Lucario",
         "name": "The Blitzer",
         "emoji": "⚡",
         "color": "#EF4444",
@@ -151,6 +154,7 @@ PERSONALITY_TYPES: list[dict] = [
     },
     {
         "id": "brawler",
+        "deck": "Cynthia's Garchomp",
         "name": "The Brawler",
         "emoji": "💪",
         "color": "#F97316",
@@ -160,6 +164,7 @@ PERSONALITY_TYPES: list[dict] = [
     },
     {
         "id": "mastermind",
+        "deck": "Alakazam Dudunsparce",
         "name": "The Mastermind",
         "emoji": "🧠",
         "color": "#8B5CF6",
@@ -169,6 +174,7 @@ PERSONALITY_TYPES: list[dict] = [
     },
     {
         "id": "engineer",
+        "deck": "N's Zoroark",
         "name": "The Engineer",
         "emoji": "⚙️",
         "color": "#0EA5E9",
@@ -178,6 +184,7 @@ PERSONALITY_TYPES: list[dict] = [
     },
     {
         "id": "guardian",
+        "deck": "Crustle",
         "name": "The Guardian",
         "emoji": "🛡️",
         "color": "#22C55E",
@@ -187,6 +194,7 @@ PERSONALITY_TYPES: list[dict] = [
     },
     {
         "id": "wildcard",
+        "deck": "Rocket's Honchkrow",
         "name": "The Wildcard",
         "emoji": "🎲",
         "color": "#EAB308",
@@ -196,6 +204,7 @@ PERSONALITY_TYPES: list[dict] = [
     },
     {
         "id": "strategist",
+        "deck": "Dragapult",
         "name": "The Strategist",
         "emoji": "♟️",
         "color": "#6366F1",

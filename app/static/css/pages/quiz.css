@@ -4,7 +4,8 @@ body[data-page="quiz"] .page { display: block; padding-top: 0; overflow-x: clip;
 .quiz-screen { width: 100%; }
 
 /* The one button of a quiz screen: the kit's primary in the quiz colours */
-:root .btn.btn-primary.quiz-cta { background: var(--quiz-grad); } :root .btn.btn-primary.quiz-cta:disabled { opacity: .6; }
+/* its raised edge is the quiz's own violet, not the app's blue */
+:root .btn.btn-primary.quiz-cta { --quiz-edge: #5B21B6; background: var(--quiz-grad); box-shadow: inset 0 0 0 1px rgb(0 0 0 / .18), 0 2px 0 var(--quiz-edge), 0 8px 16px -8px color-mix(in srgb, var(--quiz-1) 60%, transparent); } :root .btn.btn-primary.quiz-cta:disabled { opacity: .6; }
 
 /* ---------- Start: cards on the quiz ground, then one question, one line, one button ---------- */
 .quiz-fan { position: relative; height: 260px; margin-inline: calc(-1 * var(--edge)); background: var(--quiz-tint); overflow: hidden; }
@@ -14,7 +15,8 @@ body[data-page="quiz"] .page { display: block; padding-top: 0; overflow-x: clip;
 .quiz-hero-text > .quiz-title { background: var(--quiz-word); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .quiz-hero-text > .quiz-cta { margin-top: var(--s-4); }
 #quiz-load-error:empty { display: none; }
-.quiz-type-mark { display: grid; flex: none; place-items: center; width: var(--art-m-w); height: var(--art-m-h); border-radius: var(--r-pic); background: color-mix(in srgb, var(--p-color) 16%, var(--g-0)); font-size: var(--fs-heading); line-height: 1; }
+.quiz-type-mark { display: grid; flex: none; place-items: center; width: var(--art-m-w); height: var(--art-m-h); border-radius: var(--r-pic); background: color-mix(in srgb, var(--p-color) 16%, var(--g-0)); }
+.quiz-type-mark > img:not(.is-in) { opacity: 0; }   /* a deck of that style; until it comes, or without it, the style's own tint */
 @media (prefers-reduced-motion: no-preference) {
   .quiz-fan.is-in > .card-pic { animation: quiz-deal var(--t-art) var(--e-out) both; } .quiz-fan.is-in > :nth-child(2) { animation-delay: 80ms; } .quiz-fan.is-in > :nth-child(3) { animation-delay: 160ms; }
 }
@@ -32,9 +34,15 @@ body[data-page="quiz"] .page { display: block; padding-top: 0; overflow-x: clip;
 .quiz-progress { margin-top: var(--s-4); } .quiz-progress > .quiz-progress-fill { display: block; background: var(--quiz-grad); transition: width var(--t-move) var(--e-out); }
 .quiz-step { padding-top: var(--s-6); } .quiz-prompt:focus { outline: none; box-shadow: none; } .quiz-step > .quiz-sub { margin-top: var(--s-2); color: var(--grey); } .quiz-sub:empty, .quiz-nav-hint:empty { display: none; }
 .quiz-step.quiz-anim-in { animation: m-deeper var(--t-base) var(--e-out); } .quiz-step.quiz-anim-back { animation: m-back var(--t-base) var(--e-out); }
-.quiz-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 1fr; gap: var(--s-3); margin-top: var(--s-5); }
-:root .quiz-option.card { position: relative; align-items: center; justify-content: flex-start; font: var(--w-semi) var(--fs-body)/var(--lh-body) var(--sans); cursor: pointer; gap: var(--s-2); height: 100%; min-height: 144px; padding: var(--s-4) var(--s-2); overflow-wrap: anywhere; } .quiz-option.card:active { transform: translateY(var(--press)); } @media (hover: hover) { .quiz-option.card:hover { background: var(--color-bg-primary_hover); } } .quiz-option.card[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--quiz-1); }
-.qo-emoji { font-size: var(--fs-title); line-height: 1.2; } .qo-text { display: flex; flex: 1 1 auto; align-items: center; text-align: center; text-wrap: balance; }
+.quiz-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(max(8.5rem, calc(50% - var(--s-3))), 1fr)); grid-auto-rows: 1fr; gap: var(--s-3); margin-top: var(--s-5); }
+:root .quiz-option.card { position: relative; align-items: center; justify-content: flex-start; font: var(--w-semi) var(--fs-body)/var(--lh-body) var(--sans); cursor: pointer; gap: var(--s-2); height: 100%; min-height: 144px; padding: var(--s-4) var(--s-3); } .quiz-option.card:active { transform: translateY(2px); box-shadow: 0 0 0 1px var(--color-border-secondary); } @media (hover: hover) { .quiz-option.card:hover { background: var(--color-bg-primary_hover); } } :root .quiz-option.card[aria-pressed="true"] { transform: translateY(1px); background: color-mix(in srgb, var(--quiz-1) 8%, var(--color-bg-primary)); box-shadow: 0 0 0 2px var(--quiz-1); }
+/* the kit's card pads its children by 24; here the tile itself has the padding, so a word has the whole tile */
+:root .quiz-option.card > * { padding-inline: 0 !important; } :root .quiz-option.card > .qo-pick { padding-inline: var(--s-1) !important; }
+/* the picture of an answer sits on one round ground, so every phone's emoji set reads as one family */
+.qo-emoji { display: grid; flex: none; place-items: center; width: 56px; height: 56px; border-radius: var(--r-full); background: var(--quiz-tint); font-size: var(--fs-heading); line-height: 1; }
+/* A word is never broken: the text gives way in size, then the two columns become one (360 with large text). */
+.qo-text { display: flex; flex: 1 1 auto; align-items: center; max-width: 100%; text-align: center; text-wrap: balance; font-size: clamp(14px, 4vw, 16px); overflow-wrap: normal; word-break: normal; hyphens: none; }
+body[data-page="quiz"]:has(#quiz-question:not([hidden])) .footer { display: none; }
 .qo-pick { position: absolute; left: var(--s-2); top: var(--s-2); } .qo-pick:empty { display: none; }
 .quiz-step > .quiz-nav-hint { margin-top: var(--s-4); }
 .quiz-aside { display: none; }

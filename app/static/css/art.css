@@ -244,7 +244,7 @@ html[data-art-dir="next"] { --art-dir: 1; } html[data-art-dir="prev"] { --art-di
 .podium-step--1 { grid-column: 2; grid-row: 1; } .podium-step--2 { grid-column: 1; grid-row: 1; } .podium-step--3 { grid-column: 3; grid-row: 1; }
 .podium-place { margin: var(--s-2, 8px) 0 0; font-size: var(--fs-body); line-height: var(--lh-body); font-weight: var(--w-semi, 600); font-variant-numeric: tabular-nums; color: var(--ink); }
 .podium-name { font-size: var(--fs-label); line-height: var(--lh-label); font-weight: 400; color: var(--grey); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.podium-step:active > .card-pic { transform: translateY(var(--press, 2px)); box-shadow: 0 0 0 1px var(--color-border-secondary, #e5e5e5), var(--shadow-xs); }
+.podium-step:active > .card-pic { transform: translateY(var(--press-y, 2px)); box-shadow: 0 0 0 1px var(--color-border-secondary, #e5e5e5), var(--shadow-xs); }
 @media (hover: hover) { .podium-step:hover > .card-pic { transform: translateY(-4px); box-shadow: var(--depth-2), 0 0 28px 0 var(--glow); } }
 @media (min-width: 1024px) { .podium { grid-template-columns: 1fr 1.26fr 1fr; } }
 /* the show piece: the podium rises 3, 2, 1, once */
@@ -308,9 +308,56 @@ html[data-art-dir="next"] { --art-dir: 1; } html[data-art-dir="prev"] { --art-di
    picture's own edges, so neither the card's frame nor its text ever shows. Unknown face: the middle of the picture, drawn no tighter than needed. */
 .art, .scene-art, .run-strip > *, .run-strip > * > button, .field-strip > * { container-type: size; }
 :is(.art, .scene-art, .run-strip > *, .run-strip > * > button, .field-strip > *) > img {
-  --w: max(118cqw, calc(var(--cover, 100) * 1cqh / ((.475 - var(--ft, .115)) * 1.395)));
+  --w: max(calc(118cqw + var(--pad, 0px)), calc((var(--cover, 100) * 1cqh + 2 * var(--pad, 0px)) / ((.475 - var(--ft, .115)) * 1.395)));
   position: absolute; width: var(--w); height: auto; max-width: none; margin: 0; aspect-ratio: 734 / 1024; object-fit: fill; border-radius: 0; transform: none;
-  left: clamp(calc(100cqw - var(--w) * .945), calc(var(--face-x, 50) * 1cqw - var(--w) * var(--fx, .5)), calc(var(--w) * -.055));
-  top: clamp(calc(var(--cover, 100) * 1cqh - var(--w) * .6626), calc(var(--face-y, 46) * 1cqh - var(--w) * 1.395 * var(--fy, .28)), calc(var(--w) * -1.395 * var(--ft, .115)));
+  left: clamp(calc(100cqw - var(--w) * .92 + var(--pad, 0px)), calc(var(--face-x, 50) * 1cqw - var(--w) * var(--fx, .5)), calc(var(--w) * -.08 - var(--pad, 0px)));
+  top: clamp(calc(var(--cover, 100) * 1cqh - var(--w) * .6626 + var(--pad, 0px)), calc(var(--face-y, 46) * 1cqh - var(--w) * 1.395 * var(--fy, .28)), calc(var(--w) * -1.395 * var(--ft, .115) - var(--pad, 0px)));
 }
-.scene { --face-y: 30; }
+.scene { --face-y: 30; } .scene-art { --pad: 10px; }   /* room for the drift of life.css */
+
+/* =====================================================================================================
+   Wave 4: one hero shape, one world.
+   L  hero shape: every lead scene is full bleed on a phone and a 16 px rounded card on a desk (home, deck, player, matches)
+   M  the deck head on a desk: no flat slab. The art runs under the words (the ground covers it 78 to 88 percent there), light behind the number
+   N  a side tile is a small scene: art full bleed, the tile's ground rising from its foot, white words at the bottom left
+   ===================================================================================================== */
+
+/* ---------- L Hero shape ---------- */
+@media (min-width: 1024px) { .scene--split, .scene.is-lead:not(.slide), .ref-scene > .art-scene--bleed { border-radius: 16px; } }
+
+/* ---------- M Deck head on a desk ---------- */
+@media (min-width: 1024px) {
+  :root .ref-scene { min-height: 360px; padding-left: 48px; padding-right: 48px; }
+  :root .ref-scene > .art-scene--bleed { inset: 0; background: var(--ground); }
+  /* Words left, the face in the middle (56 of 100), the deck's cards right: no card on a face. Two masks: one fixed to the scene (thin under the words, gone under the cards,
+     so the cards and the right end stand on the deck's deep ground and never on a pale card back), one fixed to the picture (its printed frame never shows). */
+  :root .ref-scene .art-scene--bleed .art-scene-img { --w: max(calc(112cqh / ((.475 - var(--ft, .115)) * 1.395)), 80cqw); --l: calc(56cqw - var(--w) * var(--fx, .5)); left: var(--l);
+    --by-scene: linear-gradient(90deg, transparent calc(0cqw - var(--l)), rgb(0 0 0 / .14) calc(10cqw - var(--l)), rgb(0 0 0 / .26) calc(max(26cqw, 372px) - var(--l)), rgb(0 0 0 / .62) calc(max(35cqw, 420px) - var(--l)), #000 calc(max(43cqw, 476px) - var(--l)), #000 calc(68cqw - var(--l)), rgb(0 0 0 / .4) calc(82cqw - var(--l)), rgb(0 0 0 / .22) calc(100cqw - var(--l)));
+    --by-card: linear-gradient(90deg, transparent 8%, #000 22%, #000 78%, transparent 92%);
+    -webkit-mask-image: var(--by-scene), var(--by-card); mask-image: var(--by-scene), var(--by-card); -webkit-mask-composite: source-in; mask-composite: intersect; }
+  :root .ref-scene .art-scene-glow { display: block; opacity: 1; background: radial-gradient(420px 270px at 20% 74%, hsl(var(--deck-h) max(var(--deck-s), 50%) 48% / .42), transparent 100%); }
+}
+
+/* ---------- N0 Side tile (.tile--side, beside the lead of Matches): the same small scene. Art full bleed, the type's ground rising from the foot, white words bottom left ---------- */
+:root .tile--side { position: relative; flex-direction: column; justify-content: flex-end; min-height: 200px; overflow: hidden; border-radius: 16px; background: var(--ground); color: #fff; isolation: isolate; text-align: left; }
+:root .tile--side > .art { position: absolute; inset: 0; z-index: -1; flex: none; width: auto; height: auto; min-height: 0; aspect-ratio: auto; border-radius: inherit; background: var(--ground); --face-y: 26; }
+:root .tile--side > .tile-text { position: relative; flex: 0 0 auto; justify-content: flex-end; padding: 72px var(--s-4, 16px) var(--s-4, 16px); background: linear-gradient(0deg, hsl(from var(--ground) h s l / .90) 0, hsl(from var(--ground) h s l / .84) 56%, hsl(from var(--ground) h s l / .50) 80%, transparent 100%); }
+:root .tile--side .tile-text > :not(.badge), :root .tile--side :is(.tile-name, .tile-num, .t-label, .t-body, .t-win, .t-lose) { color: #fff; }   /* coloured numbers never stand on a ground. :root: space.css (art left 160, text right) loads later and must lose */
+:root .tile--side .tile-text { text-shadow: 0 1px 2px rgb(0 0 0 / .45); }
+:root .tile--side .row-chev { color: #fff; background-color: #fff; }
+:root .tile--side:active { background: var(--ground); }
+@media (hover: hover) { :root :is(a, button).tile--side:hover:active { background: var(--ground); } :root :is(a, button).tile--side:hover { box-shadow: var(--depth-2), 0 0 28px -6px var(--glow); } }
+
+/* ---------- N Side cards beside a lead (dashboard): small scenes. Art full bleed, the type's ground rising from the foot, white words bottom left ---------- */
+@media (min-width: 1024px) {
+  #insights-carousel > .insight-slide:not(:first-child) .insight-face-front.scene { --fade-a: 6%; --fade-b: 52%; --face-y: 22; }
+  #insights-carousel > .insight-slide:not(:first-child) .insight-face-front .ic-text.scene-text { inset: auto var(--s-4, 16px) var(--s-4, 16px) var(--s-4, 16px); }
+  #insights-carousel > .insight-slide:not(:first-child) .insight-face-front .ic-arch { font-size: var(--fs-body); line-height: var(--lh-body); font-weight: var(--w-semi, 600); }
+  #insights-carousel > .insight-slide:not(:first-child) .insight-face-front .ic-arch > .row-chev { width: 16px; height: 16px; -webkit-mask-size: 16px 16px; mask-size: 16px 16px; }
+  #insights-carousel > .insight-slide:not(:first-child) .insight-face-front .ic-num { flex-direction: row; flex-wrap: wrap; align-items: baseline; column-gap: var(--s-2, 8px); }
+  #insights-carousel > .insight-slide:not(:first-child) .insight-face-front .ic-stat { font-size: var(--fs-heading); line-height: var(--lh-heading); letter-spacing: 0; }
+  #insights-carousel > .insight-slide:not(:first-child) .insight-face-front .ic-unit { font-size: var(--fs-label); line-height: var(--lh-label); }
+  #insights-carousel > .insight-slide:not(:first-child):hover { box-shadow: var(--depth-2), 0 0 28px -6px var(--glow); }
+  :root body[data-page] #insights-carousel > .insight-slide:not(:first-child) .insight-face-front :is(.ic-badge, .badge, .ic-days) { color: #fff; background: hsl(from var(--ground) h s l / .55); border-color: rgb(255 255 255 / .7); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .7); }   /* no dark text on a picture */
+  :root body[data-page] #insights-carousel > .insight-slide, :root body[data-page] #insights-carousel :is(.insight-slide-inner, .insight-face, .insight-face-front.scene, .insight-slide-bg.scene-art) { border-radius: 16px; }
+}

@@ -4,10 +4,9 @@
 
 /* ---------- 1 The page ---------- */
 body[data-page="matches"] .page { padding: 0 var(--edge) var(--s-7); max-width: calc(var(--content, 1200px) + 2 * var(--edge)); }
-.ma-page { --ma-scene: 18.5rem; --ma-win: 88px; --ma-lose: 68px; min-width: 0; }
-.ma-top > .t-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }   /* the picked tab says it on the phone */
-.ma-top > .tabs { gap: var(--s-5); }
-:root .ma-top > .tabs > .tab { min-width: 44px; min-height: 48px; padding-block: var(--s-3) 10px; text-decoration: none; }
+.ma-page { --ma-scene: 18.5rem; --ma-win: 88px; --ma-lose: 60px; min-width: 0; }
+.ma-top { display: grid; grid-template-columns: minmax(0, 1fr); row-gap: var(--s-4); padding-top: var(--s-4); }   /* title, then the one tab part of the kit, left (wave 5, AD-3 fault 5) */
+.ma-top > .tabs > .tab { text-decoration: none; }
 
 /* ---------- 2 The lead ---------- */
 .ma-lead[hidden] { display: none; } .ma-lead[hidden] + .ma-names:not([hidden]), .ma-lead[hidden] + .ma-names[hidden] + .ma-list { margin-top: var(--s-5); }
@@ -34,27 +33,27 @@ body[data-page="matches"] .page { padding: 0 var(--edge) var(--s-7); max-width: 
 .ma-round { margin-top: var(--s-5); } .ma-round > .rows { margin-top: var(--s-2); }
 .ma-round > .t-strong { position: sticky; top: calc(var(--topbar-h, 0px) + var(--people-bar-h, 0px)); z-index: 2; margin-inline: calc(-1 * var(--edge)); padding: var(--s-2) var(--edge); background: var(--page); }
 .ma-row { --art-w: 0px; }
-.ma-row .item > .versus { flex: 1 1 0; min-width: 0; grid-template-columns: var(--ma-win) minmax(0, 1fr) var(--ma-win); }
-.ma-row .versus > .art { width: var(--ma-lose); height: calc(var(--ma-lose) * .75); }
-.ma-row .versus > .art:last-child { justify-self: end; }
-.ma-row .versus > .art.is-win { width: var(--ma-win); height: calc(var(--ma-win) * .75); }
-.ma-row .item > .versus { min-height: calc(var(--ma-win) * .75); } .ma-row .versus > .is-bye { visibility: hidden; }
-.ma-mid { display: grid; min-width: 0; text-align: center; }
-.rows .ma-mid > .item-desc { margin: 0; } .rows .ma-mid > * { white-space: normal; text-wrap: balance; overflow-wrap: break-word; }
-.ma-row.is-bare .versus { grid-template-columns: minmax(0, 1fr); min-height: 48px; } .ma-row.is-bare .ma-mid { text-align: left; }   /* no list on either side: words only */
+/* The one row of list.css; its picture is two: the winner's in front and larger, the loser's tucked behind it. A tie: two of one size, side by side. */
+.ma-row > .item { min-height: calc(var(--ma-win) * .75 + 2 * var(--s-3)); }
+.ma-duo { position: relative; display: flex; flex: none; align-items: flex-end; }
+.ma-duo > .art { flex: none; width: var(--ma-lose); height: calc(var(--ma-lose) * .75); }
+.ma-duo > .art.is-win { z-index: 1; width: var(--ma-win); height: calc(var(--ma-win) * .75); box-shadow: 0 0 0 2px var(--page); }
+.ma-duo > .art + .art { margin-left: calc(-1 * var(--s-3)); }
+.ma-duo > .art + .art.is-win { margin-left: calc(-1 * var(--s-4)); }
+.ma-duo.is-even > .art { width: calc((var(--ma-win) + var(--ma-lose)) / 2 - var(--s-2)); height: auto; aspect-ratio: 4 / 3; } .ma-duo.is-even > .art + .art { margin-left: var(--s-1); }
 .ma-row > .row-more { display: grid; gap: var(--s-4); padding: 0 var(--rows-out) var(--s-5); }
 .ma-row .tile-text { padding: var(--s-2) var(--s-3); }
 .is-followed[data-pid]::before { content: '\2605\00a0'; content: '\2605\00a0' / 'followed '; }
 .ma-shown { margin-top: var(--s-5); text-align: center; } .ma-shown:empty { display: none; }
-#players-more { margin-top: var(--s-3); }
+body[data-page="matches"] #players-more { margin-top: var(--s-3); }
 #matches-list > .empty { padding-block: var(--s-7); } .empty-foot { margin-top: var(--s-4); }
 
 img[data-ma-art].loaded + .art-name, img[data-pair-art].loaded + .art-name { display: none; }   /* the name stood in for the picture */
 
 /* ---------- 5 First load: the shapes of the rows ---------- */
 .ma-skel { margin-top: var(--s-6); }
-.ma-skel-row { display: grid; grid-template-columns: var(--ma-win) minmax(0, 1fr) var(--ma-win); align-items: center; gap: var(--s-4); min-height: 90px; }
-.ma-skel-row > .skeleton { height: calc(var(--ma-win) * .75); } .ma-skel-row > .skeleton:nth-child(2) { height: var(--s-5); }
+.ma-skel-row { display: grid; grid-template-columns: var(--ma-win) var(--ma-lose) minmax(0, 1fr); align-items: center; gap: var(--s-4); min-height: 90px; }
+.ma-skel-row > .skeleton { height: calc(var(--ma-win) * .75); } .ma-skel-row > .skeleton:nth-child(2) { height: calc(var(--ma-lose) * .75); } .ma-skel-row > .skeleton:nth-child(3) { height: var(--s-5); }
 
 /* ---------- 6 Names to pick from, decks, the note ---------- */
 #matches-names[hidden], #matches-decks[hidden], #matches-notice[hidden] { display: none; }
@@ -83,20 +82,19 @@ button.tile { font: inherit; text-align: left; cursor: pointer; }
 .ma-wait > .skeleton { display: block; height: var(--s-6); width: 60%; } #pair-top > .ma-wait > .skeleton { height: 96px; width: 100%; }
 #pair-sheet .sheet-footer > .acts { flex: 1 1 100%; }
 
-@media (max-width: 379px) { .ma-page { --ma-win: 80px; --ma-lose: 60px; } }
+@media (max-width: 379px) { .ma-page { --ma-win: 80px; --ma-lose: 52px; } }
 
 /* ---------- 9 Wider ---------- */
 @media (min-width: 641px) {
-  .ma-page { --ma-scene: 26.25rem; --ma-win: 128px; --ma-lose: 96px; }
+  .ma-page { --ma-scene: 26.25rem; --ma-win: 104px; --ma-lose: 76px; }
   .ma-lead :is(.scene, .ma-scene--wait) { border-radius: var(--r-tile); margin-inline: 0; }
   .ma-top { padding-top: var(--s-5); } .ma-lead { margin-top: var(--s-4); }
   .ma-match > .acts { grid-template-columns: repeat(2, 200px); }
   .ma-skel-row { min-height: 112px; }
 }
 @media (min-width: 1024px) {
-  .ma-page { --ma-scene: 32.5rem; --ma-win: 120px; --ma-lose: 92px; }
-  .ma-top { display: flex; align-items: center; justify-content: space-between; gap: var(--s-5); padding-top: var(--s-6); }
-  .ma-top > .t-title { position: static; width: auto; height: auto; clip-path: none; }
+  .ma-page { --ma-scene: 32.5rem; --ma-win: 104px; --ma-lose: 76px; }
+  .ma-top { padding-top: var(--s-6); }
   .ma-lead { margin-top: var(--s-5); }
   .ma-lead.has-side { display: grid; grid-template-columns: minmax(0, 8fr) minmax(0, 4fr); gap: var(--gutter); }
   .ma-lead.has-side > .ma-side { display: grid; grid-template-rows: 1fr 1fr; gap: var(--gutter); min-width: 0; }
@@ -111,8 +109,9 @@ button.tile { font: inherit; text-align: left; cursor: pointer; }
   .ma-round { margin-top: var(--s-6); }
   .ma-round > .rows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--gutter); align-items: start; box-shadow: none; }
   .ma-round > .rows > li { border-top: 1px solid var(--hair); } .ma-round > .t-strong { margin-inline: calc(-1 * var(--s-2)); padding-inline: var(--s-2); }
-  #players-more { width: 320px; margin-inline: auto; }
+  body[data-page="matches"] #players-more { width: 320px; margin-inline: auto; }
   .ma-mid > .item-desc { font-size: var(--fs-body); line-height: var(--lh-body); }
   #pair-sheet.sheet { height: auto; max-height: none; }
   #matches-notice, #matches-names .rows { max-width: var(--text-max); }
 }
+body:has(.filters-bar.filters-bar-hidden) .ma-round > .t-strong { top: var(--topbar-h, 0px); }   /* the scope bar slid away: the label takes its place, no row shows over it */

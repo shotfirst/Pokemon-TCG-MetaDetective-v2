@@ -1,0 +1,17 @@
+// Additions: where the source is not enough for a phone (study/COMPONENT-LOGIC.md section 7) and what the coordinator ruled on 24 Dec. Each says "addition" and its reason.
+const u = o => ({ lib: 'uui', ...o });
+const BT = 'untitledui/components/base/buttons/button.tsx', TB = 'untitledui/components/application/tabs/tabs.tsx', BA = 'untitledui/components/base/badges/badges.tsx';
+export default [
+  u({ part: 'ADDITION 7.1 link button: underline seen at rest. Reason: no hover on a phone', src: BT + ':86 without hover:', state: 1, sel: '.btn.btn-link', cls: 'underline decoration-fg-brand-secondary_alt underline-offset-4' }),
+  u({ part: 'ADDITION 7.3 tertiary button on a page takes the secondary face. Reason: page use of a faceless control is forbidden (COMPONENT-LOGIC section 3)', src: BT + ':68-74', state: 1, sel: 'main :is(.btn.btn-tertiary, .btn.btn-quiet, .iconbtn.iconbtn--quiet)', cls: 'bg-primary text-secondary shadow-xs-skeuomorphic ring-1 ring-primary ring-inset hover:bg-primary_hover hover:text-secondary_hover' }),
+  u({ part: 'ADDITION 7.5 quantity badge: badge modern md, 24 high, text 14, one fixed corner of the card (PLAN-v3 D). Reason: counts are read from arm\'s length', src: BA + ':109,140', sel: '.qty-badge', cls: 'justify-center min-w-6 h-6 px-1.5 py-0.5 text-sm font-semibold absolute right-1.5 bottom-1.5 z-1 tabular-nums' }),
+  u({ part: 'ADDITION action tile: one raised face, the icon inside has no face of its own; 72 high; equal width. Reason: coordinator, 24 Dec (one face per pressable thing; PLAN-v3 B)', sel: '.act-tile', cls: 'min-h-18 flex-1 min-w-0 gap-1.5 px-2 py-3' }),
+  u({ part: 'ADDITION action tile: the featured icon is only the icon', sel: '.act-tile > .feat-icon', cls: 'size-6 rounded-none text-fg-quaternary *:size-6' }),
+  u({ part: 'ADDITION action tile: hover and picked icon', sel: '.act-tile:hover > .feat-icon', cls: 'text-fg-quaternary_hover' }),
+  u({ part: 'ADDITION 7.2 button group, picked: the picked look of its own tabs (brand tint, brand ink). Reason: picked must be seen at arm\'s length, not by shade alone', src: TB + ':23', state: 1, sel: '.seg-item[aria-pressed="true"]', alias: ['.seg-item[aria-checked="true"]', '.seg-item[aria-selected="true"]', '.seg-btn[aria-pressed="true"]', '.seg-btn.is-active', '.seg-btn[aria-selected="true"]', '.act-tile[aria-pressed="true"]'], cls: 'bg-brand-primary_alt text-brand-secondary' }),
+  u({ part: 'ADDITION 7.2 picked: its icon', src: TB + ':23', state: 1, sel: ':is(.seg-item, .seg-btn):is([aria-pressed="true"], [aria-checked="true"], [aria-selected="true"], .is-active) > svg', alias: ['.act-tile[aria-pressed="true"] > .feat-icon'], cls: 'text-fg-brand-secondary_hover' }),
+  u({ part: 'ADDITION button group: items centred in the box. Reason: a picked item sat at the top (coordinator, 24 Dec)', sel: ':is(.seg, .seg-toggle, .btn-group)', cls: 'items-stretch' }),
+  u({ part: 'ADDITION button group item fills the height of its box and centres its word', sel: ':is(.seg, .seg-toggle, .btn-group) > :is(.seg-item, .seg-btn)', cls: 'h-auto justify-center self-stretch' }),
+  u({ part: 'MEND search field in a control bar keeps the bar\'s share of the row (the app\'s .ds-bar > .ds-grow); the source\'s w-full would push the rest out', sel: '.ds-bar > :is(.ds-search, .input-wrap)', cls: 'w-auto flex-1 min-w-0' }),
+  u({ part: 'MEND the app\'s sliding thumb under a button group is not part of the source: off', sel: ':is(.seg, .seg-toggle).has-thumb::before', cls: 'before:content-none' }),
+];

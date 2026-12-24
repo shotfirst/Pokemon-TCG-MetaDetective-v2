@@ -61,7 +61,7 @@
     const more = $('ref-wall-more'), sec = $('build-section');
     if (more && sec) more.addEventListener('click', () => { const on = sec.classList.toggle('is-all'); more.setAttribute('aria-expanded', on); wall(); });
     if (sec) new MutationObserver(wall).observe(sec, { attributes: true, attributeFilter: ['class'] });
-    const why = $('ref-facts-why'); if (why) why.addEventListener('click', () => { const b = document.querySelector('.verdict-tile[data-explain="tier"]'); if (b) b.click(); });
+    const why = $('ref-facts-why'); if (why) why.addEventListener('click', () => { const D = window.MetaScope && MetaScope.deckDetail; if (D && D.openExplain) D.openExplain('tier', why); });   // the pressed i is the opener: the focus comes back to it
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();

@@ -16,7 +16,7 @@
 .p5 .player-follow[aria-pressed="false"] > .follow-on, .p5 .player-follow[aria-pressed="true"] > .follow-off { display: none; }
 .p5 .player-follow > :is(.follow-on, .follow-off) { display: contents; }
 .p5-h-row { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); }
-.p5-h-row > .t-heading { min-width: 0; }
+.p5-h-row > .t-heading { min-width: 0; } .p5 #players-standings { margin-top: var(--gap-head); }
 
 /* ---------- Players: head, three views, the filter bar ---------- */
 .p5 { --p5-first: var(--s-6); }                                   /* filters to the first module: 32 on the phone, 40 on desktop */
@@ -36,6 +36,7 @@
 /* ---------- Players: winners, followed, standings ---------- */
 .p5 .tiles-swipe > .p5-earlier { flex: 0 0 auto; align-self: center; scroll-snap-align: start; }
 .p5-quiet { display: grid; row-gap: var(--s-1); margin-top: var(--s-2); }
+:root .p5-quiet .btn-link { display: inline-flex; align-items: center; min-height: 44px; }   /* a finger's height, also inside its line */
 .p5-finishes { margin-top: 0; }
 #people-ways > .btn { margin-top: 0; }
 #people-ways:not(.acts--2) { grid-template-columns: minmax(0, 1fr); }
@@ -81,7 +82,6 @@
   .p5 .tiles-swipe { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--gutter); margin-inline: 0; padding-inline: 0; overflow: visible; }
   .p5 .tiles-swipe > .p5-earlier { grid-column: 1 / -1; justify-self: start; width: var(--p5-btn); }
   /* Rows: two columns of rows with one top and one bottom edge. */
-  .p5 .rows { margin-inline: 0; --rows-out: var(--s-4); }
   .p5 .rows.p5-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--gutter); align-items: start; }
   .p5 .rows.p5-two > .p5-group, .p5 .rows.p5-two > .empty-row { grid-column: 1 / -1; }
   .p5 .rows.p5-cols { grid-auto-flow: column; grid-template-rows: repeat(var(--half, 1), auto); }   /* rounds read down the first column, then the second */
@@ -99,3 +99,4 @@
   /* The list's head: heading and line left, Cards or List view at the right end of the same line (.mod-head). */
   .p5-list .seg { justify-self: end; }
 }
+:root .p5 .p5-bar-halves > :is(.btn, .select-wrap) { min-height: var(--h-lg); }   /* Filters and Sort: one height, with a finger or a mouse */

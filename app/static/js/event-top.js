@@ -181,7 +181,7 @@
       sel.innerHTML = d.events.map(e => '<option value="' + e.id + '"' + (e.id === ev.id ? ' selected' : '') + '>' +
         esc(e.short) + ' \u00b7 ' + this._date(e.date) + (e.lists ? '' : ' \u00b7 no lists yet') + '</option>').join('');
       // One line: event, division, size.
-      const line = [ev.short, this._cap(d.division), 'Top ' + d.cut].filter(Boolean).join(' \u00b7 ');
+      const line = [ev.short, this._cap(d.division), 'Top ' + d.cut + (d.partial ? ' so far' : '')].filter(Boolean).join(' \u00b7 ');
       document.getElementById('et-sub').textContent = line;
       document.getElementById('et-pick').setAttribute('aria-label', line + '. Change event, division or size');
       document.querySelector('#et-done [data-text]').textContent = 'Show the top ' + d.cut;
@@ -203,7 +203,7 @@
       document.querySelectorAll('.et-mode a[data-people]').forEach(a => { a.href = a.dataset.people + '?' + q; });
       go.hidden = !d.has_places || !d.cut_size;
       go.href = '/players?' + q;
-      go.querySelector('[data-text]').textContent = 'See the ' + d.cut_size + ' players';
+      go.querySelector('[data-text]').textContent = 'See the ' + d.cut_size + ' players';   // so far or final: the list says it
     },
 
     // ---- 0. the podium: who won, and with what. Whole cards, 1st in the middle. ----
@@ -219,9 +219,11 @@
       }
       // Surname only when the line would pass two lines (copy.json top.podium).
       const sur = n => String(n || '').trim().split(/\s+/).pop(), known = win.archetype !== 'Unknown';
-      const say = n => known ? n + ' won with ' + win.deck : n + ' won, list not published';
+      // Results still coming in: the first place is a lead, nobody has won (app/event_top.py, partial).
+      const so = d.partial ? ' leads after ' + d.rounds + (d.rounds === 1 ? ' round' : ' rounds') : ' won';
+      const say = n => known ? n + so + ' with ' + win.deck : n + so + (d.partial ? '' : ', list not published');
       head.textContent = say(win.name).length > 44 ? say(sur(win.name)) : say(win.name);
-      const key = three.map(p => p.player_id).join('|') + '|' + d.division + '|' + (this._arts ? 1 : 0);
+      const key = three.map(p => p.player_id).join('|') + '|' + (d.partial ? d.rounds : '') + '|' + d.division + '|' + (this._arts ? 1 : 0);
       // No step has a list: three blank cards say nothing. The players stand as rows, on every width.
       const blank = three.every(p => p.archetype === 'Unknown');
       host.hidden = blank; document.getElementById('et-win').classList.toggle('is-blank', blank);
@@ -230,7 +232,7 @@
       host.dataset.key = key;
       const q = '?t=' + s.t + '&division=' + s.division;
       host.innerHTML = three.map((p, i) => {
-        const has = p.archetype !== 'Unknown', name = has ? p.deck : 'No list published', label = ORD(p.place) + ', ' + p.name + ', ' + name + ', ' + p.record;
+        const has = p.archetype !== 'Unknown', name = has ? p.deck : 'No list published', label = ORD(p.place) + (d.partial ? ' so far' : '') + ', ' + p.name + ', ' + name + ', ' + p.record;
         const inner = '<span class="card-pic lit">' + (has ? this._art(p, true) : '') + '</span><span class="podium-place">' + ORD(p.place) + '</span>' +
           '<span class="podium-name">' + esc(name) + '</span>';
         return has
@@ -239,14 +241,22 @@
       }).join('');
       // The three players under their cards (wide screens: the phone has them one press away, in See the players).
       rows.hidden = false;
-      rows.innerHTML = three.map(p => '<a class="item row-m et-winner" href="/players/' + encodeURIComponent(p.player_id) + '" data-does="go" data-object="player:' + esc(p.player_id) + '"' + (p.archetype !== 'Unknown' ? ' data-art-colour="' + esc(p.archetype) + '"' : '') + ' aria-label="' + esc(ORD(p.place) + ', ' + p.name + ', ' + p.record) + '">' +
-        (p.archetype !== 'Unknown' ? '<span class="item-media art">' + this._art(p) + '</span>' : '') +
+      rows.innerHTML = three.map(p => '<a class="item row-m et-winner" href="/players/' + encodeURIComponent(p.player_id) + '" data-does="go" data-object="player:' + esc(p.player_id) + '"' + (p.archetype !== 'Unknown' ? ' data-art-colour="' + esc(p.archetype) + '"' : '') + ' aria-label="' + esc(ORD(p.place) + (d.partial ? ' so far' : '') + ', ' + p.name + ', ' + p.record) + '">' +
+        (p.archetype !== 'Unknown' ? '<span class="item-media art">' + this._art(p) + MS.ui.rowPlace(ORD(p.place)) + '</span>' : '<span class="item-media art">' + MS.ui.rowPlace(ORD(p.place)) + '</span>') +
         '<span class="item-content"><span class="item-title">' + esc(p.name) + '</span><span class="item-desc">' + esc((p.archetype !== 'Unknown' ? p.deck : 'No list published') + ', ' + p.record) + '</span></span>' +
-        '<span class="item-actions"><span class="row-num">' + ORD(p.place) + '</span><i class="row-chev row-chev--go" aria-hidden="true"></i></span></a>').join('');
+        '<span class="item-actions"><i class="row-chev row-chev--go" aria-hidden="true"></i></span></a>').join('');
       MS.utils.fadeInImages(rows);
       if (window.MetaArt && MetaArt.scan) try { MetaArt.scan(rows); } catch (e) { /* colour is an extra */ }
       if (fresh && !this._rose) { host.classList.add('is-arriving'); this._rose = true; }   // the show piece rises once
       MS.utils.fadeInImages(host);
+      // The scene behind the podium wears the winner's deck: the picture of the first card. Another event, another picture.
+      const sc = document.getElementById('et-scene');
+      if (sc && window.MetaArt && MetaArt.scene) try {
+        const want = known ? win.archetype : '';
+        if (sc._art && sc.dataset.deck !== want) { sc._art.box.remove(); sc._art = null; sc.classList.remove('has-scene', 'art-host'); }
+        sc.dataset.deck = want;
+        if (want && !sc._art && host.querySelector('.podium-step--1 img')) MetaArt.scene(sc, { source: '#et-podium .podium-step--1 img', name: want });
+      } catch (e) { /* the picture is an extra */ }
       if (window.MetaArt && MetaArt.scan) try { MetaArt.scan(host); } catch (e) { /* colour is an extra */ }
     },
 
@@ -269,7 +279,7 @@
       const max = Math.max.apply(null, all.map(x => Math.max(x.in_cut, x.by_share)));
       const more = d.decks.filter(x => x.more);
       // copy.json top.decks: a count, no reason.
-      head.textContent = more.length === 1 ? more[0].name + ' took more than its share' : more.length ? more.length + ' decks took more than their share' : 'No deck clearly beat its share';
+      head.textContent = (more.length === 1 ? more[0].name + ' took more than its share' : more.length ? more.length + ' decks took more than their share' : 'No deck clearly beat its share') + (d.partial ? ' so far' : '');
       why.hidden = false;
       const N = ROWS(), cutIt = d.decks.length > N + 2 && !s.all, rows = d.decks.slice(0, cutIt ? N : undefined);
       const own = this._row(s.deck);
@@ -307,7 +317,7 @@
       MS.motion.swap(host, paint, '.et-decklist > li', 'data-key');
       if (!this._rowsCame) { const ul = host.querySelector('.et-decklist'); if (ul) ul.classList.add('is-arriving'); this._rowsCame = true; }
       MS.utils.fadeInImages(host);
-      if (MS.ui.tickSays) MS.ui.tickSays(host, 'its share');
+      if (MS.ui.tickSays) MS.ui.tickSays(host, 'its share', { head: 'Top ' + d.cut });
       if (window.MetaArt && MetaArt.scan) try { MetaArt.scan(host); } catch (e) { /* colour is an extra */ }
       if (!this._arts && d.decks.some(x => x.archetype !== 'Unknown' && !x.card_hint)) this._pictures();
     },

@@ -72,4 +72,6 @@
   .tools:has(> .find-deck) { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--gutter); align-items: end; }
   .tools:has(> .find-deck) > * { grid-column: 1 / -1; } .tools:has(> .find-deck) > .t-title { grid-column: span 7; }
   .tools:has(> .find-deck) > .find-deck { grid-column: span 5; max-width: none; margin: 0 0 var(--s-2); }
+  /* Settings: the key stands under the tools it opens (right column), not under the events */
+  :root .btn.btn-block.tools-unlock { margin-left: calc(50% + var(--gutter) / 2); }
 }

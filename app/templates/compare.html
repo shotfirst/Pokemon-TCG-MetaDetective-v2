@@ -1,6 +1,8 @@
 {% extends "base.html" %}
 {% from "_icons.html" import icon %}
 {% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/page-compare.css') }}?v={{ static_v }}" />{% endblock %}
+{# The division is not a filter here: all three stand side by side. The bar says so in the place of the control (fault 31). #}
+{% block scope_own %}<p class="scope-says"><span>Masters, Seniors, Juniors</span><span class="scope-says-note">side by side</span></p>{% endblock %}
 {% block content %}
 {# After every shared sheet (the kit, art.css and space.css follow the page's own block in base.html), so the page's composition has the last word. #}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/pages/p3.css') }}?v={{ static_v }}" />

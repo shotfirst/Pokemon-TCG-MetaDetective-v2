@@ -78,9 +78,9 @@ const check = (name, ok, detail) => {
 
   // Compare: the track of shares keeps its width and fills its column.
   for (const w of [1440, 1024]) {
-    p = await open(w, '/compare'); await p.waitForSelector('#compare-m-body details.cmp-item', { timeout: 60000 }); await p.waitForTimeout(800);
-    const t = await p.evaluate(() => { const track = document.querySelector('#compare-m-body .cmp-track'), col = track.closest('.item-content');
-      return { width: Math.round(track.getBoundingClientRect().width), column: Math.round(col.getBoundingClientRect().width), side: document.documentElement.scrollWidth - innerWidth }; });
+    p = await open(w, '/compare'); await p.waitForSelector('#compare-m-body .cmp-tile', { timeout: 60000 }); await p.waitForTimeout(800);
+    const t = await p.evaluate(() => { const track = document.querySelector('#compare-m-body .cmp-b-track'), col = track.closest('.cmp-b'), name = col.querySelector('.cmp-b-name'); // R2 round two: a deck is a tile with three labelled bars; the track's column is what its label leaves
+      return { width: Math.round(track.getBoundingClientRect().width), column: Math.round(col.getBoundingClientRect().right - name.getBoundingClientRect().right), side: document.documentElement.scrollWidth - innerWidth }; });
     check(w + ': the share track keeps 160 px and fills its column', t.width >= 160 && t.width >= t.column - 24 && t.side <= 0, JSON.stringify(t));
     await p.context().close();
   }

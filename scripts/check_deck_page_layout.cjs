@@ -37,7 +37,7 @@ async function measure(browser, viewport, mobile, deck) {
     sheets: document.querySelectorAll('.sheet.is-open').length,
     nonRow: [...document.querySelectorAll('#signals-body .row-m')].filter(d => !d.querySelector('summary') || !(((d.querySelector('.row-more a[data-does="go"]') || {}).getAttribute && d.querySelector('.row-more a[data-does="go"]').getAttribute('href')) || '').startsWith('/decks/')).length,
     struggles: document.querySelectorAll('#ref-pairs .tile').length,
-    wins: document.querySelectorAll('#signals-body .row-m').length,
+    wins: [...document.querySelectorAll('#signals-body .row-m')].filter(e => e.checkVisibility()).length, // rows at rest: the ones seen
     scrollers: [...document.querySelectorAll('main *, .content *')].filter(e => /auto|scroll/.test(getComputedStyle(e).overflowY) && !e.closest('.sheet-body, .table-wrap, .sheet') && e.scrollHeight > e.clientHeight + 1 && e.clientHeight > 0).length,
   }));
   check(`${label}: details closed, no sheet open`, closed.details === 0 && closed.sheets === 0, JSON.stringify([closed.details, closed.sheets]));
@@ -58,7 +58,7 @@ async function measure(browser, viewport, mobile, deck) {
   // Tap targets: visible interactive controls in the main content.
   const small = await page.evaluate(() => {
     const out = [];
-    document.querySelectorAll('#signals-body summary, .featured-tile, .picker-row, .chip, .scope-chip, .sheet-close, .btn-icon, .act-tile, #matchups-see-all, #core-gallery, #players-browse').forEach(el => {
+    document.querySelectorAll('#signals-body summary, .featured-tile, .lv-row, .picker-row, .chip, .scope-chip, .sheet-close, .btn-icon, .act-tile, #matchups-see-all, #core-gallery, #players-browse').forEach(el => {
       const r = el.getBoundingClientRect();
       if (!r.width || !r.height) return;
       const cs = getComputedStyle(el);
@@ -74,10 +74,10 @@ async function measure(browser, viewport, mobile, deck) {
 
   // Opening a list must not change page height. Wave 2: the tiles stand in the view ?view=lists.
   await page.goto(base + '/decks/' + encodeURIComponent(deck) + '?division=masters&view=lists', { waitUntil: 'domcontentloaded' });
-  await page.waitForSelector('#featured-grid .featured-tile, #featured-body .empty, #featured-body .state-card', { state: 'attached', timeout: 60000 });
+  await page.waitForSelector('#lv-featured [data-player-id], #lv-count:not(:empty)', { state: 'attached', timeout: 60000 }); // the lists are rows of the view (js/lists-view.js)
   await page.waitForTimeout(1000); /* the view has landed before the page is measured */
   const before = await page.evaluate(() => document.documentElement.scrollHeight);
-  const tile = page.locator('#featured-grid .featured-tile').first();
+  const tile = page.locator('#lv-featured [data-player-id]').first();
   if (await tile.count()) {
     await tile.click();
     await page.waitForSelector('#list-sheet.is-open', { timeout: 5000 });

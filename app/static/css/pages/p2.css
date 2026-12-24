@@ -60,7 +60,7 @@ body[data-page="dashboard"] .amm-stats { padding: 0; min-width: 0; }
 }
 
 body[data-page="dashboard"] .pin-invite::after { content: none; }
-body[data-page="dashboard"] .btn.pin-invite { font-size: var(--fs-body); line-height: var(--lh-body); font-weight: var(--w-semi); color: var(--ink); }
+body[data-page="dashboard"] .btn.pin-invite:not(.btn-link) { font-size: var(--fs-body); line-height: var(--lh-body); font-weight: var(--w-semi); color: var(--ink); }
 body[data-page="dashboard"] .pin-invite[hidden] { display: none; }
 body[data-page="dashboard"] #field-card .pin-invite { margin-top: var(--gap-sib); }
 /* late parts keep their height while they load, so nothing under them moves */
@@ -97,7 +97,7 @@ body[data-page="dashboard"] #podium-title:empty::before, body[data-page="dashboa
   body[data-page="dashboard"] #matchup-matrix .mx-board .mx-colbtn { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: var(--s-1); flex: none; width: 100%; height: auto; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: var(--r-pic); box-shadow: none; background: none; color: var(--grey); cursor: pointer; }
   body[data-page="dashboard"] #matchup-matrix .mx-board .mx-colbtn > .art { width: 100%; transition: transform var(--t-release) var(--e-out), box-shadow var(--t-release) var(--e-out); }
   body[data-page="dashboard"] #matchup-matrix .mx-board .mx-colbtn:hover > .art { transform: translateY(-2px); box-shadow: var(--depth-2); }
-  body[data-page="dashboard"] #matchup-matrix .mx-board .mx-colbtn:active > .art { transform: translateY(var(--press)); }
+  body[data-page="dashboard"] #matchup-matrix .mx-board .mx-colbtn:active > .art { transform: translateY(var(--press-y)); }
   body[data-page="dashboard"] #matchup-matrix .mx-board .mx-colbtn:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: var(--r-pic); }
   body[data-page="dashboard"] #matchup-matrix .mx-board .mx-sortmark { display: grid; place-items: center; height: var(--s-4); opacity: 0; transition: opacity var(--t-release) var(--e-out); }
   body[data-page="dashboard"] #matchup-matrix .mx-board :is(.mx-colbtn:hover, .mx-colbtn:focus-visible, .is-sorted .mx-colbtn) .mx-sortmark { opacity: 1; }
@@ -146,7 +146,8 @@ body[data-page="dashboard"] #podium-title:empty::before, body[data-page="dashboa
 /* tablet: the board keeps deck, share and the cells; the field list above it goes, the board carries it */
 @media (min-width: 641px) and (max-width: 1023px) {
   body[data-page="dashboard"] #field-card { display: none; }
-  body[data-page="dashboard"] #matchup-matrix .matrix-grid.mx-board { --mx-row: var(--art-m-h); grid-template-columns: 168px 56px repeat(var(--mx-n), minmax(0, 1fr)); }
+  body[data-page="dashboard"] #matchup-matrix .matrix-grid.mx-board { --mx-row: var(--art-m-h); grid-template-columns: 188px 56px repeat(var(--mx-n), minmax(0, 1fr)); }   /* a name of one word stands whole */
+  body[data-page="dashboard"] #matchup-matrix .mx-board .matrix-cell .wr { font-size: var(--fs-label); }
   body[data-page="dashboard"] #matchup-matrix .mx-board :is(.mx-stat--wr, .mx-stat-head--wr, .mx-share > i, .mx-trend, .mx-head-move) { display: none; }
   body[data-page="dashboard"] #matchup-matrix .mx-board .mx-rowbtn { gap: var(--s-2); }
   body[data-page="dashboard"] #matchup-matrix .mx-board .mx-rowbtn > .art { width: calc(var(--art-m-w) * .75); height: calc(var(--art-m-h) * .75); }
@@ -175,11 +176,12 @@ body[data-page="dashboard"] #podium-title:empty::before, body[data-page="dashboa
   body[data-page="dashboard"] #insights-carousel:has(> :nth-child(4)) > :not(:first-child) { grid-row: span 3; }
 
   /* ---- Day 2 on 8, the last cut on 4 ---- */
-  body[data-page="dashboard"] #conversion-card { order: 3; grid-column: span 6; }
+  /* Wave 4: 5 + 7. Five rows L beside the podium; the podium's width is what makes it as high as the five rows, so both end level without a pushed button. */
+  body[data-page="dashboard"] #conversion-card { order: 3; grid-column: span 5; }
   body[data-page="dashboard"] #conversion-grid .item { padding-block: var(--s-2); }
-  body[data-page="dashboard"] #podium-section { order: 4; grid-column: span 6; align-self: stretch; display: flex; flex-direction: column; }
+  body[data-page="dashboard"] #podium-section { order: 4; grid-column: span 7; align-self: start; display: flex; flex-direction: column; }
   body[data-page="dashboard"] #podium-section .podium { grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr) minmax(0, 1fr); column-gap: var(--gutter); justify-content: stretch; margin-top: var(--gap-head); }
-  body[data-page="dashboard"] #podium-section .see-all { margin-top: auto; }
+  body[data-page="dashboard"] #podium-section .see-all { margin-top: var(--s-5); }
   /* the head of a deck list: the table head sorts; every number has its column */
   body[data-page="dashboard"] .view-head { display: table; width: 100%; margin: 0; border: 0; background: none; }
   body[data-page="dashboard"] .view-head > thead { display: block; }
@@ -204,10 +206,8 @@ body[data-page="dashboard"] #podium-title:empty::before, body[data-page="dashboa
   body[data-page="dashboard"] .page > #dash-folds { order: 6; grid-column: 1 / -1; margin-top: var(--gap-mod); box-shadow: inset 0 1px 0 var(--hair), inset 0 -1px 0 var(--hair); }
 }
 
-/* Wave 3, law 1: in the phone list of one deck's matchups the rate stands right after the name, not at the far end of the row. */
-body[data-page="dashboard"] .matrix-deck-body .signal-row { grid-template-columns: fit-content(62%) minmax(0, 1fr) 20px; column-gap: var(--s-3); }
-body[data-page="dashboard"] .matrix-deck-body .signal-rate { justify-self: start; text-align: left; }
-body[data-page="dashboard"] .matrix-deck-body .signal-sub { grid-column: 1 / span 2; }
+body[data-page="dashboard"] .matrix-deck-body > .mm-rows { margin-top: var(--s-2); }   /* the rows are the one row of list.css */
+body[data-page="dashboard"] .matrix-deck > summary { gap: var(--s-4); padding-block: var(--s-3); min-height: var(--row-m); }
 /* The full views on the phone show one number a row and no column head: the number comes to the name, the chevron keeps the far end. */
 @media (max-width: 1023px) {
   body[data-page="dashboard"] .rows .item > .item-content:not(:has(> .bar)):has(+ .view-nums) { order: 3; flex: 1 1 0; }
@@ -234,3 +234,49 @@ body[data-page="dashboard"] .matrix-deck-body .signal-sub { grid-column: 1 / spa
   body[data-page="dashboard"] #matchup-matrix .matrix-grid.mx-board { grid-template-columns: 13.5rem 13rem 4.5rem repeat(var(--mx-n), minmax(0, 1fr)); }
   body[data-page="dashboard"] #matchup-matrix .mx-board :is(.mx-trend, .mx-head-move) { display: block; }
 }
+
+/* Wave 4, fault 30: from 641 to 1023 the page is the phone's page, not an older one: no page label and intro over the scene, one scene at a time
+   (16 to 9, swipe, the three words above it say which), no arrows. Pin your deck keeps its place in that line and its words stay inside it. */
+@media (min-width: 641px) and (max-width: 1023px) {
+  body[data-page="dashboard"] .hero > div, body[data-page="dashboard"] .hero .measured-line { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  body[data-page="dashboard"] .page > .hero { margin: 0; padding: 0; min-height: 0; }
+  body[data-page="dashboard"] .insights-carousel-card { margin: 0; padding: 0; border: 0; background: none; box-shadow: none; }
+  body[data-page="dashboard"] .insights-carousel-card .ic-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3); margin: 0 0 var(--s-3); min-height: 0; }
+  body[data-page="dashboard"] .insights-carousel-card .ic-head :is(h2, .ic-count, .carousel-controls) { display: none; }
+  body[data-page="dashboard"] .insights-carousel-card .ic-head .ic-pos { flex: 1 1 auto; min-width: 0; }
+  body[data-page="dashboard"] .insights-carousel-card .ic-head .pin-invite { order: 2; flex: none; width: auto; margin-left: auto; white-space: nowrap; }
+  body[data-page="dashboard"] .insights-carousel-viewport { margin: 0; }
+  body[data-page="dashboard"] .insights-carousel-card .ic-head .pin-invite { padding-inline: var(--s-4); }
+  body[data-page="dashboard"] #insights-carousel { display: flex; gap: var(--s-4); margin: 0; padding: 0 0 var(--s-1); overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; align-items: flex-start; }
+  body[data-page="dashboard"] #insights-carousel::-webkit-scrollbar { display: none; }
+  body[data-page="dashboard"] #insights-carousel > :is(.insight-slide, .insight-slide--skeleton) { flex: 0 0 100%; width: 100%; height: auto; min-height: 0; margin: 0; scroll-snap-align: start; }
+  body[data-page="dashboard"] #insights-carousel .insight-slide-inner { position: relative; height: auto; aspect-ratio: 16 / 9; }
+}
+
+/* ---------- Wave 4, U1: Pin your deck lives in the lead scene's action row (fault 9), never alone under the side cards ---------- */
+body[data-page="dashboard"] .pin-in-lead { display: none; }
+body[data-page="dashboard"] #field-card .btn-link.pin-invite { justify-self: start; align-self: flex-start; width: auto; }
+@media (min-width: 1024px) {
+  body[data-page="dashboard"] .insights-carousel-card .ic-head .pin-invite { display: none; }
+  body[data-page="dashboard"] #insights-carousel > .insight-slide:first-child > .slide-acts > .pin-in-lead:not([hidden]) { display: inline-flex; }
+  body[data-page="dashboard"] #insights-carousel > .insight-slide:first-child > .slide-acts:has(> .pin-in-lead:not([hidden])) { grid-template-columns: repeat(3, max-content); width: auto; }
+  body[data-page="dashboard"] #insights-carousel > .insight-slide:first-child > .slide-acts:has(> .pin-in-lead:not([hidden])) > .btn { width: auto; min-width: 150px; }
+}
+
+/* ---------- Wave 4, U1 (fault 30): the tablet's home is the phone's page on the page's own edges: no part runs edge to edge by accident,
+   the lead is a rounded scene like the desk's, and the two short lists (Day 2, who won) stand side by side ---------- */
+@media (min-width: 641px) and (max-width: 1023px) {
+  body[data-page="dashboard"] .page > .hero { position: absolute; }                       /* read out, not seen: it takes no line and no gap */
+  body[data-page="dashboard"] .insights-carousel-viewport { margin-inline: 0; }
+  body[data-page="dashboard"] #insights-carousel :is(.insight-slide-inner, .insight-face, .insight-face-front.scene, .insight-slide-bg.scene-art) { border-radius: 16px; }
+  body[data-page="dashboard"] #insights-carousel .insight-slide-inner { overflow: hidden; }
+  body[data-page="dashboard"] #insights-carousel > .insight-slide > .slide-acts { margin-inline: 0; max-width: 420px; }
+}
+@media (min-width: 768px) and (max-width: 1023px) {
+  body[data-page="dashboard"] .page { flex-direction: row; flex-wrap: wrap; column-gap: var(--s-5); }
+  body[data-page="dashboard"] .page > * { flex: 0 0 100%; min-width: 0; }
+  body[data-page="dashboard"] .page > :is(#conversion-card, #podium-section) { flex: 1 1 calc(50% - var(--s-5)); align-self: flex-start; }
+  body[data-page="dashboard"] #podium-section .podium { grid-template-columns: minmax(0, 1fr) minmax(0, 1.26fr) minmax(0, 1fr); justify-content: stretch; }
+  body[data-page="dashboard"] #conversion-card .rows { --rows-out: 0px; margin-inline: 0; }   /* inside a column the rows keep to it */
+}
+body[data-page="dashboard"] #field-card .btn-link.pin-invite:not([hidden]) { display: inline-flex; align-items: center; min-height: 44px; }

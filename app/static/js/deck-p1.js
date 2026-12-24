@@ -66,11 +66,11 @@
     const facts = (r.wins != null ? MS.ui.recordBar(r.wins, r.losses, r.ties) : MS.ui.factGrid([['Games', num(r.games)]].concat(r.mirror && r.ties != null ? [['Ties', num(r.ties)]] : []))) + MS.ui.roundMarks(meets);
     return '<li><details class="row-m" data-type="' + typeOf(r.opponent) + '" data-object="matchup:' + esc(r.opponent) + '" data-opp="' + esc(r.opponent) + '">' +
       '<summary class="item" data-does="fold">' + artBox(r.opponent, 'item-media') +
-      '<span class="item-content"><span class="item-title">' + esc(name) + '</span>' +
-      (o.line || few ? '<span class="item-desc">' + esc(o.line || 'few games') + '</span>' : '<span class="bar bar--' + t + '"><i style="width:' + Math.max(2, Math.min(100, rate)).toFixed(1) + '%"></i><u style="left:50%"></u></span>') + '</span>' +
-      '<span class="item-actions"><span class="row-num' + (few || o.plain ? '' : t === 'win' ? ' t-win' : t === 'lose' ? ' t-lose' : '') + '">' + (o.whole ? Math.round(rate) : one(rate)) + '%</span><i class="row-chev" aria-hidden="true"></i></span></summary>' +
+      '<span class="item-content' + (o.line || few ? ' item-content--fact' : '') + '"><span class="item-title">' + esc(name) + '</span>' +
+      (o.line || few ? '<span class="item-desc">' + esc(o.line || 'few games') + '</span>' : '') + ('<span class="bar bar--' + t + '"><i style="width:' + Math.max(2, Math.min(100, rate)).toFixed(1) + '%"></i><u style="left:50%"></u></span>') + '</span>' +
+      '<span class="item-actions"><span class="row-num' + (few || o.plain ? '' : t === 'win' ? ' t-win' : t === 'lose' ? ' t-lose' : '') + '">' + (o.whole ? Math.round(rate) : one(rate)) + '%' + (o.line || few ? MS.ui.rowUnit('won') : '') + '</span><i class="row-chev" aria-hidden="true"></i></span></summary>' +
       '<div class="row-more">' + facts +
-      '<div class="p1-halves"><a class="btn btn-secondary btn-lg" data-does="go" href="' + href(r.opponent) + '"><span class="t-clip">Open ' + esc(r.mirror ? D._name() : name) + '</span></a>' +
+      '<div class="p1-halves"><a class="btn btn-secondary btn-lg" data-does="go" href="' + href(r.opponent) + '"><span class="t-clip" aria-hidden="true">Open deck</span><span class="sr-only">Open ' + esc(r.mirror ? D._name() : name) + '</span></a>' +
       (lift ? '<button class="btn btn-secondary btn-lg" type="button" data-does="over" aria-haspopup="dialog" data-p1-cards="' + esc(r.opponent) + '">Cards</button>' : '<button class="btn btn-secondary btn-lg" type="button" data-does="over" aria-haspopup="dialog" data-p1-games="' + esc(r.opponent) + '">Games</button>') +
       '</div></div></details></li>';
   }
@@ -86,6 +86,8 @@
   }
 
   /* ---------- 3 Best and worst matchups: two tiles a side ---------- */
+  const FOUR = window.matchMedia('(min-width: 1024px)');
+  FOUR.addEventListener('change', () => { if (D.state.detail) renderPairs(); });
   function renderPairs() {
     const host = $('ref-pairs'), sec = $('ref-beats'), h = $('ref-beats-h'); if (!host || !sec) return;
     const sg = D._isUnknown() || !D._namedMatchups().length ? {} : D._signals('family');
@@ -95,8 +97,14 @@
     if (h) h.textContent = win.length && lose.length ? 'Beats ' + nm(win[0]) + '. Loses to ' + nm(lose[0]) + '.' : win.length ? 'Beats ' + nm(win[0]) + '.' : 'Loses to ' + nm(lose[0]) + '.';
     const tile = (r, word, cls) => '<a class="tile lit" href="' + href(r.opponent) + '" data-type="' + typeOf(r.opponent) + '" data-object="matchup:' + esc(r.opponent) + '" data-does="over" aria-haspopup="dialog" data-opp="' + esc(r.opponent) + '">' +
       artBox(r.opponent, '') + '<span class="tile-text"><span class="t-label">' + word + '</span><span class="tile-name"><span class="t-clip">' + esc(nm(r)) + '</span><i class="row-chev row-chev--go" aria-hidden="true"></i></span><span class="tile-num ' + cls + '">' + Math.round(r.win_rate) + '%</span></span></a>';
-    // Two columns: what it beats at the left, what beats it at the right.
-    const out = []; for (let i = 0; i < 2; i++) { if (win[i]) out.push(tile(win[i], 'Beats', 't-win')); else if (lose[i] && win.length) out.push('<span class="p1-gap" aria-hidden="true"></span>'); if (lose[i]) out.push(tile(lose[i], 'Loses to', 't-lose')); }
+    // Two columns: what it beats at the left, what beats it at the right. Wide, four in one line: the order of the eye is the order of the Tab key.
+    const out = [], four = FOUR.matches;
+    if (four) {
+      const put = html => out.push(html.replace(/^<(a|span) /, '<$1 style="order:0" ')), gap = '<span class="p1-gap" aria-hidden="true"></span>';
+      win.forEach(r => put(tile(r, 'Beats', 't-win'))); if (win.length === 1 && lose.length) put(gap);
+      lose.forEach(r => put(tile(r, 'Loses to', 't-lose')));
+    }
+    else for (let i = 0; i < 2; i++) { if (win[i]) out.push(tile(win[i], 'Beats', 't-win')); else if (lose[i] && win.length) out.push('<span class="p1-gap" aria-hidden="true"></span>'); if (lose[i]) out.push(tile(lose[i], 'Loses to', 't-lose')); }
     host.innerHTML = out.join('');
     host.onclick = e => { if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; const a = e.target.closest('a.tile[data-opp]'); if (!a) return; e.preventDefault(); D.openPair(a.dataset.opp, a, null, 'family'); };
     fillArt(host, 180);
@@ -267,8 +275,8 @@
       const facts = [['Win rate with it', one(v.with_wr) + '%'], ['Win rate without it', one(v.without_wr) + '%'], ['Players with it', num(v.with_players)], ['Players without it', num(v.without_players)], ['Share of lists', one(v.adoption) + '%']];
       return '<li><details class="row-m" data-object="version:' + esc(v.card_key) + '" data-key="' + esc(v.card_key) + '"><summary class="item" data-does="fold">' +
         '<span class="item-media art" data-p1-card="' + esc(JSON.stringify({ card_name: v.card_name, card_set: v.set_code || null, card_number: v.card_number || null })) + '"><span class="art-name">' + esc(v.card_name) + '</span></span>' +
-        '<span class="item-content"><span class="item-title">' + esc(m ? m[1] : v.with_label || v.card_name) + '</span><span class="item-desc">' + line + '</span></span>' +
-        '<span class="item-actions"><span class="row-num">' + one(v.with_wr) + '%</span><i class="row-chev" aria-hidden="true"></i></span></summary>' +
+        '<span class="item-content item-content--fact"><span class="item-title">' + esc(m ? m[1] : v.with_label || v.card_name) + '</span><span class="item-desc">' + line + '</span><span class="bar bar--' + (!v.clear ? 'even' : v.delta_wr > 0 ? 'win' : 'lose') + '" aria-hidden="true"><i style="width:' + Math.max(2, Math.min(100, Number(v.with_wr) || 0)).toFixed(1) + '%"></i><u style="left:50%"></u></span></span>' +
+        '<span class="item-actions"><span class="row-num">' + one(v.with_wr) + '%' + MS.ui.rowUnit('win rate') + '</span><i class="row-chev" aria-hidden="true"></i></span></summary>' +
         '<div class="row-more"><dl class="row-facts">' + facts.map(f => '<div><dt>' + f[0] + '</dt><dd>' + f[1] + '</dd></div>').join('') + '</dl>' +
         '<button class="btn btn-secondary btn-lg btn-block" type="button" data-does="over" aria-haspopup="dialog" data-version="' + i + '">See the lists</button></div></details></li>';
     }).join('') + '</ul>' + (this._wideNote(d) ? '<p class="t-label mod-line">' + this._wideNote(d) + '</p>' : '');
@@ -291,7 +299,7 @@
       const ok = MS.ui.rankable(x) && x.field_rate != null;
       const inner = artBox(x.archetype, 'item-media') + '<span class="item-content"><span class="item-title">' + esc(label) + '</span><span class="item-desc">' +
         (o.note || share(x.usage_share) + ' share, ' + num(x.player_count) + (x.player_count === 1 ? ' player' : ' players')) + '</span></span>' +
-        '<span class="item-actions"><span class="row-num">' + (ok ? one(x.field_rate) + '%' : 'few') + '</span>' + (o.href ? '<i class="row-chev row-chev--go" aria-hidden="true"></i>' : '') + '</span>';
+        '<span class="item-actions"><span class="row-num">' + (ok ? one(x.field_rate) + '%' + MS.ui.rowUnit('win rate') : 'few' + MS.ui.rowUnit('games')) + '</span>' + (o.href ? '<i class="row-chev row-chev--go" aria-hidden="true"></i>' : '') + '</span>';
       return o.href ? '<a class="item row-m" data-does="go" data-type="' + typeOf(x.archetype) + '" href="' + o.href + '">' + inner + '</a>' : '<div class="item row-m" data-type="' + typeOf(x.archetype) + '"' + (o.current ? ' aria-current="page"' : '') + '>' + inner + '</div>';
     };
     list.innerHTML = '<div class="item-group rows rows--m">' +
@@ -308,7 +316,7 @@
     const facts = $('p1-round-facts'), host = $('p1-meet'), d = D.state.detail || {}, pr = d.projection;
     if (facts) {
       const f = [];
-      if (pr) { f.push([one(pr.expected_wins), 'wins expected in ' + pr.rounds + ' rounds']); if (pr.likely_low != null) f.push([pr.likely_low === pr.likely_high ? String(pr.likely_low) : pr.likely_low + ' to ' + pr.likely_high, 'wins in most runs']); }
+      if (pr && !D._blind) { f.push([one(pr.expected_wins), 'wins expected in ' + pr.rounds + ' rounds']); if (pr.likely_low != null) f.push([pr.likely_low === pr.likely_high ? String(pr.likely_low) : pr.likely_low + ' to ' + pr.likely_high, 'wins in most runs']); }
       const top = D._namedMatchups().filter(r => !r.mirror).sort((a, b) => D._faces(b) - D._faces(a))[0];
       if (top) f.push([MS.ui.faces(D._faces(top)).replace('~', ''), 'rounds against ' + (top.display_name || top.opponent)]);
       facts.innerHTML = f.map(x => '<div class="fact"><dt class="fact-num">' + esc(x[0]) + '</dt><dd class="fact-lab">' + esc(x[1]) + '</dd></div>').join('');
@@ -316,9 +324,9 @@
     }
     if (host) {
       const rows = (D._signals('family').all || []).filter(r => !MS.ui.isUnknown(r.opponent) && D._faces(r) > 0).sort((a, b) => D._faces(b) - D._faces(a)).slice(0, 4);
-      host.innerHTML = rows.length ? '<h3 class="t-strong">You meet most</h3><ul class="item-group rows rows--m rows--flat">' + rows.map(r => '<li><div class="item row-m" data-type="' + typeOf(r.opponent) + '">' + artBox(r.opponent, 'item-media') +
-        '<span class="item-content"><span class="item-title">' + esc(r.mirror ? 'Mirror' : r.display_name || r.opponent) + '</span><span class="item-desc">' + (r.mirror ? 'the same deck as yours' : !r.eligible ? 'few games' : one(r.win_rate) + '% won') + '</span></span>' +
-        '<span class="item-actions"><span class="row-num">' + MS.ui.faces(D._faces(r)).replace('~', '') + '</span></span></div></li>').join('') + '</ul><p class="t-label mod-line">rounds of ' + D._rounds() + ' against each</p>' : '';
+      host.innerHTML = rows.length ? '<h3 class="t-strong">You meet most in ' + D._rounds() + ' rounds</h3><ul class="item-group rows rows--m rows--flat">' + rows.map(r => '<li><div class="item row-m" data-type="' + typeOf(r.opponent) + '">' + artBox(r.opponent, 'item-media') +
+        '<span class="item-content item-content--fact"><span class="item-title">' + esc(r.mirror ? 'Mirror' : r.display_name || r.opponent) + '</span><span class="item-desc">' + (r.mirror ? 'the same deck as yours' : !r.eligible ? 'few games' : one(r.win_rate) + '% won') + '</span><span class="bar" aria-hidden="true"><i style="width:' + Math.max(2, D._faces(r) / D._faces(rows[0]) * 100).toFixed(1) + '%"></i></span></span>' +
+        '<span class="item-actions"><span class="row-num">' + MS.ui.faces(D._faces(r)).replace('~', '') + MS.ui.rowUnit('rounds') + '</span></span></div></li>').join('') + '</ul>' : '';
       fillArt(host, 96);
     }
   }
@@ -341,7 +349,7 @@
     if (!gained.length && !lost.length) { body.innerHTML = '<p class="t-body p1-none">No card moved by much on Day 2. Day 2 lists look like everyone else\u2019s.</p>'; placeDay2(); return; }
     const row = c => '<li><div class="item row-m"><span class="item-media art" data-p1-card="' + esc(JSON.stringify({ card_name: c.card_name, card_set: c.set_code || c.card_set || null, card_number: c.card_number || null })) + '"><span class="art-name">' + esc(c.card_name) + '</span></span>' +
       '<span class="item-content"><span class="item-title">' + esc(c.card_name) + '</span><span class="item-desc">' + Math.round(c.day2_freq) + '% of Day 2 lists, ' + Math.round(c.all_freq) + '% of all</span></span>' +
-      '<span class="item-actions"><span class="row-num ' + (c.delta > 0 ? 't-win' : 't-lose') + '">' + (c.delta > 0 ? '+' : '') + Math.round(c.delta) + '</span></span></div></li>';
+      '<span class="item-actions"><span class="row-num ' + (c.delta > 0 ? 't-win' : 't-lose') + '">' + (c.delta > 0 ? '+' : '') + Math.round(c.delta) + MS.ui.rowUnit(Math.abs(Math.round(c.delta)) === 1 ? 'point' : 'points') + '</span></span></div></li>';
     body.innerHTML = '<ul class="item-group rows rows--m rows--flat">' + gained.concat(lost).slice(0, 6).map(row).join('') + '</ul><p class="t-label mod-line">Points gained or lost among lists that made Day 2.</p>';
     fillCards(body); placeDay2();
   };

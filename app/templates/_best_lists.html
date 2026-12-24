@@ -5,7 +5,7 @@
 {% macro section(page, deck='', name='') %}
 <section class="mod best" id="best-lists" data-page="{{ page }}" data-object="module:best"{% if deck %} data-deck="{{ deck }}" data-name="{{ name or deck }}"{% endif %}{% if page == 'top' %} hidden{% endif %} aria-labelledby="best-headline">
   {% if page == 'deck' %}
-  <nav class="p7-viewbar" aria-label="Compare card by card"><a class="btn btn-secondary btn-lg" data-does="back" href="/decks/{{ deck | urlencode }}#best-lists"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4L6 8l4 4"/></svg><span data-text>{{ name or deck }}</span></a><span class="t-label p7-viewbar-what">Compare cards</span></nav>
+  <nav class="p7-viewbar" aria-label="Compare card by card" data-art-scene="{{ name or deck }}" data-art-fixed><a class="btn btn-secondary btn-lg" data-does="back" href="/decks/{{ deck | urlencode }}#best-lists"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4L6 8l4 4"/></svg><span data-text>{{ name or deck }}</span></a><span class="t-label p7-viewbar-what">Compare cards</span></nav>
   {% endif %}
   <h2 class="t-heading" id="best-headline" tabindex="-1"><span class="skeleton best-wait"></span></h2>
   <div class="best-bar"><button class="btn btn-secondary btn-lg" id="best-choose" type="button" data-does="over" aria-haspopup="dialog" aria-controls="best-choose-sheet">{{ icon('filter', 20, 'leading') }}<span data-text>Choose lists</span></button></div>

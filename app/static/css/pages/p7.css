@@ -2,8 +2,8 @@
    (ui-kit.css), the ground (space.css, art.css) and the list parts (list.css, controls.css); depth and motion only through their tokens.
    Where cards are looked at or changed: the list on the deck page, the cards you choose, the editor (?view=edit), the list viewer,
    card view, compare (?view=compare). The card sheet, the hover preview and the copy sheet stand on every page: css/ui.css.
-   Laws: study/COMPONENT-LOGIC.md 4 "Card with quantity" (count inside the picture, lower right, 6 from both edges, also for 1; the stepper
-   under the picture, inside the cell, never on the badge) and study/PLAN-v3-ADDENDUM.md D. */
+   Laws: study/COMPONENT-LOGIC.md 4 "Card with quantity" (count inside the picture, lower right, 6 from both edges, also for 1; never on the badge) and study/PLAN-v3-ADDENDUM.md D.
+   The editor's stepper stands ON the card since wave 4 (AD-2 fault 25): one pill at the foot of the picture, the count is its middle. Look: kit, "CARD STEPPER". */
 
 /* ---------- 1 A card cell: the picture is the raised, pressable face; the count sits in its corner ---------- */
 :is(#build-section, .p7-cmp) .wall { --art-y: 0px; --art-x: 0px; }
@@ -14,15 +14,20 @@
 :is(#build-section, .p7-cmp) .wall-card > .name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 :is(#build-section, .p7-cmp) .wall-card.is-none > .art-card { opacity: .4; }
 #build-section .wall-card > .bd-share { display: block; min-width: 0; margin: 0; }
-/* The stepper: two halves under the picture, 12 apart, inside the cell. On the deck page a press on the picture opens the card, where its stepper stands. */
+/* The stepper of the editor: on the card, over the foot of the picture. Minus is the left half, plus the right half, each 44 high and half a card wide; the count
+   stands between them and is what the corner badge says elsewhere. On the deck page a press on the picture opens the card, where its stepper stands. */
 #build-section .wall-step { display: none; }
-.view-edit #build-section .wall-step { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 0; }
-:root .view-edit #build-section .wall-step > .btn { width: 100%; min-width: 0; margin: 0; }
+.view-edit #build-section .wall-step { grid-row: 1; grid-column: 1; align-self: end; z-index: 5; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0; margin: 0 4px 2px; }
+:root .view-edit #build-section .wall-step > .btn { grid-row: 1; margin: 0; }
+:root .view-edit #build-section .wall-step > .btn:first-child { grid-column: 1; justify-content: flex-start; padding-inline-start: 4px !important; }
+:root .view-edit #build-section .wall-step > .btn:last-child { grid-column: 2; justify-content: flex-end; padding-inline-end: 4px !important; }
+.view-edit #build-section .wall-step > .bd-count { grid-row: 1; grid-column: 1 / -1; justify-self: center; display: block !important; z-index: 1; }   /* it carries [hidden] for the deck page, where the badge says the count */
+:root .view-edit #build-section .wall-card > .qty-badge { display: none; }
 
 /* ---------- 2 The list on the deck page: the wall, "See all", the cards you choose behind one row, the counter with Fill on it, the foot ---------- */
 .p7-viewbar { display: none; }
 #build-section .p7-slots { display: grid; gap: 16px; margin: 0; }
-.p7-edit .p7-slots { margin-top: 32px; }
+.view-edit #build-section .p7-slots { margin-top: 48px; }
 #build-section .p7-slots-body { display: grid; gap: 16px; }
 #build-section .p7-slots-body[hidden], #build-section .wall--pick[hidden] { display: none; }
 :root #build-section .p7-slots-row { width: 100%; text-align: left; }
@@ -31,7 +36,7 @@
 #build-section .bd-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; margin: 0; white-space: normal; }
 #build-section .bd-meter { display: block; }
 #build-section .bd-sub { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0; }
-#build-section .bd-sub[hidden], #build-section .bd-reset-box:has(> [hidden]) { display: none; }
+#build-section .bd-sub[hidden], #build-section .bd-reset-box:has(> [hidden]), #p7-reset-host:has(> .bd-reset-box > [hidden]) { display: none; }
 :root #build-section .bd-sub > .btn { flex: none; width: auto; }
 /* On the deck page Copy is the primary in the list's own foot, so the counter carries Fill alone; Undo and Reset stand in the editor. */
 main:not(.view-edit) #build-section :is(#bd-copy, .bd-reset-box, #bd-sub) { display: none; }
@@ -51,7 +56,7 @@ main:not(.view-edit) #build-section #consensus-list > .p7-slots { order: 4; }
 
 /* ---------- 4 ?view=edit. Phone: title, what was done, the cards, the tiles, Reset; the counter is the fixed foot: "60 of 60" and Copy.
    Desktop: the cards in 8 columns, the list's own column in 4, and it stays in view ---------- */
-.p7-edit { display: grid; grid-template-columns: minmax(0, 1fr); gap: 32px; padding-bottom: 112px; }
+.p7-edit { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; padding-bottom: 112px; }
 :root .p7-edit-side { display: contents; }
 :root .p7-edit .p7-edit-side.card > * { padding-inline: 0; }
 .p7-edit-side > .card-head { order: 1; }
@@ -61,7 +66,7 @@ main:not(.view-edit) #build-section #consensus-list > .p7-slots { order: 4; }
 .p7-edit-side > .build-actions { order: 4; }
 .p7-edit-side > #p7-reset-host { order: 5; }
 .p7-edit-side #copy-consensus-btn { display: none; }
-.p7-edit .wall { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px 12px; padding: 0; }
+.p7-edit .wall { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px 12px; padding: 0; }
 /* One line at 100% text; with larger text the counter takes the first line and the two buttons stand under it as halves. */
 :root #build-section .p7-edit .bd-bar { position: fixed; left: 8px; right: 8px; bottom: calc(var(--p7-foot-bottom, 0px) + 8px); z-index: 30; box-sizing: border-box; display: flex; flex-flow: row wrap; align-items: center; gap: 12px; padding: 12px; }
 :root #build-section .p7-edit .bd-bar > * { margin: 0; }
@@ -79,8 +84,13 @@ main:not(.view-edit) #build-section #consensus-list > .p7-slots { order: 4; }
   :root #build-section .p7-edit .bd-bar > .bd-main { grid-column: 1 / -1; }
   :root #build-section .p7-edit .bd-bar > .btn { flex: none; width: 100%; min-width: 0; justify-self: stretch; }
   :root #build-section .p7-edit .bd-bar > #bd-go:only-of-type, :root #build-section .p7-edit .bd-bar > #bd-copy[hidden] + #bd-go { grid-column: 1 / -1; }
-  .p7-edit .wall { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 32px 24px; }
+  .p7-edit .wall { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px 16px; }   /* four across: about 180 wide at 1440, so a card can be read while it is changed */
 }
+
+/* The editor keeps its group names (Pokémon · 17) at every width, and the counter fills its panel from the title's own left edge. */
+:root .view-edit #build-section .p7-edit .wall > .wall-h { display: flex; margin: 12px 0 -4px; }
+:root .view-edit #build-section .p7-edit .wall > .wall-h:first-child { margin-top: 0; }
+:root .view-edit #build-section .p7-edit .bd-bar { grid-column: 1 / -1; grid-row: auto; align-self: auto; }
 
 /* ---------- 5 The list viewer and card view: the list, the ways on as rows, its acts in its own foot ---------- */
 #list-sheet .p7-ways, #card-view-sheet .p7-ways { display: block; margin: 24px 0 0; }
@@ -119,6 +129,35 @@ main:not(.view-edit) #build-section #consensus-list > .p7-slots { order: 4; }
   :root .p7-cmp-list .acts > .btn { max-width: 360px; }
 }
 
+/* Phone (AD-2 fault 33): one row per card instead of two walls of 64 px cards. Both lists name the same cards in the same order, so list A draws the picture,
+   the name and its count, list B draws only its count beside it; A and B stand at the two selects and at the head of the two columns. No row is higher than its picture,
+   so the two lists stay level. A press on the picture or on B's count opens the card, as before. */
+@media (max-width: 699px) {
+  .p7-cmp-lists { --cmp-row: 88px; --cmp-count: 48px; grid-template-columns: minmax(0, 1fr) var(--cmp-count); gap: 12px 0; }
+  :root .p7-cmp .card.p7-cmp-list { display: contents; }
+  :root .p7-cmp .card.p7-cmp-list > * { padding-inline: 0; }
+  :root .p7-cmp-list > .card-header { grid-column: 1 / -1; grid-template-columns: 24px minmax(0, 1fr); align-items: center; gap: 4px 8px; }
+  .p7-cmp-list > .card-header::before { font-size: var(--fs-body); font-weight: var(--w-bold); color: var(--ink); }
+  .p7-cmp-list[data-object="list:a"] > .card-header { grid-row: 1; } .p7-cmp-list[data-object="list:a"] > .card-header::before { content: "A"; }
+  .p7-cmp-list[data-object="list:b"] > .card-header { grid-row: 2; } .p7-cmp-list[data-object="list:b"] > .card-header::before { content: "B"; }
+  .p7-cmp-list > .card-header > .card-desc { grid-column: 2; }
+  .p7-cmp-list > .card-content { grid-row: 3; min-width: 0; margin-top: 12px; }
+  .p7-cmp-list > .card-footer { grid-column: 1 / -1; margin-top: 12px; }
+  .p7-cmp-list[data-object="list:a"] > .card-footer { grid-row: 4; } .p7-cmp-list[data-object="list:b"] > .card-footer { grid-row: 5; margin-top: 0; }
+  :root .p7-cmp-lists .p7-cmp-wall { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .p7-cmp-wall::before { height: 24px; justify-self: end; width: var(--cmp-count); text-align: center; font-size: var(--fs-label); line-height: 24px; font-weight: var(--w-semi); color: var(--ink-2); }
+  .p7-cmp-list[data-object="list:a"] .p7-cmp-wall::before { content: "A"; } .p7-cmp-list[data-object="list:b"] .p7-cmp-wall::before { content: "B"; }
+  :root :is(#build-section, .p7-cmp) .p7-cmp-wall > .wall-card { box-sizing: border-box; grid-template-columns: 56px minmax(0, 1fr) var(--cmp-count); align-items: center; align-content: center; gap: 0 12px; height: var(--cmp-row); border-top: 1px solid var(--hair); }
+  :root :is(#build-section, .p7-cmp) .p7-cmp-wall > .wall-card::after { content: attr(data-card-name); grid-row: 1; grid-column: 2; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: var(--fs-body); line-height: var(--lh-body); font-weight: var(--w-semi); color: var(--ink); }
+  :root :is(#build-section, .p7-cmp) .p7-cmp-wall > .wall-card > .qty-badge { grid-column: 3; align-self: center; justify-self: center; margin: 0; }
+  :root :is(#build-section, .p7-cmp) .p7-cmp-wall > .wall-card.is-none > .qty-badge { opacity: .72; }
+  :root :is(#build-section, .p7-cmp) .p7-cmp-wall > .wall-card > .art-card { opacity: 1; }
+  :root :is(#build-section, .p7-cmp) .p7-cmp-list[data-object="list:b"] .p7-cmp-wall > .wall-card { grid-template-columns: minmax(0, 1fr); }
+  :root :is(#build-section, .p7-cmp) .p7-cmp-list[data-object="list:b"] .p7-cmp-wall > .wall-card > .art-card, :root :is(#build-section, .p7-cmp) .p7-cmp-list[data-object="list:b"] .p7-cmp-wall > .wall-card::after { display: none; }
+  :root :is(#build-section, .p7-cmp) .p7-cmp-list[data-object="list:b"] .p7-cmp-wall > .wall-card > .qty-badge { grid-column: 1; }
+  :root :is(#build-section, .p7-cmp) .p7-cmp-list[data-object="list:b"] .p7-cmp-wall > .wall-card > .wall-open { aspect-ratio: auto; height: calc(var(--cmp-row) - 1px); box-shadow: none; border: 0; }
+}
+
 /* ---------- 7 Sheets of the editor: one question ends in two halves; the cards to take out are rows ---------- */
 :root .sheet-footer > .acts { flex: 1 1 100%; }
 :root .sheet-footer > .acts > * { flex: none; width: 100%; }
@@ -129,3 +168,5 @@ main:not(.view-edit) #build-section #consensus-list > .p7-slots { order: 4; }
 .p7-ways .item-title { white-space: normal; }
 /* The light behind a card (art-cards.css) reaches past the picture: at the screen's edge it ends with the page, it never makes the page wider. */
 main.is-view { overflow-x: clip; }
+/* The editor's foot stands on the page's own edge on a phone, so its three tiles are as wide as three columns of cards and each label is one line. */
+@media (max-width: 640px) { :root .view-edit #build-section .p7-edit :is(.build-actions, #p7-reset-host) { padding-inline: 0; } }

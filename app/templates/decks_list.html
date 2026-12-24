@@ -45,11 +45,11 @@
       <p class="t-label decks-saved" id="decks-saved" role="status" hidden></p>
       <p class="t-label decks-mine-key" id="decks-mine-key" hidden></p>
       <div id="decks-state"></div>
-      <div class="p3-cols p3-wide t-label" id="decks-cols" aria-hidden="true"><span>Deck</span><span id="decks-col-a">Share of players</span><span id="decks-col-b">Win rate</span></div>
+      <div class="p3-cols p3-wide row-heads t-label" id="decks-cols" aria-hidden="true"><span>Deck</span><span id="decks-col-a">Share of players</span><span id="decks-col-b">Win rate</span></div>
       <ul class="item-group rows rows--l" id="decks-table" aria-busy="true">{% for _ in range(6) %}<li class="p3-skel" aria-hidden="true"><span class="skeleton"></span></li>{% endfor %}</ul>
       <div id="decks-longtail" class="acts acts--2 p3-more" role="group" aria-label="More decks" hidden>
         <button type="button" class="btn btn-secondary btn-xl" data-does="more" id="decks-longtail-btn">Show 25 more</button>
-        <button type="button" class="btn btn-secondary btn-xl" data-does="more" id="decks-longtail-all">Show all</button>
+        <button type="button" class="btn btn-link btn-xl" data-does="more" id="decks-longtail-all">Show all</button>
         <button type="button" class="btn btn-secondary btn-xl" data-does="more" id="decks-longtail-hide" hidden>Show fewer</button>
       </div>
     </div>

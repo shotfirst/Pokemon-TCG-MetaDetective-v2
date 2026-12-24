@@ -2,6 +2,9 @@
    (owner: "tiny worm squiggles", "the comparison is very odd"). The page answers a player's questions with three parts on the kit and the ground
    (.tile, .item.row-m, .art, .badge, .facts, .seg-toggle, .sheet): the three divisions side by side, the thick labelled bar, the grid of deck tiles.
    A division has one colour and always its name beside it. Study: study/COMPARE-VALUE.md. */
+/* Blue is a win and orange is a loss on every page (AD-2 fault 19), so no division wears them: Masters violet, Seniors teal, Juniors pink. The dot and the name always stand with it.
+   Root is system.css lines 34 to 36 (not this package's file): once the three values stand there, this rule goes. */
+body[data-page="compare"] { --div-masters-accent: #8468D4; --div-seniors-accent: #2B958B; --div-juniors-accent: #CE5589; --div-seniors-bg: #CCFBF1; --div-seniors-fg: #115E59; --div-juniors-bg: #FCE7F3; --div-juniors-fg: #9D174D; }
 .mk { display: inline-block; flex: 0 0 auto; box-sizing: border-box; width: 10px; height: 10px; margin-right: 4px; vertical-align: -1px; }
 .mk--masters { border-radius: var(--r-full); background: var(--div-masters-accent); }
 .mk--seniors { width: 8px; height: 8px; margin-left: 1px; margin-right: 5px; transform: rotate(45deg); background: var(--div-seniors-accent); }
@@ -47,25 +50,23 @@ body[data-page="compare"] #division-bar, body[data-page="compare"] .scope-group:
 :root .p3 .cmp-my > .seg-toggle > .seg-btn { flex: 1 1 0; min-width: 0; }
 @media (max-width: 1023px) { :root .p3 .cmp-my > .seg-toggle > .seg-btn { padding-inline: var(--s-2); } }   /* three thirds of the line, also at large text */
 
-/* ---------- the thick bar: the value stands at the end of its own bar; in the grid the division's name stands at its start ---------- */
-.cmp-bars { display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: center; gap: var(--s-2); margin-top: var(--s-3); }   /* the three names set one column, as wide as the longest, at any text size */
+/* ---------- the bar: 8 px on a neutral track, the value at the end of the line; in the grid the division's name stands at its start ---------- */
+.cmp-bars { display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: center; gap: var(--s-1) var(--s-3); margin-top: var(--s-3); }   /* the three names set one column, as wide as the longest, at any text size */
 .cmp-bars > .cmp-b { display: contents; }
 .cmp-b--one { display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; }
 .cmp-b-name { font-size: var(--fs-label); line-height: var(--lh-label); color: var(--ink); white-space: nowrap; }
 .cmp-b.is-my > .cmp-b-name { font-weight: var(--w-semi); }
-.cmp-b-track { display: block; min-width: 0; min-height: var(--s-5); padding-right: calc(6ch + var(--s-2)); }   /* room for the value after the longest bar, growing with the text */
-.cmp-b-in { margin-block: var(--s-1); }
-.cmp-b-in { position: relative; display: flex; align-items: center; gap: var(--s-2); height: var(--s-4); }
-.cmp-b-in > i { flex: none; height: 100%; min-width: var(--s-1); border-radius: var(--r-mark); background: var(--cmp-c); transform-origin: 0 50%; }
-.cmp-b-in > b { flex: none; font-size: var(--fs-label); line-height: var(--lh-label); font-weight: var(--w-semi); font-variant-numeric: tabular-nums; color: var(--ink); white-space: nowrap; }
-.cmp-b.is-few .cmp-b-in > b { font-weight: var(--w-text); color: var(--ink-2); }
-/* win rate: from the 50% line */
-.cmp-bars--win .cmp-b-in { display: block; }
-.cmp-bars--win .cmp-b-in::before { content: ""; position: absolute; left: 50%; top: calc(-1 * var(--s-1)); bottom: calc(-1 * var(--s-1)); width: 1px; background: var(--ink-3); }
-.cmp-bars--win .cmp-b-in > i { position: absolute; top: 0; }
-.cmp-bars--win .cmp-b-in > b { position: absolute; top: 50%; transform: translate(var(--s-2), -50%); }
-.cmp-bars--win .cmp-b.is-few .cmp-b-in::before { display: none; }
-.cmp-bars--win .cmp-b.is-few .cmp-b-in > b { left: 0; transform: translate(0, -50%); }
+.cmp-b-track { display: block; min-width: 0; }
+/* one line: a thin bar on a neutral track, then the value in its own column, so the three values stand under each other */
+.cmp-b-in { --bar: 8px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(5ch, max-content); align-items: center; column-gap: var(--s-2); min-height: var(--lh-label); }
+.cmp-b-in::before { content: ""; grid-area: 1 / 1; height: var(--bar); border-radius: var(--r-full); background: rgb(15 23 42 / .09); }
+.cmp-b-in > i { grid-area: 1 / 1; justify-self: start; position: relative; height: var(--bar); min-width: var(--bar); border-radius: var(--r-full); background: var(--cmp-c); transform-origin: 0 50%; }
+.cmp-b-in > b { grid-column: 2; text-align: right; font-size: var(--fs-label); line-height: var(--lh-label); font-weight: var(--w-semi); font-variant-numeric: tabular-nums; color: var(--ink); white-space: nowrap; }
+.cmp-b.is-few .cmp-b-in::before { display: none; }
+.cmp-b.is-few .cmp-b-in > b { grid-column: 1 / -1; font-weight: var(--w-text); color: var(--ink-2); }
+/* win rate: from the 50% line in the middle of the track */
+.cmp-bars--win .cmp-b-in > i { min-width: 2px; border-radius: 0 var(--r-full) var(--r-full) 0; } .cmp-bars--win .cmp-b-in > i.is-under { border-radius: var(--r-full) 0 0 var(--r-full); transform-origin: 100% 50%; }
+.cmp-bars--win .cmp-b:not(.is-few) .cmp-b-in::after { content: ""; grid-area: 1 / 1; justify-self: center; position: relative; width: 2px; height: calc(var(--bar) + 6px); border-radius: 1px; background: var(--ink-3); }
 @media (prefers-reduced-motion: no-preference) { .is-arriving .cmp-b-in > i { animation: bar-in var(--t-data) var(--e-out) both; } }
 
 /* ---------- the three divisions, side by side as equals ----------
@@ -74,9 +75,9 @@ body[data-page="compare"] #division-bar, body[data-page="compare"] .scope-group:
 :root body[data-page="compare"] .page:has(> .cmp-pg) { padding-bottom: 0; }
 .cmp-pg { margin-bottom: calc(var(--s-8) - var(--gap-mod)); }   /* 64 before the foot at every width: the foot brings one module gap itself */
 .cmp-answer > .cmp3 { margin-top: var(--s-5); }
-.cmp3 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--s-4); row-gap: 0; align-items: stretch; }
+.cmp3 { display: grid; row-gap: 0; align-items: stretch; }
 .cmp3 > .cmp-col { display: grid; grid-template-rows: subgrid; grid-row: span 7; min-width: 0; }
-.cmp3 > .cmp-col.is-my, .cmp3[data-n="1"] > .cmp-col { grid-column: 1 / -1; order: -1; }   /* the phone: my division first and whole, the other two under it as halves */
+.cmp3 > .cmp-col.is-my { order: -1; }
 .cmp3 > .cmp-col--skel { display: block; grid-row: auto; }
 .cmp-col--skel > .skeleton { display: block; height: calc(3 * var(--s-9)); }
 .cmp-col-head { display: grid; align-content: start; gap: 0; padding-bottom: var(--s-3); }
@@ -102,13 +103,15 @@ body[data-page="compare"] #division-bar, body[data-page="compare"] .scope-group:
 :root .cmp-top .item.row-m .item-title { white-space: normal; overflow: visible; overflow-wrap: break-word; hyphens: auto; }   /* a deck's name stands whole */
 .cmp-col > .cmp-less { grid-row: 7; margin: 0; padding-top: var(--s-3); }
 .cmp-col > .cmp-less:empty { padding-top: 0; }
-/* a half column on the phone: smaller art, no room wasted */
+/* The phone and the tablet: one division at a time, whole, my own first; the next one shows its edge and comes with a swipe (as the five lists of a deck do, list.css .listgroup).
+   Every bar has the whole width of its column and all three share one scale. Two half columns drew 5 px ticks. */
 @media (max-width: 1023px) {
-  .cmp3:not([data-n="1"]) > .cmp-col:not(.is-my) { padding-top: var(--s-6); }
-  .cmp3:not([data-n="1"]) > .cmp-col:not(.is-my) .item { --art-w: calc(var(--s-7) + var(--s-1)); --art-h: calc(var(--s-6) + var(--s-1)); gap: var(--s-2); align-items: flex-start; }
-  .cmp3:not([data-n="1"]) > .cmp-col:not(.is-my) .item-actions { display: none; }
-  .cmp3:not([data-n="1"]) > .cmp-col:not(.is-my) .cmp-col-name { font-size: var(--fs-body); line-height: var(--lh-body); }
+  .cmp3 { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: calc(100% - 52px); column-gap: var(--s-3); grid-template-rows: repeat(7, auto); margin-inline: calc(-1 * var(--edge)); padding: var(--s-1) var(--edge) var(--s-3); overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: var(--edge); scrollbar-width: none; }
+  .cmp3::-webkit-scrollbar { display: none; }
+  .cmp3 > .cmp-col { grid-row: 1 / span 7; scroll-snap-align: start; }
+  .cmp3[data-n="1"] { grid-auto-columns: 100%; }
 }
+@media (min-width: 700px) and (max-width: 1023px) { .cmp3:not([data-n="1"]) { grid-auto-columns: calc(50% - 32px); } }   /* tablet: two and the edge of the third; three thirds would draw ticks again */
 @media (min-width: 1024px) {
   .cmp-my { grid-template-columns: auto auto; justify-content: start; align-items: center; column-gap: var(--s-4); }
   :root .p3 .cmp-my > .seg-toggle { display: inline-grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); width: auto; }   /* three equal members */
@@ -116,7 +119,7 @@ body[data-page="compare"] #division-bar, body[data-page="compare"] .scope-group:
   .cmp-pg > .p3-folds { margin-top: var(--s-8); }
   .cmp3 { grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: var(--gutter); }
   .cmp3[data-n="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .cmp3 > .cmp-col.is-my { grid-column: auto; order: 0; }
+  .cmp3 > .cmp-col.is-my { order: 0; }
   .cmp-lead > .art { aspect-ratio: 2 / 1; }
 }
 
@@ -125,7 +128,7 @@ body[data-page="compare"] #division-bar, body[data-page="compare"] .scope-group:
 :root .p3 .cmp-tools > .seg-toggle { display: flex; width: 100%; }
 :root .p3 .cmp-tools > .seg-toggle > .seg-btn { flex: 1 1 0; }
 .cmp-tools > .btn { width: 100%; }
-.p3-list > .mod-line { margin-top: var(--s-2); }
+.p3-list > .mod-line { margin-top: var(--s-3); }
 .cmp-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-4); margin-top: var(--gap-head); }
 .cmp-grid > .cmp-few, .cmp-grid > .cmp-none { grid-column: 1 / -1; margin: 0; }
 .cmp-skel > .skeleton { display: block; height: calc(2 * var(--s-9) + var(--s-8)); }
@@ -133,6 +136,14 @@ body[data-page="compare"] #division-bar, body[data-page="compare"] .scope-group:
 .cmp-tile > .art { aspect-ratio: 5 / 2; }
 .cmp-tile > .tile-text { flex: 1 1 auto; }
 .cmp-tile .cmp-bars { margin-top: auto; padding-top: var(--s-3); }   /* at the foot of the tile: the bars of a line of tiles start at one height */
+/* The phone: one deck is one short card. Its art stands at the left over the whole height, name, words and the three bars at the right: twelve decks in under four screens. */
+@media (max-width: 699px) {
+  .cmp-grid { gap: var(--s-3); }
+  :root .cmp-tile.tile { display: grid; grid-template-columns: 96px minmax(0, 1fr); }
+  :root .cmp-tile > .art { aspect-ratio: auto; width: 100%; height: 100%; min-height: 0; border-radius: var(--r-card, 12px) 0 0 var(--r-card, 12px); --cover: 100; }
+  :root .cmp-tile > .tile-text { padding: var(--s-3); }
+  .cmp-tile .cmp-bars { padding-top: var(--s-2); gap: 0 var(--s-2); }
+}
 @media (min-width: 700px) { .cmp-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--s-5); row-gap: var(--s-5); } }
 @media (min-width: 1024px) {
   .cmp-tools { display: flex; flex: 0 0 auto; align-items: center; gap: var(--s-4); }
