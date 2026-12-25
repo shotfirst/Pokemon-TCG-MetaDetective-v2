@@ -26,6 +26,7 @@
 | Upset marks and usual rate | Player page rounds | Which results went against the odds? |
 | Archived events and sources | Settings, no password needed | Where do the numbers come from? |
 | Pages without a network | Every page opened before, except Settings and the quiz | Can I still read it in the hall? `MD_OFFLINE=0` turns it off |
+| Loading bar | Top of every page that loads numbers | Is it still working? One bar for the site; it keeps moving until the numbers are in |
 | Two decks side by side | Tick two on Decks | Which one is better? |
 | Lists side by side | Deck page, Lists from other events and divisions | How do Day 2 lists differ? |
 

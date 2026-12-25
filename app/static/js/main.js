@@ -233,7 +233,15 @@
   // by the call that fills the page, through MetaScope.loads.
   MetaScope.batch = batch;
 
+  // Until a page says what it waits for (loads.start), its first calls hold the bar.
   async function api(path, opts) {
+    const l = MetaScope.loads;
+    if (!l || l.begun || /^\/api\/(archetype-images|health)/.test(path)) return _api(path, opts);
+    const key = {};
+    l.bar.boot.add(key); l.bar.hold(key);
+    try { return await _api(path, opts); } finally { l.bar.boot.delete(key); l.bar.drop(key); }
+  }
+  async function _api(path, opts) {
     // The pictures of all decks stand in the page (_page_art.html): nobody asks for them again.
     if (path === '/api/archetype-images' && window.mdArt && Object.keys(window.mdArt).length) return window.mdArt;
     opts = opts || {};
@@ -566,7 +574,66 @@
   const _failCard = (title, why, busy) => '<div class="state-card state-card--error empty" role="alert"><span class="feat-icon feat-icon--lg" aria-hidden="true">' + MetaScope.icon('alert') + '</span>' +
     '<div class="empty-content"><strong class="empty-title">' + escapeHtml(title) + '</strong>' + (why ? '<span class="empty-desc">' + escapeHtml(why) + '</span>' : '') + '</div>' +
     '<div class="empty-foot"><button type="button" class="btn btn-secondary btn-lg" data-retry data-does="commit"' + (busy ? ' disabled' : '') + '>' + (busy ? 'Trying' : 'Try again') + '</button></div></div>';
+  // The line along the top of the window: one for the site. It runs while anything a page
+  // waits for is open, moves on with every answer and creeps in between, so it never stands still.
+  const loadBar = {
+    WAIT_MS: 200,         // a load faster than this shows no bar at all
+    boot: new Set(),      // the first calls of a page, see api()
+    _keys: new Set(), _all: 0, _pct: 0, _show: null, _end: null, _gone: null,
+    hold(key) {
+      clearTimeout(this._end);
+      if (!this._keys.has(key)) { this._keys.add(key); this._all += 1; }
+      if (!this._show && !this._pct) this._show = setTimeout(() => { this._show = null; this._paint(); }, this.WAIT_MS);
+    },
+    drop(key) {
+      if (!this._keys.delete(key)) return;
+      if (this._pct) this._to(30 + Math.round((this._all - this._keys.size) / this._all * 60), 350);
+      // One call often leads to the next: wait a moment before calling it the end.
+      if (!this._keys.size) { clearTimeout(this._end); this._end = setTimeout(() => this._finish(), 150); }
+    },
+    _paint() {
+      clearTimeout(this._gone);
+      let wrap = document.getElementById('md-load-bar-wrap');
+      if (!wrap) {
+        wrap = document.createElement('div');
+        wrap.id = 'md-load-bar-wrap';
+        wrap.setAttribute('aria-hidden', 'true');   // #md-status says it in words
+        wrap.innerHTML = '<div id="md-load-bar"></div>';
+        document.body.appendChild(wrap);
+      }
+      const bar = wrap.firstChild;
+      bar.className = '';
+      bar.style.transition = 'none';
+      bar.style.width = '5%';
+      void bar.offsetWidth;
+      this._to(30, 1200);
+    },
+    _to(pct, ms) {
+      const bar = document.getElementById('md-load-bar');
+      if (!bar) return;
+      this._pct = Math.max(this._pct, pct);
+      bar.style.transition = 'width ' + ms + 'ms cubic-bezier(0.4,0,0.2,1), opacity 300ms ease';
+      bar.style.width = this._pct + '%';
+      clearTimeout(this._creep);
+      this._creep = setTimeout(() => {   // slower and slower towards 94%
+        bar.style.transition = 'width 30s cubic-bezier(0.1,0.6,0.3,1), opacity 300ms ease';
+        bar.style.width = '94%';
+      }, ms);
+    },
+    _finish() {
+      clearTimeout(this._show); clearTimeout(this._creep);
+      this._show = null; this._all = 0;
+      if (!this._pct) return;
+      this._pct = 0;
+      const wrap = document.getElementById('md-load-bar-wrap');
+      if (!wrap) return;
+      wrap.firstChild.style.transition = '';
+      wrap.firstChild.className = 'md-bar-done';
+      this._gone = setTimeout(() => wrap.remove(), 700);
+    },
+  };
   const loads = MetaScope.loads = {
+    bar: loadBar,
     SLOW_MS: 8000,
     // Seconds between tries that nobody asked for. Then the button is left.
     WAITS: [2, 4, 5, 5, 5, 10, 10, 15, 15, 30, 30, 60],
@@ -577,6 +644,8 @@
 
     start(key) {
       this._clear(key);
+      loadBar.hold(key);
+      if (!this.begun) { this.begun = true; loadBar.boot.forEach(k => loadBar.drop(k)); }
       const rec = { slow: false };
       rec.timer = setTimeout(() => { rec.slow = true; this._paintBar(); }, this.SLOW_MS);
       this._open.set(key, rec);
@@ -585,6 +654,7 @@
       const rec = this._open.get(key);
       if (rec) clearTimeout(rec.timer);
       this._open.delete(key);
+      loadBar.drop(key);
     },
     // The numbers are in, or the person moved on and nobody waits any more.
     done(key) {
@@ -3525,62 +3595,6 @@
     _loadCtrl: null,
     _loadDebounce: null,
 
-    // ── Page-level progress bar helpers ─────────────────────────────────
-    _bar: null,
-    _barPct: 0,
-    _barTimer: null,
-    _barRemoveTimer: null,   // tracked so _barStart() can cancel a pending removal
-    _barStart() {
-      // Cancel any in-flight removal from a previous _barDone() call so the
-      // bar isn't deleted moments after we've just reset it for a new load.
-      clearTimeout(this._barRemoveTimer);
-      this._barRemoveTimer = null;
-
-      let wrap = document.getElementById('md-load-bar-wrap');
-      if (!wrap) {
-        wrap = document.createElement('div');
-        wrap.id = 'md-load-bar-wrap';
-        const bar = document.createElement('div');
-        bar.id = 'md-load-bar';
-        wrap.appendChild(bar);
-        document.body.appendChild(wrap);
-      }
-      const bar = document.getElementById('md-load-bar');
-      bar.classList.remove('md-bar-done');
-      bar.style.opacity = '1';
-      wrap.style.opacity = '1';
-      this._barPct = 5;
-      bar.style.width = this._barPct + '%';
-      // Fake-advance to 30% over 2 s so there's always visible motion.
-      clearTimeout(this._barTimer);
-      const self = this;
-      this._barTimer = setTimeout(() => self._barAdv(30, 2000), 100);
-    },
-    _barAdv(target, ms) {
-      const bar = document.getElementById('md-load-bar');
-      if (!bar) return;
-      this._barPct = Math.max(this._barPct, target);
-      bar.style.width = this._barPct + '%';
-      bar.style.transition = 'width ' + ms + 'ms cubic-bezier(0.4,0,0.2,1), opacity 300ms ease';
-    },
-    _barDone() {
-      clearTimeout(this._barTimer);
-      const bar = document.getElementById('md-load-bar');
-      if (!bar) return;
-      bar.classList.add('md-bar-done');
-      // Track the removal timer so _barStart() can cancel it if load() is
-      // called again before the 700 ms fade finishes (rapid filter toggling).
-      const self = this;
-      self._barRemoveTimer = setTimeout(() => {
-        self._barRemoveTimer = null;
-        const wrap = document.getElementById('md-load-bar-wrap');
-        if (wrap) {
-          wrap.style.opacity = '0';
-          setTimeout(() => { if (wrap.parentNode) wrap.parentNode.removeChild(wrap); }, 400);
-        }
-      }, 700);
-    },
-
     async load() {
       // Cancel any requests still in flight from the previous load() call.
       if (this._loadCtrl) this._loadCtrl.abort();
@@ -3588,12 +3602,8 @@
       const signal = this._loadCtrl.signal;
 
       const gen = ++this._loadGen;
-      const self = this;
       const scope = this._scopeKey();
       const keys = Object.keys(DASH_BLOCKS);
-
-      // Show progress bar immediately so the user sees instant feedback.
-      this._barStart();
 
       // Same scope: keep what is on screen. New scope: dim live numbers until
       // the new ones land; saved numbers from another scope are cleared.
@@ -3620,19 +3630,12 @@
         this._loadDebounce = setTimeout(resolve, 300);
         signal.addEventListener('abort', resolve, { once: true });
       });
-      if (signal.aborted) { this._barDone(); return; }
+      if (signal.aborted) return;
 
       const asked = keys.filter(k => this._wanted(k));
       this._batch = new Set(asked);
       this._batchGen = gen;
-      const pending = new Set(asked);
-      const all = asked.map(key => this._loadBlock(key, gen, signal).then(() => {
-        if (gen !== self._loadGen) return;
-        pending.delete(key);
-        self._barAdv(30 + Math.round(((asked.length - pending.size) / asked.length) * 65), 350);
-      }));
-      await Promise.allSettled(all);
-      if (gen === self._loadGen) this._barDone();
+      await Promise.allSettled(asked.map(key => this._loadBlock(key, gen, signal)));
     },
     _loadBlock(key, gen, signal) {
       const b = DASH_BLOCKS[key];

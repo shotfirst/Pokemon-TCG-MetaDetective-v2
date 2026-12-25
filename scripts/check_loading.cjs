@@ -37,6 +37,19 @@ const STATE = () => {
     await page.close();
   }
 
+  // The line along the top: on every page with numbers, one run, never backwards, gone at the end (also when all fails).
+  for (const [path, width] of [['/', 390], ['/decks', 390], ['/decks/Dragapult', 390], ['/players', 390], ['/matches', 390], ['/compare', 1440], ['/top-cut', 1440], ['/settings', 390]]) for (const fails of [false, true]) {
+    const page = await browser.newPage({ viewport: { width, height: 844 } });
+    await page.addInitScript(() => { window.__bar = []; setInterval(() => { const b = document.getElementById('md-load-bar'); window.__bar.push(b && +getComputedStyle(b).opacity > .1 ? Math.round(b.getBoundingClientRect().width / innerWidth * 100) : -1); }, 50); });
+    await page.route('**/api/**', async r => { await new Promise(z => setTimeout(z, 2000)); (fails ? r.fulfill({ status: 404, contentType: 'application/json', body: '{"data":null,"error":"x"}' }) : r.continue()).catch(() => {}); });
+    await page.goto(base + path, { waitUntil: 'domcontentloaded' });
+    await page.waitForTimeout(12000);
+    const bar = await page.evaluate(() => window.__bar);
+    const runs = bar.filter((v, i) => v >= 0 && !(bar[i - 1] >= 0)).length, back = bar.some((v, i) => v >= 0 && bar[i - 1] > v + 1);
+    check('bar ' + path + (fails ? ', all calls fail' : ''), runs >= 1 && runs <= 2 && !back && bar.at(-1) < 0, { runs, back, end: bar.at(-1) });
+    await page.close();
+  }
+
   // Settings on a phone moved once in a while: ten loads, the answers in any order.
   const moved = [];
   for (let i = 0; i < 10; i++) {
